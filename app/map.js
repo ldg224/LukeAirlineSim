@@ -136,6 +136,7 @@ export function createMap(host, { settings, astro, airports, home, onSelect }) {
   function down(e) {
     if (e.button) return;
     stopGlide();
+    svg.classList.add('by-pointer'); // hides the keyboard outline until a key is used
     svg.setPointerCapture(e.pointerId);
     if (!pointers.size) { moved = false; start = local(e); }
     pointers.set(e.pointerId, local(e));
@@ -174,6 +175,7 @@ export function createMap(host, { settings, astro, airports, home, onSelect }) {
   }
   const goHome = () => { onSelect(home); glideTo(homeSpot); };
   function key(e) {
+    svg.classList.remove('by-pointer');
     const pan = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (pan) { stopGlide(); view.x += (pan[0] * width * map.panShare) / view.k; view.y += (pan[1] * height * map.panShare) / view.k; redraw(); }
@@ -190,6 +192,7 @@ export function createMap(host, { settings, astro, airports, home, onSelect }) {
   svg.addEventListener('pointerleave', () => hover(null));
   svg.addEventListener('wheel', wheel, { passive: false });
   svg.addEventListener('keydown', key);
+  svg.addEventListener('blur', () => svg.classList.remove('by-pointer'));
   host.querySelector('.map-buttons').addEventListener('click', (e) => {
     const what = e.target.closest('button')?.dataset.do;
     if (what === 'home') goHome(); else if (what) zoomAt(what === 'in' ? map.zoomStep : 1 / map.zoomStep);
