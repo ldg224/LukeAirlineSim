@@ -1,0 +1,4 @@
+[ { "id": "a320neo", "name": "Airbus A320neo", "short": "A320neo", "bodyLengthM": 37.57, "bodyWidthM": 3.95, "cabinLengthM": 27.51, "cabinWidthM": 3.7, "cabinStartM": 4.6, "wingspanM": 35.8,
+    "aisles": 1, "minAisleM": 0.48, "maxSeats": 194, "crewSeats": 6, "rangeKm": 6300, "cruiseKmh": 828, "runwayM": 1700,
+    "exits": [ { "atM": 11.5 }, { "atM": 12.5 } ], "exitRowPitchM": 0.97, "doors": [ { "atM": 1 }, { "atM": 25.7 } ], "noseM": 4.4, "noseBlunt": 0.86, "tailM": 5.2, "tailBlunt": 0.55, "tailWidthShare": 0.16,
+    "photo": "a320neo", "estimate": ["cabinStartM", "doors", "noseM", "tailM", "exits", "exitRowPitchM", "rangeKm", "cruiseKmh", "runwayM", "maxSeats", "minAisleM"] } ]

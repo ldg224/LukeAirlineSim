@@ -1,0 +1,238 @@
+// The map: satellite picture, night shade, airports, and how far an aircraft reaches.
+// It only draws. Distances and the Sun come from sim/geo.js.
+import { esc } from './dom.js';
+import { pointAt, duskLatitude } from '../sim/geo.js';
+
+const SIZES = ['large', 'medium', 'small'];
+const DOT_GROUPS = SIZES.flatMap((size) => [`${size} out`, `${size} in`]).reverse();
+const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+const longest = (airport) => airport.runways.reduce((most, r) => Math.max(most, r.lengthM ?? 0), 0);
+// "Cebu City/Lapu-Lapu City" is too long for a map, so labels stop at the first bracket, slash or comma, and leave out "Airport".
+const shortName = (airport) => (airport.city || airport.name).split(/\s*(?:[(\/,]| - | airport\b)/i)[0];
+
+// Web Mercator, matched to the edges of the picture.
+function projection(map) {
+  const perDeg = map.widthPx / (map.east - map.west);
+  const stretch = (lat) => Math.log(Math.tan(Math.PI / (2 * 2) + (lat * Math.PI) / 360));
+  const top = stretch(map.north), bottom = stretch(map.south);
+  return {
+    perDeg,
+    unwrap: (lon) => (lon < map.west ? lon + 360 : lon),
+    x: (lon) => (lon - map.west) * perDeg,
+    // Close to a pole this runs off to infinity, so it stops one picture height outside the picture.
+    y: (lat) => clamp(((top - stretch(lat)) / (top - bottom)) * map.heightPx, -map.heightPx, 2 * map.heightPx),
+  };
+}
+
+export function createMap(host, { settings, astro, airports, home, onSelect }) {
+  const map = settings.map, to = projection(map);
+  const spots = airports.map((airport) => ({ airport, x: to.x(to.unwrap(airport.lon)), y: to.y(airport.lat), name: shortName(airport), inReach: true }));
+  // Labels go to the biggest airports first, and to those in reach before those that are not.
+  const byImportance = (a, b) => SIZES.indexOf(a.airport.size) - SIZES.indexOf(b.airport.size) || b.inReach - a.inReach || longest(b.airport) - longest(a.airport);
+  const spotOf = (iata) => spots.find((s) => s.airport.iata === iata);
+  const homeSpot = spotOf(home.iata);
+  const view = { x: homeSpot.x, y: homeSpot.y, k: 0 };
+  let width = 0, height = 0, selected = homeSpot, hovered = null, glide = 0, frame = 0;
+
+  host.innerHTML = `<svg class="map-svg" tabindex="0" role="application" aria-label="Map of airports. Arrow keys move it, plus and minus zoom, Home returns to your home airport. Use the airport search to choose an airport.">
+      <g class="map-world">
+        <image href="${esc(map.image)}" width="${map.widthPx}" height="${map.heightPx}" preserveAspectRatio="none"/>
+        <path class="map-night"/><path class="map-reach-edge"/><path class="map-reach"/>
+        ${DOT_GROUPS.map((g) => `<path class="map-dot edge ${g}"/><path class="map-dot ${g}"/>`).join('')}
+        <path class="map-pick edge"/><path class="map-pick"/><path class="map-home edge"/><path class="map-home"/><path class="map-home core"/>
+      </g><g class="map-labels" aria-hidden="true"></g></svg>
+    <div class="map-buttons"><button type="button" data-do="in" aria-label="Zoom in" title="Zoom in">+</button><button type="button" data-do="out" aria-label="Zoom out" title="Zoom out">−</button><button type="button" data-do="home">Home</button></div>`;
+  const svg = host.querySelector('svg'), world = host.querySelector('.map-world'), labels = host.querySelector('.map-labels');
+  const put = (selector, d) => host.querySelectorAll(selector).forEach((path) => path.setAttribute('d', d));
+  const dot = (s) => `M${s.x} ${s.y}h0`;
+
+  const smallest = () => Math.max(width / map.widthPx, height / map.heightPx);
+  const largest = () => Math.max(smallest(), width / (map.minSpanDeg * to.perDeg));
+  function settle() {
+    view.k = clamp(view.k, smallest(), largest());
+    const halfW = width / view.k / 2, halfH = height / view.k / 2;
+    view.x = clamp(view.x, halfW, map.widthPx - halfW);
+    view.y = clamp(view.y, halfH, map.heightPx - halfH);
+  }
+  const screen = (s) => ({ x: width / 2 + (s.x - view.x) * view.k, y: height / 2 + (s.y - view.y) * view.k });
+
+  function drawLabels() {
+    const phone = document.documentElement.dataset.layout === 'phone';
+    const most = phone ? map.phoneLabels : map.maxLabels, taken = [], names = new Set(), out = [];
+    for (const s of new Set([homeSpot, selected, hovered, ...spots])) {
+      if (!s) continue;
+      const pinned = s === homeSpot || s === selected || s === hovered;
+      if (out.length >= most && !pinned) break;
+      const p = screen(s);
+      if (p.x < 0 || p.y < 0 || p.x > width || p.y > height) continue;
+      const text = names.has(s.name) ? `${s.name} ${s.airport.iata}` : s.name;
+      const w = text.length * map.labelCharPx, h = map.labelPx;
+      // The home and chosen markers are bigger, so their labels stand further off.
+      const gap = map.labelPaddingPx * (s === homeSpot || s === selected ? 1 + 1 / 2 : 1);
+      const box = [1, -1].map((side) => ({ side, left: side > 0 ? p.x + gap : p.x - gap - w, top: p.y - h / 2 }))
+        .find((b) => b.left >= 0 && b.left + w <= width && !taken.some((t) => b.left < t.left + t.w && t.left < b.left + w && b.top < t.top + h && t.top < b.top + h));
+      if (!box) continue;
+      taken.push({ ...box, w });
+      names.add(s.name);
+      out.push(`<text x="${p.x + box.side * gap}" y="${p.y}" text-anchor="${box.side > 0 ? 'start' : 'end'}" class="${pinned ? 'pinned' : ''} ${s.inReach ? '' : 'out'}">${esc(text)}</text>`);
+    }
+    labels.innerHTML = out.join('');
+  }
+
+  function draw() {
+    frame = 0;
+    if (!width) return;
+    settle();
+    world.setAttribute('transform', `translate(${width / 2 - view.x * view.k} ${height / 2 - view.y * view.k}) scale(${view.k})`);
+    drawLabels();
+    host.querySelector('[data-do="in"]').disabled = view.k >= largest();
+    host.querySelector('[data-do="out"]').disabled = view.k <= smallest();
+  }
+  const redraw = () => { frame ||= requestAnimationFrame(draw); };
+  const stopGlide = () => { cancelAnimationFrame(glide); glide = 0; };
+
+  // Zoom while keeping the point under the pointer where it is.
+  function zoomAt(factor, px = width / 2, py = height / 2) {
+    stopGlide();
+    const before = view.k, dx = px - width / 2, dy = py - height / 2;
+    view.k = clamp(before * factor, smallest(), largest());
+    view.x += dx / before - dx / view.k;
+    view.y += dy / before - dy / view.k;
+    redraw();
+  }
+  function glideTo(target) {
+    stopGlide();
+    const lasts = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : parseFloat(getComputedStyle(host).getPropertyValue('--slow')) || 0;
+    const from = { ...view }, began = performance.now();
+    const step = (now) => {
+      const t = lasts ? clamp((now - began) / lasts, 0, 1) : 1, ease = 1 - (1 - t) ** 2;
+      view.x = from.x + (target.x - from.x) * ease;
+      view.y = from.y + (target.y - from.y) * ease;
+      draw();
+      glide = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+    glide = requestAnimationFrame(step);
+  }
+
+  function nearestTo(px, py, reachPx) {
+    let best = null, gap = reachPx;
+    for (const s of spots) { const p = screen(s), d = Math.hypot(p.x - px, p.y - py); if (d < gap) { best = s; gap = d; } }
+    return best;
+  }
+  function select(iata, { move = false } = {}) {
+    selected = spotOf(iata) ?? homeSpot;
+    put('.map-pick', selected === homeSpot ? '' : dot(selected));
+    const p = screen(selected), edge = map.labelPaddingPx;
+    if (move && (p.x < edge || p.y < edge || p.x > width - edge || p.y > height - edge)) glideTo(selected); else redraw();
+  }
+
+  // Mouse, pen and touch: one pointer drags, two pinch, and a press that does not move picks an airport.
+  const pointers = new Map();
+  let moved = false, start = null;
+  const local = (e) => { const box = svg.getBoundingClientRect(); return { x: e.clientX - box.left, y: e.clientY - box.top }; };
+  const spread = () => { const [a, b] = [...pointers.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; };
+  const hitSize = (e) => (e.pointerType === 'touch' ? map.touchHitPx : map.hitPx);
+  const hover = (s) => { if (s !== hovered) { hovered = s; svg.classList.toggle('over', Boolean(s)); redraw(); } };
+  function down(e) {
+    if (e.button) return;
+    stopGlide();
+    svg.setPointerCapture(e.pointerId);
+    if (!pointers.size) { moved = false; start = local(e); }
+    pointers.set(e.pointerId, local(e));
+    if (pointers.size > 1) moved = true;
+  }
+  function move(e) {
+    const now = local(e);
+    if (!pointers.has(e.pointerId)) { if (e.pointerType !== 'touch') hover(nearestTo(now.x, now.y, hitSize(e))); return; }
+    if (!moved && Math.hypot(now.x - start.x, now.y - start.y) < map.dragThresholdPx) return;
+    if (pointers.size > 2) return;
+    moved = true;
+    hover(null);
+    svg.classList.add('dragging');
+    const before = pointers.get(e.pointerId), pinch = pointers.size === 2 ? spread() : null;
+    pointers.set(e.pointerId, now);
+    const after = pinch ? spread() : now, from = pinch ?? before;
+    view.x -= (after.x - from.x) / view.k;
+    view.y -= (after.y - from.y) / view.k;
+    if (pinch) zoomAt(after.gap / pinch.gap, after.x, after.y);
+    redraw();
+  }
+  function up(e) {
+    if (!pointers.delete(e.pointerId) || pointers.size) return;
+    svg.classList.remove('dragging');
+    if (moved || e.type === 'pointercancel') return;
+    const at = local(e), hit = nearestTo(at.x, at.y, hitSize(e));
+    if (hit) onSelect(hit.airport);
+  }
+  function wheel(e) {
+    const factor = map.wheelStep ** clamp(e.deltaMode ? -Math.sign(e.deltaY) : -e.deltaY / 100, -1, 1);
+    // Fully zoomed out, the wheel scrolls the page again, so the map never traps it.
+    if (!e.deltaY || (factor < 1 ? view.k <= smallest() : view.k >= largest())) return;
+    e.preventDefault();
+    const at = local(e);
+    zoomAt(factor, at.x, at.y);
+  }
+  const goHome = () => { onSelect(home); glideTo(homeSpot); };
+  function key(e) {
+    const pan = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (pan) { stopGlide(); view.x += (pan[0] * width * map.panShare) / view.k; view.y += (pan[1] * height * map.panShare) / view.k; redraw(); }
+    else if (e.key === '+' || e.key === '=') zoomAt(map.zoomStep);
+    else if (e.key === '-') zoomAt(1 / map.zoomStep);
+    else if (e.key === 'Home') goHome();
+    else return;
+    e.preventDefault();
+  }
+  svg.addEventListener('pointerdown', down);
+  svg.addEventListener('pointermove', move);
+  svg.addEventListener('pointerup', up);
+  svg.addEventListener('pointercancel', up);
+  svg.addEventListener('pointerleave', () => hover(null));
+  svg.addEventListener('wheel', wheel, { passive: false });
+  svg.addEventListener('keydown', key);
+  host.querySelector('.map-buttons').addEventListener('click', (e) => {
+    const what = e.target.closest('button')?.dataset.do;
+    if (what === 'home') goHome(); else if (what) zoomAt(what === 'in' ? map.zoomStep : 1 / map.zoomStep);
+  });
+  const watcher = new ResizeObserver(() => {
+    const first = !width;
+    width = host.clientWidth; height = host.clientHeight;
+    if (!width) return;
+    if (first) view.k = width / (map.startSpanDeg * to.perDeg);
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    draw();
+  });
+  labels.style.fontSize = `${map.labelPx}px`;
+  put('.map-home', dot(homeSpot));
+  watcher.observe(host);
+
+  return {
+    select,
+    // Shades every place where the Sun is down.
+    setSun(sun) {
+      const pad = map.startSpanDeg, points = [], dark = sun.lat > 0 ? 2 * map.heightPx : -map.heightPx;
+      for (let lon = map.west - pad; lon <= map.east + pad; lon += map.nightStepDeg) points.push(`${to.x(lon)} ${to.y(duskLatitude(lon, sun))}`);
+      put('.map-night', `M${to.x(map.west - pad)} ${dark}L${points.join('L')}L${to.x(map.east + pad)} ${dark}Z`);
+    },
+    // The line an aircraft can just reach from home. It may circle a pole, so it stays open and repeats all the way round.
+    setReach(km, canReach) {
+      const from = { lat: home.lat, lon: to.unwrap(home.lon) }, line = [];
+      for (let i = 0, last = from.lon; i <= map.ringPoints; i++) {
+        const p = pointAt(from, (i * 360) / map.ringPoints, km, astro);
+        if (i) p.lon += Math.round((last - p.lon) / 360) * 360;
+        last = p.lon;
+        line.push(p);
+      }
+      const d = [-360, 0, 360].map((shift) => `M${line.map((p) => `${to.x(p.lon + shift)} ${to.y(p.lat)}`).join('L')}`).join('');
+      put('.map-reach', d); put('.map-reach-edge', d);
+      for (const s of spots) s.inReach = canReach(s.airport);
+      spots.sort(byImportance);
+      for (const group of DOT_GROUPS) {
+        const [size, where] = group.split(' ');
+        put(`.map-dot.${size}.${where}`, spots.filter((s) => s !== homeSpot && s.airport.size === size && s.inReach === (where === 'in')).map(dot).join(''));
+      }
+      redraw();
+    },
+    destroy() { watcher.disconnect(); stopGlide(); cancelAnimationFrame(frame); },
+  };
+}

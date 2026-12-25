@@ -1,0 +1,15 @@
+// Reads the data files, and keeps the player's airline in this browser.
+const read = async (path) => {
+  const reply = await fetch(path);
+  if (!reply.ok) throw new Error(`Could not load ${path}`);
+  return reply.json();
+};
+
+export async function loadWorld() {
+  const names = ['airports', 'region', 'aircraft', 'cabin', 'economy', 'founding', 'flying', 'astronomy', 'photos', 'credits'];
+  const [settings, ...parts] = await Promise.all([read('config/settings.json'), ...names.map((n) => read(`data/${n}.json`))]);
+  return { settings, ...Object.fromEntries(names.map((n, i) => [n, parts[i]])) };
+}
+
+export const readText = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+export const writeText = (key, value) => { try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); return true; } catch { return false; } };

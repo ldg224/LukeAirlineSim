@@ -1,0 +1,1 @@
+{ "note": "Plain arithmetic only: counting, halves, percentages, degrees in a circle, seconds, minutes and hours. Everything else belongs in data/ or config/.", "allowed": [0, 1, 2, 24, 60, 100, 180, 360, 1000] }

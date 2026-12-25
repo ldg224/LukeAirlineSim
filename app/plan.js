@@ -1,0 +1,47 @@
+// Draws a cabin from above, to scale, from the plan worked out in sim/cabin.js.
+import { esc } from './dom.js';
+
+export function drawPlan(plan, design, aircraft, catalog, drawing, { upright = false, selected = null, detail = true, label = 'Seat plan' } = {}) {
+  const U = drawing.unitsPerM, n = (v) => (v * U).toFixed(1);
+  const wall = (aircraft.bodyWidthM - aircraft.cabinWidthM) / 2;
+  const L = aircraft.bodyLengthM, W = aircraft.bodyWidthM, M = drawing.marginM;
+  // Along the aircraft is x, across it is y. Upright swaps the two for phones.
+  const rect = (x, y, w, h, extra = '', round = 0) => (upright
+    ? `<rect x="${n(y)}" y="${n(x)}" width="${n(h)}" height="${n(w)}" rx="${n(round)}" ${extra}`
+    : `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" rx="${n(round)}" ${extra}`);
+  const pt = (x, y) => (upright ? `${n(y)} ${n(x)}` : `${n(x)} ${n(y)}`);
+  const inX = (x) => aircraft.cabinStartM + x, inY = (y) => wall + y;
+  const tail = (W * (1 - aircraft.tailWidthShare)) / 2;
+  const { noseM: N, tailM: T } = aircraft, half = W / 2, tip = half * aircraft.noseBlunt, bend = T * aircraft.tailBlunt;
+  const hull = `M${pt(0, half)} C${pt(0, half - tip)} ${pt(N / 2, 0)} ${pt(N, 0)} L${pt(L - T, 0)} C${pt(L - T + bend, 0)} ${pt(L - bend / 2, tail)} ${pt(L, tail)} Q${pt(L + tail / 2 / 2, half)} ${pt(L, W - tail)} C${pt(L - bend / 2, W - tail)} ${pt(L - T + bend, W)} ${pt(L - T, W)} L${pt(N, W)} C${pt(N / 2, W)} ${pt(0, half + tip)} ${pt(0, half)}Z`;
+  const out = [`<path class="hull" d="${hull}"/>`, rect(inX(0), wall, aircraft.cabinLengthM, aircraft.cabinWidthM, 'class="floor"/>')];
+
+  const block = (b, zoneX) => {
+    const y = b.side === 'right' ? aircraft.cabinWidthM - b.widthM : b.side === 'left' ? 0 : (aircraft.cabinWidthM - b.widthM) / 2;
+    const name = catalog.blockNames[b.kind];
+    return `<g class="block block-${esc(b.kind)}">${rect(inX(zoneX + b.atM), inY(y), b.lengthM, b.widthM, `><title>${esc(name)}</title></rect>`, drawing.gapM)}</g>`;
+  };
+  out.push(...plan.front.blocks.map((b) => block(b, 0)), ...plan.rear.blocks.map((b) => block(b, plan.rearStartM)));
+  plan.dividers.forEach((x) => out.push(rect(inX(x), wall, drawing.armM, aircraft.cabinWidthM, 'class="divider"/>')));
+  const openings = [...aircraft.doors.map((d) => [d, drawing.doorWidthM, 'door', 'Door']), ...aircraft.exits.map((e) => [e, drawing.exitWidthM, 'exit', 'Overwing exit'])];
+  openings.forEach(([o, width, kind, name]) => [0, W - drawing.exitDepthM].forEach((y) => out.push(rect(inX(o.atM), y, width, drawing.exitDepthM, `class="${kind}"><title>${name}</title></rect>`))));
+
+  design.cabins.forEach((cabin, i) => {
+    const type = catalog.classes.find((c) => c.id === cabin.class), { seat } = plan.cabins[i];
+    const rows = plan.rows.filter((r) => r.cabin === i).map((row) => {
+      const x = inX(row.xM + row.pitchM - seat.depthM);
+      const seats = row.seats.map((s) => {
+        const y = inY(s.yM) + drawing.armM, w = seat.installedWidthM - 2 * drawing.armM;
+        const tip = detail ? `><title>${row.number}${s.letter}. ${esc(type.name)}, ${s.place.toLowerCase()}, ${Math.round(row.pitchM * catalog.cmPerM)} cm row spacing${row.exit ? ', exit row' : ''}</title></rect>` : '/>';
+        return rect(x, y, seat.depthM, w, `class="seat"${tip}`, drawing.seatRoundM)
+          + rect(x + seat.depthM * (1 - drawing.headrestShare), y, seat.depthM * drawing.headrestShare, w, 'class="headrest"/>', drawing.seatRoundM);
+      }).join('');
+      const middle = detail ? `<text ${upright ? `x="${n(W / 2)}" y="${n(x + seat.depthM / 2)}"` : `x="${n(x + seat.depthM / 2)}" y="${n(W / 2)}"`} font-size="${n(drawing.numberSizeM)}">${row.number}</text>` : '';
+      return seats + middle;
+    }).join('');
+    out.push(`<g class="cabin${selected === i ? ' is-selected' : ''}" data-cabin="${i}" style="--c:var(--class-${esc(cabin.class)})">${rows}</g>`);
+  });
+  const overrun = Math.max(0, -plan.freeM), box = [-M, -M, L + 2 * M + overrun, W + 2 * M].map(n);
+  const view = upright ? [box[1], box[0], box[1 + 2], box[2]] : box;
+  return `<svg class="plan${upright ? ' is-upright' : ''}" viewBox="${view.join(' ')}" role="img" aria-label="${esc(label)}">${out.join('')}</svg>`;
+}

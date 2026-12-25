@@ -1,0 +1,5 @@
+[ { "what": "Satellite map", "who": "Sentinel-2 cloudless 2016 by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016)", "licence": "CC BY 4.0", "url": "https://s2maps.eu" },
+  { "what": "Airports and runways", "who": "OurAirports, collected 26 Dec 2026", "licence": "Public domain", "url": "https://ourairports.com/data/" },
+  { "what": "Time zones", "who": "tz-lookup", "licence": "CC0", "url": "https://github.com/darkskyapp/tz-lookup-oss" },
+  { "what": "Aircraft body and cabin size", "who": "Airbus, A320 family published dimensions", "licence": "Facts", "url": "https://aircraft.airbus.com/en/aircraft/a320-family/a320ceo" },
+  { "what": "Typeface", "who": "Archivo by Omnibus-Type", "licence": "SIL Open Font License", "url": "https://github.com/Omnibus-Type/Archivo" } ]

@@ -1,0 +1,33 @@
+/* Every colour, size and timing in the game. Other style files only use these names. */
+@font-face { font-family: "Archivo"; src: url("../assets/fonts/archivo.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+:root {
+  color-scheme: light;
+  --font: "Archivo", "Segoe UI", system-ui, sans-serif;
+  --narrow: 88%; --normal: 100%; --wide: 114%;
+  --text-xs: .75rem; --text-s: .8125rem; --text-m: .9375rem; --text-l: 1.125rem; --text-xl: 1.5rem; --text-xxl: 2.25rem; --text-hero: 3.25rem; --text-base-phone: 1rem;
+  --regular: 420; --medium: 560; --bold: 680;
+  --leading: 1.45; --leading-tight: 1.15; --measure: 62ch;
+  --s1: .25rem; --s2: .5rem; --s3: .75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem; --s7: 3rem; --s8: 4.5rem;
+  --line-w: 1px; --mark-w: 3px; --focus-w: 2px; --round: 3px; --round-l: 6px; --full: 999px;
+  --menu-w: 13.5rem; --side-w: 21rem; --control-h: 2.25rem; --swatch: 2.25rem; --top-h: 3.5rem; --tab-h: 3.75rem;
+  --map-h: 34rem; --map-h-phone: 22rem; --photo-h: 17rem; --plan-h: 15rem; --plan-h-phone: 32rem; --col-min: 17rem; --page-max: 104rem; --list-h: 20rem;
+  --found-w: 34rem; --touch: 2.75rem; --hover-light: 1.08; --faded: .45; --rest: .72;
+  --quick: 140ms; --slow: 420ms;
+  /* taken from the satellite map */
+  --ocean-900: #0b1524; --ocean-800: #0f1d31; --ocean-700: #172a44; --ocean-600: #223a5a; --foam: #e6edf4; --foam-dim: #9db0c4;
+  --base: #edf0f3; --panel: #ffffff; --sunk: #e2e7ec; --line: #ced6de; --ink: #142130; --ink-dim: #536273;
+  --good: #1d7a4c; --warn: #9a5b00; --bad: #b3261e; --bad-soft: #f8e4e2; --good-soft: #dff0e6; --warn-soft: #f7ead3;
+  --class-business: #274b7a; --class-premium: #7a4b86; --class-plus: #1f7f78; --class-economy: #71849a;
+  --facility: #b9c4cf; --facility-ink: #33414f; --hull: #ffffff; --hull-line: #9fadba; --aisle: #edf1f5; --exit: #c8321f;
+  --map-dot: #f4f7fa; --map-dot-out: #7f93a8; --map-label: #ffffff; --map-edge: rgb(6 14 26 / .85); --map-night: rgb(3 8 18 / .46); --map-ring: #ffffff; --map-panel: rgb(11 21 36 / .9); --good-map: #63c893; --bad-map: #f08a80;
+  --headrest: rgb(255 255 255 / .3); --shade: rgb(8 16 28 / .62); --shadow: 0 1px 2px rgb(15 29 49 / .12);
+  /* set from the airline's own colour by app/colour.js */
+  --accent: var(--ocean-600); --accent-ink: var(--foam); --accent-text: var(--ocean-600); --accent-map: var(--foam);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --base: #0c1522; --panel: #131f30; --sunk: #0a121d; --line: #2a3a4f; --ink: #e9eff5; --ink-dim: #9fb0c1;
+  --good: #63c893; --warn: #e3ac55; --bad: #f08a80; --bad-soft: #3a1c1c; --good-soft: #15322a; --warn-soft: #382a14;
+  --class-business: #6d9fe0; --class-premium: #bd8ac9; --class-plus: #4dbcb2; --class-economy: #93a6bb;
+  --facility: #3a4c62; --facility-ink: #d7e0e9; --hull: #18263a; --hull-line: #4d617a; --aisle: #101c2c; --exit: #ff7a66;
+}

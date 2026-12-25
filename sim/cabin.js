@@ -1,0 +1,116 @@
+// Cabin design: where every seat goes, what it costs and how it feels.
+export const find = (list, id) => {
+  const hit = list.find((x) => x.id === id);
+  if (!hit) throw new Error(`Unknown item: ${id}`);
+  return hit;
+};
+const sum = (list) => list.reduce((total, n) => total + n, 0);
+const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+const seatsAcross = (layout) => sum(layout.letters.map((group) => group.length));
+
+// Straight lines between [input, output] points, flat beyond the ends.
+export function curve(points, x) {
+  if (x <= points[0][0]) return points[0][1];
+  for (let i = 1; i < points.length; i++) {
+    const [x0, y0] = points[i - 1], [x1, y1] = points[i];
+    if (x <= x1) return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+  }
+  return points[points.length - 1][1];
+}
+
+export function layoutsFor(seat, aircraft, catalog) {
+  return catalog.layouts.filter((l) => l.letters.length === aircraft.aisles + 1
+    && seatsAcross(l) * seat.installedWidthM + aircraft.aisles * aircraft.minAisleM <= aircraft.cabinWidthM);
+}
+
+function seatsInRow(layout, seat, aircraft) {
+  const width = seatsAcross(layout) * seat.installedWidthM;
+  const aisle = (aircraft.cabinWidthM - width) / aircraft.aisles;
+  const out = [];
+  let y = 0;
+  layout.letters.forEach((group, g) => {
+    [...group].forEach((letter, i) => {
+      const window = (g === 0 && i === 0) || (g === layout.letters.length - 1 && i === group.length - 1);
+      const aisleSeat = (g > 0 && i === 0) || (g < layout.letters.length - 1 && i === group.length - 1);
+      out.push({ letter, yM: y, place: window ? 'Window' : aisleSeat ? 'Aisle' : 'Middle' });
+      y += seat.installedWidthM;
+    });
+    y += aisle;
+  });
+  return out;
+}
+
+export function planCabin(design, aircraft, catalog) {
+  const front = find(catalog.front, design.front), rear = find(catalog.rear, design.rear);
+  const rows = [], cabins = [], dividers = [];
+  let x = front.lengthM, number = 1;
+  design.cabins.forEach((cabin, index) => {
+    const seat = find(catalog.seats, cabin.seat), layout = find(catalog.layouts, cabin.layout);
+    if (index > 0) { dividers.push(x + catalog.dividerM / 2); x += catalog.dividerM; }
+    const startM = x;
+    const places = seatsInRow(layout, seat, aircraft);
+    for (let r = 0; r < cabin.rows; r++) {
+      const roomy = Math.max(cabin.pitchM, aircraft.exitRowPitchM);
+      const exit = aircraft.exits.some((e) => e.atM >= x && e.atM < x + cabin.pitchM);
+      const pitchM = exit ? roomy : cabin.pitchM;
+      rows.push({ cabin: index, number: number++, xM: x, pitchM, exit, seats: places });
+      x += pitchM;
+    }
+    cabins.push({ startM, endM: x, seats: cabin.rows * places.length, seat, layout });
+  });
+  const roomM = aircraft.cabinLengthM - rear.lengthM;
+  const seats = sum(cabins.map((c) => c.seats));
+  const crew = Math.ceil(seats / catalog.seatsPerCrew);
+  const freeM = roomM - x;
+  const problems = [];
+  if (freeM < -catalog.pitchStepM / 2) problems.push({ kind: 'length', byM: -freeM });
+  if (seats > aircraft.maxSeats) problems.push({ kind: 'seats', by: seats - aircraft.maxSeats });
+  if (seats === 0) problems.push({ kind: 'empty' });
+  design.cabins.forEach((c, index) => {
+    if (!layoutsFor(cabins[index].seat, aircraft, catalog).some((l) => l.id === c.layout)) problems.push({ kind: 'width', cabin: index });
+  });
+  return { front, rear, rows, cabins, dividers, rearStartM: roomM, freeM, seats, crew, problems,
+    toilets: front.toilets + rear.toilets, meals: front.meals + rear.meals, cost: costOf(design, cabins, front, rear, catalog) };
+}
+
+function costOf(design, cabins, front, rear, catalog) {
+  const perSeat = (list, key) => sum(design.cabins.map((c, i) => cabins[i].seats * find(list, c[key]).price));
+  const lines = [
+    { id: 'seats', name: 'Seats', amount: sum(cabins.map((c) => c.seats * c.seat.price)) },
+    { id: 'equipment', name: 'Screens and power', amount: perSeat(catalog.screens, 'screens') + perSeat(catalog.power, 'power') },
+    { id: 'facilities', name: 'Toilets and food space', amount: front.price + rear.price },
+    { id: 'wifi', name: 'Wi-Fi', amount: find(catalog.wifi, design.wifi).price },
+    { id: 'labour', name: 'Fitting', amount: catalog.fittingLabour },
+  ];
+  return { lines, total: sum(lines.map((l) => l.amount)) };
+}
+
+// Comfort out of 10 for each cabin, with every part that made it.
+export function rateCabins(design, plan, hours, catalog) {
+  const rules = catalog.comfort;
+  const weight = rules.shortFlightWeight + (1 - rules.shortFlightWeight) * clamp(hours / rules.fullWeightHours, 0, 1);
+  return design.cabins.map((cabin, i) => {
+    const { seat, seats } = plan.cabins[i];
+    if (!seats) return null;
+    const cm = (cabin.pitchM - seat.standardPitchM) * catalog.cmPerM;
+    const parts = [
+      { name: 'Seat', value: seat.comfort - rules.neutral },
+      { name: 'Legroom', value: cm * (cm < 0 ? rules.tighterPerCm : rules.roomierPerCm) },
+      { name: 'Screens and power', value: find(catalog.screens, cabin.screens).comfort + find(catalog.power, cabin.power).comfort },
+      { name: 'Wi-Fi', value: find(catalog.wifi, design.wifi).comfort },
+      { name: 'Toilets', value: curve(rules.seatsPerToilet, plan.toilets ? plan.seats / plan.toilets : Infinity) },
+      { name: 'Food space', value: curve(rules.mealCover, plan.meals / plan.seats) },
+      { name: 'Wardrobe', value: plan.front.wardrobe && rules.wardrobe.classes.includes(cabin.class) ? rules.wardrobe.comfort : 0 },
+    ].map((p) => ({ ...p, value: p.value * weight }));
+    return { score: clamp(rules.neutral + sum(parts.map((p) => p.value)), rules.min, rules.max), parts };
+  });
+}
+
+// How many more rows of this cabin would still fit.
+export function rowsThatFit(design, index, aircraft, catalog) {
+  const fits = (rows) => planCabin({ ...design, cabins: design.cabins.map((c, i) => (i === index ? { ...c, rows } : c)) }, aircraft, catalog)
+    .problems.every((p) => p.kind !== 'length' && p.kind !== 'seats');
+  let rows = 0;
+  while (rows < catalog.maxRows && fits(rows + 1)) rows++;
+  return rows;
+}
