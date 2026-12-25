@@ -4,7 +4,8 @@ import { createMap } from '../map.js';
 import { distanceKm, flightHours, isDaylight, sunAt } from '../../sim/geo.js';
 import { planCabin } from '../../sim/cabin.js';
 
-const placeName = (a) => a.city || a.name;
+// Without a city, the airport's own name does, minus the word "Airport".
+const placeName = (a) => a.city || a.name.replace(/ airport$/i, '');
 
 export function showDashboard(root, ctx) {
   const { world, save, fmt, home, phone } = ctx;
@@ -21,11 +22,10 @@ export function showDashboard(root, ctx) {
   const estimated = (field) => (aircraft.estimate.includes(field) ? ' (estimate)' : '');
   const hoursTo = (a) => fmt.hours(flightHours(facts.get(a.iata).km, aircraft, flying));
   const unknown = '<span class="dim">Not recorded</span>';
-  const landWords = (a) => ({ true: 'Long enough', false: 'Too short', null: 'Not recorded' })[canLand(a)];
   const landClass = (a) => ({ true: 'good', false: 'bad', null: 'dim' })[canLand(a)];
 
   const others = world.airports.filter((a) => a !== home);
-  const nearest = [...others].sort((a, b) => facts.get(a.iata).km - facts.get(b.iata).km).slice(0, settings.ui.nearestAirports);
+  const usable = () => others.filter((a) => inReach(a) && canLand(a));
   const credit = world.credits.find((c) => c.what === 'Satellite map');
 
   root.innerHTML = `<div class="dash">
@@ -46,7 +46,7 @@ export function showDashboard(root, ctx) {
       </aside>
     </section>
     <div class="dash-below">
-      <section class="near"><h2>Nearest airports to ${esc(placeName(home))}</h2><div class="near-list"></div></section>
+      <section class="near"><h2></h2><div class="near-list"></div></section>
       <section class="dash-designs"></section>
     </div></div>`;
   const $ = (selector) => root.querySelector(selector);
@@ -55,12 +55,12 @@ export function showDashboard(root, ctx) {
 
   // ---- Map key ----
   function drawKey() {
-    const reached = others.filter(inReach), usable = reached.filter((a) => canLand(a));
+    const reached = others.filter(inReach);
     const name = world.aircraft.length > 1
       ? `<label>Aircraft <select class="key-aircraft">${world.aircraft.map((a) => `<option value="${esc(a.id)}"${a === aircraft ? ' selected' : ''}>${esc(a.short)}</option>`).join('')}</select></label>`
       : `<b>${esc(aircraft.short)}</b>`;
     $('.map-key').innerHTML = `<p>${name} reach: ${fmt.km(aircraft.rangeKm)}${estimated('rangeKm')}</p>
-      <p>${fmt.whole(reached.length)} of ${countLabel(others.length, 'other airport', 'other airports')} in reach, ${fmt.whole(usable.length)} with a long enough runway</p>`;
+      <p>${fmt.whole(reached.length)} of ${countLabel(others.length, 'other airport', 'other airports')} in reach, ${fmt.whole(usable().length)} with a long enough runway</p>`;
   }
 
   // ---- Airport panel ----
@@ -98,14 +98,17 @@ export function showDashboard(root, ctx) {
   function drawNearest() {
     const button = (a) => `<button type="button" class="pick" data-iata="${esc(a.iata)}">${esc(placeName(a))}</button>`;
     const clock = (a) => `<span data-zone="${esc(a.zone)}"></span>`;
-    const runway = (a) => { const { runway: m } = facts.get(a.iata); return m === null ? '' : fmt.m(m); };
+    const runway = (a) => fmt.m(facts.get(a.iata).runway);
+    const nearest = usable().sort((a, b) => facts.get(a.iata).km - facts.get(b.iata).km).slice(0, settings.ui.nearestAirports);
+    const note = `<p class="note">In reach, with at least ${fmt.m(aircraft.runwayM)} of runway${estimated('runwayM')}. Airports with no recorded runway length are left out. Flight times are estimates.</p>`;
+    $('.near h2').textContent = `Nearest airports the ${aircraft.short} can use`;
+    if (!nearest.length) { $('.near-list').innerHTML = `<p>No airport in reach of ${esc(placeName(home))} has a long enough runway on record.</p>${note}`; return; }
     if (phone) {
       $('.near-list').innerHTML = `<ul class="near-phone">${nearest.map((a) => `<li data-iata="${esc(a.iata)}"><div>${button(a)}<b>${fmt.km(facts.get(a.iata).km)}</b></div>
-        <p>${esc(a.iata)}, ${esc(country(a))}, ${clock(a)}</p><p>Runway <span class="${landClass(a)}">${landWords(a).toLowerCase()}</span>${runway(a) ? `, ${runway(a)}` : ''}</p></li>`).join('')}</ul>`;
+        <p>${esc(a.iata)}, ${esc(country(a))}, ${clock(a)}</p><p>Flight ${hoursTo(a)}, runway ${runway(a)}</p></li>`).join('')}</ul>${note}`;
     } else {
-      $('.near-list').innerHTML = `<table><thead><tr><th scope="col">Airport</th><th scope="col">Code</th><th scope="col">Country</th><th scope="col" class="num">Distance</th><th scope="col" class="num">Flight time</th><th scope="col" class="num">Local time</th><th scope="col" class="num">Longest runway</th><th scope="col">For ${esc(aircraft.short)}</th></tr></thead>
-        <tbody>${nearest.map((a) => `<tr data-iata="${esc(a.iata)}"><td>${button(a)}</td><td>${esc(a.iata)}</td><td>${esc(country(a))}</td><td class="num">${fmt.km(facts.get(a.iata).km)}</td><td class="num">${inReach(a) ? hoursTo(a) : 'Too far'}</td><td class="num">${clock(a)}</td><td class="num">${runway(a)}</td><td class="${landClass(a)}">${landWords(a)}</td></tr>`).join('')}</tbody></table>
-        <p class="note">Flight times are estimates. Runway need: ${fmt.m(aircraft.runwayM)}${estimated('runwayM')}.</p>`;
+      $('.near-list').innerHTML = `<table><thead><tr><th scope="col">Airport</th><th scope="col">Code</th><th scope="col">Country</th><th scope="col" class="num">Distance</th><th scope="col" class="num">Flight time</th><th scope="col" class="num">Local time</th><th scope="col" class="num">Longest runway</th></tr></thead>
+        <tbody>${nearest.map((a) => `<tr data-iata="${esc(a.iata)}"><td>${button(a)}</td><td>${esc(a.iata)}</td><td>${esc(country(a))}</td><td class="num">${fmt.km(facts.get(a.iata).km)}</td><td class="num">${hoursTo(a)}</td><td class="num">${clock(a)}</td><td class="num">${runway(a)}</td></tr>`).join('')}</tbody></table>${note}`;
     }
     markRow();
   }
