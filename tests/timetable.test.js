@@ -7,7 +7,7 @@ import { leaseAircraft } from '../sim/fleet.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { planFor, marketOf } from '../sim/live.js';
 import { fillWeek, check, settle, newLeg, flightsBetween, refMonday, canFollow, nextNumbers } from '../sim/timetable.js';
-import { weekProblems, forecast, routeChecks, isFull, placesFrom } from '../sim/routes.js';
+import { weekProblems, forecast, routeChecks, isFull, placesFrom, dailySeats } from '../sim/routes.js';
 const now = Date.UTC(2026, 11, 26, 3), day = (y, m, d) => Date.UTC(y, m - 1, d) / DAY, offerId = (word) => world.leases.offers.find((o) => o.id.startsWith(word)).id;
 const airline = (home, ...words) => words.reduce((s, w, i) => leaseAircraft(s, world.leases.offers.find((o) => o.id === offerId(w)), `VH-TS${'ABC'[i]}`, now, world.leases), foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home, colour: '#07402f' }, now, { economy: world.economy, version: 1 }));
 const plan = (word) => planFor(world, { id: 1, offer: offerId(word) }), usual = (a, b, times = 1) => ({ [routeId(a, b)]: { ends: [a, b], fares: [a, b].map((c) => marketOf(world, a, b).fare(airportOf(world, c), now) * times) } });
@@ -58,6 +58,8 @@ test('the week is refused when the route is not allowed, too far, or full', () =
   assert.deepEqual(kinds(1, 'DPS', 'SIN'), ['rights']); assert.deepEqual(kinds(2, 'MEL', 'PER'), ['range']); assert.deepEqual(kinds(1, 'MEL', 'NAN'), ['limit']); assert.deepEqual(kinds(1, 'MEL', 'HBA'), []);
   const c = routeChecks(world, s, planFor(world, s.fleet[0]).craft, 'MEL', 'NAN'); assert.equal(isFull(world, s, planFor(world, s.fleet[0]).craft, 1, c.limit), true);
   assert.ok(!placesFrom(world, s, planFor(world, s.fleet[0]).craft, 'SYD', 40).some((x) => x.a.iata === 'NAN'), 'a full route is not suggested');
+  const craft = planFor(world, s.fleet[0]).craft, places = placesFrom(world, s, craft, 'DRW', 12), first = places.findIndex((x) => x.quiet);
+  assert.ok(first > 0 && places.slice(first).every((x) => x.quiet && x.market.peopleAWeek < dailySeats(craft)), 'quiet places come after all the busier ones');
 });
 test('the forecast answers to fares, times and more flights', () => {
   const s = airline('MEL', 'a220'), id = routeId('MEL', 'HBA'), legs = fillWeek(planFor(world, s.fleet[0]), 'MEL', 'HBA', new Set(), now), f = (l, times) => forecast(world, s, { aircraft: 1, legs: l, fares: usual('MEL', 'HBA', times) }, id, now), normal = f(legs, 1), two = f(legs.slice(0, 2), 1);
