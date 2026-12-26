@@ -52,5 +52,5 @@ export function sellStored(store, seat, n) { const had = store.find((s) => s.sea
 export function cabinFacts(world, design) {
   const plan = planFor(world, design), { cabin: cat } = world, byClass = new Map(), felt = new Map(), feel = feelOf(design, plan, cat), most = (list, key) => list.reduce((best, x) => (design.cabins.some((c, i) => plan.cabins[i].seats && c[key] === x.id) ? x.id : best), list[0].id);
   design.cabins.forEach((c, i) => { const { seats } = plan.cabins[i]; if (seats) { count(byClass, c.class, seats); count(felt, c.class, seats * feel[i]); } });
-  return { seats: plan.seats, businessSeats: byClass.get(cat.classes[0].id) ?? 0, cabins: cat.classes.filter((c) => byClass.has(c.id)).map((c) => ({ class: c.id, seats: byClass.get(c.id), extraComfort: felt.get(c.id) / byClass.get(c.id) })), meals: plan.meals, screens: most(cat.screens, 'screens'), wifi: design.wifi, crewNeeded: plan.crew, fitted: cabinKey(design) };
+  return { seats: plan.seats, cabins: cat.classes.filter((c) => byClass.has(c.id)).map((c) => ({ class: c.id, seats: byClass.get(c.id), extraComfort: felt.get(c.id) / byClass.get(c.id) })), meals: plan.meals, screens: most(cat.screens, 'screens'), wifi: design.wifi, crewNeeded: plan.crew, fitted: cabinKey(design) };
 }

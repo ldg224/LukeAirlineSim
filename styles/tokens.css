@@ -38,7 +38,7 @@
   --rival-four: #6d8579; --rival-five: #dfe9e4;
   --airline-light: 0;
   --can: #1b9a6c; --can-ink: #0a5a3f; --some: #f08a1c; --some-ink: #9a4a00; --cannot: #d3281f; --cannot-ink: #b51d15;
-  --class-business: #0b5a43; --class-premium: #3f9676; --class-plus: #d9983a; --class-economy: #8ba89b; --class-business-ink: #ffffff; --class-premium-ink: #07130e; --class-plus-ink: #1f1303; --class-economy-ink: #07130e;
+  --class-first: #3b4a94; --class-first-ink: #ffffff; --class-business: #0b5a43; --class-premium: #3f9676; --class-plus: #d9983a; --class-economy: #8ba89b; --class-business-ink: #ffffff; --class-premium-ink: #07130e; --class-plus-ink: #1f1303; --class-economy-ink: #07130e;
   --toilet: #4f7d92; --galley: #56665f; --wardrobe: #9a6a35; --hull: #ffffff; --hull-line: #a7b5ae; --aisle: #f4f7f5; --divider: #4a5a53; --door: #b93306; --exit: #f0997a;
   --sea: #e8ecea; --land: #ffffff; --border: #c3cbc7; --state: #dfe4e1; --route: #a7b2ac; --map-dot: #6f7f77; --map-dot-out: #b7c1bc; --map-halo: #ffffff; --map-label: #26352e; --map-label-out: #5f6e67; --map-night: rgb(7 64 47 / .07);
   --lined: color-mix(in srgb, var(--go) 55%, var(--panel)); --lines: repeating-linear-gradient(var(--lines-turn), var(--lined) 0 1.5px, transparent 1.5px 8px); --lines-close: repeating-linear-gradient(var(--lines-turn), var(--lined) 0 1.5px, transparent 1.5px 6px); --lines-bad: repeating-linear-gradient(var(--lines-turn), var(--late) 0 1.5px, transparent 1.5px 8px); --busy: color-mix(in srgb, var(--go-soft) 45%, transparent); --on-late: #ffffff;
@@ -65,7 +65,7 @@
   --rival-four: #8aa499; --rival-five: #22322b;
   --airline-light: .56;
   --can: #4cc293; --can-ink: #8fdcbb; --some: #f59a38; --some-ink: #f9b466; --cannot: #f0584e; --cannot-ink: #ff938b;
-  --class-economy: #6f8d80; --hull: #17251f; --hull-line: #4d6258; --aisle: #1c2b25; --divider: #9fb2a9;
+  --class-first: #5767bb; --class-economy: #6f8d80; --hull: #17251f; --hull-line: #4d6258; --aisle: #1c2b25; --divider: #9fb2a9;
   --sea: #101b17; --land: #22322b; --border: #43574d; --state: #2e4138; --route: #60766b; --map-dot: #9fb2a9; --map-dot-out: #55695f; --map-halo: #101b17; --map-label: #e4eee9; --map-label-out: #879b91; --map-night: rgb(0 6 4 / .34);
   --headrest: rgb(255 255 255 / .22); --veil: rgb(0 6 4 / .66); --shadow: 0 0 0 transparent; --shadow-l: 0 18px 50px rgb(0 0 0 / .55);
 }

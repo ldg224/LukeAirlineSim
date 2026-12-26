@@ -114,7 +114,7 @@ export function likelySold(world, seats, want) {
 }
 
 export const leavingAppeal = ({ appeal }, minutes) => appeal.departures.find((p) => isWithin(minutes, p))?.times ?? appeal.otherTimes;
-const landingAppeal = ({ appeal }, minutes) => appeal.arrivals.find((p) => isWithin(minutes, p))?.times ?? appeal.otherTimes;
+export const landingAppeal = ({ appeal }, minutes) => appeal.arrivals.find((p) => isWithin(minutes, p))?.times ?? appeal.otherTimes;
 
 // One day, one direction: shares the people out between the player's flights and the other airlines.
 // mine: { leaves, lands, fare, pay, seats, hours } with local times in minutes. pay is how much more than usual its service is worth to people, so the fare feels that much lower. times is how many times likelier they are to choose it for other reasons. cabins is its cabins from the front, { id, seats, share }, for an aircraft with more than one. Gives back how many want each flight, never more than its seats, and by is the same for each cabin.
