@@ -1,0 +1,8 @@
+{
+ "about": "Borrowing. The rate rises with the share of the limit that is used, from lowestRate to highestRate, and stays fixed for the whole loan. The limit is a share of cash after debts, some weeks of recent profit and a share of what the airline owns.",
+ "lowestRate": 0.06, "highestRate": 0.14, "weeksAYear": 52, "everyDays": 7, "payOffWeeks": 2,
+ "least": 100000, "roundTo": 10000, "firstAmount": 1000000, "terms": [{"weeks": 26, "name": "6 Months"}, {"weeks": 52, "name": "1 Year"}, {"weeks": 104, "name": "2 Years"}, {"weeks": 260, "name": "5 Years"}, {"weeks": 520, "name": "10 Years"}], "firstTerm": 104, "shares": [0.25, 0.5, 0.75, 1],
+ "limit": {"cashShare": 0.8, "profitWeeks": 13, "profitOverWeeks": 4, "ownedShare": 0.7, "most": 500000000},
+ "short": {"about": "Days below $0 before the bank takes back one aircraft a night, and before the airline closes", "takeBackDays": 14, "closeDays": 28, "saleShare": 0.7},
+ "estimate": ["lowestRate", "highestRate", "limit", "short", "payOffWeeks"]
+}
