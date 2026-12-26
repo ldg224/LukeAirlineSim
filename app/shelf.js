@@ -5,7 +5,9 @@ import { squash, unsquash } from './squash.js';
 
 const lines = new Map(), lineOf = (key) => { if (!lines.has(key)) lines.set(key, { cut: 0, now: null, next: null }); return lines.get(key); };
 // Every save is written as {...}, and squashed letters never start that way.
-export const openText = async (text) => (text && !text.startsWith('{') ? unsquash(text) : text);
+export async function openText(text) { if (!text || text.startsWith('{')) return text; opening++; try { return await unsquash(text); } finally { opening--; } }
+// True while an airline is still being squashed or opened. Putting another device's copy in its place then could lose what is on its way.
+let opening = 0; export const isBusy = () => opening > 0 || [...lines.values()].some((line) => line.now);
 // Writes a value as it is, or removes it with null, and drops anything still being squashed for the same place.
 export function putRaw(key, value) { const line = lineOf(key); line.cut++; line.next = null; return writeText(key, value); }
 
