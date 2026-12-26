@@ -179,4 +179,7 @@ test('an aircraft sent through fuel stops ends up where its week starts, and is 
   const now = seasons[0][1], save = airline('SYD', ['a321neo-sin'], now), { save: sent, start } = startWeek(save, week(save, 1, 'HBA', 'MEL', now), now, world), empty = sent.flights.filter((f) => !f.seats); assert.deepEqual(empty.map((f) => f.to), [...start.empty.stops, start.empty.to]);
   const after = advance(sent, start.at + DAY, world), mine = after.flights.filter((f) => f.aircraft === 1 && f.landed).sort((a, b) => a.leavesAt - b.leavesAt); assert.ok(mine.length > empty.length); mine.forEach((f, i) => assert.ok(!i || mine[i - 1].to === f.from, f.id));
   assert.deepEqual(advance(advance(sent, start.at - HOUR, world), start.at + DAY, world), after);
+  // What was promised is what is paid, but for the price of fuel moving on the way.
+  const steady = { ...world, flightCosts: { ...world.flightCosts, fuel: { ...world.flightCosts.fuel, waves: [] } } }, calm = startWeek(save, week(save, 1, 'HBA', 'MEL', now), now, steady), there = advance(calm.save, calm.start.at + DAY, steady).flights.filter((f) => f.landed && !f.seats);
+  assert.equal(there.length, calm.start.empty.legs.length); assert.ok(Math.abs(add(there, (f) => -f.profit) - calm.start.empty.cost) <= there.length * 5, `${add(there, (f) => -f.profit)} paid, ${calm.start.empty.cost} promised`);
 });
