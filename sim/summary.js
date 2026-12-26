@@ -1,7 +1,7 @@
 // The figures on the dashboard, worked out from the save. Times are always passed in; nothing here reads a clock.
 // A flight is { number, aircraft, from, to, km, leavesAt, landsAt, lateMinutes, seats, sold, profit }, with the times it really leaves and lands.
 // A bill in the ledger is { at, kind: 'bill', bill, amount }, where bill is an id in data/bills.json and the amount is below zero.
-import { advance } from './live.js';
+import { advance, bookedBy } from './live.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const add = (list, value) => list.reduce((total, x) => total + value(x), 0);
@@ -84,4 +84,10 @@ export const problemsToFix = (save, planOf, notices = []) => [
 ];
 
 // Which first steps are done. Each step in data/checklist.json names one of these.
-export const stepsDone = (save) => ({ leased: save.fleet.length > 0, designed: save.cabins.length > 0, route: Boolean(save.milestones.route), landed: Boolean(save.milestones.landed), abroad: Boolean(save.milestones.abroad), base: false });
+export const stepsDone = (save) => ({ leased: save.fleet.length > 0, designed: save.cabins.length > 0, route: Boolean(save.milestones.route), landed: Boolean(save.milestones.landed), abroad: Boolean(save.milestones.abroad), base: Boolean(save.personnel?.bases?.length) });
+// The first flight with passengers that landed, or null once old flights have been put away and it can't be known.
+export const firstLanded = (save) => (save.days.length ? null : save.flights.filter((f) => f.landed && f.seats).reduce((top, f) => (!top || f.landsAt < top.landsAt ? f : top), null));
+// Seats sold so far on flights that leave in the next few hours, or null when there are none.
+export function bookedAhead(world, save, now, hours) {
+  const next = save.flights.filter((f) => f.seats && f.leavesAt > now && f.leavesAt <= now + hours * 60 * 60 * 1000); return next.length ? { flights: next.length, seats: add(next, (f) => f.seats), sold: add(next, (f) => bookedBy(world, f, now).sold) } : null;
+}
