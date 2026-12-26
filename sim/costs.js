@@ -1,7 +1,7 @@
 // What one flight costs, and the weekly bill for using an airport. Everything is before GST.
 import { airportOf, headCharges } from './demand.js';
 import { fuelFor } from './ground.js';
-import { effectOn } from './service.js';
+import { effectOn, servedTo } from './service.js';
 import { isEstimated, moneyFrom } from './systems.js';
 
 // flight: { from, to, km, abroad, hours, leavesAt } with airports from data/airports.json.
@@ -18,12 +18,10 @@ export function flightCosts(world, craft, { from, to, km, abroad, hours, leavesA
 }
 export const total = (costs) => Object.values(costs).reduce((sum, x) => sum + x, 0);
 
-// Business seats sell for more, so a full aircraft earns more than its seats times the fare.
-export const salesPerPassenger = (world, craft, fare) => fare * (1 + (craft.businessSeats / craft.seats) * (world.fares.businessTimes - 1));
-// Everything one flight brings in and costs, by its name in data/bills.json. flight: { plane, craft, number, from, to, km, abroad, hours, leavesAt, day }, with airport codes.
+// Everything one flight brings in and costs, by its name in data/bills.json. flight: { plane, craft, number, from, to, km, abroad, hours, leavesAt, day, by }, with airport codes. by is how many people sit in each cabin.
 // Forecasts and real flights both come here, so they can never disagree. Anything a part of the airline really works out takes the place of the estimate.
 export function flightMoney(world, save, flight, sold, tickets) {
-  const { craft, from, to } = flight, service = effectOn(world, save, craft, from, to), real = (all) => Object.fromEntries(Object.entries(all).filter(([kind]) => isEstimated(kind)));
+  const { craft, from, to } = flight, service = servedTo(effectOn(world, save, craft, from, to), flight.by), real = (all) => Object.fromEntries(Object.entries(all).filter(([kind]) => isEstimated(kind)));
   const made = real({ tickets, extras: sold * (service.sold + service.fees), freight: sold * world.fares.freight.perPassenger });
   const spent = real({ ...flightCosts(world, craft, { ...flight, from: airportOf(world, from), to: airportOf(world, to) }, sold), service: sold * (service.food + service.other) });
   const join = (all, more) => { for (const [kind, amount] of Object.entries(more)) all[kind] = (all[kind] ?? 0) + amount; return all; };

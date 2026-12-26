@@ -3,10 +3,11 @@
 import { MINUTE, DAY, WEEK, weekday, localAt, momentOf } from './clock.js';
 import { chance } from './chance.js';
 import { airportOf, marketFor, routeId, shareOut } from './demand.js';
-import { flightCosts, flightMoney, salesPerPassenger, airportWeekly, total } from './costs.js';
+import { flightCosts, flightMoney, airportWeekly, total } from './costs.js';
 import { craftOf, craftKey } from './fleet.js';
 import { plannerFor, flightsBetween, flightsOn, openFrom, settle, check, refMonday } from './timetable.js';
 import { serviceOf, effectOn } from './service.js';
+import { cabinsOn, seatBooked } from './seating.js';
 import { systems, having, swayOf, marketWith, fareWith, holdOn, billsOn } from './systems.js';
 
 const plans = new WeakMap(), markets = new WeakMap();
@@ -46,16 +47,24 @@ export function hoursLeftAt({ bookings: { curve } }, share) {
 }
 // Passengers and ticket money so far. held is what was already booked when something last changed.
 export function bookedBy(world, f, ms) {
-  if (!f.seats || f.left) return { sold: f.sold, sales: f.sales ?? 0 };
-  const sold = Math.round(Math.min(f.seats, f.held + f.want * Math.max(0, turnedUp(world, f, ms) - turnedUp(world, f, f.since))));
+  if (!f.seats || f.left) return { sold: f.sold, sales: f.sales ?? 0, by: f.by };
+  const more = Math.max(0, turnedUp(world, f, ms) - turnedUp(world, f, f.since));
+  // An aircraft with more than one cabin sells each of them on its own.
+  if (f.cabins) { const n = f.cabins.map((c) => Math.round(Math.min(c.seats, c.held + c.want * more))), sum = (value) => f.cabins.reduce((all, c, i) => all + value(c, n[i]), 0); return { sold: sum((c, x) => x), sales: Math.round(f.heldSales + sum((c, x) => (x - c.held) * c.fare)), by: Object.fromEntries(f.cabins.map((c, i) => [c.id, n[i]])) }; }
+  const sold = Math.round(Math.min(f.seats, f.held + f.want * more));
   return { sold, sales: Math.round(f.heldSales + (sold - f.held) * f.each) };
 }
 
-// How many people want each of the airline's flights one way on one day, before luck. Every aircraft's timetable counts, because they share the same passengers.
+// The fares on a flight: one, or one for each cabin with whoever has already booked it. Who else wants it is worked out by setWants.
+function pricesOn(world, save, craft, route, fare, sold, by) {
+  const cabins = cabinsOn(world, save, craft, route, fare); if (cabins.length === 1) return { fare, each: cabins[0].fare, cabins: undefined };
+  return { fare, each: fare, cabins: seatBooked(cabins, sold, by).map(({ id, seats, fare: price, held }) => ({ id, seats, fare: price, held, want: 0 })) };
+}
+// How many people want each of the airline's flights one way on one day, before luck: { want, by }, with by for each cabin. Every aircraft's timetable counts, because they share the same passengers.
 // onDay is every flight there is that way that day.
 function wantsOn(world, save, from, to, day, onDay) {
   const route = save.routes.find((r) => r.id === routeId(from, to)), mine = [];
-  const add = (n, plan, more) => { const { craft } = plan, sway = swayOf(world, save, { from, to, day, at: more.at, craft }); mine.push({ n, pay: effectOn(world, save, craft, from, to).fare + sway.pay, times: sway.times, ...more }); };
+  const add = (n, plan, more) => { const { craft } = plan, sway = swayOf(world, save, { from, to, day, at: more.at, craft }); mine.push({ n, pay: effectOn(world, save, craft, from, to).fare + sway.pay, times: sway.times, cabins: cabinsOn(world, save, craft, route.id, more.fare, sway.pay), ...more }); };
   for (const t of save.timetables) {
     if (!t.legs.some((x) => x.from === from && x.to === to)) continue;
     const plan = planFor(world, planeOf(save, t.aircraft), save);
@@ -64,13 +73,11 @@ function wantsOn(world, save, from, to, day, onDay) {
   // Flights left over from an older timetable that day still carry people.
   for (const f of onDay) if (!mine.some((x) => x.n === f.number)) { const plan = planFor(world, planeOf(save, f.aircraft), save); add(f.number, plan, { leaves: localAt(f.plannedLeavesAt, airportOf(world, from).zone).minutes, lands: localAt(f.plannedLandsAt, airportOf(world, to).zone).minutes, fare: f.fare, seats: f.seats, hours: plan.trip(from, to).hours, at: f.plannedLeavesAt }); }
   if (!mine.length) return new Map();
-  const market = marketAt(world, save, from, to, mine[0].at, day), { want } = shareOut(world, market, market.fare(airportOf(world, from), mine[0].at), weekday(day), mine);
-  return new Map(mine.map((f, i) => [f.n, want[i]]));
+  const market = marketAt(world, save, from, to, mine[0].at, day), { want, by } = shareOut(world, market, market.fare(airportOf(world, from), mine[0].at), weekday(day), mine);
+  return new Map(mine.map((f, i) => [f.n, { want: want[i], by: by[i] }]));
 }
-function lucky(world, save, f, want) {
-  const by = world.demand.flightVariationPercent / 100;
-  return Math.min(f.seats, want * (1 + by * (2 * chance(`${save.seed}:${f.id}:demand`, world.chance) - 1)));
-}
+// Luck moves every cabin of a flight up or down together, but no cabin can hold more people than it has seats.
+function luckOf(world, save, f) { const by = world.demand.flightVariationPercent / 100; return 1 + by * (2 * chance(`${save.seed}:${f.id}:demand`, world.chance) - 1); }
 
 // Puts flights on sale that leave from one moment until another.
 function putOnSale(world, save, timetable, from, until, now, held = new Map()) {
@@ -79,7 +86,7 @@ function putOnSale(world, save, timetable, from, until, now, held = new Map()) {
     const id = `${o.n}-${dateText(o.day)}`, route = save.routes.find((r) => r.id === routeId(o.from, o.to)), fare = fareFor(world, save, route, o.from, o.day), before = held.get(id), seats = plan.craft.seats;
     const kept = before ? Math.min(seats, before.sold) : 0, onSaleAt = before?.onSaleAt ?? Math.max(now, o.leavesAt - windowMs(world));
     made.push({ id, number: o.n, aircraft: plane.id, route: route.id, from: o.from, to: o.to, km: o.km, abroad: o.abroad, day: o.day, plannedLeavesAt: o.leavesAt, plannedLandsAt: o.landsAt, leavesAt: o.leavesAt, landsAt: o.landsAt, lateMinutes: 0,
-      onSaleAt, fare, each: salesPerPassenger(world, plan.craft, fare), seats, sold: 0, profit: 0, held: kept, heldSales: before?.sold ? Math.round((before.sales * kept) / before.sold) : 0, since: before ? now : onSaleAt, want: 0 });
+      onSaleAt, ...pricesOn(world, save, plan.craft, route.id, fare, kept, before?.by), seats, sold: 0, profit: 0, held: kept, heldSales: before?.sold ? Math.round((before.sales * kept) / before.sold) : 0, since: before ? now : onSaleAt, want: 0 });
   }
   return made;
 }
@@ -90,7 +97,10 @@ function setWants(world, save, flights) {
   for (const f of flights) {
     if (!f.seats) continue;
     if (!days.has(key(f))) days.set(key(f), wantsOn(world, save, f.from, f.to, f.day, wanted.get(key(f))));
-    f.want = lucky(world, save, f, days.get(key(f)).get(f.number) ?? 0);
+    const luck = luckOf(world, save, f), { want = 0, by = {} } = days.get(key(f)).get(f.number) ?? {};
+    if (!f.cabins) { f.want = Math.min(f.seats, want * luck); continue; }
+    f.cabins = f.cabins.map((c) => ({ ...c, want: Math.min(c.seats, (by[c.id] ?? 0) * luck) }));
+    f.want = f.cabins.reduce((all, c) => all + c.want, 0); if (f.want) f.each = f.cabins.reduce((all, c) => all + c.want * c.fare, 0) / f.want;
   }
 }
 const inOrder = (a, b) => a.plannedLeavesAt - b.plannedLeavesAt || a.number - b.number;
@@ -121,11 +131,11 @@ function cancel(world, save, f, why, at) {
 const enter = (save, line) => { save.ledger.push(line); save.cash += line.amount; };
 
 function leave(world, save, f) {
-  const plane = planeOf(save, f.aircraft), { craft, ...plan } = planFor(world, plane, save), { km, abroad, hours } = plan.trip(f.from, f.to), { sold, sales } = bookedBy(world, f, f.plannedLeavesAt);
-  const { made, spent } = flightMoney(world, save, { plane, craft, number: f.number, from: f.from, to: f.to, km, abroad, hours, leavesAt: f.leavesAt, day: f.day }, sold, sales);
+  const plane = planeOf(save, f.aircraft), { craft, ...plan } = planFor(world, plane, save), { km, abroad, hours } = plan.trip(f.from, f.to), { sold, sales, by } = bookedBy(world, f, f.plannedLeavesAt);
+  const { made, spent } = flightMoney(world, save, { plane, craft, number: f.number, from: f.from, to: f.to, km, abroad, hours, leavesAt: f.leavesAt, day: f.day, by }, sold, sales);
   // What it made and cost, by name, in whole dollars. It adds up to the profit.
   const money = Object.fromEntries([...Object.entries(made), ...Object.entries(spent).map(([kind, cost]) => [kind, -cost])].map(([kind, x]) => [kind, Math.round(x)]).filter(([, x]) => x));
-  Object.assign(f, { sold, sales, money, profit: Object.values(money).reduce((sum, x) => sum + x, 0), left: true });
+  Object.assign(f, { sold, sales, money, profit: Object.values(money).reduce((sum, x) => sum + x, 0), left: true }); if (f.cabins) { f.by = by; delete f.cabins; }
   // Rent and airport bills begin with the first flight and come round every week after that.
   const firstBill = (x) => { if (!x.firstFlightAt) { x.firstFlightAt = f.leavesAt; x.billAt = f.leavesAt + world.leases.rentEveryDays * DAY; } };
   firstBill(plane); if (f.seats) for (const code of [f.from, f.to]) firstBill(save.stations.find((x) => x.iata === code));
@@ -276,8 +286,8 @@ export function startOf(world, save, plane, legs, clock) {
 
 // Whoever has booked keeps their seat and price. Everyone else sees the fare as it is now.
 function sellAgain(world, save, f, now) {
-  const { sold, sales } = bookedBy(world, f, now), plan = planFor(world, planeOf(save, f.aircraft), save), fare = fareFor(world, save, save.routes.find((r) => r.id === f.route), f.from, f.day);
-  Object.assign(f, { held: sold, heldSales: sales, since: Math.max(now, f.onSaleAt), fare, each: salesPerPassenger(world, plan.craft, fare) });
+  const { sold, sales, by } = bookedBy(world, f, now), plan = planFor(world, planeOf(save, f.aircraft), save), fare = fareFor(world, save, save.routes.find((r) => r.id === f.route), f.from, f.day);
+  Object.assign(f, { held: sold, heldSales: sales, since: Math.max(now, f.onSaleAt), ...pricesOn(world, save, plan.craft, f.route, fare, sold, by) });
 }
 
 // Starts a week for one aircraft, or changes the one it has. fares are by route. People who have booked keep their seat on the same flight number that day.

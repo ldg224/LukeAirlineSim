@@ -8,6 +8,8 @@ const kept = new WeakMap(), remember = (owner, key, make) => { if (!kept.has(own
 
 // A route has one length for service, whichever aircraft flies it, so its profile never depends on the aircraft.
 export const routeHours = (world, a, b) => distanceKm(airportOf(world, a), airportOf(world, b), world.astronomy) / world.service.usualKmh + world.flying.groundAndClimbHours;
+// How many times the Economy fare a cabin usually costs on a route.
+export const usualTimes = (world, kind, a, b) => curve(world.cabinFares.classes[kind].times, routeHours(world, a, b));
 export const stepAt = (rules, hours) => rules.hours.findLastIndex((h) => h <= hours);
 export const bandAt = (rules, hours) => rules.bands.findIndex((b) => !(hours >= b.untilHours));
 
@@ -69,20 +71,20 @@ const loadTimes = (rules, x) => (x > 1 ? Math.max(1, x - rules.spareLoadShare) :
 
 // Everything about one profile on one aircraft between two airports, averaged over its seats. Money is for each passenger.
 export function profileEffect(world, profile, craft, a, b) {
-  return remember(remember(profile, world, () => ({})), `${craft.id} ${routeId(a, b)}`, () => {
+  return remember(remember(profile, world, () => ({})), `${craft.id} ${craft.fitted ?? ''} ${routeId(a, b)}`, () => {
     const { service: rules } = world, hours = routeHours(world, a, b), work = workShare(world, a, b), at = { hours, work, screens: craft.screens, wifi: craft.wifi !== 'none' }, usual = usualProfile(world);
     const look = (p) => { const first = craft.cabins.map((c) => cabinEffect(world, p, c.class, at)), meals = add(first, (e) => e.meals * craft.cabins[first.indexOf(e)].seats), covered = meals > craft.meals ? craft.meals / meals : 1; return { meals, covered, cabins: covered < 1 ? craft.cabins.map((c) => cabinEffect(world, p, c.class, { ...at, covered })) : first }; };
-    const mine = look(profile), other = look(usual), mean = (value) => add(craft.cabins, (c) => c.seats * value(craft.cabins.indexOf(c))) / craft.seats, cabins = mine.cabins.map((e, i) => seen(world, craft.cabins[i].class, e, other.cabins[i], craft.cabins[i].seats));
+    const mine = look(profile), other = look(usual), mean = (value) => add(craft.cabins, (c) => c.seats * value(craft.cabins.indexOf(c))) / craft.seats, seat = (c) => (c.extraComfort ? c.extraComfort * curve(world.cabinFares.seatWorth, hours) * rules.cabins[c.class].careTimes : 0), cabins = mine.cabins.map((e, i) => seen(world, craft.cabins[i].class, e, other.cabins[i], craft.cabins[i].seats, seat(craft.cabins[i])));
     const pay = mean((i) => cabins[i].pay), sold = mean((i) => cabins[i].sold), fees = mean((i) => cabins[i].fees), food = mean((i) => cabins[i].food), comfort = mean((i) => cabins[i].other);
-    // Business seats sell for more than the fare, so what everyone will pay is turned back into a difference in the fare.
-    return { hours, work, cabins, pay, fare: pay / (1 + (craft.businessSeats / craft.seats) * (world.fares.businessTimes - 1)), sold, fees, food, other: comfort, net: sold + fees - food - comfort, meals: mine.meals, covered: mine.covered, foodTimes: loadTimes(rules, mean((i) => mine.cabins[i].load) / mean((i) => other.cabins[i].load)) };
+    // Some cabins sell for more than the fare, so what everyone will pay is turned back into a difference in the fare.
+    return { hours, work, cabins, pay, fare: pay / mean((i) => usualTimes(world, craft.cabins[i].class, a, b)), sold, fees, food, other: comfort, net: sold + fees - food - comfort, meals: mine.meals, covered: mine.covered, foodTimes: loadTimes(rules, mean((i) => mine.cabins[i].load) / mean((i) => other.cabins[i].load)) };
   });
 }
 // The score out of 5 for one cabin. The first things given count most, so a simple service still scores something.
 export const scoreOf = (rules, kind, e) => Math.max(0, Math.min(rules.marks, rules.marks * (Math.max(0, e.share) / rules.cabins[kind].fullShare) ** rules.marksPower));
-// One cabin as the player sees it, against the usual service. The aircraft may not have that cabin.
-function seen(world, kind, e, usual, seats) {
-  const share = world.economy.costTimes.service, sold = e.sold, fees = e.fees, food = e.food * share, other = e.other * share, pay = e.worth - usual.worth;
+// One cabin as the player sees it, against the usual service. The aircraft may not have that cabin. seat is how much more its seats are worth than the usual ones for that cabin.
+function seen(world, kind, e, usual, seats, seat = 0) {
+  const share = world.economy.costTimes.service, sold = e.sold, fees = e.fees, food = e.food * share, other = e.other * share, pay = e.worth - usual.worth + seat;
   return { id: kind, seats, score: scoreOf(world.service, kind, e), pay, sold, fees, food, other, leaves: pay + sold + fees - food - other, items: Object.fromEntries(Object.entries(e.parts).map(([id, x]) => [id, x.sold - x.cost * share])) };
 }
 export function cabinOn(world, profile, kind, craft, a, b) {
@@ -90,6 +92,11 @@ export function cabinOn(world, profile, kind, craft, a, b) {
   return cabins.find((c) => c.id === kind) ?? seen(world, kind, cabinEffect(world, profile, kind, at), cabinEffect(world, usualProfile(world), kind, { ...at, covered: 1 }), 0);
 }
 export const effectOn = (world, save, craft, a, b) => profileEffect(world, profileOn(world, save, a, b), craft, a, b);
+// What the service sells and costs for each passenger on a flight. by is how many people sit in each cabin; without it, every cabin is as full as the others.
+export function servedTo(effect, by) {
+  const people = by && add(Object.values(by), (n) => n); if (!people) return effect; const cabin = (kind) => effect.cabins.find((c) => c.id === kind);
+  return Object.fromEntries(['sold', 'fees', 'food', 'other'].map((k) => [k, add(Object.entries(by), ([kind, n]) => n * cabin(kind)[k]) / people]));
+}
 
 // Is this something the game saved? Anything missing is filled in afterwards, so items can be added later.
 export function isUsableService(world, service) {
