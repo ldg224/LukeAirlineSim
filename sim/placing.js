@@ -1,10 +1,11 @@
 // Where a flight there and back would go in one aircraft's week, which days it works on, and what it would add to the profit.
 // The page shows this before the player adds it, so they can look around for the best place first.
 import { MINUTE, DAY, WEEK, weekday, localAt, momentOf, minutesOf } from './clock.js';
-import { settle, flightsBetween, refMonday, nextNumbers, newLeg, moveDays } from './timetable.js';
+import { settle, check, fillWeek, homeBy, setDays, flightsBetween, refMonday, nextNumbers, newLeg, moveDays } from './timetable.js';
 import { routeId } from './demand.js';
 import { planFor, homeZone } from './live.js';
 import { weekProblems, forecast } from './routes.js';
+import { slotsFor } from './slots.js';
 
 // spot is { row, minutes, lead }: a day of the normal week and a time on the airline's own clock, and how long before it to leave if there is room.
 // Gives null over a flight.
@@ -53,4 +54,28 @@ export function roomFor(world, save, draft, ends, used, now) {
     if (trip.days.length > (best?.days.length ?? 0)) best = { by: 'day', days: trip.days, minutes: leaves }; if (best.days.length === WEEK.length) return best;
   }
   return best ?? (night ? { by: 'night' } : null);
+}
+
+// A full week of return trips that keeps to half hours with a slot left. Where one is full, the aircraft waits a little longer before that flight, as long as it is still home in time.
+// Days that have no slot even then are left out of that trip. If no trip could go on any day, the plain week comes back, and the page says what is full.
+// Gives { legs, short }, with short for the airports that made it leave something out.
+export function fillAround(world, save, aircraft, ends, used, now) {
+  const plan = planFor(world, save.fleet.find((a) => a.id === aircraft), save), plain = fillWeek(plan, ...ends, used, now), monday = refMonday(now); if (!save.slots) return { legs: plain, short: [] };
+  const full = (legs) => slotsFor(world, save, { aircraft, legs }, now).full.filter((s) => legs.some((x) => x.n === s.n)); if (!full(plain).length) return { legs: plain, short: [] };
+  // One trip after another. Each is two flights, and waiting before the first of them means a longer stop after the trip before it.
+  const { boxMinutes } = world.slots, { mostExtraMinutes, fill } = world.flying, waits = Array.from({ length: Math.floor((mostExtraMinutes - fill.extraMinutes) / boxMinutes) + 1 }, (_, i) => i * boxMinutes), ways = waits.flatMap((before) => waits.map((away) => ({ before, away }))).sort((a, b) => a.before + a.away - b.before - b.away);
+  const late = !homeBy(plan, plain, monday), lost = (legs) => new Set(full(legs).map((s) => `${Math.floor((s.n - 1) / 2)} ${s.flightDay}`)).size; let waited = plain;
+  for (let i = 0; i < plain.length; i += 2) {
+    let best = null;
+    for (const { before, away } of ways) {
+      const legs = settle(plan, waited.map((x, k) => (k === i - 1 || k === i ? { ...x, extra: x.extra + (k === i ? away : before) } : x)).map((x, k) => (k === 0 && i === 0 ? { ...x, at: x.at + before } : x)), monday);
+      if (legs.some((x) => x.extra > mostExtraMinutes) || check(plan, legs, now).length || !(late || homeBy(plan, legs, monday))) continue; const days = lost(legs.slice(0, i + 2)); if (!best || days < best.days) best = { legs, days }; if (!days) break;
+    }
+    if (best) waited = best.legs;
+  }
+  const clear = (legs) => {
+    const short = new Set();
+    for (;;) { const none = full(legs); if (!none.length) return { legs: settle(plan, legs.filter((x) => x.days.length), monday), short: [...short] }; for (const s of none) { const leg = legs.find((x) => x.n === s.n); short.add(s.at); legs = setDays(legs, leg, leg.days.filter((d) => d !== weekday(s.flightDay))); } }
+  };
+  const count = ({ legs }) => legs.reduce((sum, x) => sum + x.days.length, 0), [a, b] = [plain, waited].map(clear), best = count(b) > count(a) ? b : a; return best.legs.length ? best : { legs: plain, short: [] };
 }
