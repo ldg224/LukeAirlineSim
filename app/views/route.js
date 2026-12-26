@@ -5,7 +5,7 @@ import { createLiveMap } from '../livemap.js';
 import { MINUTE, DAY, WEEK, weekday, localAt, momentOf, minutesOf } from '../../sim/clock.js';
 import { airportOf, routeId, rivalsOn } from '../../sim/demand.js';
 import { settle, canFollow, flightsBetween, refMonday, partnerOf, fillWeek, setDays, hoursByDay } from '../../sim/timetable.js';
-import { tripAt } from '../../sim/placing.js';
+import { tripAt, roomFor } from '../../sim/placing.js';
 import { planFor, marketOf, startWeek, startOf, bookedBy, homeZone } from '../../sim/live.js';
 import { wayForward } from '../../sim/rights.js';
 import { routeChecks, canReach, rightsLeft, isFull, weekProblems, forecast, groundAfter } from '../../sim/routes.js';
@@ -87,19 +87,25 @@ export function showRoute(root, ctx, id) {
   }
 
   // The aircraft to choose from: the ones on this route, then free ones, then busy ones, then any that can't fly it.
-  function standing(a) {
-    const { craft } = planFor(world, a), c = routeChecks(world, save, craft, ...ends), up = save.flights.find((f) => f.aircraft === a.id && f.left && !f.landed), legs = runs(a)?.legs;
-    if (!c.range.ok) return { kind: 'out', text: `${fmt.km(c.range.over)} Too Far` }; if (!c.runway.ok) return { kind: 'out', text: c.runway.ok === null ? 'Runway Not Recorded' : 'Runway Too Short' };
-    if (!legs && !canReach(world, craft, a.at, ends)) return { kind: 'out', text: `Stuck in ${city(a.at)}` };
-    if (!legs) return { kind: 'free', text: `Free in ${city(a.at)}` };
-    return { kind: flies(legs) ? 'here' : 'busy', up, text: flies(legs) ? 'Flies This Route' : 'Flies Other Routes' };
+  const legsOf = (a) => (a.id === plane.id ? draft.legs : (draftOf(a) ?? runs(a))?.legs ?? []);
+  function cannot(a) {
+    const { craft } = planFor(world, a), c = routeChecks(world, save, craft, ...ends);
+    return !c.rights.ok ? 'Not Allowed to Fly Here' : isFull(world, save, craft, a.id, c.limit) ? 'Route Full' : !c.range.ok ? `${fmt.km(c.range.over)} Too Far` : !c.runway.ok ? (c.runway.ok === null ? 'Runway Not Recorded' : 'Runway Too Short') : !runs(a) && !canReach(world, craft, a.at, ends) ? `Stuck in ${city(a.at)}` : '';
   }
-  const order = ['here', 'free', 'busy', 'out'].flatMap((kind) => fleet.filter((a) => standing(a).kind === kind).map((a) => a.id)); let everyCraft = false;
+  const group = (a) => (cannot(a) ? 'out' : !legsOf(a).length ? 'free' : flies(legsOf(a)) ? 'here' : 'busy'), order = ['here', 'free', 'busy', 'out'].flatMap((kind) => fleet.filter((a) => group(a) === kind).map((a) => a.id)); let everyCraft = false;
+  // Green can fly this route any time, orange only at some times, and red can't. One whose whole week is on this route is simply full.
+  const rooms = new Map();
+  function standing(a) {
+    const no = cannot(a), legs = legsOf(a); if (no) return ['is-out', no]; if (!legs.length) return ['is-free', `Available<span> in ${esc(city(a.at))}</span>`];
+    const k = `${a.id}${JSON.stringify(legs)}`; if (!rooms.has(k)) rooms.set(k, roomFor(world, save, { aircraft: a.id, legs }, ends, usedNumbers(), now)); const room = rooms.get(k);
+    if (!room) return flies(legs) ? ['', 'Full on This Route'] : ['is-out', 'No Room for This Route'];
+    return ['is-some', room.by === 'night' ? 'Only Free at Night' : room.days.length < WEEK.length ? `Free ${fmt.count(room.days.length, 'Day', 'Days')} a Week` : `Free From ${clock(room.minutes)}`];
+  }
   function drawCrafts() {
     const most = ui.craftsShown, shown = everyCraft || fleet.length <= most ? order : [...new Set([...order.slice(0, most - 1), plane.id, ...order])].slice(0, most);
     $('.crafts').innerHTML = shown.map((id) => {
-      const a = fleet.find((x) => x.id === id) && save.fleet.find((x) => x.id === id), p = planFor(world, a), { craft } = p, pic = world.photos[craft.photo], here = standing(a), hours = hoursByDay(p, id === plane.id ? draft.legs : (draftOf(a) ?? runs(a))?.legs ?? []), sum = hours.reduce((x, y) => x + y, 0);
-      return `<button type="button" class="craft is-${here.kind} ${here.up ? 'is-air' : ''}" data-craft="${id}" aria-pressed="${id === plane.id}"><img src="${esc(pic.file)}" alt="" title="Photo: ${esc(pic.by)}, ${esc(pic.licence)}" style="--focus:${esc(pic.focus ?? 'center')}"><span class="craft-text"><b>${esc(a.registration)}</b><span class="craft-bars" aria-hidden="true">${hours.map((h) => `<i style="--v:${Math.min(1, h / ui.fullDayHours)}"></i>`).join('')}</span><span class="craft-type">${esc(craft.name)}</span><small class="craft-hours">${sum ? `${fmt.whole(Math.round(sum))} h a Week` : 'Empty Week'}</small><small class="craft-state">${esc(here.text)}</small></span></button>`;
+      const a = fleet.find((x) => x.id === id) && save.fleet.find((x) => x.id === id), p = planFor(world, a), { craft } = p, pic = world.photos[craft.photo], [look, state] = standing(a), hours = hoursByDay(p, legsOf(a)), sum = hours.reduce((x, y) => x + y, 0);
+      return `<button type="button" class="craft ${look}" data-craft="${id}" aria-pressed="${id === plane.id}"><img src="${esc(pic.file)}" alt="" title="Photo: ${esc(pic.by)}, ${esc(pic.licence)}" style="--focus:${esc(pic.focus ?? 'center')}"><span class="craft-text"><b>${esc(a.registration)}</b><span class="craft-bars" aria-hidden="true">${hours.map((h) => `<i style="--v:${Math.min(1, h / ui.fullDayHours)}"></i>`).join('')}</span><span class="craft-type">${esc(craft.name)}</span><small class="craft-hours">${sum ? `${fmt.whole(Math.round(sum))} h a Week` : 'Empty Week'}</small><small class="craft-state">${state}</small></span></button>`;
     }).join('') + (fleet.length > most ? `<button type="button" class="button craft-more" data-crafts>${everyCraft ? 'Show Fewer' : `Show All ${fmt.whole(fleet.length)} Aircraft`}</button>` : '');
   }
 

@@ -6,9 +6,9 @@ import { foundAirline } from '../sim/airline.js';
 import { leaseAircraft } from '../sim/fleet.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { marketOf, planFor } from '../sim/live.js';
-import { tripAt } from '../sim/placing.js';
+import { tripAt, roomFor } from '../sim/placing.js';
 import { weekProblems, canReach } from '../sim/routes.js';
-import { setDays, hoursByDay, newLeg } from '../sim/timetable.js';
+import { setDays, hoursByDay, newLeg, partnerOf, fillWeek, settle, refMonday } from '../sim/timetable.js';
 
 const now = Date.UTC(2026, 11, 26, 3), at = (row, clock, lead) => { const [h, m] = clock.split(':').map(Number); return { row, minutes: h * 60 + m, lead }; };
 function airline(ends, offer = 'a220-asp', home = 'MEL') {
@@ -40,4 +40,17 @@ test('taking away a day takes away both ways, even when the way back is after mi
 test('hours in the air and reaching a route', () => {
   const { save, look } = airline(['MEL', 'HBA']), plan = planFor(world, save.fleet[0]), hours = hoursByDay(plan, look([], at(0, '08:00')).trip.legs); assert.equal(hours.length, WEEK.length); assert.ok(hours.every((h) => h === hours[0] && h > 2));
   const atr = airline(['MEL', 'HBA'], 'atr72-chc').save.fleet[0]; assert.equal(canReach(world, planFor(world, atr).craft, atr.at, ['MEL', 'HBA']), false); assert.equal(canReach(world, plan.craft, save.fleet[0].at, ['MEL', 'HBA']), true);
+});
+test('room left on an aircraft that already has flights', () => {
+  const { save, draft, look } = airline(['MEL', 'HBA']), plan = planFor(world, save.fleet[0]), room = (legs, ends = ['MEL', 'HBA']) => roomFor(world, save, { ...draft, legs }, ends, new Set(legs.map((x) => x.n)), now);
+  const morning = look([], at(0, '06:30')).trip.legs, after = room(morning); assert.equal(after.by, 'day'); assert.deepEqual(after.days, WEEK); assert.ok(after.minutes > 9 * 60);
+  const full = fillWeek(plan, 'MEL', 'HBA', new Set(), now), left = room(full); assert.ok(!left || left.by === 'night');
+  const some = full.map((x) => ({ ...x, days: x.days.filter((d) => d !== 'Sat') })); assert.deepEqual(room(settle(plan, some, refMonday(now))).days, ['Sat']);
+});
+test('trips are numbered in pairs, start from the end the aircraft is at, and know which flight is the way back', () => {
+  const { save, draft, look } = airline(['MEL', 'HBA']), one = look([], at(0, '06:30')).trip.legs, two = look(one, at(0, '10:20')).trip.legs, name = (x) => [x.n, x.from, x.to];
+  assert.deepEqual(one.map(name), [[101, 'MEL', 'HBA'], [102, 'HBA', 'MEL']]); assert.deepEqual(two.map((x) => x.n), [101, 102, 103, 104]); assert.equal(two[2].follows, 102);
+  const ends = ['SYD', 'MEL'], id = routeId(...ends), fares = { ...draft.fares, [id]: { ends, fares: ends.map((c) => marketOf(world, ...ends).fare(airportOf(world, c), now)) } }, other = tripAt(world, save, { ...draft, legs: one, fares }, ends, id, new Set([101, 102]), at(0, '12:00'), now).trip.legs;
+  assert.deepEqual(other.slice(2).map(name), [[104, 'MEL', 'SYD'], [103, 'SYD', 'MEL']]); assert.deepEqual(weekProblems(world, save, { ...draft, legs: other }, now), []);
+  assert.equal(partnerOf(two, two[0]), two[1]); assert.equal(partnerOf(two, two[3]), two[2]); assert.equal(partnerOf([two[0]], two[0]), null);
 });

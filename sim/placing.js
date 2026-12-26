@@ -1,6 +1,6 @@
 // Where a flight there and back would go in one aircraft's week, which days it works on, and what it would add to the profit.
 // The page shows this before the player adds it, so they can look around for the best place first.
-import { MINUTE, DAY, WEEK, weekday, localAt, momentOf } from './clock.js';
+import { MINUTE, DAY, WEEK, weekday, localAt, momentOf, minutesOf } from './clock.js';
 import { settle, flightsBetween, refMonday, nextNumbers, newLeg, moveDays } from './timetable.js';
 import { routeId } from './demand.js';
 import { planFor, homeZone } from './live.js';
@@ -8,8 +8,8 @@ import { weekProblems, forecast } from './routes.js';
 
 // spot is { row, minutes, lead }: a day of the normal week and a time on the airline's own clock, and how long before it to leave if there is room.
 // Gives null over a flight.
-// Otherwise { trip: { first, second, legs, days, adds } }, or { why } with the reason nothing fits there.
-export function tripAt(world, save, draft, ends, id, used, spot, now) {
+// Otherwise { trip: { first, second, legs, days, leavesAt, homeAt } }, or { why } with the reason nothing fits there.
+function fitAt(world, save, draft, ends, used, spot, now) {
   const plan = planFor(world, save.fleet.find((a) => a.id === draft.aircraft)), { stepMinutes, joinMinutes, fill } = world.flying, monday = refMonday(now), step = stepMinutes * MINUTE;
   const point = momentOf(monday + spot.row, spot.minutes, homeZone(world, save)), wanted = point - (spot.lead ?? 0) * MINUTE, near = flightsBetween(plan, draft.legs, point - WEEK.length * DAY, point + WEEK.length * DAY);
   const before = near.filter((f) => f.leavesAt <= point).at(-1), next = near.find((f) => f.leavesAt > point), start = before?.to ?? ends[0];
@@ -32,7 +32,25 @@ export function tripAt(world, save, draft, ends, id, used, spot, now) {
     if (!left.length || left.length === days.length) return { why: problems[0].kind, problem: problems[0] };
     days = left; legs = on(days); problems = weekProblems(world, save, { ...draft, legs }, now);
   }
+  return { trip: { first, second, legs, days, leavesAt: at, homeAt: at + long - extra * MINUTE } };
+}
+// The same, with what the trip adds to the profit of a normal week.
+export function tripAt(world, save, draft, ends, id, used, spot, now) {
+  const found = fitAt(world, save, draft, ends, used, spot, now); if (!found?.trip) return found;
   // Every route this aircraft flies is counted, because a new one takes over some of its rent from the others.
   const earns = (list) => [...new Set([id, ...list.map((x) => routeId(x.from, x.to))])].reduce((sum, one) => sum + forecast(world, save, { ...draft, legs: list, fares: { [one]: save.routes.find((r) => r.id === one), ...draft.fares } }, one, now).profit, 0);
-  return { trip: { first, second, legs, days, adds: earns(legs) - earns(draft.legs) } };
+  return { trip: { ...found.trip, adds: earns(found.trip.legs) - earns(draft.legs) } };
+}
+
+// Where an aircraft that already has flights could still fit this route: { by: 'day', days, minutes }, the first good time on the airline's own clock,
+// { by: 'night' } when only the hours outside the usual flying day are left, or null when there is no room at all.
+export function roomFor(world, save, draft, ends, used, now) {
+  const plan = planFor(world, save.fleet.find((a) => a.id === draft.aircraft)), zone = homeZone(world, save), monday = refMonday(now), start = momentOf(monday, 0, zone), clock = (ms) => localAt(ms, zone).minutes, from = minutesOf(world.flying.fill.from), until = minutesOf(world.flying.fill.until);
+  const landings = flightsBetween(plan, draft.legs, start, start + WEEK.length * DAY).map((f) => localAt(f.landsAt, zone)); let best = null, night = false;
+  for (const row of WEEK.keys()) for (const minutes of [from, ...landings.filter((x) => x.day === monday + row).map((x) => x.minutes)].sort((a, b) => a - b)) {
+    const { trip } = fitAt(world, save, draft, ends, used, { row, minutes }, now) ?? {}; if (!trip) continue;
+    const leaves = clock(trip.leavesAt), home = clock(trip.homeAt); if (leaves < from || home > until || home < leaves) { night = true; continue; }
+    if (trip.days.length > (best?.days.length ?? 0)) best = { by: 'day', days: trip.days, minutes: leaves }; if (best.days.length === WEEK.length) return best;
+  }
+  return best ?? (night ? { by: 'night' } : null);
 }

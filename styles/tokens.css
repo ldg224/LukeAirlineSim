@@ -17,7 +17,7 @@
   --map-h: 36rem; --map-h-phone: 20rem; --photo-h-phone: 13rem; --plan-h-phone: 32rem; --tile-min: 11rem; --card-min: 26rem; --field-cols: 6; --list-h: 22rem; --thumb-w: 6.5rem; --thumb-h: 4rem; --facts-label: 9.5rem; --reg-w: 6rem; --lease-photo-h: 30rem;
   --route-map-w: 42%; --route-top-h: 15.5rem; --route-map-h: 13rem; --route-strip-h: 8.75rem; --ends-gap: 10rem; --ends-text: clamp(1.75rem, 2.5vw, 2.75rem); --ends-line-h: 2.5rem; --ends-line-end: 1.35rem; --ends-line: 3; --ends-dots: .5 7; --route-line: 2.5px; --route-dots: 1 7; --leading-head: 1.1;
   --week-label: 3.25rem; --axis-h: 3.25rem; --axis-end: .3rem; --lane-h: 4.5rem; --hop-in: .5625rem; --hop-x: .6rem; --hop-leading: 1.2; --hop-lift: 1.12; --now-w: 2px; --picked-in: 2px; --picked-out: 5px; --key-w: 1.375rem; --key-h: .875rem; --choose-w: 16rem; --busy-h: 1.25rem; --turn-x: .2rem; --tight-x: .3rem; --hop-mark-w: .5rem; --hop-mark-h: 2.25rem; --turn-mark-h: 1.25rem; --lines-turn: 135deg;
-  --craft-w: 15.25rem; --craft-most: 27rem; --craft-h: 6.25rem; --craft-photo: 8rem; --craft-cut: 1.2rem; --craft-bars-w: 4.25rem; --craft-bars-h: 1.5rem; --craft-bar-low: .125rem; --craft-dim: .55; --craft-pick: inset 0 0 0 2px var(--accent); --craft-swipe: 86%; --land: 340ms; --land-step: 45ms; --land-from: -1.5rem; --ghost-fill: 10%; --ghost-here: 26%; --ghost-line: 1.5px; --ghost-rest: .55;
+  --craft-w: 15.25rem; --craft-most: 27rem; --craft-h: 6.25rem; --craft-photo: 8rem; --craft-cut: 1.2rem; --craft-bars-w: 4.25rem; --craft-bars-h: 1.5rem; --craft-bar-low: .125rem; --craft-dim: .55; --craft-line: 2px; --craft-tint: 9%; --craft-pick: 0 0 0 2px var(--panel), 0 0 0 5px var(--heading); --craft-swipe: 86%; --land: 340ms; --land-step: 45ms; --land-from: -1.5rem; --ghost-fill: 10%; --ghost-here: 26%; --ghost-line: 1.5px; --ghost-rest: .55;
   --pop-w: 21rem; --pop-wide: 27rem; --pop-step-w: 9.5rem; --day-button: 2.375rem; --job-name: 9.75rem; --job-min: 1.5rem; --job-h: .875rem; --pop-phone-end: 8.75rem; --pop-phone-h: calc(100dvh - 10rem);
   --fare-rail: .625rem; --fare-thumb-w: 1.125rem; --fare-thumb-h: 1.75rem; --fare-thumb-up: -.5625rem; --fare-note: 1.35rem; --fare-mark-h: .5rem; --choice-h: 1.75rem; --rival-share: 3.25rem; --sums-h: 2.125rem; --sums-end: 3rem; --forecast-figure: 1.7rem; --forecast-loss: 1.45rem; --even-h: 1.25rem; --even-up: -.25rem; --filled-h: .75rem; --filled-min: 12rem; --begin-w: 15rem; --forecast-room: 7rem; --results: 12;
   --found-w: 36rem; --found-logo-w: 15rem; --touch: 2.75rem; --faded: .4; --rest: .82; --press: .96; --tint: 9%;
@@ -33,6 +33,7 @@
   --accent: #07402f; --accent-ink: #ffffff; --accent-text: #0f7a57;
   --good: #0f7a57; --good-bar: #2b9b74; --warn: #8f5200; --warn-soft: #fdf0d8; --warn-bar: #e3a13c; --bad: #b93306; --bad-soft: #ffe9e0; --bad-bar: #e8622f;
   --bill-leases: #07402f; --bill-airports: #3f9676; --rival-one: #8ba89b; --rival-two: #cfe3d9; --rival-three: #cbd6d0;
+  --can: #1b9a6c; --can-ink: #0a5a3f; --some: #f08a1c; --some-ink: #9a4a00; --cannot: #d3281f; --cannot-ink: #b51d15;
   --class-business: #0b5a43; --class-premium: #3f9676; --class-plus: #d9983a; --class-economy: #8ba89b; --class-business-ink: #ffffff; --class-premium-ink: #07130e; --class-plus-ink: #1f1303; --class-economy-ink: #07130e;
   --toilet: #4f7d92; --galley: #56665f; --wardrobe: #9a6a35; --hull: #ffffff; --hull-line: #a7b5ae; --aisle: #f4f7f5; --divider: #4a5a53; --door: #b93306; --exit: #f0997a;
   --sea: #e8ecea; --land: #ffffff; --border: #c3cbc7; --state: #dfe4e1; --route: #a7b2ac; --map-dot: #6f7f77; --map-dot-out: #b7c1bc; --map-halo: #ffffff; --map-label: #26352e; --map-label-out: #5f6e67; --map-night: rgb(7 64 47 / .07);
@@ -57,6 +58,7 @@
   --green: #052e22; --base: #0b1411; --panel: #13201b; --sunk: #1a2a24; --line: #24352e; --dash: #35493f; --edge: #3d5248; --ink: #eef4f1; --ink-dim: #9fb2a9; --heading: #dcefe5;
   --late: #ff9d78; --late-soft: #3b1e12; --go: #5cc79c; --go-ink: #8fdcbb; --go-soft: #17382c; --chart: #2b5444; --wait: #22322b; --wait-ink: #c4d3cc;
   --accent: #24805f; --accent-text: #6bd0a7; --good: #6bd0a7; --warn: #f3bd62; --warn-soft: #35280f; --bad: #ff9d78; --bad-soft: #3b1e12; --bill-leases: #24805f; --rival-one: #6f8d80; --rival-two: #2b5444; --rival-three: #35493f; --on-late: #1d0700;
+  --can: #4cc293; --can-ink: #8fdcbb; --some: #f59a38; --some-ink: #f9b466; --cannot: #f0584e; --cannot-ink: #ff938b;
   --class-economy: #6f8d80; --hull: #17251f; --hull-line: #4d6258; --aisle: #1c2b25; --divider: #9fb2a9;
   --sea: #101b17; --land: #22322b; --border: #43574d; --state: #2e4138; --route: #60766b; --map-dot: #9fb2a9; --map-dot-out: #55695f; --map-halo: #101b17; --map-label: #e4eee9; --map-label-out: #879b91; --map-night: rgb(0 6 4 / .34);
   --headrest: rgb(255 255 255 / .22); --veil: rgb(0 6 4 / .66); --shadow: 0 0 0 transparent; --shadow-l: 0 18px 50px rgb(0 0 0 / .55);
