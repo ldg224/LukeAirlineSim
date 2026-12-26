@@ -1,5 +1,5 @@
 // Every airline in the region, and a page for each: where it flies, with what, and how it compares. #airlines/<id> opens one.
-import { esc, icon, pill, placeName, pageHead } from '../dom.js';
+import { esc, icon, placeName, pageHead } from '../dom.js';
 import { withOthers } from '../sister-note.js';
 import { tail } from '../tail.js';
 import { showAirline } from './airline-page.js';
@@ -25,7 +25,7 @@ function showAll(root, ctx) {
   const $ = (s) => root.querySelector(s);
   function draw() {
     const way = sort.down ? -1 : 1, list = all.filter((x) => (!land || base(x).country === land) && plain(`${x.airline.name} ${x.airline.iata} ${x.airline.icao} ${placeName(base(x))} ${base(x).iata}`).includes(plain(find.trim()))).sort((a, b) => (words[sort.by] ? words[sort.by](a).localeCompare(words[sort.by](b)) : (a[sort.by] ?? -1) - (b[sort.by] ?? -1)) * way || a.airline.name.localeCompare(b.airline.name));
-    const link = (x) => (x.yours ? `<b>${esc(x.airline.name)}</b>` : `<a class="row-button" href="#airlines/${x.airline.id}">${esc(x.airline.name)}</a>`), name = (x) => `<span class="airline-name">${tail(x.airline)}<span>${link(x)} <span class="dim">${esc(x.airline.iata)}</span></span>${more && x.yours && !isPhone() ? pill(whose(x), 'is-good') : ''}</span>`, [, label, show] = columns.find(([key]) => key === (words[sort.by] ? 'passengers' : sort.by));
+    const link = (x) => (x.yours ? `<b>${esc(x.airline.name)}</b>` : `<a class="row-button" href="#airlines/${x.airline.id}">${esc(x.airline.name)}</a>`), name = (x) => `<span class="airline-name">${tail(x.airline)}<span>${link(x)} <span class="dim">${esc(x.airline.iata)}${more && x.yours && !isPhone() ? `, ${whose(x)}` : ''}</span></span></span>`, [, label, show] = columns.find(([key]) => key === (words[sort.by] ? 'passengers' : sort.by));
     $('[data-list]').innerHTML = !list.length ? '<p class="empty"><b>No Airline Found</b>Try a name, a code or a city.</p>' : isPhone()
       ? `<ul class="near-phone port-based">${list.map((x) => { const key = words[sort.by] ? 'passengers' : sort.by; return `<li class="${x.yours ? 'is-own' : ''}"><div>${name(x)}<small>${x.yours ? whose(x) : kinds[x.airline.kind].name}, ${esc(placeName(base(x)))}</small></div><div><b>${show(x[key])}</b><small>${label}</small></div></li>`; }).join('')}</ul>`
       : `<table class="ports lines"><thead><tr>${columns.map(([key, title, num]) => `<th scope="col" class="${num ? 'num' : ''}" aria-sort="${key === sort.by ? (sort.down ? 'descending' : 'ascending') : 'none'}"><button type="button" data-sort="${key}">${title}${icon('chevron-right')}</button></th>`).join('')}</tr></thead><tbody>${list.map((x) => `<tr class="${x.yours ? 'is-own' : ''}"><td>${name(x)}</td><td>${esc(placeName(base(x)))} <small>${esc(world.region.countries[base(x).country])}</small></td>${columns.filter(([, , f]) => f).map(([key, , f]) => `<td class="num">${f(x[key])}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
