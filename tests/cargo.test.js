@@ -1,0 +1,39 @@
+// Freight: room under the floor, rates, shares, and the money level it took over from the old estimate.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { world } from './load.js';
+import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
+import { leaseAircraft, craftOf } from '../sim/fleet.js';
+import { fillWeek } from '../sim/timetable.js';
+import { advance, startWeek, act, planFor, marketOf } from '../sim/live.js';
+import { airportOf, routeId } from '../sim/demand.js';
+import { weekByRoute } from '../sim/routes.js';
+import { freightByRoute, freightShare, roomFor, bookedShare } from '../sim/cargo.js';
+import { DAY, HOUR } from '../sim/clock.js';
+
+const now = Date.UTC(2027, 4, 12, 21), reload = (s) => JSON.parse(JSON.stringify(s)), id = routeId('MEL', 'HBA');
+function flying() {
+  let save = bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, now, { economy: world.economy, version: 1 }), world);
+  save = leaseAircraft(save, world.leases.offers.find((o) => o.id === 'a220-asp'), 'VH-TSA', now, world.leases); save.fleet[0].at = 'MEL';
+  const ends = id.split('-'), legs = fillWeek(planFor(world, save.fleet[0], save), 'MEL', 'HBA', new Set(), now), fares = { [id]: { ends, fares: ends.map((c) => Math.round(marketOf(world, ...ends).fare(airportOf(world, c), now))) } };
+  return startWeek(save, { aircraft: 1, legs, fares }, now, world).save;
+}
+const save = flying(), at = (percent) => act(save, now, world, 'cargo', (mine) => { mine.rates[id] = percent; }).save, week = (s) => freightByRoute(world, s, weekByRoute(world, s, now))[0];
+
+test('people and bags leave less room for freight, and never less than none', () => {
+  const craft = craftOf(world, save.fleet[0]); assert.ok(roomFor(world, craft, 0) > roomFor(world, craft, craft.seats) && roomFor(world, craft, craft.seats) > 0); assert.equal(roomFor(world, craft, 10000), 0);
+  for (const seats of [9, 180, 480]) assert.ok(roomFor(world, { type: 'something-else', seats }, seats) >= 0);
+});
+test('a lower rate brings in more freight but no more than fits', () => {
+  const [low, usual, high] = [60, 100, 160].map((p) => week(at(p))); assert.ok(low.kg > usual.kg && usual.kg > high.kg); assert.ok(low.share > usual.share); for (const w of [low, usual, high]) assert.ok(w.kg <= w.room + 1e-6 && w.sales > 0); assert.ok(freightShare(world, save, 'MEL', 'HBA') < 1);
+});
+test('at the usual rate freight earns what the old estimate did', () => {
+  const w = week(save), old = weekByRoute(world, save, now)[0].week.sold * world.fares.freight.perPassenger; assert.ok(Math.abs(w.profit - old) < old * 0.15, `${w.profit} ${old}`);
+});
+test('landed flights carry freight in their money, and a closed game matches an open one', () => {
+  const start = at(80); let live = start; for (let h = 11; h <= 24 * 6; h += 11) live = reload(advance(live, now + h * HOUR, world)); live = advance(live, now + 6 * DAY, world); const shut = advance(start, now + 6 * DAY, world); assert.deepEqual(reload(live), reload(shut));
+  const flown = shut.flights.filter((f) => f.landed); assert.ok(flown.length && flown.every((f) => f.money.freight > 0 && f.money.ground < 0)); assert.ok(isUsableSave(reload(shut), 1, world));
+});
+test('an older save gets the usual rates, and bookings fill up as a flight comes near', () => {
+  const old = reload(save); delete old.cargo; assert.deepEqual(bringForward(old, world).cargo, { rates: {} }); assert.ok(bookedShare(world, now + 100 * HOUR, now) < bookedShare(world, now + 20 * HOUR, now)); assert.equal(bookedShare(world, now + HOUR, now), 1);
+});
