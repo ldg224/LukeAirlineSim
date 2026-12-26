@@ -5,7 +5,7 @@ import { world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { leaseAircraft } from '../sim/fleet.js';
 import { fillWeek, check, flightsOn, refMonday, setTimeOn, timeOn } from '../sim/timetable.js';
-import { advance, startWeek, planFor, marketOf, bookedBy, cancelQueued, nextMidnight, upsetBy } from '../sim/live.js';
+import { act, advance, startWeek, planFor, marketOf, bookedBy, cancelQueued, nextMidnight, upsetBy } from '../sim/live.js';
 import { weekProblems } from '../sim/routes.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { DAY, WEEK, localAt, weekday } from '../sim/clock.js';
@@ -37,9 +37,9 @@ test('a copied day has the same flights, and the other days are left alone', () 
   assert.deepEqual(on(next, 'Tue'), on(some, 'Mon')); assert.deepEqual(on(next, 'Sat'), on(some, 'Mon')); assert.deepEqual(on(next, 'Wed'), on(some, 'Wed')); assert.deepEqual(copyDay(some.slice(0, 2).map((x) => ({ ...x, days: ['Tue'] })), 'Mon', ['Tue']), []);
 });
 test('swapped weeks keep every booking that fits, and both aircraft carry on without a flight lost', () => {
-  const was = JSON.stringify(save), { save: next, lost, problem } = swapWeeks(save, 1, 2, now, world); assert.equal(problem, undefined); assert.equal(JSON.stringify(save), was);
+  const was = JSON.stringify(save), { save: next, dropped, problem } = swapWeeks(save, 1, 2, now, world); assert.equal(problem, undefined); assert.equal(JSON.stringify(save), was);
   assert.deepEqual(next.timetables.map((t) => t.legs.map((x) => x.n)), [save.timetables[1].legs, save.timetables[0].legs].map((legs) => legs.map((x) => x.n))); assert.equal(new Set(next.flights.map((f) => f.id)).size, next.flights.length);
-  let gone = 0; for (const f of save.flights.filter((x) => !x.left && x.seats)) { const g = next.flights.find((x) => x.id === f.id), had = bookedBy(world, f, now).sold; assert.ok(g, f.id); const has = bookedBy(world, g, now).sold; assert.ok(has <= had); gone += had - has; if (g.seats >= had) assert.equal(has, had); } assert.equal(lost, gone);
+  let gone = 0; for (const f of save.flights.filter((x) => !x.left && x.seats)) { const g = next.flights.find((x) => x.id === f.id), had = bookedBy(world, f, now).sold; assert.ok(g, f.id); const has = bookedBy(world, g, now).sold; gone += had - has; if (g.seats >= had) assert.ok(has >= had); } assert.equal(dropped.left, gone); assert.equal(dropped.lost, dropped.moved + dropped.left);
   const later = advance(next, now + 10 * DAY, world); assert.equal(later.cancelled.length, 0); for (const id of [1, 2]) { const list = later.flights.filter((f) => f.aircraft === id && f.landed); list.forEach((f, i) => assert.ok(!i || list[i - 1].to === f.from, f.id)); }
   assert.deepEqual(advance(advance(next, now + 3 * DAY, world), now + 10 * DAY, world), later);
 });
@@ -88,7 +88,7 @@ test('one trip can go to another aircraft with everyone who booked, today or on 
   const trips = tripsIn(plan, draft.legs, now), last = trips.at(-1); assert.equal(trips.length, draft.legs.length / 2); assert.deepEqual(last.stops, ['MEL', 'HBA', 'MEL']);
   const idle = { ...save, timetables: save.timetables.filter((t) => t.aircraft === 1), flights: save.flights.filter((f) => f.aircraft === 1) };
   for (const from of [0, daysOn(5)]) {
-    const { save: next, problem, lost } = exchangeFlights(idle, { kind: 'trip', one: 1, other: 2, numbers: last.numbers, from }, now, world); assert.equal(problem, undefined); assert.equal(lost, 0);
+    const { save: next, problem, dropped } = exchangeFlights(idle, { kind: 'trip', one: 1, other: 2, numbers: last.numbers, from }, now, world); assert.equal(problem, undefined); assert.equal(dropped.lost, 0);
     const later = advance(next, now + 12 * DAY, world); assert.equal(later.cancelled.length, 0); assert.deepEqual(later.queued, []);
     for (const f of later.flights.filter((x) => x.seats && !x.left)) assert.equal(f.aircraft === 2, last.numbers.includes(f.number)); assert.deepEqual(later.timetables.map((t) => t.legs.length), [draft.legs.length - 2, 2]);
   }
@@ -99,4 +99,26 @@ test('a copied week has numbers of its own and the same times', () => {
 test('suggested trips fit in the week and earn what they say', () => {
   const small = { ...draft, legs: draft.legs.slice(0, 2) }, list = ideasFor(world, save, small, [...WEEK], now); assert.ok(list.length); for (const x of list) { assert.deepEqual(weekProblems(world, save, { ...small, legs: x.legs }, now), []); assert.ok(x.adds > 0); }
   assert.ok(weekFacts(plan, small.legs, now).idle > weekFacts(plan, draft.legs, now).idle);
+});
+// People who had booked and lose their seat because the player changed something: a free seat on another flight that day first, then the cost for whoever is left.
+const { perPassenger } = world.flying.droppedByChange, onSale = (s) => add(s.flights.filter((f) => noSeats(f) && !f.left), (f) => bookedBy(world, f, now).sold), badly = (s) => add(Object.values(s.ratings?.weeks ?? {}).flatMap((w) => Object.values(w)).flatMap((r) => Object.values(r)), (x) => x.missed ?? 0), alone = { ...save, timetables: save.timetables.filter((t) => t.aircraft === 1), flights: save.flights.filter((f) => f.aircraft === 1) };
+test('dropping a trip seats people on the other flights that day, at the fare they paid, and charges for the rest', () => {
+  const gone = tripsIn(plan, draft.legs, now).at(-1).numbers, less = { ...draft, legs: draft.legs.filter((x) => !gone.includes(x.n)) }, paid = (s) => add(s.flights.filter((f) => noSeats(f) && !f.left), (f) => bookedBy(world, f, now).sales), had = advance(alone, now, world), { save: next, dropped } = startWeek(alone, less, now, world);
+  assert.ok(dropped.moved > 0); assert.equal(dropped.lost, dropped.moved + dropped.left); assert.equal(onSale(had) - onSale(next), dropped.left); assert.equal(had.cash - next.cash, dropped.cost); assert.equal(dropped.cost, dropped.left * perPassenger); assert.deepEqual(upsetBy(alone, less, now, world), dropped);
+  if (!dropped.left) assert.ok(Math.abs(paid(next) - paid(had)) <= dropped.flights * less.legs.length); for (const f of next.flights.filter((x) => noSeats(x) && !x.left)) assert.ok(bookedBy(world, f, now).sold <= f.seats, f.id); assert.ok(isUsableSave(next, 1, world));
+});
+test('stopping a week costs what cancelling its flights would, lowers ratings, and is free from the safe date', () => {
+  const stop = { ...draft, legs: [] }, had = advance(alone, now, world), { save: next, dropped } = startWeek(alone, stop, now, world), bill = next.ledger.at(-1);
+  assert.equal(dropped.moved, 0); assert.ok(dropped.left > 0); assert.deepEqual([bill.bill, bill.amount], ['cancelled', -dropped.left * perPassenger]); assert.equal(had.cash - next.cash, dropped.cost); assert.ok(Math.abs(badly(next) - badly(had) - dropped.left) < 1);
+  const waits = startWeek(alone, { ...stop, from: dropped.safe }, now, world); assert.equal(waits.dropped.lost, 0); assert.equal(waits.save.cash, had.cash); assert.equal(badly(waits.save), badly(had));
+});
+test('taking back a waiting week looks after whoever booked it, unless it was saved before that rule', () => {
+  const from = daysOn(2), plus = withTrip(world, plan, { ...draft, legs: draft.legs.slice(0, 2) }, tripLegs(world, ['MEL', 'SYD', 'MEL'], used, timeFor(world, alone, { ...draft, legs: draft.legs.slice(0, 2) }, ['MEL', 'SYD', 'MEL'], used, [...WEEK], now), [...WEEK]), now), { save: one } = startWeek(alone, { ...plus, fares: faresFor(world, alone, plus, now), from }, now, world);
+  assert.equal(one.queued[0].fair, true); assert.ok(isUsableSave(one, 1, world)); const at = now + DAY, before = advance(one, at, world), back = cancelQueued(before, 1, at, world); assert.ok(back.dropped.left > 0); assert.equal(before.cash - back.save.cash, back.dropped.left * perPassenger);
+  const old = { ...before, queued: before.queued.map(({ fair, ...q }) => q) }, free = cancelQueued(old, 1, at, world); assert.equal(free.dropped.cost, 0); assert.equal(free.save.cash, before.cash); assert.equal(badly(free.save), badly(before));
+  assert.equal('fair' in advance(one, daysOn(3), world).timetables[0], false);
+});
+test('only what the player chose costs anything: the same change made by the game is free', () => {
+  const at = daysOn(1), had = advance(alone, at, world), away = (chosen) => act(alone, at, world, 'seats', (_, s, out) => { s.fleet = s.fleet.filter((a) => a.id !== 1); if (chosen) out.chosen(); return {}; });
+  const free = away(false), paid = away(true); assert.deepEqual([free.problem, paid.problem], [undefined, undefined]); assert.equal(free.save.cash, had.cash); assert.equal(free.dropped, undefined); assert.ok(paid.dropped.left > 0); assert.equal(had.cash - paid.save.cash, paid.dropped.left * perPassenger);
 });

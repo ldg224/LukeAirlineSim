@@ -83,11 +83,11 @@ export function tryExchange(before, { kind, one, other, numbers, from = 0 }, clo
   }
   return { weeks };
 }
-// Does it, from tomorrow or from a later midnight at home. Passengers go with the flight number. lost is how many won't fit in a smaller aircraft.
+// Does it, from tomorrow or from a later midnight at home. Passengers go with the flight number. dropped is what happens to those who won't fit in a smaller aircraft.
 export function exchangeFlights(before, change, clock, world) {
   const now = Math.max(clock, before.advancedTo), from = change.from || nextMidnight(world, before, now), { weeks, problem } = tryExchange(before, change, now, world); if (problem) return { save: before, problem };
   const done = layWeeks(before, weeks.map((w) => ({ ...w, from })), clock, world); if (done.problem) return { save: before, problem: { problems: [{ kind: 'start', problem: done.problem, to: done.to, place: planeOf(before, done.aircraft).at }], aircraft: done.aircraft } };
-  return { save: done.save, starts: done.starts, lost: done.lost };
+  return { save: done.save, starts: done.starts, dropped: done.dropped };
 }
 export const swapWeeks = (before, one, other, clock, world, from = 0) => exchangeFlights(before, { kind: 'swap', one, other, from }, clock, world);
 // The same week for another aircraft, with flight numbers nobody uses.
