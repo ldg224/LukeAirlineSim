@@ -8,6 +8,7 @@ import { flightCosts, flightMoney, airportWeekly, total } from './costs.js';
 import { craftOf, craftKey } from './fleet.js';
 import { plannerFor, flightsBetween, flightsOn, openFrom, settle, check, numbersTaken, refMonday } from './timetable.js';
 import { serviceOf, effectOn } from './service.js';
+import { wayThere } from './stops.js';
 import { cabinsOn, seatBooked } from './seating.js';
 import { systems, having, swayOf, marketWith, fareWith, holdOn, isGrounded, billsOn } from './systems.js';
 
@@ -231,12 +232,21 @@ function sellChanged(world, save, at, asked) {
   const all = asked.some((x) => x.all), again = save.flights.filter((f) => f.seats && waiting(f) && (all || asked.some((x) => x.routes.has(f.route))));
   again.forEach((f) => sellAgain(world, save, f, at)); setWants(world, save, again, at, true);
 }
-// An empty flight for one aircraft, after whatever it is due to fly before then. Gives back nothing if it can't be flown.
+// How an aircraft gets to another airport with nobody on board, landing for fuel where it has to: { from, to, stops, legs, leavesAt, landsAt, km, cost }, or null when there is no way. legs are its flights in order, and cost is all of them together.
+// from is where it is, unless something else is asked. earliest is the soonest it can leave.
+export function emptyWay(world, save, plane, to, { from = plane.at, earliest = save.advancedTo, fuelAt = save.advancedTo } = {}) {
+  const plan = planFor(world, plane, save), way = wayThere(world, plan, from, to, longEnough); if (!way) return null; const legs = [];
+  for (const [i, next] of way.slice(1).entries()) {
+    const trip = plan.trip(way[i], next), before = legs.at(-1), leavesAt = openFrom(world, trip, before ? before.landsAt + plan.ground(before, { from: way[i], to: next }).minutes * MINUTE : earliest);
+    legs.push({ from: way[i], to: next, km: trip.km, leavesAt, landsAt: leavesAt + trip.ms, cost: total(flightCosts(world, plan.craft, { ...trip, leavesAt, fuelAt }, 0)) });
+  }
+  const sum = (key) => legs.reduce((all, x) => all + x[key], 0); return { from, to, stops: way.slice(1, -1), legs, leavesAt: legs[0].leavesAt, landsAt: legs.at(-1).landsAt, km: sum('km'), cost: Math.round(sum('cost')) };
+}
+// Sends one aircraft empty, after whatever it is due to fly before then. Gives back the way it takes, or nothing if it can't be flown.
 function flyEmpty(world, save, aircraft, to, earliest, now) {
-  const plane = planeOf(save, aircraft), plan = planFor(world, plane, save), last = save.flights.filter((f) => f.aircraft === aircraft && !f.landed && f.plannedLeavesAt < earliest).sort(inOrder).at(-1), from = last?.to ?? plane.at, trip = plan.trip(from, to);
-  if (from === to || trip.km > plan.craft.rangeKm || !longEnough(trip.to, plan.craft)) return null;
-  const leavesAt = openFrom(world, trip, Math.max(earliest, last ? last.landsAt + plan.ground(last, { from, to }).minutes * MINUTE : 0)), flight = emptyFlight(world, aircraft, { from, to, km: trip.km, leavesAt, landsAt: leavesAt + trip.ms }, now);
-  save.flights.push(flight); return { ...flight };
+  const plane = planeOf(save, aircraft), plan = planFor(world, plane, save), last = save.flights.filter((f) => f.aircraft === aircraft && !f.landed && f.plannedLeavesAt < earliest).sort(inOrder).at(-1), from = last?.to ?? plane.at, [, next] = wayThere(world, plan, from, to, longEnough) ?? []; if (!next) return null;
+  const way = emptyWay(world, save, plane, to, { from, earliest: Math.max(earliest, last ? last.landsAt + plan.ground(last, { from, to: next }).minutes * MINUTE : 0), fuelAt: now });
+  save.flights.push(...way.legs.map((x) => emptyFlight(world, aircraft, x, now))); return way;
 }
 function emptyFlight(world, aircraft, { from, to, km, leavesAt, landsAt }, now) {
   const number = world.flying.emptyNumber + aircraft - 1;
@@ -319,17 +329,16 @@ export function advance(before, until, world) {
 export function startOf(world, save, plane, legs, clock, from = 0) {
   // A clock that has been put back can't undo flights that have already left.
   const now = Math.max(clock, save.advancedTo);
-  const plan = planFor(world, plane, save), { craft } = plan, zone = homeZone(world, save), mine = save.flights.filter((f) => f.aircraft === plane.id && !f.landed).sort(inOrder), midnight = Math.max(from, momentOf(localAt(now, zone).day + 1, 0, zone));
+  const plan = planFor(world, plane, save), zone = homeZone(world, save), mine = save.flights.filter((f) => f.aircraft === plane.id && !f.landed).sort(inOrder), midnight = Math.max(from, momentOf(localAt(now, zone).day + 1, 0, zone));
   const stay = mine.filter((f) => f.left || f.plannedLeavesAt < midnight), last = stay.at(-1), cut = stay.length ? midnight : now, place = last?.to ?? plane.at;
   const soonest = Math.max(now + world.flying.noticeMinutes * MINUTE, stay.length ? midnight : 0, plane.readyAt ?? 0, from), after = (from, landed, next) => landed + plan.ground(from, next).minutes * MINUTE;
   const soon = flightsBetween(plan, legs, soonest, soonest + 2 * WEEK.length * DAY), here = soon.find((o) => o.from === place && (!last || o.leavesAt >= after(last, last.plannedLandsAt, o)));
   if (here) return { at: here.leavesAt, first: here, cut, place, empty: null };
   let problem = { problem: 'none' };
   for (const o of soon) {
-    const trip = plan.trip(place, o.from), leavesAt = openFrom(world, trip, last ? Math.max(soonest, after(last, last.plannedLandsAt, { from: place, to: o.from })) : soonest);
-    if (trip.km > craft.rangeKm || !longEnough(trip.to, craft)) { problem = { problem: 'range', to: o.from, km: trip.km }; continue; }
-    const lands = leavesAt + trip.ms;
-    if (after({ from: place, to: o.from }, lands, o) <= o.leavesAt) return { at: o.leavesAt, first: o, cut, place, empty: { from: place, to: o.from, km: trip.km, leavesAt, landsAt: lands, cost: Math.round(total(flightCosts(world, craft, { ...trip, leavesAt, fuelAt: now }, 0))) } };
+    const [, next] = wayThere(world, plan, place, o.from, longEnough) ?? []; if (!next) { problem = { problem: 'range', to: o.from, km: plan.trip(place, o.from).km }; continue; }
+    const empty = emptyWay(world, save, plane, o.from, { from: place, earliest: last ? Math.max(soonest, after(last, last.plannedLandsAt, { from: place, to: next })) : soonest, fuelAt: now });
+    if (after(empty.legs.at(-1), empty.landsAt, o) <= o.leavesAt) return { at: o.leavesAt, first: o, cut, place, empty };
   }
   return { ...problem, cut, place };
 }
@@ -366,7 +375,7 @@ function layWeek(world, save, { aircraft, legs, fares, from, later = false }, no
   save.queued = save.queued.filter((q) => q.aircraft !== aircraft);
   const cut = Math.max(start.cut, from ?? 0), timetable = legs.length || later ? { aircraft, legs: legs.map((x) => ({ ...x })), since: start.at ?? cut, ...(later && { cut }) } : null;
   if (later) save.queued.push(timetable); else save.timetables = [...save.timetables.filter((t) => t.aircraft !== aircraft), ...(timetable ? [timetable] : [])].sort((a, b) => a.aircraft - b.aircraft);
-  if (start.empty) save.flights.push(emptyFlight(world, aircraft, start.empty, now));
+  if (start.empty) save.flights.push(...start.empty.legs.map((x) => emptyFlight(world, aircraft, x, now)));
   const made = timetable ? putOnSale(world, save, timetable, now, save.onSaleUntil, now, held) : [];
   // The airline's other flights on these routes win or lose passengers too, and new fares only count for people who haven't booked.
   const touched = new Set([...going.map((f) => f.route), ...made.map((f) => f.route), ...Object.keys(fares)]), others = save.flights.filter((f) => f.seats && waiting(f) && touched.has(f.route));
