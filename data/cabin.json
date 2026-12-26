@@ -88,7 +88,7 @@
   ],
   "blockIcons": {"toilet": "toilet", "galley": "utensils", "wardrobe": "shirt", "bags": "briefcase"},
   "blockNames": {"toilet": "Toilet", "galley": "Food Space", "wardrobe": "Wardrobe", "bags": "Bags"},
-  "fittingLabour": 240000,
+  "fittingLabour": {"base": 54000, "perSeat": 1000},
   "seatsPerCrew": 50,
   "comfort": {"smallest": 0.05, "min": 1, "max": 10, "neutral": 5, "tighterPerCm": 0.16, "roomierPerCm": 0.07, "shortFlightWeight": 0.4, "fullWeightHours": 6, "flightHours": {"min": 1, "max": 8, "step": 0.5, "start": 2}, "seatsPerToilet": [[35, 0.4], [60, 0], [100, -1]], "mealCover": [[0, -0.9], [1, 0], [1.4, 0.2]], "wardrobe": {"comfort": 0.2, "classes": ["business", "premium"]}},
   "starts": [

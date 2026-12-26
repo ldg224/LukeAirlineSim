@@ -89,7 +89,7 @@ function costOf(design, cabins, front, rear, catalog) {
     { id: 'equipment', name: 'Screens and Power', amount: perSeat(catalog.screens, 'screens') + perSeat(catalog.power, 'power') },
     { id: 'facilities', name: 'Toilets and Food Space', amount: front.price + rear.price },
     { id: 'wifi', name: 'Wi-Fi', amount: find(catalog.wifi, design.wifi).price },
-    { id: 'labour', name: 'Fitting', amount: catalog.fittingLabour },
+    { id: 'labour', name: 'Fitting', amount: catalog.fittingLabour.base + catalog.fittingLabour.perSeat * sum(cabins.map((c) => c.seats)) },
   ];
   return { lines, total: sum(lines.map((l) => l.amount)) };
 }
