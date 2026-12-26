@@ -2,6 +2,7 @@
 import { curve } from './cabin.js';
 import { airlineOf, airlinesOn, flightsOn } from './airlines.js';
 import { chance } from './chance.js';
+import { loadLimit } from './payload.js';
 import { DAY, HOUR, WEEK, weekday } from './clock.js';
 import { airportOf, isAbroad, marketFor, routeId } from './demand.js';
 import { craftOf } from './fleet.js';
@@ -11,10 +12,10 @@ const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0);
 export const flightKey = (number, day) => `${number} ${day}`;
 export const rateShare = (save, id, number, day) => ((number && save.cargo?.flights?.[flightKey(number, day)]) ?? save.cargo?.rates[id] ?? save.cargo?.base ?? 100) / 100;
 export const usualRate = (world, km) => world.cargo.usualRate.base + world.cargo.usualRate.perKm * km;
-// The room left for freight once the passengers and their bags are on, in kilograms.
+// The room left for freight once the passengers and their bags are on, in kilograms. A long flight carries more fuel, so less freight.
 export function roomFor(world, craft, people, km) {
-  const { cargo: rules } = world, other = rules.otherTypes.find((x) => craft.seats <= x.upToSeats), hold = rules.holds[craft.type] ?? { m3: other.m3PerSeat * craft.seats, payloadKg: other.kgPerSeat * craft.seats }, bags = people * rules.bagsPerPerson;
-  return Math.max(0, Math.min((hold.m3 * rules.fillsShare - bags * rules.bagM3) * rules.kgPerM3, hold.payloadKg - people * rules.personKg - bags * rules.bagKg));
+  const { cargo: rules } = world, other = rules.otherTypes.find((x) => craft.seats <= x.upToSeats), hold = rules.holds[craft.type] ?? { m3: other.m3PerSeat * craft.seats }, bags = people * rules.bagsPerPerson;
+  return Math.max(0, Math.min((hold.m3 * rules.fillsShare - bags * rules.bagM3) * rules.kgPerM3, loadLimit(world, craft, km) - people * rules.personKg - bags * rules.bagKg));
 }
 // Kilograms a week people want to send one way.
 export function wantedAWeek(world, a, b) { const m = marketFor(world, airportOf(world, a), airportOf(world, b)), { home, abroad } = world.cargo.kgPerPerson; return { ...m, kg: (m.peopleAWeek / 2) * (isAbroad(world, airportOf(world, a), airportOf(world, b)) ? abroad : home), theirs: m.rivalFlightsAWeek / 2 }; }
@@ -45,7 +46,7 @@ export function paceOf(world, save, flight, now) { const { from, to, number, day
 // Every flight with freight space between two airports on one day, ours and others', and trips with one stop on the same airline.
 export function spaceOn(world, save, from, to, day, now) {
   const id = routeId(from, to), day0 = weekday(day), kindOf = (a) => world.airlines.kinds[a.kind].cargo, usual = usualRate(world, wantedAWeek(world, from, to).km);
-  const theirs = (a, b, airline) => flightsOn(world, save, routeId(a, b), day).filter((f) => f.from === a && f.to === b && f.days.includes(day0) && (!airline || f.airline === airline)), space = (f) => roomFor(world, { type: f.type, seats: f.seats }, f.seats * world.cargo.othersFull, wantedAWeek(world, f.from, f.to).km);
+  const theirs = (a, b, airline) => flightsOn(world, save, routeId(a, b), day).filter((f) => f.from === a && f.to === b && f.days.includes(day0) && (!airline || f.airline === airline)), space = (f) => roomFor(world, { type: f.type, seats: f.seats, fuelKgPerKm: world.aircraftTypes.types.find((t) => t.id === f.type).fuelKgPerKm }, f.seats * world.cargo.othersFull, wantedAWeek(world, f.from, f.to).km);
   const others = theirs(from, to).map((f) => { const k = kindOf(airlineOf(world, f.airline)); return { airline: f.airline, number: f.number, leaves: f.leaves, minutes: f.minutes, type: f.type, room: space(f), rate: (usual * k.ratePercent) / 100, quality: k.quality }; });
   const ours = save.flights.filter((f) => f.from === from && f.to === to && f.day === day && f.seats && !f.left && f.leavesAt > now).map((f) => { const craft = craftOf(world, save.fleet.find((a) => a.id === f.aircraft)), x = freightOn(world, save, { craft, from, to, km: f.km, day, number: f.number }, f.sold); return { flight: f, minutes: (f.landsAt - f.leavesAt) / (60 * 1000), type: craft.type, room: Math.max(0, x.room - Math.min(x.room, x.asked * bookedShare(world, f.leavesAt, now))), rate: x.rate, quality: null }; });
   const pull = (x) => (x.quality ?? world.airlines.kinds.full.cargo.quality) * (x.rate / usual) ** -world.cargo.ratePower, direct = [...ours, ...others], all = add(direct, pull), list = direct.map((x) => ({ ...x, share: pull(x) / all }));
