@@ -1,12 +1,13 @@
 {
-  "about": "What a player can paint aircraft with. Every shape is drawn around its middle, in hundredths of the body it goes on. colours are the airline's own three, which a livery can use by name, so it changes when they do. shown is the types a design is tried on until the airline has enough of its own. nameWidest is the most of an aircraft's length a name may cover and nameFrom the nearest to the nose it may start, in thousandths. paleBelow is how light the body must be, out of 255, for its registration to be dark. starts are ready designs. x and y are where a piece sits: along and down the body, or 50 and 50 for the middle of the tail. size is in hundredths of the body's height, or of the tail's",
+  "about": "What a player can paint aircraft with. Every shape is drawn around its middle, in hundredths of the body it goes on. colours are the airline's own three, which a livery can use by name, so it changes when they do. shown is the types a design is tried on until the airline has enough of its own. nameWidest is the most of an aircraft's length a name may cover and nameFrom the nearest to the nose it may start, in thousandths. template is the picture a player downloads to paint in another program, scale times the size of the outlines, and tries are the widths and qualities a painted one is kept at, the best that fits. paleBelow is how light the body must be, out of 255, for its registration to be dark. starts are ready designs. x and y are where a piece sits: along and down the body, or 50 and 50 for the middle of the tail. size is in hundredths of the body's height, or of the tail's",
   "bellyAt": 0.72,
   "unpainted": "#e9ebee",
   "nameWidest": 560,
   "nameFrom": 95,
   "gripPx": 6,
   "registration": {"size":11,"y":22,"colour":"#2b2f36","pale":"#ffffff","paleBelow":140},
-  "most": {"liveries":12,"pieces":24,"name":24,"pictures":6,"picturePx":256,"pictureLetters":60000,"undo":60},
+  "most": {"liveries":12,"pieces":24,"name":24,"pictures":6,"picturePx":256,"pictureLetters":60000,"art":6,"artLetters":150000,"kits":6,"undo":60},
+  "template": {"scale":2,"line":"#9aa3aa","plane":"#ffffff","fixed":"#d5dade","words":"#6d757d","textSize":15,"textAt":[12,26],"lineStep":22,"outline":1.5,"shapeWithin":0.02,"widthLeast":700,"seenLeast":128,"tries":[[1400,0.86],[1400,0.7],[1000,0.7],[700,0.6]]},
   "limits": {"x":[-10,110],"y":[-60,160],"turn":[-180,180],"size":[4,260]},
   "parts": [
     {"id":"body","name":"Body"},
