@@ -1,3 +1,3 @@
 /* Sizes for signing in and choosing between copies. Colours are always in tokens.css. */
-:root { --on-form: 25rem; --on-choose: 46rem; --on-one: 30rem; --on-two: 1fr 1fr; --on-words: 34rem; }
+:root { --on-form: 25rem; --on-choose: 46rem; --on-one: 30rem; --on-two: 1fr 1fr; --on-words: 34rem; --on-dot: .45rem; --on-share: 3rem; }
 :root[data-layout="phone"] { --on-two: minmax(0, 1fr); }
