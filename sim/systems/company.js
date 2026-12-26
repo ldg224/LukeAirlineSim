@@ -4,6 +4,8 @@ import { airportOf, isAbroad } from '../demand.js';
 import { numbersFor } from '../fleet-work.js';
 
 const text = (x, most) => x === undefined || (typeof x === 'string' && x.length <= most), PICTURE = /^data:image\/(png|webp);base64,[A-Za-z0-9+/=]+$/;
+// Whether this is a logo the game made: a small picture kept in the save, never an address.
+export const isLogo = (world, x) => text(x, world.airlineRules.logoMost) && PICTURE.test(x);
 // Kept in save.company: about, hubs, numbers and noAgents. The logo and the first home sit with the name in save.airline, because every list of airlines shows them.
 export const company = {
   data: ['airline-rules'],

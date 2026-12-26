@@ -15,3 +15,4 @@
 .story-topics input { flex: none; } [data-layout="phone"] .story-tools > .button { margin-left: 0; }
 .story-goals span > small { display: block; }
 .story-about { max-width: var(--story-about); padding: 0 var(--card-x) var(--s5); white-space: pre-line; overflow-wrap: anywhere; }
+.story-plane { max-width: var(--story-plane); padding: 0 var(--card-x) var(--s5); }
