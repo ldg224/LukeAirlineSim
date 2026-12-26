@@ -1,0 +1,5 @@
+/* Sizes for the cabin builder. */
+:root { --cb-pic: 88px; --cb-pick-w: 860px; --cb-pick-h: 86vh; --cb-space-w: 170px; --cb-space-h: 110px; --cb-effect-w: 128px; }
+:root { --cb-cols: var(--cb-pic) minmax(0, 1fr) auto; --cb-end: 3; --cb-side: end; --cb-flow: row; }
+/* On a phone, what a seat would change goes under its name, on one line. */
+@media (max-width: 720px) { :root { --cb-pic: 64px; --cb-cols: var(--cb-pic) minmax(0, 1fr); --cb-end: 2; --cb-side: start; --cb-flow: column; --cb-effect-w: 0; --cb-space-w: 130px; } }

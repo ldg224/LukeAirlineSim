@@ -1,7 +1,11 @@
 // Draws a cabin from above, to scale, from the plan worked out in sim/cabin.js.
 import { esc } from './dom.js';
 
-export function drawPlan(plan, design, aircraft, catalog, drawing, { upright = false, selected = null, detail = true, label = 'Seat plan' } = {}) {
+export function drawPlan(plan, design, aircraft, catalog, drawing, options = {}) {
+  // A two-deck aircraft is drawn as two plans, with the main deck first.
+  return plan.decks.filter((d) => d.front).map((d) => (plan.decks.length > 1 ? `<div class="plan-deck" style="--long:${d.craft.bodyLengthM / Math.max(...plan.decks.map((x) => x.craft.bodyLengthM))}"><b>${esc(catalog.deckNames[d.deck])}</b>${drawDeck(d, plan, design, catalog, drawing, { ...options, label: `${options.label ?? 'Seat plan'}, ${catalog.deckNames[d.deck]}` })}</div>` : drawDeck(d, plan, design, catalog, drawing, options))).join('');
+}
+function drawDeck({ deck, craft: aircraft, front, rear, rearStartM, freeM }, plan, design, catalog, drawing, { upright = false, selected = null, detail = true, label = 'Seat plan' } = {}) {
   const U = drawing.unitsPerM, n = (v) => (v * U).toFixed(1);
   const wall = (aircraft.bodyWidthM - aircraft.cabinWidthM) / 2;
   const L = aircraft.bodyLengthM, W = aircraft.bodyWidthM, M = drawing.marginM;
@@ -23,12 +27,13 @@ export function drawPlan(plan, design, aircraft, catalog, drawing, { upright = f
     const mark = `<use href="assets/icons.svg#${esc(catalog.blockIcons[b.kind])}" x="${n(upright ? cy : cx)}" y="${n(upright ? cx : cy)}" width="${n(size)}" height="${n(size)}"/>`;
     return `<g class="block block-${esc(b.kind)}">${rect(x, inY(y), b.lengthM, b.widthM, `><title>${esc(name)}</title></rect>`, drawing.gapM * 2)}${detail ? mark : ''}</g>`;
   };
-  out.push(...plan.front.blocks.map((b) => block(b, 0)), ...plan.rear.blocks.map((b) => block(b, plan.rearStartM)));
-  plan.dividers.forEach((x) => out.push(rect(inX(x), wall, drawing.armM, aircraft.cabinWidthM, 'class="divider"/>')));
+  out.push(...front.blocks.map((b) => block(b, 0)), ...rear.blocks.map((b) => block(b, rearStartM)), ...plan.middles.filter((m) => m.deck === deck).flatMap((m) => m.space.blocks.map((b) => block(b, m.startM))));
+  plan.dividers.filter((d) => d.deck === deck).forEach((d) => out.push(rect(inX(d.xM), wall, drawing.armM, aircraft.cabinWidthM, 'class="divider"/>')));
   const openings = [...aircraft.doors.map((d) => [d, drawing.doorWidthM, 'door', 'Door']), ...aircraft.exits.map((e) => [e, drawing.exitWidthM, 'exit', 'Overwing Exit'])];
   openings.forEach(([o, width, kind, name]) => [0, W - drawing.exitDepthM].forEach((y) => out.push(rect(inX(o.atM), y, width, drawing.exitDepthM, `class="${kind}"><title>${name}</title></rect>`))));
 
   design.cabins.forEach((cabin, i) => {
+    if ((cabin.deck ?? 0) !== deck) return;
     const type = catalog.classes.find((c) => c.id === cabin.class), { seat } = plan.cabins[i];
     const rows = plan.rows.filter((r) => r.cabin === i).map((row) => {
       const x = inX(row.xM + row.pitchM - seat.depthM);
@@ -43,7 +48,13 @@ export function drawPlan(plan, design, aircraft, catalog, drawing, { upright = f
     }).join('');
     out.push(`<g class="cabin${selected === i ? ' is-selected' : ''}" data-cabin="${i}" style="--c:var(--class-${esc(cabin.class)})">${rows}</g>`);
   });
-  const overrun = Math.max(0, -plan.freeM), box = [-M, -M, L + 2 * M + overrun, W + 2 * M].map(n);
+  const overrun = Math.max(0, -freeM), box = [-M, -M, L + 2 * M + overrun, W + 2 * M].map(n);
   const view = upright ? [box[1], box[0], box[1 + 2], box[2]] : box;
   return `<svg class="plan${upright ? ' is-upright' : ''}" viewBox="${view.join(' ')}" role="img" aria-label="${esc(label)}">${out.join('')}</svg>`;
+}
+// One toilet and food space on its own, to scale, for choosing between them. longestM keeps every choice at the same scale.
+export function drawSpace(space, aircraft, catalog, drawing, longestM) {
+  const n = (v) => (v * drawing.unitsPerM).toFixed(1), rect = (x, y, w, h, extra) => `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" ${extra}`, wide = aircraft.cabinWidthM;
+  const parts = (space?.blocks ?? []).map((b) => { const y = b.side === 'right' ? wide - b.widthM : b.side === 'left' ? 0 : (wide - b.widthM) / 2, size = Math.min(b.lengthM, b.widthM, drawing.iconM); return `<g class="block block-${esc(b.kind)}">${rect(b.atM, y, b.lengthM, b.widthM, `rx="${n(drawing.gapM * 2)}"/>`)}<use href="assets/icons.svg#${esc(catalog.blockIcons[b.kind])}" x="${n(b.atM + (b.lengthM - size) / 2)}" y="${n(y + (b.widthM - size) / 2)}" width="${n(size)}" height="${n(size)}"/></g>`; }).join('');
+  return `<svg class="plan cb-space" viewBox="0 0 ${n(longestM)} ${n(wide)}" aria-hidden="true">${rect(0, 0, space?.lengthM ?? catalog.dividerM, wide, 'class="floor"/>')}${parts}</svg>`;
 }
