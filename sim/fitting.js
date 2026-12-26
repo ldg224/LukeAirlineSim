@@ -42,6 +42,8 @@ export function isUsableCabin({ aircraft, cabin: cat }, d) {
     && (!d.upper || (known(cat.front, d.upper.front) && known(cat.rear, d.upper.rear) && Boolean(find(aircraft, d.aircraft).upper)));
 }
 
+// Every seat of a cabin taken out, with nothing put back.
+export const stripped = (world, design) => ({ seats: [], out: [...partsOf(design, planFor(world, design)).seats].map(([seat, n]) => ({ seat, count: n })) });
 // The storage after a fitting: used seats gone, seats taken out added.
 export function storeAfter(store, quote) {
   const next = new Map(store.map((s) => [s.seat, s.count])); for (const s of quote.seats) count(next, s.seat, -s.stored); for (const s of quote.out) count(next, s.seat, s.count);
