@@ -1,5 +1,5 @@
 // Starts the game, draws the menu and top bar, and chooses which page to show.
-import { loadWorld, readText, writeText } from './store.js';
+import { isTaken, loadWorld, readText, writeText } from './store.js';
 import { makeSisters } from './sisters.js';
 import { openText, put, putRaw } from './shelf.js';
 import { pack } from './pack.js';
@@ -182,8 +182,8 @@ try {
   fmt = formats(world.settings.locale, world.economy.currency, world.settings.shortMoney); fig = drawFigures();
   root.dataset.theme = readText(world.settings.game.themeKey) === 'dark' ? 'dark' : 'light';
   watchSize();
-  // Signs in first, when accounts are on, and puts the right airline in the browser.
-  sisters = makeSisters({ world, now, current: () => save, swap: (next) => Object.assign(save, next), changed: (flown) => online?.changed(flown), unread: () => notice('Your saved airline could not be read. A copy has been kept in this browser.') });
+  // Signs in first, when accounts are on, and gets the player's airlines from their account.
+  sisters = makeSisters({ world, now, current: () => save, swap: (next) => Object.assign(save, next), changed: (flown) => online?.changed(flown), unread: () => notice(`Your saved airline could not be read. ${online ? 'Reload the page to try again.' : 'A copy has been kept in this browser.'}`) });
   online = await openOnline(app, { world, fmt, now, notice, newer: follow });
   sisters.again(true); save = await readSave();
   addEventListener('hashchange', visit); app.addEventListener('pointerover', getReady);
@@ -201,8 +201,9 @@ try {
   addEventListener('pagehide', markSeen);
 } catch (error) {
   console.error(error); clearInterval(clock);
-  const kept = world && await openText(readText(sisters?.key() ?? world.settings.game.saveKey));
-  app.innerHTML = `<div class="failed"><h1>The Game Could Not Start</h1><p>${kept ? 'Something went wrong while opening your airline. It is still saved in this browser, and you can download a copy.' : 'A file did not load. Check your connection, then reload the page. Your airline is safe in this browser.'}</p><p class="actions"><button type="button" class="button">Reload the Page</button>${kept ? `<a class="button" download="${world.settings.game.backupName}.json">Download Backup</a>` : ''}</p></div>`;
+  // With accounts on, the browser has no copy: what is open came from the account, and is still there.
+  const key = sisters?.key() ?? world?.settings.game.saveKey, kept = world && await openText(readText(key));
+  app.innerHTML = `<div class="failed"><h1>The Game Could Not Start</h1><p>${kept ? `Something went wrong while opening your airline. It is still saved in ${isTaken(key) ? 'your account' : 'this browser'}, and you can download a copy.` : 'A file did not load. Check your connection, then reload the page. Your airline is safe.'}</p><p class="actions"><button type="button" class="button">Reload the Page</button>${kept ? `<a class="button" download="${world.settings.game.backupName}.json">Download Backup</a>` : ''}</p></div>`;
   if (kept) app.querySelector('a').href = URL.createObjectURL(new Blob([kept], { type: 'application/json' }));
   app.querySelector('button').onclick = () => location.reload();
 }
