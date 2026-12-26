@@ -1,20 +1,25 @@
 // A big airline's save would be more than a browser will keep, because every flight repeats the same names. Past a certain size, each long list is kept
 // as rows, with the names once. A smaller save stays as it is, and so does every backup.
 const LISTS = ['flights', 'ledger', 'days', 'months', 'dayTotals', 'cancelled', 'notes'], isGroup = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
-const flat = (x) => Object.entries(x).flatMap(([key, v]) => (isGroup(v) && Object.keys(v).length ? Object.entries(v).map(([k, w]) => [`${key}.${k}`, w]) : [[key, v]]));
-
+// Every row is its shape, then its values. A shape is the list of names, with a name inside a group written as group.name. This runs on every flight at every save, so it makes nothing it doesn't keep.
 function rowsOf(list) {
-  const shapes = new Map(), rows = list.map((x) => { const all = flat(x), names = all.map(([key]) => key).join(); if (!shapes.has(names)) shapes.set(names, shapes.size); return [shapes.get(names), ...all.map(([, v]) => v)]; });
-  return { names: [...shapes.keys()].map((x) => x.split(',')), rows };
+  const shapes = new Map(), rows = list.map((x) => {
+    const row = [0]; let names = '';
+    for (const key of Object.keys(x)) { const v = x[key], inner = isGroup(v) ? Object.keys(v) : []; if (inner.length) for (const k of inner) { names += `,${key}.${k}`; row.push(v[k]); } else { names += `,${key}`; row.push(v); } }
+    if (!shapes.has(names)) shapes.set(names, shapes.size); row[0] = shapes.get(names); return row;
+  });
+  return { names: [...shapes.keys()].map((x) => x.slice(1).split(',')), rows };
 }
-const listOf = ({ names, rows }) => rows.map(([shape, ...values]) => {
-  const x = {};
-  names[shape].forEach((name, i) => { const [key, inner] = name.split('.'); if (inner === undefined) x[key] = values[i]; else (x[key] ??= {})[inner] = values[i]; });
-  return x;
-});
+function listOf({ names, rows }) {
+  const shapes = names.map((shape) => shape.map((name) => name.split('.')));
+  return rows.map((row) => { const x = {}, shape = shapes[row[0]]; for (let i = 0; i < shape.length; i++) { const [key, inner] = shape[i]; if (inner === undefined) x[key] = row[i + 1]; else (x[key] ??= {})[inner] = row[i + 1]; } return x; });
+}
+let wasBig = false;
 export function pack(save, fromLetters) {
-  const plain = JSON.stringify(save); if (plain.length < fromLetters) return plain;
-  return JSON.stringify({ ...save, packed: LISTS.filter((k) => save[k]), ...Object.fromEntries(LISTS.filter((k) => save[k]).map((k) => [k, rowsOf(save[k])])) });
+  const lists = LISTS.filter((k) => save[k]), rows = () => JSON.stringify({ ...save, packed: lists, ...Object.fromEntries(lists.map((k) => [k, rowsOf(save[k])])) });
+  // An airline that was big last time nearly always still is. Rows are the shorter way for one, so if those are past the size, so is the plain one, and there is no need to write it out as well.
+  if (wasBig) { const packed = rows(); if (packed.length >= fromLetters) return packed; }
+  const plain = JSON.stringify(save); wasBig = plain.length >= fromLetters; return wasBig ? rows() : plain;
 }
 export function unpack(text) {
   const { packed, ...save } = JSON.parse(text);
