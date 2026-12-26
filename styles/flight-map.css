@@ -2,7 +2,7 @@
 .sky { display: grid; grid-template-columns: minmax(0, 1fr) var(--sky-side); gap: var(--gap); align-items: start; } .sky .map { min-height: var(--sky-map-h); margin: 0 var(--s4); } .sky .map-card, .sky-side { min-width: 0; }
 .sky-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3) var(--s4); padding: var(--s4); } .sky-tools .picker { flex: 0 1 var(--sky-find); } .sky-tools input[type="search"] { width: 100%; }
 .sky .map-planes .is-other { fill: var(--accent-text); } .sky .map-planes .is-dim { opacity: var(--sky-dim); } .sky .map-planes .is-chosen { fill: var(--orange); stroke-width: calc(2 * var(--line-w)); } .sky .map-route.is-chosen { stroke: var(--orange); }
-.sky-key .is-others::before { background: var(--accent-text); }
+.sky-key .is-others::before { width: var(--s3); height: var(--s3); } [data-layout="phone"] .sky .map-dot.small { display: none; } .sky-side .crumb .text-button { display: inline-flex; align-items: center; gap: var(--s2); white-space: nowrap; }
 
 /* The flights in the air, soonest to land first */
 .sky-list button { grid-template-columns: minmax(0, 1fr) auto; } .sky-list .airline-name .tail { width: var(--s4); height: var(--s4); } .sky-more { padding: var(--s3) var(--card-x) var(--card-y); }
