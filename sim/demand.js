@@ -125,20 +125,24 @@ export const leavingAppeal = ({ appeal }, minutes) => appeal.departures.find((p)
 const landingAppeal = ({ appeal }, minutes) => appeal.arrivals.find((p) => isWithin(minutes, p))?.times ?? appeal.otherTimes;
 
 // One day, one direction: shares the people out between the player's flights and the other airlines.
-// mine: { leaves, lands, fare, pay, seats, hours } with local times in minutes. pay is how much more than usual its service is worth to people, so the fare feels that much lower. times is how many times likelier they are to choose it for other reasons. Gives back how many want each flight, never more than its seats.
+// mine: { leaves, lands, fare, pay, seats, hours } with local times in minutes. pay is how much more than usual its service is worth to people, so the fare feels that much lower. times is how many times likelier they are to choose it for other reasons. cabins is its cabins from the front, { id, seats, share }, for an aircraft with more than one. Gives back how many want each flight, never more than its seats, and by is the same for each cabin.
 export function shareOut(world, market, usualFare, day, mine) {
   const { appeal, demand } = world, people = (market.peopleAWeek / 2 / WEEK.length) * demand.weekdayTimes[day], them = (market.rivalFlightsAWeek / 2 / WEEK.length) * demand.rivals.usualTimes;
   const feels = (f) => Math.max(f.fare - (f.pay ?? 0), f.fare * demand.leastFeltShare), weights = mine.map((f) => (f.times ?? 1) * appeal.baselineTimes * leavingAppeal(world, f.leaves) * landingAppeal(world, f.lands) * (usualFare / feels(f)) ** appeal.farePower * (them ? Math.min(1, market.rivalHours / f.hours) ** appeal.travelTimePower : 1));
-  const us = add(weights, (w) => w); if (!us) return { want: [], asked: [], us, them };
+  const us = add(weights, (w) => w); if (!us) return { want: [], by: [], asked: [], us, them };
   // Fares also change how many people travel at all, as far as this airline carries them.
   const mood = add(mine.map((f, i) => weights[i] * (usualFare / feels(f)) ** demand.totalDemandFarePower), (x) => x) / us, all = people * (1 + (us / (us + them)) * (mood - 1));
-  const asked = weights.map((w) => (all * w) / (us + them)), want = [...asked];
-  // People who can't get a seat try the airline's other flights that day, then other airlines.
-  for (let round = 0; round < mine.length; round++) {
-    const over = add(want.map((w, i) => Math.max(0, w - mine[i].seats)), (x) => x), open = mine.map((f, i) => want[i] < f.seats), room = add(weights.filter((_, i) => open[i]), (w) => w);
-    mine.forEach((f, i) => { want[i] = open[i] ? want[i] + (over * weights[i]) / (room + them) : f.seats; });
-    if (!over || !room) break;
+  const asked = weights.map((w) => (all * w) / (us + them)), kinds = world.cabin.classes.map((c) => c.id), rows = mine.map((f) => f.cabins ?? [{ id: kinds.at(-1), seats: f.seats, share: 1 }]), down = mine.map(() => 0), by = mine.map(() => ({}));
+  // One cabin at a time, from the front. Some people who can't get a seat in it take the next one back. The others try the airline's other flights that day, then other airlines.
+  for (const kind of kinds) {
+    const cabin = rows.map((r) => r.find((c) => c.id === kind)), want = cabin.map((c, i) => (c ? asked[i] * c.share + down[i] : 0)), seats = cabin.map((c) => c?.seats ?? 0); let over = 0;
+    want.forEach((w, i) => { if (!cabin[i]) return; const left = Math.max(0, w - seats[i]), stay = cabin[i] === rows[i].at(-1) ? 0 : left * world.cabinFares.stepsDownShare; down[i] = stay; over += left - stay; want[i] = Math.min(w, seats[i]); });
+    for (let round = 0; round < mine.length && over; round++) {
+      const open = want.map((w, i) => w < seats[i]), room = add(weights.filter((_, i) => open[i]), (w) => w), share = over; if (!room) break; over = 0;
+      want.forEach((w, i) => { if (!open[i]) return; const next = w + (share * weights[i]) / (room + them); want[i] = Math.min(next, seats[i]); over += next - want[i]; });
+    }
+    want.forEach((w, i) => { if (cabin[i]) by[i][kind] = w; });
   }
   // asked is how many would have come if there had been a seat for everyone.
-  return { want: want.map((w, i) => Math.min(w, mine[i].seats)), asked, us, them };
+  return { want: by.map((x) => add(Object.values(x), (w) => w)), by, asked, us, them };
 }

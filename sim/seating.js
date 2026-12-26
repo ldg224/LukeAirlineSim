@@ -1,0 +1,39 @@
+// Which cabin people want on a flight, what each cabin costs, and who ends up in it.
+import { curve } from './cabin.js';
+import { workShare, routeHours, effectOn, usualTimes } from './service.js';
+
+// The airline's own prices: how many percent of its usual fare a cabin costs, everywhere or on one route. 100 where the player has changed nothing.
+export const cabinPercent = (save, id, kind) => save.pricing?.routes[id]?.[kind] ?? save.pricing?.cabins[kind] ?? 100;
+export const cabinFare = (world, save, id, kind, fare) => Math.round((fare * usualTimes(world, kind, ...id.split('-')) * cabinPercent(save, id, kind)) / 100);
+
+// Of everyone who wants to fly between two airports, the share who would like each cabin at its usual fare, from the front of the aircraft.
+export function wantedShares(world, a, b) {
+  const hours = routeHours(world, a, b), work = workShare(world, a, b); let left = 1;
+  return world.cabin.classes.map(({ id }, i, all) => {
+    const { share, byHours } = world.cabinFares.classes[id], some = i === all.length - 1 ? left : Math.min(left, (share.work * work + share.rest * (1 - work)) * curve(byHours, hours));
+    left -= some; return { id, share: some };
+  });
+}
+
+// The cabins of one flight from the front, each with its seats, its fare and the share of the people choosing this flight who want it.
+// People whose cabin isn't on this aircraft take the next one back. When a cabin costs more than usual for what it gives, some of its people move one back and some stay away.
+export function cabinsOn(world, save, craft, id, fare, more = 0) {
+  const [a, b] = id.split('-'), rules = world.cabinFares, seats = (kind) => craft.cabins.reduce((sum, c) => sum + (c.class === kind ? c.seats : 0), 0);
+  const service = effectOn(world, save, craft, a, b), feels = (price, worth) => Math.max(price - worth, price * world.demand.leastFeltShare), usual = feels(fare, service.fare + more), mine = wantedShares(world, a, b).map((c) => ({ ...c, seats: seats(c.id) }));
+  let waiting = 0;
+  const list = mine.flatMap(({ id: kind, share, seats: n }) => {
+    const here = share + waiting; if (!n) { waiting = here; return []; }
+    const price = cabinFare(world, save, id, kind, fare), times = usualTimes(world, kind, a, b), felt = feels(price, service.cabins.find((c) => c.id === kind).pay + more * times) / times;
+    const want = Math.max(0, here * (usual / felt) ** rules.classes[kind].power); waiting = (here - want) * rules.movesShare;
+    return [{ id: kind, seats: n, fare: price, share: want }];
+  });
+  // With one cabin there is nothing to choose, so everybody who wants the flight wants that cabin.
+  return list.length === 1 ? [{ ...list[0], share: 1 }] : list;
+}
+
+// Puts people who have already booked into the cabins there are now. by is how many had booked each cabin; those it doesn't say, or who no longer fit, go wherever there is room, from the back.
+export function seatBooked(cabins, sold, by = {}) {
+  const list = cabins.map((c) => ({ ...c, held: Math.min(c.seats, by[c.id] ?? 0) })); let left = sold - list.reduce((sum, c) => sum + c.held, 0);
+  for (const c of [...list].reverse()) { const some = Math.min(left, c.seats - c.held); c.held += some; left -= some; }
+  return list;
+}
