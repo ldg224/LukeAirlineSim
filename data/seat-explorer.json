@@ -1,0 +1,8 @@
+{
+  "about": "Seat Explorer: which seats are suggested, and the filters. cheaperShare is the share of a class's seats, cheapest first, that Comfort for the Price is picked from. Our own choice.",
+  "cheaperShare": 0.5,
+  "reasons": { "price": "Lowest Price", "value": "Comfort for the Price", "comfort": "Most Comfortable", "sleep": "Best for Sleep" },
+  "features": ["bedLengthM", "door", "directAisle", "legRest", "footRest", "headrest", "console", "cupboard"],
+  "sorts": [["simple", "Lowest Price"], ["dearest", "Highest Price"], ["comfort", "Most Comfortable"], ["sleep", "Best for Sleep"], ["privacy", "Most Private"], ["width", "Widest"], ["spacing", "Most Room Between Rows"], ["name", "Name"]],
+  "groups": [["kind", "Kind of Seat"], ["class", "Class"], ["", "Nothing"]]
+}

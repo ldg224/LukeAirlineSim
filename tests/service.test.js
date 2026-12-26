@@ -98,3 +98,10 @@ test('the forecast says how full each day is, and a day that sells out sooner ha
   assert.ok(dear.Fri.sold < plain.Fri.sold); assert.ok(Math.abs(dear.Mon.sold - plain.Mon.sold) < 1e-9); for (const d of WEEK) assert.ok(plain[d].sold <= plain[d].seats && plain[d].flights > 0);
   const { curve } = world.bookings; assert.equal(hoursLeftAt(world, 0), curve[0].hoursToGo); assert.equal(hoursLeftAt(world, 1), curve.at(-1).hoursToGo); assert.ok(hoursLeftAt(world, 0.5) > hoursLeftAt(world, 0.8));
 });
+test('a profile with nothing on board never scores above a style that serves something', () => {
+  const empty = newProfile(world, 9, 'Empty');
+  for (const [a, b, id] of [['MEL', 'LST', 'saab340-wga'], ['MEL', 'BNE', 'a220-asp'], ['MEL', 'PER', 'a321neo-sin'], ['SYD', 'SIN', 'a321neo-sin']]) for (const c of world.cabin.classes) {
+    const score = (p) => cabinOn(world, p, c.id, craft(id), a, b).score, none = score(empty);
+    for (const s of rules.styles) assert.ok(score(style(s.id)) > none, `${a}-${b} ${c.id} ${s.id}: ${score(style(s.id)).toFixed(2)} against ${none.toFixed(2)}`);
+  }
+});

@@ -1,7 +1,7 @@
 // What aircraft cost: new ones from the maker, used ones on the market, and what one of yours is worth. The figures are in data/orders.json and data/aircraft-market.json.
 import { curve, find } from './cabin.js';
 import { chance } from './chance.js';
-import { quoteFitting } from './fitting.js';
+import { quoteFitting, storeAfter } from './fitting.js';
 import { offersLeft, typeFacts } from './fleet.js';
 const DAY = 24 * 60 * 60 * 1000;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n)), hundreds = (n) => Math.round(n / 100) * 100;
@@ -58,10 +58,13 @@ function priced(world, x, at) {
 export const usedTerms = (world, x) => world.orders.leaseUsed.terms.map((t) => { const weekly = hundreds(x.weekly * t.times); return { ...t, weekly, deposit: weekly * t.depositWeeks }; });
 
 // Every cent of one order for new aircraft. finance is 'lease' or 'buy', and years only counts for a lease.
-export function newQuote(world, { type, count, finance, years, design }) {
+// store is the airline's stored seats: each aircraft uses what the ones before it left. cabins has the fitting of each aircraft, and leaves is the storage afterwards.
+export function newQuote(world, { type, count, finance, years, design }, store = []) {
   const rules = world.orders, [, off = 0] = rules.discounts.filter(([from]) => count >= from).at(-1) ?? [], price = marketOf(world, type).newPrice, each = hundreds(price * (1 - off));
-  const weekly = finance === 'lease' ? rentOf(world, type, each, 0, curve(rules.leaseNew.byYears, years)) : 0, deposit = weekly * rules.leaseNew.depositWeeks, cabin = design ? quoteFitting(world, [], null, design, {}).total : 0, dueEach = (weekly ? deposit : each) + cabin;
-  return { price, off, each, weekly, deposit, cabin, dueEach, dueNow: dueEach * count, whole: Math.round((weekly * years * yearMs(world)) / weekMs(world)) };
+  const weekly = finance === 'lease' ? rentOf(world, type, each, 0, curve(rules.leaseNew.byYears, years)) : 0, deposit = weekly * rules.leaseNew.depositWeeks, cabins = []; let leaves = store;
+  for (let i = 0; design && i < count; i++) { const job = quoteFitting(world, leaves, null, design, {}); cabins.push(job); leaves = storeAfter(leaves, job); }
+  const add = (value) => cabins.reduce((n, job) => n + value(job), 0), fitting = add((job) => job.total);
+  return { price, off, each, weekly, deposit, cabins, leaves, fitting, saved: add((job) => job.saved), stored: add((job) => job.seats.reduce((n, s) => n + s.stored, 0)), dueNow: (weekly ? deposit : each) * count + fitting, whole: Math.round((weekly * years * yearMs(world)) / weekMs(world)) };
 }
 // When the next aircraft of a type would be handed over. A few are ready at once, then the maker sends one every so many days. line is when the maker catches up with what was ordered.
 export function deliveriesOf(world, save, type, count, at) {

@@ -32,7 +32,7 @@ export function planAdvert(world, target) {
 }
 
 export const newMarketing = (world, save) => ({ image: {}, history: [], known: Object.fromEntries([save.airline.home, ...save.routes.flatMap((r) => r.ends)].map((iata) => [iata, { points: world.marketing.usual, idle: 0 }])), campaigns: [], nextId: 1 });
-export const imageOf = (world, save, kind) => save.marketing?.image[kind] ?? world.marketing.usual;
+export const imageOf = (world, save, kind) => save.marketing?.image?.[kind] ?? world.marketing.usual;
 export const knownAt = (world, save, iata) => save.marketing?.known[iata]?.points ?? world.marketing.newPlace;
 export const wordFor = (world, points) => world.marketing.words.findLast(([from]) => points >= from);
 // The airline's image across the cabins people really flew in.

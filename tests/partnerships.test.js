@@ -8,12 +8,12 @@ import { fillWeek } from '../sim/timetable.js';
 import { advance, startWeek, act, planFor, marketOf } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { weekByRoute } from '../sim/routes.js';
-import { chanceOf, feedTimes, regionalWeek, operatorsFor, commissionFrom, gatePrice } from '../sim/partnerships.js';
-import { propose, askProblem, endDeal, signingFor } from '../sim/systems/partnerships.js';
+import { chanceOf, feedTimes, regionalWeek, operatorsFor, commissionFrom, commissionTo, gatePrice } from '../sim/partnerships.js';
+import { propose, askProblem, endDeal, signingFor, withdraw, answerOffer, mostTheyPay } from '../sim/systems/partnerships.js';
 import { askToJoin, found, inviteAirline, leave } from '../sim/systems/alliance.js';
 import { playerAlliance, needsOf } from '../sim/alliance.js';
 import { loungeFor } from '../sim/lounges.js';
-import { othersGates } from '../sim/gates.js';
+import { othersGates, gatesAt, holderOf, rentOf, ownShare, clash } from '../sim/gates.js';
 import { DAY, HOUR } from '../sim/clock.js';
 
 const now = Date.UTC(2027, 4, 12, 21), day = Math.floor(now / DAY), reload = (s) => JSON.parse(JSON.stringify(s)), id = routeId('MEL', 'HBA'), { partnerships: rules, allianceRules } = world;
@@ -71,4 +71,33 @@ test('gates can be borrowed and lent for some hours, and lending never pays the 
   const lend = { kind: 'gate', lent: true, airline: 'longreach', airport: 'MEL', gate: theirs.id, hours, weekly: 1 }; assert.equal(askProblem(world, save, lend), 'gate');
   const held = { ...save, gates: { ...save.gates, list: [{ id: 1, at: 'MEL', gate: theirs.id, since: 0, weekly: rent }] } }; assert.equal(askProblem(world, held, lend), null); const lent = { ...held, partnerships: { ...held.partnerships, deals: [{ id: 1, since: 0, ...lend }] } }; assert.equal(askProblem(world, lent, { ...lend, airline: 'bluegum' }), 'clash'); assert.equal(askProblem(world, lent, { ...lend, hours: { from: '11:00', until: '14:00' } }), null);
   const waiting = { ...save, partnerships: { ...save.partnerships, asks: [{ id: 8, answers: 1, yes: true, ...lend }], nextId: 9 } }; assert.equal(advance(waiting, now + 2 * DAY, world).partnerships.deals.length, 0);
+});
+
+const own = (s, gate) => ({ ...s, gates: { ...s.gates, list: [{ id: 1, at: 'MEL', gate: gate.id, since: 0, weekly: rentOf(world, gate) }], nextId: 2 } }), offered = gatesAt(world, 'MEL').find((g) => holderOf(world, 'MEL', g) === 'offered'), yes = (s, ask) => ({ ...s, partnerships: { ...s.partnerships, nextId: 9, asks: [{ id: 8, answers: 1, yes: true, ...ask }] } });
+test('a commission works both ways, and a bigger one costs more but is likelier to be agreed', () => {
+  const at = (commission) => ({ kind: 'codeshare', airline: 'longreach', commission }), { least, most, standard } = rules.commission, net = (c) => commissionFrom(world, save, 'longreach', day, at(c)) - commissionTo(world, withDeal(at(c)), at(c), day), odds = (c) => chanceOf(world, save, { ...at(c), day }).percent;
+  assert.ok(net(least) > net(most) && odds(most) > odds(least)); assert.equal(odds(standard), chanceOf(world, save, { kind: 'codeshare', airline: 'longreach', day }).percent); assert.equal(commissionTo(world, save, { kind: 'codeshare', airline: 'longreach' }, day), 0, 'a deal from before keeps its terms');
+});
+test('a deal starts and ends on the days chosen, can be taken back, and is kept in past deals', () => {
+  const ask = { kind: 'interline', airline: 'longreach', begins: 4, ends: 9 }, at = (n) => advance(yes(save, ask), now + n * DAY, world).partnerships, [soon, on, over] = [at(3), at(5), at(10)]; assert.deepEqual([soon.signed.length, soon.deals.length, on.signed.length, on.deals.length, over.deals.length], [1, 0, 0, 1, 0]); assert.ok(over.past.some((d) => d.why === 'finished'));
+  assert.equal(askProblem(world, save, { ...ask, ends: 4 }), 'dates'); const s = yes(save, ask), back = change(s, 'partnerships', (mine, x, out) => withdraw(world, mine, out, 8)).save.partnerships; assert.equal(back.asks.length, 0); assert.equal(back.past[0].why, 'withdrawn'); assert.ok(isUsableSave(reload(advance(s, now + 10 * DAY, world)), 1, world));
+});
+test('gates can be shared on some days only', () => {
+  const theirs = othersGates(world, 'MEL').find((g) => g.freeHoursADay >= 5), of = (days) => ({ kind: 'gate', airline: theirs.airline, airport: 'MEL', gate: theirs.id, weekly: 1, windows: [{ days, from: '05:00', until: '23:00' }] }), share = (days) => ownShare(world, withDeal(of(days)), 'MEL', now);
+  assert.ok(share(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) > share(['Mon']) && share(['Mon']) > 0); assert.equal(askProblem(world, save, of([])), 'hours'); assert.equal(clash(of(['Mon']), of(['Tue'])), false); assert.equal(clash(of(['Mon']), of(['Mon', 'Tue'])), true);
+});
+test('leases can be swapped, taken over and handed over, and selling one never pays its rent back', () => {
+  const theirs = othersGates(world, 'MEL')[0], held = own(save, offered), after = (ask) => advance(yes(held, { kind: 'swap', airline: theirs.airline, airport: 'MEL', money: 0, ...ask }), now + 2 * DAY, world), mine = (s) => s.gates.list.map((x) => x.gate);
+  const traded = after({ takes: theirs.id, gives: offered.id }); assert.deepEqual(mine(traded), [theirs.id]); assert.equal(holderOf(world, 'MEL', offered, traded), theirs.airline); assert.ok(!othersGates(world, 'MEL', traded).some((g) => g.id === theirs.id)); assert.deepEqual(mine(after({ takes: theirs.id })).length, 2); assert.deepEqual(mine(after({ gives: offered.id })), []); assert.ok(isUsableSave(reload(traded), 1, world));
+  const most = mostTheyPay(world, { airport: 'MEL', gives: offered.id }); assert.ok(most < rentOf(world, offered)); assert.equal(askProblem(world, held, { kind: 'swap', airline: theirs.airline, airport: 'MEL', gives: offered.id, money: -most - 1 }), 'much');
+  const odds = (money) => chanceOf(world, held, { kind: 'swap', airline: theirs.airline, airport: 'MEL', takes: theirs.id, money, day }).percent; assert.ok(odds(200000) > odds(0));
+});
+test('our aircraft can fly for another airline, which pays for each flight and sells the seats', () => {
+  const [from, to] = id.split('-'), bare = { ...save, timetables: [], routes: [] }, ask = { kind: 'flying', airline: 'bluegum', from, to, flights: 28 }; assert.equal(askProblem(world, bare, ask), null); assert.equal(askProblem(world, save, ask), 'own');
+  const s = withDeal(ask), flown = advance(s, now + 14 * DAY, world), late = flown.flights.filter((f) => f.landed && f.leavesAt > now + 10 * DAY); assert.ok(late.length && late.every((f) => !f.sold)); const week = weekByRoute(world, s, now)[0].week; assert.ok(week.profit > 0 && week.profit < profit(save), 'steady, but less than a good route of our own');
+  const few = weekByRoute(world, withDeal({ ...ask, flights: 7 }), now)[0].week; assert.ok(few.profit < week.profit, 'flights past the number agreed bring nothing');
+});
+test('other airlines ask too, and an offer can be accepted, turned down or left', () => {
+  let s = save, n = 0; while (!s.partnerships.offers.length && n < 90) { n += 1; s = advance(s, now + n * DAY, world); } const [o] = s.partnerships.offers; assert.ok(o, 'somebody asks within three months'); const answer = (ok) => change(s, 'partnerships', (mine, x, out) => answerOffer(world, x, mine, out, o.id, ok), now + n * DAY).save.partnerships;
+  assert.equal(answer(true).deals.length, s.partnerships.deals.length + 1); assert.equal(answer(false).past[0].why, 'turnedDown'); const left = advance(s, now + (n + rules.offers.answerDays + 1) * DAY, world).partnerships; assert.ok(left.past.some((d) => d.id === o.id && d.why === 'lapsed')); assert.ok(isUsableSave(reload(s), 1, world));
 });
