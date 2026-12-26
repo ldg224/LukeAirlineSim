@@ -53,9 +53,10 @@ export function profitByDay(save, now, zone, days) {
 
 // Bills due soon, one entry for each kind: when the first payment is due, when the last is, and what they come to.
 // Each aircraft and airport has its own day, which starts with its first flight. weeklyOf gives an airport's bill.
-export function billsAhead(save, now, days, weeklyOf) {
+// more is what the other parts of the game will charge: { bill, at, amount }.
+export function billsAhead(save, now, days, weeklyOf, more = []) {
   const soon = (x) => x.billAt > now && x.billAt <= now + days * DAY, inUse = (iata) => save.timetables.some((t) => t.legs.some((x) => x.from === iata || x.to === iata));
-  const due = [...save.fleet.filter(soon).map((a) => ({ kind: 'leases', at: a.billAt, amount: a.weekly })), ...save.stations.filter((x) => soon(x) && inUse(x.iata)).map((x) => ({ kind: 'airports', at: x.billAt, amount: weeklyOf(x.iata) }))];
+  const due = [...save.fleet.filter(soon).map((a) => ({ kind: 'leases', at: a.billAt, amount: a.weekly })), ...save.stations.filter((x) => soon(x) && inUse(x.iata)).map((x) => ({ kind: 'airports', at: x.billAt, amount: weeklyOf(x.iata) })), ...more.map((b) => ({ kind: b.bill, at: b.at, amount: Math.round(b.amount) }))];
   return [...new Set(due.map((b) => b.kind))].map((kind) => { const mine = due.filter((b) => b.kind === kind), at = mine.map((b) => b.at); return { kind, at: Math.min(...at), last: Math.max(...at), amount: add(mine, (b) => b.amount) }; });
 }
 
@@ -75,8 +76,9 @@ export function goForward(before, since, now, world) {
   return { save, report: whileAway({ flights: [...flights.values()], ledger: save.ledger }, from, now, world.flying.lateAfterMinutes) };
 }
 
-// What needs the player's attention: aircraft that cost rent but have no flights, and cabin designs that could not fly.
-export const problemsToFix = (save, planOf) => [
+// What needs the player's attention: aircraft that cost rent but have no flights, cabin designs that could not fly, and what the other parts of the game say.
+export const problemsToFix = (save, planOf, notices = []) => [
+  ...notices.map((notice) => ({ kind: 'notice', notice })),
   ...save.fleet.filter((a) => a.firstFlightAt && !save.timetables.some((t) => t.aircraft === a.id)).map((plane) => ({ kind: 'idle', plane })),
   ...save.cabins.flatMap((cabin) => { const [problem] = planOf(cabin).problems; return problem ? [{ kind: 'cabin', cabin, problem }] : []; }),
 ];

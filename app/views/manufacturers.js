@@ -1,10 +1,12 @@
 // Every aircraft maker, family and type in the game, and a page of facts for each type. #manufacturers/a320neo opens one.
-import { esc, icon, photo, pill, pageHead } from '../dom.js';
+import { esc, icon, photo, pill, placeName, pageHead } from '../dom.js';
 import { named } from '../tail.js';
 import { airlinesIn, fleetOf } from '../../sim/airlines.js';
 import { localAt } from '../../sim/clock.js';
+import { marketOf, stillMade, usedOn } from '../../sim/aircraft-market.js';
 
 export const styles = ['manufacturers.tokens', 'manufacturers'];
+export const needs = ['airline-pages'];
 const BODY = { turboprop: 'Turboprop', regional: 'Regional Jet', narrow: 'Single Aisle', wide: 'Twin Aisle' };
 const plain = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(), add = (list, value) => list.reduce((n, x) => n + value(x), 0);
 let made = false;
@@ -42,14 +44,18 @@ function showAll(root, { world, fmt }, types, flown) {
   draw();
 }
 
-function showOne(root, { world, fmt }, t, flown) {
-  const guess = (key) => (t.estimate.includes(key) ? '<small>Estimate</small>' : ''), none = '<span class="dim">Not Recorded</span>', tonnes = (kg) => `${fmt.one(kg / 1000)} t`, metres = (m) => `${fmt.one(m)} m`;
+function showOne(root, ctx, t, flown) {
+  const { world, save, fmt } = ctx, estimated = t.estimate ?? [];
+  const guess = (key) => (estimated.includes(key) ? '<small>Estimate</small>' : ''), none = '<span class="dim">Not Recorded</span>', tonnes = (kg) => `${fmt.one(kg / 1000)} t`, metres = (m) => `${fmt.one(m)} m`;
   const row = (name, key, text) => `<div><dt>${name}</dt><dd>${t[key] === null || t[key] === undefined ? none : text(t[key])}${guess(key)}</dd></div>`, fact = (name, value, note) => `<div><dt>${name}</dt><dd>${value}</dd><p>${note}</p></div>`;
+  // The same test Order New uses, so a link never leads nowhere.
+  const made = stillMade(t) && world.cabin.starts.some((s) => s.aircraft === t.id), used = usedOn(world, save, ctx.now()).filter((x) => x.type === t.id).sort((a, b) => a.value - b.value), place = (iata) => placeName(world.airports.find((a) => a.iata === iata));
+  const buy = made || used.length ? `<section class="card"><header class="card-head"><h2>Getting One</h2></header><ul class="near-phone make-buy">${made ? `<li><div><a class="row-button" href="#order-new/${t.id}">Order New</a><small>From the maker</small></div><div><b>${fmt.money(marketOf(world, t.id).newPrice)}</b><small>Estimate</small></div></li>` : ''}${used.slice(0, world.airlinePages.ranked / 2).map((x) => `<li><div><a class="row-button" href="#used-market/${x.id}">Used, in ${esc(place(x.at))}</a><small>Ready today</small></div><div><b>${fmt.money(x.value)}</b><small>${fmt.percent(x.condition)} Condition</small></div></li>`).join('')}</ul></section>` : '';
   const picture = world.photos[t.id], total = add(flown, (x) => x.aircraft), family = world.aircraftTypes.types.filter((x) => x.maker === t.maker && x.family === t.family && x !== t);
   root.innerHTML = `<div class="page"><section class="card make-top">${picture ? photo(picture, 'make-photo') : ''}<header><div><p class="crumb"><a href="#manufacturers">${icon('arrow-left')}All Aircraft</a></p><h1>${esc(t.name)}</h1><p>${esc(t.maker)}, ${esc(world.aircraftTypes.makers[t.maker])}</p></div>${t.noLongerMade ? pill(`Made Until ${t.noLongerMade}`) : t.inService ? pill('Still Made', 'is-good', 'check') : pill('Not in Service Yet', 'is-warn', 'clock')}</header>
-      <dl class="make-facts">${fact('Seats', `${fmt.whole(t.typicalSeats)} to ${fmt.whole(t.mostSeats)}`, `Typical to most${t.estimate.includes('typicalSeats') || t.estimate.includes('mostSeats') ? ', estimate' : ''}`)}${fact('Range', fmt.km(t.rangeKm), t.estimate.includes('rangeKm') ? 'Estimate' : 'With passengers')}${fact('Cruise Speed', `${fmt.whole(t.cruiseKmh)} km/h`, t.estimate.includes('cruiseKmh') ? 'Estimate' : BODY[t.body])}${fact('Runway Needed', fmt.m(t.runwayM), t.estimate.includes('runwayM') ? 'Estimate' : 'Fully loaded')}</dl></section>
+      <dl class="make-facts">${fact('Seats', `${fmt.whole(t.typicalSeats)} to ${fmt.whole(t.mostSeats)}`, `Typical to most${estimated.includes('typicalSeats') || estimated.includes('mostSeats') ? ', estimate' : ''}`)}${fact('Range', fmt.km(t.rangeKm), estimated.includes('rangeKm') ? 'Estimate' : 'With passengers')}${fact('Cruise Speed', `${fmt.whole(t.cruiseKmh)} km/h`, estimated.includes('cruiseKmh') ? 'Estimate' : BODY[t.body])}${fact('Runway Needed', fmt.m(t.runwayM), estimated.includes('runwayM') ? 'Estimate' : 'Fully loaded')}</dl></section>
     <div class="pair"><section class="card"><header class="card-head"><h2>Size and Weight</h2></header><dl class="make-rows">${row('Length', 'lengthM', metres)}${row('Wingspan', 'wingspanM', metres)}${row('Height', 'heightM', metres)}${row('Heaviest at Take-Off', 'maxTakeOffKg', tonnes)}${row('Aisles', 'aisles', fmt.whole)}${row('Pilots', 'crewPilots', fmt.whole)}</dl></section>
     <section class="card"><header class="card-head"><h2>Engines and Fuel</h2></header><dl class="make-rows">${row('Engines', 'engines', esc)}${row('Fuel It Holds', 'fuelKg', tonnes)}${row('Fuel Used', 'fuelKgPerKm', (n) => `${fmt.one(n)} kg a km`)}${row('First Flight', 'firstFlew', String)}${row('First in Service', 'inService', String)}</dl></section></div>
     <section class="card"><header class="card-head"><div><h2>Who Flies It</h2>${flown.length ? `<p>${fmt.count(total, 'aircraft', 'aircraft')} in the region, with ${fmt.count(flown.length, 'airline', 'airlines')}.</p>` : ''}</div></header>${flown.length ? `<ul class="make-flyers">${flown.map((x) => `<li class="${x.own ? 'is-own' : ''}"><b>${named(x.airline)}</b><span class="make-bar"><i style="--v:${x.aircraft / Math.max(...flown.map((y) => y.aircraft))}"></i></span><b>${fmt.whole(x.aircraft)}</b></li>`).join('')}</ul>` : '<p class="empty"><b>No Airline in the Region Flies It</b>You could be the first.</p>'}</section>
-    ${family.length ? `<section class="card"><header class="card-head"><h2>Same Family</h2></header><p class="make-family-links">${family.map((x) => `<a class="button" href="#manufacturers/${x.id}">${esc(x.name)}</a>`).join('')}</p></section>` : ''}</div>`;
+    ${buy}${family.length ? `<section class="card"><header class="card-head"><h2>Same Family</h2></header><p class="make-family-links">${family.map((x) => `<a class="button" href="#manufacturers/${x.id}">${esc(x.name)}</a>`).join('')}</p></section>` : ''}</div>`;
 }
