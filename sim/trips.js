@@ -71,11 +71,14 @@ export function withAChange(world, save, from, to, day, now) {
 
 // What a trip feels like it costs: the fare, the hours it takes and the bother of changing.
 const felt = (world, trip) => trip.fare + (world.flightSearch.best.anHour * (trip.landsAt - trip.leavesAt)) / HOUR + world.flightSearch.best.aChange * (trip.legs.length - 1);
-export const SORTS = { best: (world) => (a, b) => felt(world, a) - felt(world, b), cheapest: () => (a, b) => a.fare - b.fare, fastest: () => (a, b) => a.landsAt - a.leavesAt - (b.landsAt - b.leavesAt), earliest: () => (a, b) => a.leavesAt - b.leavesAt };
+export const SORTS = { best: (world) => (a, b) => felt(world, a) - felt(world, b), cheapest: () => (a, b) => a.fare - b.fare, fastest: () => (a, b) => a.landsAt - a.leavesAt - (b.landsAt - b.leavesAt), earliest: () => (a, b) => a.leavesAt - b.leavesAt, fewest: (world) => (a, b) => a.legs.length - b.legs.length || felt(world, a) - felt(world, b) };
+// Asks for whichever cabin is cheapest with enough seats.
+export const ANY = 'any';
+const cabinFor = (x, cabin, people) => { if (cabin !== ANY) return cabin; const kinds = Object.keys(x.fares).sort((a, b) => x.fares[a] - x.fares[b]); return kinds.find((k) => !(x.left[k] < people)) ?? kinds[0]; };
 // The trips still to leave that sell this cabin, best first. soldOut counts the ones without enough seats left.
 export function tripsFor(world, save, { from, to, day, cabin, people, sort, straight, full }, now) {
   if (from === to) return { list: [], soldOut: 0 };
-  const all = [...straightThere(world, save, from, to, day, now), ...(straight ? [] : withAChange(world, save, from, to, day, now))].filter((x) => x.leavesAt > now && x.fares[cabin]).map((x) => ({ ...x, fare: x.fares[cabin], left: x.left[cabin], full: x.left[cabin] < people }));
+  const all = [...straightThere(world, save, from, to, day, now), ...(straight ? [] : withAChange(world, save, from, to, day, now))].map((x) => ({ ...x, kind: cabinFor(x, cabin, people) })).filter((x) => x.leavesAt > now && x.fares[x.kind]).map((x) => ({ ...x, fare: x.fares[x.kind], left: x.left[x.kind], leftIn: x.left, full: x.left[x.kind] < people }));
   return { list: all.filter((x) => full || !x.full).sort((a, b) => SORTS[sort](world)(a, b) || a.leavesAt - b.leavesAt), soldOut: all.filter((x) => x.full).length };
 }
 // The last day there are tickets for.
