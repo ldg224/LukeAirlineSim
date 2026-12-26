@@ -62,7 +62,7 @@ export function markOwn(world, save) {
 
 // Every route with its fares, and how full each cabin gets in a week. ready says how a cabin is selling: 'empty', 'early' with the days before it leaves, or ''.
 export function routeRows(world, save, now, real) {
-  return weekByRoute(world, save, now, real).map(({ route, flights, week }) => {
+  return weekByRoute(world, save, now, real).filter(({ week }) => week.seats).map(({ route, flights, week }) => {
     const usual = usualFares(world, route, now), times = add(route.fares, (v) => v) / add(usual, (v) => v);
     const cabins = world.cabin.classes.filter((c) => week.cabins[c.id]?.seats).map((c) => { const x = week.cabins[c.id], filled = x.sold / x.seats, asked = x.asked / x.seats, early = asked >= world.pricing.soldOutTimes; return { ...c, ...x, filled, early: early ? hoursLeftAt(world, 1 / asked) / 24 : 0, empty: filled < world.pricing.emptyBelow, fare: x.sold ? x.tickets / x.sold : cabinFare(world, save, route.id, c.id, route.fares[0]), percent: cabinPercent(save, route.id, c.id) }; });
     return { id: route.id, route, flights, usual, times, cabins, profit: week.profit, sold: week.sold, seats: week.seats };

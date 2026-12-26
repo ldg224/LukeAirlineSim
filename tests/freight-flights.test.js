@@ -21,6 +21,7 @@ import { needOf } from '../sim/personnel.js';
 import { weekByRoute } from '../sim/routes.js';
 import { today, whileAway } from '../sim/summary.js';
 import { flightResults, perSeat } from '../sim/finance.js';
+import { routeRows } from '../sim/pricing.js';
 
 const begun = Date.UTC(2027, 1, 9, 21), types = Object.keys(world.freighters.types), type = types[1], from = 'MEL', to = 'SYD', id = routeId(from, to);
 const plane = (n, freighter, kind = type) => { const start = world.cabin.starts.find((s) => s.aircraft === kind), { id: _, ...cabin } = start; return { id: n, type: kind, registration: `VH-TS${'ABC'[n - 1]}`, at: from, built: begun - 4000 * DAY, hours: 1, cycles: 1, checkedAt: begun - 100 * DAY, engines: 'CFM56-7B', leasedAt: begun, deposit: 0, weekly: 0, bought: { price: 2e7 }, ...(freighter ? { freighter: { at: begun, price: 1 } } : { cabin }) }; };
@@ -42,6 +43,10 @@ test('a freighter and a passenger aircraft share a route, and the passenger flig
   const alone = flying(airline(plane(1, false), plane(2, true)), 1), both = flying(alone, 2, numbers(alone)), a = weekByRoute(world, alone, begun)[0].week, b = weekByRoute(world, both, begun)[0].week;
   assert.equal(Math.round(a.sold), Math.round(b.sold)); assert.equal(a.seats, b.seats); assert.ok(b.flights > a.flights); assert.ok(b.made.freight > a.made.freight);
   const after = advance(both, later, world), people = after.flights.filter((f) => f.landed && f.seats); assert.ok(people.length && people.every((f) => !f.freight)); assert.ok(after.flights.some((f) => f.landed && f.freight));
+});
+test('Pricing lists a route once somebody can sit on it, and not when only a freighter flies it', () => {
+  const alone = flying(airline(plane(1, true), plane(2, false)), 1); assert.equal(routeRows(world, alone, begun).length, 0);
+  const [row] = routeRows(world, flying(alone, 2, numbers(alone)), begun); assert.equal(row.id, id); assert.ok(row.seats > 0 && row.cabins.length);
 });
 test('a freighter has its own room and load, and never carries more than either', () => {
   for (const kind of types) { const craft = craftOf(world, plane(1, true, kind)), f = freighterOf(world, kind); assert.equal(mostLoad(world, craft), f.payloadKg); assert.equal(loadLimit(world, craft, 1), f.payloadKg); assert.ok(loadLimit(world, craft, craft.rangeKm) < f.payloadKg); assert.ok(fullLoadKm(world, craft) > 0); assert.ok(roomFor(world, craft, 0, 1) <= f.payloadKg); }
