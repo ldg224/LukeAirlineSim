@@ -4,7 +4,7 @@ import { WEEK, localAt } from './clock.js';
 import { airportOf, marketFor } from './demand.js';
 import { firstService, isUsableService, completeService } from './service.js';
 import { changeService } from './live.js';
-import { isUsableAircraft } from './fleet.js';
+import { giveLetters, isUsableAircraft } from './fleet.js';
 import { allUsable, fillAll } from './systems.js';
 import { airlinesIn, whoHasCode } from './airlines.js';
 
@@ -74,7 +74,7 @@ export function bringForward(save, world) {
   const fleet = save.fleet ?? [], paid = fleet.reduce((total, a) => total + a.deposit, 0);
   const ledger = [{ at: save.foundedAt, kind: 'founding', amount: save.cash + paid }, ...fleet.map((a) => ({ at: a.leasedAt, kind: 'deposit', amount: -a.deposit, aircraft: a.id }))];
   const { books, ...fresh } = freshPlans(save.foundedAt, save.airline.iata);
-  const now = withService(withBooks({ nextAircraftId: 1, fleet, flights: [], ledger, ...fresh, ...save }, world), world); numberNotes(now); return save.pricing?.flights ? now : markOwn(world, now);
+  const now = giveLetters(withService(withBooks({ nextAircraftId: 1, fleet, flights: [], ledger, ...fresh, ...save }, world), world), world.registrations); numberNotes(now); return save.pricing?.flights ? now : markOwn(world, now);
 }
 
 // Is this something we saved, with everything in it known to the game? Used for the save in this browser and for a backup file,

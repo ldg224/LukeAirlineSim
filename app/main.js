@@ -169,7 +169,7 @@ try {
   root.dataset.theme = readText(world.settings.game.themeKey) === 'dark' ? 'dark' : 'light';
   watchSize();
   // Signs in first, when accounts are on, and puts the right airline in the browser.
-  sisters = makeSisters({ world, now, current: () => save, swap: (next) => Object.assign(save, next), changed: () => online?.changed(), unread: () => notice('Your saved airline could not be read. A copy has been kept in this browser.') });
+  sisters = makeSisters({ world, now, current: () => save, swap: (next) => Object.assign(save, next), changed: (flown) => online?.changed(flown), unread: () => notice('Your saved airline could not be read. A copy has been kept in this browser.') });
   online = await openOnline(app, { world, fmt, now, notice, newer: follow });
   sisters.again(true); save = await readSave();
   addEventListener('hashchange', visit);

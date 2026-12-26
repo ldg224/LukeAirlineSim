@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { json, world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
-import { leaseAircraft, offersLeft, depositFor, checkLetters, suggestLetters } from '../sim/fleet.js';
+import { leaseAircraft, offersLeft, depositFor, checkLetters, suggestLetters, giveLetters } from '../sim/fleet.js';
 const leases = json('data/leases.json'), rules = json('data/registrations.json'), airports = json('data/airports.json'), photos = json('data/photos.json'), economy = json('data/economy.json');
 const start = () => foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'AKL', colour: '#0d7f86' }, 5, { economy, version: 1 });
 
@@ -18,6 +18,12 @@ test('registrations must be three letters and unique', () => {
   const fleet = [{ registration: 'ZK-TST' }];
   assert.ok(checkLetters('T1', 'ZK-', rules, [])); assert.ok(checkLetters('TST', 'ZK-', rules, fleet)); assert.equal(checkLetters('TSU', 'ZK-', rules, fleet), '');
   assert.equal(suggestLetters('TST', 'ZK-', rules, fleet), 'TSU'); assert.equal(suggestLetters('TSZ', 'ZK-', rules, [{ registration: 'ZK-TSZ' }]), 'TSA');
+});
+test('a big airline never runs out of letters, and aircraft once given none get their own', () => {
+  const fleet = []; for (let i = 0; i < 700; i++) fleet.push({ registration: `VH-${suggestLetters('TST', 'VH-', rules, fleet)}` });
+  assert.equal(new Set(fleet.map((a) => a.registration)).size, 700); assert.ok(fleet.every((a) => /^VH-[A-Z]{3}$/.test(a.registration))); assert.equal(fleet[26].registration, 'VH-TTT'); assert.match(suggestLetters('ZZZ', 'VH-', rules, [{ registration: 'VH-ZZZ' }]), /^ZZA$/);
+  const good = fleet.slice(0, 26), save = { airline: { icao: 'TST' }, fleet: [...good, { id: 27, registration: 'VH-' }, { id: 28, registration: 'VH-' }], orders: { nextId: 2, waiting: [{ id: 1, registration: 'VH-' }] } }, mended = giveLetters(save, rules), all = [...mended.fleet, ...mended.orders.waiting].map((a) => a.registration);
+  assert.equal(new Set(all).size, 29); assert.ok(all.every((x) => /^VH-[A-Z]{3}$/.test(x))); assert.deepEqual(mended.fleet.slice(0, 26), good); assert.equal(giveLetters(mended, rules), mended);
 });
 test('an airline saved before leasing existed still opens', () => {
   const { fleet, nextAircraftId, ...old } = start();
@@ -40,4 +46,8 @@ test('a damaged save is turned away, whatever part of it is damaged', () => {
   damage.forEach((change, i) => assert.equal(usable(change), false, `damage ${i} got through`));
   // A flight with any detail missing would stop the game after it had replaced the player's airline.
   for (const part of Object.keys(good.flights[0])) if (part !== 'abroad') assert.equal(usable((s) => { delete s.flights[0][part]; }), false, `a flight without ${part} got through`);
+});
+test('a big airline never runs out of registrations, or gets one twice', () => {
+  const rules = world.registrations, fleet = []; for (let i = 0; i < 80; i++) fleet.push({ registration: `VH-${suggestLetters('ZZY', 'VH-', rules, fleet)}` });
+  assert.equal(new Set(fleet.map((a) => a.registration)).size, 80); assert.ok(fleet.every((a) => new RegExp(rules.pattern).test(a.registration.slice(3)))); assert.deepEqual([fleet[0], fleet[1], fleet[2], fleet[26]].map((a) => a.registration), ['VH-ZZY', 'VH-ZZZ', 'VH-ZZA', 'VH-AAY']);
 });
