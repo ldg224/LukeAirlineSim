@@ -34,12 +34,12 @@ export function startTour(id, ctx) {
 
   function place() {
     waiting = 0; if (!app.querySelector('.menu') || (stepsDone(ctx.save)[id] && !tour.goesOn)) { stop(); return; }
-    const tries = stopsFor(stops, at, location.hash.slice(1).split('/')), i = tries.find((x) => find(stops[x])) ?? tries[0], s = stops[i], el = find(s), aimed = el ? `${i} ${location.hash}` : ''; target = el && aim(el, s.around); now = i;
+    const tries = stopsFor(stops, at, location.hash.slice(1).split('/')), i = tries.find((x) => find(stops[x])) ?? tries[0], s = stops[i], el = find(s), aimed = el ? `${i} ${location.hash} ${s.go ? el.getAttribute('aria-controls') : ''}` : ''; target = el && aim(el, s.around); now = i;
     const folder = s.go && el?.matches('[aria-controls]') && el.innerText.trim(), text = `${s.text}${folder ? ` ${words.inside.replace('{name}', folder)}` : !el ? ` ${s.missing ?? words.missing}` : el.disabled ? ` ${words.off}` : ''}`, held = document.activeElement === next;
     if (says.innerHTML !== esc(text)) says.innerHTML = esc(text);
     count.textContent = `${ctx.fmt.whole(i + 1)} of ${ctx.fmt.whole(stops.length)}`; next.hidden = !s.see || !el; next.textContent = i === stops.length - 1 ? 'Done' : 'Next'; if (held && next.hidden) skip.focus();
     ring.hidden = !target;
-    if (target && shown !== aimed) { const r = target.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) target.scrollIntoView({ block: r.height > innerHeight ? 'start' : 'center', behavior: still.matches ? 'auto' : 'smooth' }); }
+    if (target && shown !== aimed) { const r = target.getBoundingClientRect(), pane = target.closest('.menu-list, .sheet')?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight }, on = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), covered = on && !target.contains(on) && !on.contains(target) && !note.contains(on); if (r.top < pane.top || r.bottom > pane.bottom || covered) target.scrollIntoView({ block: r.height > innerHeight ? 'start' : 'center', behavior: still.matches ? 'auto' : 'smooth' }); }
     shown = aimed; sit();
   }
   // Puts the ring on the button and the note beside it: to the right, the left, below or above, wherever there is room.
@@ -63,7 +63,7 @@ export function startTour(id, ctx) {
   const watch = new MutationObserver(later); watch.observe(app, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-expanded', 'disabled', 'open', 'hidden'] });
   const moves = () => { if (now !== null) sit(); };
   next.onclick = pass; skip.onclick = () => stop();
-  document.addEventListener('click', pressed, true); document.addEventListener('keydown', keyed); addEventListener('hashchange', later); addEventListener('scroll', moves, { capture: true, passive: true }); addEventListener('resize', later);
-  stop = () => { stop = () => {}; watch.disconnect(); cancelAnimationFrame(waiting); ring.remove(); note.remove(); document.removeEventListener('click', pressed, true); document.removeEventListener('keydown', keyed); removeEventListener('hashchange', later); removeEventListener('scroll', moves, { capture: true }); removeEventListener('resize', later); };
+  document.addEventListener('click', pressed, true); document.addEventListener('keydown', keyed); addEventListener('hashchange', later); app.addEventListener('transitionend', later); addEventListener('scroll', moves, { capture: true, passive: true }); addEventListener('resize', later);
+  stop = () => { stop = () => {}; watch.disconnect(); cancelAnimationFrame(waiting); ring.remove(); note.remove(); document.removeEventListener('click', pressed, true); document.removeEventListener('keydown', keyed); removeEventListener('hashchange', later); app.removeEventListener('transitionend', later); removeEventListener('scroll', moves, { capture: true }); removeEventListener('resize', later); };
   place();
 }
