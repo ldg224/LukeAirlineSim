@@ -100,6 +100,8 @@
 | marketing.json, everything else | Image, awareness, campaign prices, and people near places without a published figure | Estimate and game design |
 | lounges.json | Building prices, rent, staff, food, wear, and what a lounge is worth to a passenger | Estimate and game design |
 | cargo.json | Hold sizes, weights, rates, how much freight there is and when it is booked. Set so freight earns about what the old $8 a passenger did | Estimate and game design |
+| partnerships.json | What deals with other airlines cost, bring and need. No airline publishes these | Estimate and game design |
+| alliance-rules.json | What joining or starting an alliance costs, and what one looks for | Estimate and game design |
 | pricing.json | When a cabin counts as mostly empty or sells out early, and the steps offered | Game design |
 | fares.json lowestPercent, highestPercent; chance.json | The fare slider's ends, and the fixed numbers that make luck repeatable | Game design |
 
