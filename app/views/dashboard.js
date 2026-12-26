@@ -1,4 +1,4 @@
-// The dashboard: first steps, the figures, what needs fixing, flights, the map and bills. All of it is worked out from the save.
+// The dashboard: a welcome that says what is happening now, the figures, what needs fixing, the map and flights, then profit and bills. All of it is worked out from the save.
 import { esc, pill, icon, placeName } from '../dom.js';
 import { createLiveMap } from '../livemap.js';
 import { readText, writeText } from '../store.js';
@@ -9,7 +9,7 @@ import { DAY } from '../../sim/clock.js';
 import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, problemsToFix, stepsDone, dayOf, firstLanded, bookedAhead } from '../../sim/summary.js';
 import { startTour } from '../tour.js';
 
-export const styles = ['dashboard', 'tour.tokens', 'tour'];
+export const styles = ['dashboard.tokens', 'dashboard', 'tour.tokens', 'tour'];
 export const needs = ['tours'];
 const BOARD = [['number', 'Flight'], ['route', 'Route'], ['when', 'Local Time'], ['late', 'Status']];
 const setHtml = (el, html) => { if (el.dataset.was !== html) { el.innerHTML = html; el.dataset.was = html; } };
@@ -18,25 +18,25 @@ export function show(root, ctx) {
   const { world, save, fmt, fig, home } = ctx, { ui, game, cashLine } = world.settings, { flying: rules } = world;
   const airport = (iata) => world.airports.find((a) => a.iata === iata), city = (iata) => placeName(airport(iata));
 
-  const steps = world.checklist, checklist = `<section class="card checklist" data-checklist><h2><button type="button" class="fold" aria-controls="steps"></button></h2><div class="checklist-body" id="steps"><ol class="steps" style="--steps:${steps.length}"></ol><div class="step-text" aria-live="polite"></div></div></section>`;
+  const steps = world.checklist, checklist = `<section class="card checklist" data-checklist><div class="fold-row"><h2><button type="button" class="fold" aria-controls="steps"></button></h2><div data-show-next></div></div><div class="checklist-body" id="steps"><ol class="steps" style="--steps:${steps.length}"></ol><div class="step-text" aria-live="polite"></div></div></section>`;
 
   const block = (title, side, body, note = '') => `<section class="card"><header class="card-head"><div><h2>${title}</h2>${note && `<p>${note}</p>`}</div>${side}</header>${body}</section>`;
-  const problems = block('Problems to Fix', '', '<div data-problems></div>'), profit = block(`Flight Profit, Last ${fmt.whole(ui.lookBackDays)} Days`, '<span data-week></span>', '<div data-profit></div>', 'Before Rent and Airport Bills');
-  const flights = block('Flights', '<span class="booked" data-booked></span>', '<div class="board"></div>'), live = block('Live Map', '', '<div class="live-map"></div>'), bills = block(`Bills, Next ${fmt.whole(ui.lookAheadDays)} Days`, '<span data-owed></span>', '<div data-bills></div>');
-  // Before the first flight four of the blocks have little to say, so they sit together beside the map.
-  root.innerHTML = `<div class="page"><h1 class="only-read">Dashboard</h1>${checklist}<dl class="card strip"></dl>${save.flights.length
-    ? `<div class="split">${problems}${profit}</div><div class="split live">${flights}${live}</div>${bills}`
-    : `<div class="split live"><div class="quarters">${problems}${flights}${profit}${bills}</div>${live}</div>`}</div>`;
+  const problems = `<section class="card to-fix" data-to-fix hidden><header class="card-head"><h2>Problems to Fix</h2></header><div data-problems></div></section>`, profit = block(`Flight Profit, Last ${fmt.whole(ui.lookBackDays)} Days`, '<span data-week></span>', '<div data-profit></div>', 'Before Rent and Airport Bills');
+  const flights = block('Flights', '<span class="booked" data-booked></span>', '<div class="board"></div><dl class="day-facts" data-day></dl>'), live = block('Live Map', '', '<div class="live-map"></div>'), bills = block(`Bills, Next ${fmt.whole(ui.lookAheadDays)} Days`, '<span data-owed></span>', '<div data-bills></div>');
+  // Bands swept back like a tail fin, one behind another.
+  const bands = `<svg class="bands" viewBox="0 0 900 240" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path class="is-1" d="M250 240 338 150Q352 135 373 135H508Q529 135 542 119L640 0H900V240Z"/><path class="is-2" d="M420 240 620 0H900V240Z"/><path class="is-3" d="M590 240 790 0H900V240Z"/><path class="is-4" d="M735 240 900 42V240Z"/></svg>`;
+  root.innerHTML = `<div class="page home"><h1 class="only-read">Dashboard</h1><section class="hello">${bands}<p class="hello-name">${save.fleet.length ? 'Welcome Back,' : 'Welcome,'}<b>${esc(save.airline.name)}.</b></p><p data-now></p></section>${checklist}<dl class="figures"></dl>${problems}
+    <div class="split live">${live}${flights}</div>${save.flights.length ? `<div class="split">${profit}${bills}</div>` : ''}</div>`;
   const $ = (s) => root.querySelector(s), empty = (title, text) => `<p class="empty"><b>${title}</b>${text}</p>`;
   const map = createLiveMap($('.live-map'), world);
 
   const fold = $('.fold'), setFold = (open) => { fold.setAttribute('aria-expanded', String(open)); $('#steps').hidden = !open; };
   let sort = null; // the heading the flights are sorted by: { by, down }, or null for the ones in the air first
   let told = null; // the step the player chose to read about, if any
-  setFold(readText(game.foldKey) !== 'folded');
-  fold.onclick = () => { const open = fold.getAttribute('aria-expanded') !== 'true'; setFold(open); writeText(game.foldKey, open ? 'open' : 'folded'); };
+  setFold(readText(game.foldKey) === 'open');
+  fold.onclick = () => { const open = fold.getAttribute('aria-expanded') !== 'true'; setFold(open); writeText(game.foldKey, open ? 'open' : 'folded'); drawSteps(ctx.now()); };
   $('.steps').onclick = (e) => { const b = e.target.closest('[data-step]'); if (b) { told = b.dataset.step; drawSteps(ctx.now()); } };
-  $('.step-text').onclick = (e) => { const b = e.target.closest('[data-tour]'); if (b) startTour(b.dataset.tour, ctx); };
+  $('[data-checklist]').onclick = (e) => { const b = e.target.closest('[data-tour]'); if (b) startTour(b.dataset.tour, ctx); };
   // The guided tour of a step that isn't done, or the step that has to come first.
   const showMe = (step, done) => { const tour = world.tours.tours.find((t) => t.id === step.id); if (!tour || done[step.id]) return ''; const first = tour.after && !done[tour.after] && steps.find((s) => s.id === tour.after); return first ? `<p class="step-show">First: <b>${esc(first.name)}</b></p>` : `<button type="button" class="button step-show" data-tour="${esc(step.id)}">Show Me</button>`; };
 
@@ -47,6 +47,7 @@ export function show(root, ctx) {
     const next = left.find((s) => !s.notBuilt), look = (s) => (done[s.id] ? 'is-done' : s === next ? 'is-next' : ''), state = (s) => (done[s.id] ? 'Done' : s === next ? 'Next' : s.notBuilt ? 'Coming Soon' : 'Later');
     const shown = steps.find((s) => s.id === told) ?? next ?? left[0];
     setHtml(fold, `Grow Your Airline<span>${count} of ${steps.length} Done</span>${next ? `<span class="fold-next">Next: <b>${esc(next.name)}</b></span>` : ''}<span class="mini" aria-hidden="true">${steps.map((s) => `<i class="${look(s)}"></i>`).join('')}</span>${icon('chevron-right')}`);
+    setHtml($('[data-show-next]'), next && $('#steps').hidden ? showMe(next, done) : '');
     setHtml($('.steps'), steps.map((s) => `<li><button type="button" class="${look(s)}" data-step="${esc(s.id)}">${esc(s.name)}<small>${state(s)}</small></button></li>`).join(''));
     root.querySelectorAll('[data-step]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.step === shown.id)));
     setHtml($('.step-text'), `<h3>${esc(shown.name)}</h3><p>${esc(shown.text)}${shown.id === 'landed' && done.landed ? firstResult() : ''}</p>${showMe(shown, done)}`);
@@ -54,28 +55,35 @@ export function show(root, ctx) {
 
   function firstResult() { const f = firstLanded(save); return f ? ` Your first was <a href="#operating-flights/${esc(f.id)}">${esc(save.airline.iata)} ${f.number}</a> from ${esc(city(f.from))} to ${esc(city(f.to))}. It carried ${fmt.count(f.sold, 'passenger', 'passengers')} and ${f.profit < 0 ? 'lost' : 'made'} ${fmt.money(Math.abs(f.profit))}, before rent and airport bills.` : ''; }
 
+  // What is happening right now, in a sentence.
+  function drawNow(now) {
+    const up = flyingNow(save, now).length, [next] = save.flights.filter((f) => f.seats && f.leavesAt > now).sort((a, b) => a.leavesAt - b.leavesAt);
+    setHtml($('[data-now]'), `${up ? `${fmt.count(up, 'flight', 'flights')} in the air. ` : ''}${next ? `Next to leave is ${esc(save.airline.iata)} ${esc(next.number)} to ${esc(city(next.to))}, in ${fmt.lasts(next.leavesAt - now)}.` : up ? '' : 'Nothing is flying yet.'}`);
+  }
+
   function drawFigures(now) {
     const cash = cashLately(save, now, ui.lookBackDays, ui.cashPoints), day = today(save, now, home.zone, rules.lateAfterMinutes), up = new Set(flyingNow(save, now).map((f) => f.aircraft)).size, fleet = save.fleet.length;
     const low = Math.min(...cash.line), high = Math.max(...cash.line), { widthPx: w, heightPx: h, padPx: pad } = cashLine;
     const line = cash.line.map((v, i) => `${(i / (cash.line.length - 1)) * w} ${h - pad - ((v - low) / (high - low)) * (h - 2 * pad)}`).join('L');
-    const share = (v) => `<span class="meter"><i style="--v:${v}"></i></span>`, none = fig('-', 'None yet');
+    const share = (v) => `<span class="meter"><i style="--v:${v}"></i></span>`;
     const figure = (name, value, foot, cls = '') => `<div class="${cls}"><dt>${name}</dt><dd>${value}</dd>${foot}</div>`;
-    setHtml($('.strip'), figure('Cash', fig(fmt.money(save.cash)), `<p>${cash.change ? `<b class="${cash.change < 0 ? 'bad' : ''}">${fmt.change(cash.change)}</b> in ${fmt.whole(ui.lookBackDays)} Days` : save.cash === world.economy.startingCash ? 'Starting Money' : `No Change in ${fmt.whole(ui.lookBackDays)} Days`}</p>${line ? `<svg class="cash-line" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="M${line}"/></svg>` : ''}`, 'is-cash')
+    setHtml($('.figures'), figure('Cash', fig(fmt.money(save.cash)), `<p>${cash.change ? `<b class="${cash.change < 0 ? 'bad' : ''}">${fmt.change(cash.change)}</b> in ${fmt.whole(ui.lookBackDays)} Days` : save.cash === world.economy.startingCash ? 'Starting Money' : `No Change in ${fmt.whole(ui.lookBackDays)} Days`}</p>${line ? `<svg class="cash-line" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path class="under" d="M${line}L${w} ${h}L0 ${h}Z"/><path d="M${line}"/></svg>` : ''}`, 'is-cash')
       + figure('Flight Profit Today', fig(fmt.money(day.profit)), `<p>${day.landed || !day.empty ? (day.landed ? fmt.count(day.landed, 'Flight Landed', 'Flights Landed') : 'No Flights Landed') : fmt.count(day.empty, 'Empty Flight', 'Empty Flights')}</p>`)
-      + figure('Aircraft Flying', `${fig(fmt.whole(up))}${fleet ? `of ${fmt.whole(fleet)}` : ''}`, !fleet ? '<p>No Aircraft Yet</p>' : fleet > ui.maxPips ? share(up / fleet) : `<div class="pips">${save.fleet.map((_, i) => `<i class="${i < up ? 'is-on' : ''}"></i>`).join('')}</div>`)
-      + figure('On-Time Performance', day.left ? fig(fmt.percent(day.onTime)) : none, `<p>${day.left ? `${fmt.whole(day.late)} of ${fmt.count(day.left, 'Flight', 'Flights')} Late` : 'No Departures Today'}</p>`)
-      + figure('Load Factor', day.load === null ? none : `${fig(fmt.percent(day.load))}of Seats Filled`, day.load === null ? '<p>No Departures Today</p>' : share(day.load)));
+      + figure('Aircraft Flying', `${fig(fmt.whole(up))}${fleet ? `of ${fmt.whole(fleet)}` : ''}`, !fleet ? '<p>No Aircraft Yet</p>' : fleet > ui.maxPips ? share(up / fleet) : `<div class="pips">${save.fleet.map((_, i) => `<i class="${i < up ? 'is-on' : ''}"></i>`).join('')}</div>`));
+    const small = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
+    setHtml($('[data-day]'), day.left ? small('On Time Today', fmt.percent(day.onTime)) + (day.load === null ? '' : small('Seats Filled Today', fmt.percent(day.load))) : '');
   }
 
   const wrong = { length: (p) => `Its rows are ${fmt.whole(p.byM * world.cabin.cmPerM)} cm too long for the cabin`, seats: (p) => `It has ${fmt.count(p.by, 'seat', 'seats')} more than the aircraft may carry`, width: () => 'Its seats leave no room for the aisle', empty: () => 'It has no seats' };
   function drawProblems(now) {
     // Straight to the route the aircraft flew last.
     const list = problemsToFix(save, ctx.planOf, noticesFrom(world, save, now)), lastRoute = (plane) => (save.routes.find((r) => r.id === save.flights.findLast((f) => f.aircraft === plane.id && f.route)?.route) ?? save.routes[0]).ends.join('-');
-    setHtml($('[data-problems]'), list.length ? `<ul class="problems">${list.map(({ kind, plane, cabin, problem, notice }) => kind === 'notice' ? `<li><div><b>${esc(notice.title)}</b><small>${esc(notice.text)}</small></div><a class="button" href="#${esc(notice.page)}">Take a Look</a></li>` : kind === 'idle' ? `<li><div><b>${esc(plane.registration)} Has No Flights</b><small>It is in ${esc(city(plane.at))}, and its rent is still due.</small></div><a class="button" href="#routes/${lastRoute(plane)}">Plan Flights</a></li>` : `<li><div><b>${esc(cabin.name)} Does Not Fit</b><small>${wrong[problem.kind](problem)}</small></div><a class="button" href="#cabins/${cabin.id}">Edit Cabin</a></li>`).join('')}</ul>`
-      : empty('Nothing to Fix', 'Anything that needs you, such as an aircraft with rent but no flights, will be listed here.'));
+    $('[data-to-fix]').hidden = !list.length;
+    setHtml($('[data-problems]'), list.length ? `<ul class="problems">${list.map(({ kind, plane, cabin, problem, notice }) => kind === 'notice' ? `<li><div><b>${esc(notice.title)}</b><small>${esc(notice.text)}</small></div><a class="button" href="#${esc(notice.page)}">Take a Look</a></li>` : kind === 'idle' ? `<li><div><b>${esc(plane.registration)} Has No Flights</b><small>It is in ${esc(city(plane.at))}, and its rent is still due.</small></div><a class="button" href="#routes/${lastRoute(plane)}">Plan Flights</a></li>` : `<li><div><b>${esc(cabin.name)} Does Not Fit</b><small>${wrong[problem.kind](problem)}</small></div><a class="button" href="#cabins/${cabin.id}">Edit Cabin</a></li>`).join('')}</ul>` : '');
   }
 
   function drawProfit(now) {
+    if (!$('[data-profit]')) return;
     const days = profitByDay(save, now, home.zone, ui.lookBackDays), most = Math.max(1, ...days.map((d) => Math.abs(d.profit)));
     $('[data-week]').textContent = days.length ? fmt.money(days.reduce((total, d) => total + d.profit, 0)) : '';
     setHtml($('[data-profit]'), days.length ? `<ol class="chart">${days.map((d) => `<li class="${d.profit < 0 ? 'is-loss' : ''}" style="--v:${Math.abs(d.profit) / most}"><b>${fmt.short(d.profit)}</b><i></i>${fmt.dayName(Date.parse(d.day), 'UTC')}</li>`).join('')}</ol>`
@@ -105,6 +113,7 @@ export function show(root, ctx) {
 
   const sameDay = (a, b) => dayOf(a, home.zone) === dayOf(b, home.zone), dueOn = (b, now) => `${sameDay(b.at, b.last) ? '' : 'First '}Due ${sameDay(b.at, now) ? 'Today' : fmt.dayName(b.at, home.zone)}`;
   function drawBills(now) {
+    if (!$('[data-bills]')) return;
     const bills = billsAhead(save, now, ui.lookAheadDays, (iata) => airportWeekly(world, airport(iata)), billsDue(world, save, now, now + ui.lookAheadDays * DAY)).filter((b) => b.amount > 0);
     // Rent and airports have their own colours. The rest are paler and paler.
     const other = bills.filter((b) => !['leases', 'airports'].includes(b.kind)), colour = (b) => `--c:${other.includes(b) ? `color-mix(in srgb, var(--bill-airports) ${Math.round((100 * (other.length - other.indexOf(b))) / (other.length + 1))}%, var(--edge))` : `var(--bill-${esc(b.kind)})`}`;
@@ -115,7 +124,7 @@ export function show(root, ctx) {
 
   // Up, then down, then back to the ones in the air first.
   $('.board').onclick = (e) => { const by = e.target.closest('[data-order]')?.dataset.order; if (!by) return; sort = sort?.by !== by ? { by, down: false } : sort.down ? null : { by, down: true }; drawFlights(ctx.now()); };
-  const draw = () => { const now = ctx.now(); drawSteps(now); drawFigures(now); drawProblems(now); drawProfit(now); drawFlights(now); drawMap(now); drawBills(now); };
+  const draw = () => { const now = ctx.now(); drawNow(now); drawSteps(now); drawFigures(now); drawProblems(now); drawProfit(now); drawFlights(now); drawMap(now); drawBills(now); };
   draw();
   const timer = setInterval(draw, ui.dashboardRefreshMs);
   return () => { clearInterval(timer); map.destroy(); };

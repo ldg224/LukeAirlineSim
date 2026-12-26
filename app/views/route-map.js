@@ -1,4 +1,4 @@
-// The airline's own network on a map: thicker lines have more flights a week, and orange is in the air now.
+// The airline's own network on a map: thicker lines have more flights a week, and the bright ones are in the air now.
 import { esc, icon, pageHead, placeName } from '../dom.js';
 import { createMap } from '../map.js';
 import { airportOf } from '../../sim/demand.js';
