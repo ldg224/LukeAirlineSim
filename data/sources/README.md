@@ -11,7 +11,7 @@
 | orders.json lessors | Invented companies | Made up |
 | personnel.json weekly pay | Starts from the Australian awards for pilots, cabin crew, ground staff and clerks from July 2026, and pay published for Virgin Australia, Qantas and Air New Zealand, raised above the legal minimum. The game then charges the crew share in economy.json | Estimates |
 | personnel.json seatsPerCrew, pilots | One cabin crew member for every 50 passengers, from CASR Part 121. A third pilot from 10.5 hours, from CAO 48.1. A fourth from 14 hours is set for the game | Published, except the fourth pilot |
-| personnel.json fees, courses, hotels, contractors, mood, spare people, schools, bases | Set for the game, so staff cost about what the old crew estimate did for one full aircraft | Estimates |
+| personnel.json fees, the pilots looking for a job, courses, hotels, contractors, mood, spare people, campuses, bases | Set for the game, so staff cost about what the old crew estimate did for one full aircraft | Estimates |
 | maintenance.json limits | Hours, flights and days between checks for the A320, A220, 737, 787, A330, ATR and Dash 8, from Aircraft Commerce and airBaltic, and used for others of the same size | Published for those types, estimates for the rest |
 | maintenance.json shares, wear, faults, care, hangars, contracts, call-outs, engine prices and makes | Set for the game. The shares keep upkeep at the level it had. Published check prices are from 2006 to 2016 and close to these for one aisle jets | Estimates |
 | maintenance.json workshops | Invented companies. Where most of them are, and what each takes, follows real bases such as Brisbane, Melbourne, Christchurch, Singapore, Jakarta, Batam and Manila | Made up names, places from published pages |
