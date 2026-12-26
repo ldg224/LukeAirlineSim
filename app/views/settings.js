@@ -1,9 +1,9 @@
-// The airline itself (name, codes, description, logo, home and hubs), how it is run, light or dark, backups and credits.
+// The airline itself (name, codes, description, home and hubs), how it is run, light or dark, backups and credits.
 import { esc, icon, pageHead, placeName } from '../dom.js';
 import { unpack } from '../pack.js';
 import { segment } from '../money.js';
 import { bindPicker, searchAirports } from '../picker.js';
-import { tail } from '../tail.js';
+import { remakeLogo } from '../plane.js';
 import { checkFounding, checkTaken, isUsableSave } from '../../sim/airline.js';
 import { airportOf } from '../../sim/demand.js';
 import { hotelsWeekly, needOf } from '../../sim/personnel.js';
@@ -11,40 +11,29 @@ import { moveHome, nextNumber } from '../../sim/systems/company.js';
 
 export const styles = ['settings'];
 
-// A picture made small enough to keep in the save, whole and in the middle of a clear square. null if the browser can't read it.
-async function smallPicture(file, { logoPx: size, logoMost, logoQuality }) {
-  const url = URL.createObjectURL(file), img = new Image(); img.src = url;
-  try { await img.decode(); } catch { return null; } finally { URL.revokeObjectURL(url); }
-  const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size }), scale = size / Math.max(img.naturalWidth, img.naturalHeight), w = img.naturalWidth * scale, h = img.naturalHeight * scale;
-  canvas.getContext('2d').drawImage(img, (size - w) / 2, (size - h) / 2, w, h); const data = canvas.toDataURL('image/webp', logoQuality); return data.length <= logoMost ? data : null;
-}
-
 export function show(root, ctx) {
-  const { world, save, fmt, keep, notice, replaceSave, now, home, redraw, theme, setTheme } = ctx, a = save.airline, rules = world.founding, game = world.settings.game, own = world.airlineRules, mineNow = save.company, city = (iata) => esc(placeName(airportOf(world, iata)));
+  const { world, save, fmt, keep, notice, replaceSave, now, home, redraw, theme, setTheme, online } = ctx, a = save.airline, rules = world.founding, game = world.settings.game, own = world.airlineRules, mineNow = save.company, city = (iata) => esc(placeName(airportOf(world, iata)));
   const credit = (c) => `<tr><th scope="row">${esc(c.what)}</th><td><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.who)}</a></td><td>${esc(c.licence)}</td></tr>`;
   root.innerHTML = `<div class="page">${pageHead('Settings', `${esc(a.name)} started on ${fmt.date(save.foundedAt, home.zone)} in ${city(a.began ?? home.iata)}.`)}
   <div class="pair"><form class="card side-card" data-airline novalidate><h2>Your Airline</h2><div class="form-grid"><p class="field"><label for="name">Name</label><input id="name" maxlength="${rules.name.max}" value="${esc(a.name)}"></p><p class="field"><label for="iata">Flight Code</label><input id="iata" class="code-input" maxlength="${rules.iataLength}" value="${esc(a.iata)}"></p><p class="field"><label for="icao">Radio Code</label><input id="icao" class="code-input" maxlength="${rules.icaoLength}" value="${esc(a.icao)}"></p><p class="field set-about"><label for="about">Description</label><textarea id="about" rows="4" maxlength="${own.descriptionMost}" aria-describedby="about-hint">${esc(mineNow.about ?? '')}</textarea><small class="hint" id="about-hint">What your airline is about. Up to ${fmt.whole(own.descriptionMost)} characters.</small></p></div><p class="problem" role="alert"></p><p class="actions"><button class="button" type="submit">Save Changes</button></p></form>
-  <section class="card side-card"><h2>Logo</h2><div class="set-logo">${tail(a)}<p class="lead">Shown wherever your airline is listed. A square picture with a clear background looks best. It is kept in this browser with your airline.</p></div><p class="actions"><label class="button">${icon('upload')}Choose a Picture<input type="file" accept="image/*" class="only-read" data-logo></label>${a.logo ? '<button type="button" class="button" data-no-logo>Remove Logo</button>' : ''}</p></section>
   <section class="card side-card"><h2>Home Base</h2><p class="lead">${city(home.iata)} (${home.iata}). New aircraft arrive here, and crews need no hotel. You can move to any airport in ${esc(world.region.countries[home.country])}, for free.</p>
     <div class="picker search">${icon('search')}<input id="new-home" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="new-home-list" aria-label="Find a new home base" placeholder="City, Airport or Code"><ul id="new-home-list" role="listbox" aria-label="Matching airports" hidden></ul></div><div data-move></div></section>
   <section class="card side-card"><h2>Hubs</h2><p class="lead">The airports your airline is built around, most important at the top. Up to ${fmt.whole(own.hubsMost)}.</p><div data-hubs></div></section>
   <section class="card side-card"><h2>Fleet Numbers</h2><p class="lead">Numbers new aircraft as they join. The ones you have keep theirs.</p><div data-numbers></div></section>
   <section class="card side-card"><h2>Travel Agents</h2><p class="lead">Agents bring in people who don't book with you directly, most of all on flights overseas, and charge for each one. Without them, selling a ticket costs about ${fmt.percent(own.agents.saves)} less, but about ${fmt.percent(1 - own.agents.homeTimes)} fewer people choose you at home and ${fmt.percent(1 - own.agents.overseasTimes)} fewer overseas. Estimates.</p><div>${segment('agents', [['yes', 'Sell Through Agents'], ['no', 'Sell Direct Only']], mineNow.noAgents ? 'no' : 'yes', 'Travel agents')}</div></section>
-  <section class="card side-card"><h2>Backup</h2><p class="lead">Your airline is kept in this browser only. Clearing browser data removes it, so download a backup now and then.</p><p class="actions"><button type="button" class="button" data-backup>${icon('download')}Download Backup</button><label class="button">${icon('upload')}Bring Back a Backup<input type="file" accept="application/json,.json" class="only-read" data-restore></label></p></section>
+  ${online ? '<section class="card side-card" data-account></section>' : ''}<section class="card side-card"><h2>Backup</h2><p class="lead">${online ? 'Your airline is saved to your account as you play. A backup is an extra copy of your own, as it is right now.' : 'Your airline is kept in this browser only. Clearing browser data removes it, so download a backup now and then.'}</p><p class="actions"><button type="button" class="button" data-backup>${icon('download')}Download Backup</button><label class="button">${icon('upload')}Bring Back a Backup<input type="file" accept="application/json,.json" class="only-read" data-restore></label></p></section>
   <section class="card side-card"><h2>Light or Dark</h2><p class="actions"><span class="segment" role="group" aria-label="Light or dark"><button type="button" data-theme-is="light">${icon('sun')}Light</button><button type="button" data-theme-is="dark">${icon('moon')}Dark</button></span></p></section>
   <section class="card side-card"><h2>Start Again</h2><div data-end></div></section></div>
   <section class="card side-card"><h2>Credits and Sources</h2><table class="credits"><tbody>${world.credits.map(credit).join('')}${Object.values(world.photos).map((p) => credit({ what: p.alt, who: `Photo by ${p.by}`, licence: `${p.licence}, ${p.changes}`, url: p.page })).join('')}</tbody></table><p class="hint">Aircraft photos show the type, in the colours of the airline that flies it. This game is not connected with any airline or manufacturer.</p></section></div>`;
   const $ = (s) => root.querySelector(s), marks = () => root.querySelectorAll('[data-theme-is]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeIs === theme())));
   root.querySelectorAll('[data-theme-is]').forEach((b) => { b.onclick = () => { setTheme(b.dataset.themeIs); marks(); }; }); marks();
-  $('[data-airline]').onsubmit = (e) => {
+  $('[data-airline]').onsubmit = async (e) => {
     e.preventDefault(); const next = { ...a, name: $('#name').value, iata: $('#iata').value.toUpperCase(), icao: $('#icao').value.toUpperCase() }, about = $('#about').value.trim();
     const [first] = Object.entries({ ...checkFounding(next, rules, world.airports), ...checkTaken(world, next, a) });
     if (first) { $('.problem').textContent = `${root.querySelector(`label[for="${first[0]}"]`).textContent}: ${first[1]}`; $(`#${first[0]}`).focus(); return; }
-    Object.assign(a, next, { name: next.name.trim() }); mineNow.about = about; keep(); redraw(); notice('Changes saved.');
+    Object.assign(a, next, { name: next.name.trim() }); mineNow.about = about; await remakeLogo(world, save); keep(); redraw(); notice('Changes saved.');
   };
   const set = (change, said) => { const { problem } = ctx.act('company', change); if (problem) return problem; const { scrollY: top } = window, { id } = document.activeElement; redraw(); scrollTo(0, top); if (id) document.getElementById(id)?.focus({ preventScroll: true }); if (said) notice(said); return null; };
-  $('[data-logo]').onchange = async (e) => { const logo = await smallPicture(e.target.files[0], own); if (!logo) { notice('That picture could not be used. Try a PNG or JPG.'); e.target.value = ''; return; } set((_, copy) => { copy.airline = { ...copy.airline, logo }; }, 'Your logo has been saved.'); };
-  if (a.logo) $('[data-no-logo]').onclick = () => set((_, copy) => { const { logo: __, ...kept } = copy.airline; copy.airline = kept; }, 'Your logo has been removed.');
   root.querySelectorAll('[data-agents]').forEach((b) => { b.onclick = () => set((mine) => { mine.noAgents = b.dataset.agents === 'no'; }, b.dataset.agents === 'no' ? 'You sell your own tickets now.' : 'Travel agents sell your tickets now.'); });
 
   // Home base: what moving would do is shown before anything moves.
@@ -71,10 +60,11 @@ export function show(root, ctx) {
   $('[data-backup]').onclick = () => { const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([JSON.stringify(save, null, 2)], { type: 'application/json' })); link.download = `${game.backupName}-${a.iata}-${new Date(now()).toISOString().split('T')[0]}.json`; link.click(); URL.revokeObjectURL(link.href); };
   $('[data-restore]').onchange = async (e) => { try { const s = unpack(await e.target.files[0].text()); if (!isUsableSave(s, game.saveVersion, world)) throw new Error(); replaceSave(s); notice('Backup brought back.'); } catch { notice(`That file is not a ${game.name} backup. Nothing was changed.`); e.target.value = ''; } };
   const end = $('[data-end]'), ask = (sure) => {
-    end.innerHTML = sure ? `<p class="lead">${esc(a.name)} will be removed from this browser for good. Only a backup can bring it back.</p><p class="actions"><button type="button" class="button is-bad" data-yes>Remove My Airline</button><button type="button" class="button" data-no>Keep My Airline</button></p>`
+    end.innerHTML = sure ? `<p class="lead">${esc(a.name)} will be removed from ${online ? 'your account' : 'this browser'} for good. Only a backup can bring it back.</p><p class="actions"><button type="button" class="button is-bad" data-yes>Remove My Airline</button><button type="button" class="button" data-no>Keep My Airline</button></p>`
       : `<p class="lead">Removes ${esc(a.name)} so you can start a new airline.</p><p class="actions"><button type="button" class="button is-bad" data-ask>Start Again</button></p>`;
     if (sure) end.querySelector('[data-no]').focus();
   };
   end.onclick = (e) => { if (e.target.closest('[data-ask]')) ask(true); else if (e.target.closest('[data-yes]')) replaceSave(null); else if (e.target.closest('[data-no]')) ask(false); };
   ask(false);
+  return online?.card($('[data-account]'), save);
 }
