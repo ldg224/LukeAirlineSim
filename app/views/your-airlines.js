@@ -1,13 +1,15 @@
 // Every airline the player has: open one, start another, move money and aircraft between them, and see the routes they share. #your-airlines/start founds another, on the page that founds the first (app/main.js).
-import { esc, icon, pageHead, photo, pill, placeName } from '../dom.js';
+import { esc, icon, pageHead, pill, placeName } from '../dom.js';
 import { tail } from '../tail.js';
+import { pictureOfPlane } from '../aircraft-picture.js';
 import { DAY } from '../../sim/clock.js';
 import { airportOf } from '../../sim/demand.js';
 import { typeFacts, typeOf } from '../../sim/fleet.js';
 import { daysFlown } from '../../sim/story.js';
 import { cantClose, cantMove, cantStart, idOf, overlapOf, summaryOf } from '../../sim/systems/sisters.js';
 
-export const styles = ['airports.tokens', 'airports', 'airlines.tokens', 'airlines', 'sisters.tokens', 'sisters'];
+export const styles = ['airports.tokens', 'airports', 'airlines.tokens', 'airlines', 'sisters.tokens', 'sisters', 'plane.tokens', 'plane', 'aircraft-picture'];
+export const needs = ['planes'];
 
 export function show(root, ctx) {
   const { world, save, fmt, now, sisters } = ctx, rules = world.sisters, me = idOf(save), city = (iata) => esc(placeName(airportOf(world, iata))); let list = [], away = false, from = me, to = null, plane = null, closing = null;
@@ -29,7 +31,7 @@ export function show(root, ctx) {
   const reasons = { selling: 'Up for auction', check: 'Has a check booked', busy: 'Has flights planned' };
   function craft(a) {
     const s = by(from).save, stop = cantMove(world, s, a.id, now()), facts = typeFacts(world, typeOf(world, a));
-    return `<label class="sis-plane ${stop ? 'is-off' : ''}"><input type="radio" name="plane" value="${a.id}" ${stop ? 'disabled' : ''} ${plane === a.id ? 'checked' : ''}>${facts.photo ? photo(world.photos[facts.photo], 'sis-photo') : ''}<span><b>${esc(a.registration)}</b><small>${esc(facts.name)}</small><small class="${stop ? 'bad' : 'good'}">${stop ? reasons[stop.kind] : `Ready at ${city(a.at)}`}</small></span></label>`;
+    return `<label class="sis-plane ${stop ? 'is-off' : ''}"><input type="radio" name="plane" value="${a.id}" ${stop ? 'disabled' : ''} ${plane === a.id ? 'checked' : ''}>${pictureOfPlane(world, s, a, 'sis-photo')}<span><b>${esc(a.registration)}</b><small>${esc(facts.name)}</small><small class="${stop ? 'bad' : 'good'}">${stop ? reasons[stop.kind] : `Ready at ${city(a.at)}`}</small></span></label>`;
   }
   function draw() {
     if (away) return; $('[data-list]').innerHTML = `<ul class="sis-list">${list.map(row).join('')}</ul>${list.length > 1 ? `<p class="sis-total"><span>Together</span><b>${fmt.money(list.reduce((n, x) => n + x.save.cash, 0))}</b> in cash, <b>${fmt.count(list.reduce((n, x) => n + x.save.fleet.length, 0), 'aircraft', 'aircraft')}</b></p>` : ''}`;

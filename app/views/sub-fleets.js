@@ -1,15 +1,17 @@
 // Sub-Fleets: name a group, put aircraft in it, and see how each group is doing.
 import { esc, icon, pageHead } from '../dom.js';
+import { pictureOfPlane } from '../aircraft-picture.js';
 import { craftOf } from '../../sim/fleet.js';
 import { groupOf, addGroup, renameGroup, dropGroup, resultsOf } from '../../sim/systems/sub-fleets.js';
 
-export const styles = ['sub-fleets.tokens', 'sub-fleets'];
+export const styles = ['sub-fleets.tokens', 'sub-fleets', 'plane.tokens', 'plane', 'aircraft-picture'];
+export const needs = ['planes'];
 
 export function show(root, ctx) {
   const { world, save, fmt } = ctx, longest = world.subFleets.nameMax, change = (make) => ctx.act('subFleets', make); let naming = null, asking = null;
   const plane = (a) => {
     const craft = craftOf(world, a);
-    return `<li class="sf-plane">${world.photos[craft.photo] ? `<img src="${esc(world.photos[craft.photo].file)}" alt="">` : '<span></span>'}<span class="sf-name"><a href="#aircraft/${a.id}">${esc(a.registration)}</a><small>${esc(craft.name)}${craft.freight ? '' : `, ${fmt.whole(craft.seats)} seats`}</small></span></li>`;
+    return `<li class="sf-plane">${pictureOfPlane(world, save, a, 'sf-pic') || '<span></span>'}<span class="sf-name"><a href="#aircraft/${a.id}">${esc(a.registration)}</a><small>${esc(craft.name)}${craft.freight ? '' : `, ${fmt.whole(craft.seats)} seats`}</small></span></li>`;
   };
   const fact = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
   const facts = (planes) => { const r = resultsOf(world, save, planes, ctx.now()); return `<dl class="sf-facts">${fact('Aircraft', fmt.whole(planes.length))}${fact('Flights', fmt.whole(r.flights))}${fact('Seats Filled', r.full === null ? 'None Yet' : fmt.percent(r.full))}${fact('Flight Profit', `<span class="${r.profit < 0 ? 'bad' : ''}">${fmt.money(r.profit)}</span>`)}</dl>`; };
