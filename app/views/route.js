@@ -10,8 +10,8 @@ import { craftCard, fixButtons, flightBox, placeBox, startDate, waitingWeek, wee
 import { slotsFor } from '../../sim/slots.js';
 import { MINUTE, DAY, WEEK, weekday, localAt, minutesOf } from '../../sim/clock.js';
 import { airportOf, routeId } from '../../sim/demand.js';
-import { numbersTaken, settle, refMonday, fillWeek, hoursByDay } from '../../sim/timetable.js';
-import { tripAt, roomFor } from '../../sim/placing.js';
+import { numbersTaken, settle, refMonday, hoursByDay } from '../../sim/timetable.js';
+import { tripAt, roomFor, fillAround } from '../../sim/placing.js';
 import { airlineFares, planFor, marketAt, startOf, fareOn, hoursLeftAt, homeZone } from '../../sim/live.js';
 import { workShare, profileOn } from '../../sim/service.js';
 import { limitFor, wayForward } from '../../sim/rights.js';
@@ -274,6 +274,10 @@ export function showRoute(root, ctx, id) {
   const box = flightBox(ctx, { at: () => ({ plane, plan: plan(), draft, week }), put, redraw: () => draw() }), fixes = fixButtons(ctx, { draft: () => draft, put }), starts = startDate(ctx, { draft: () => draft, redraw: () => draw() }), waits = waitingWeek(ctx, { plane: () => plane, redraw: () => { take(); starts.reset(); ctx.redraw(); } }); if (plane) starts.reset();
   function start() { if (starts.holds()) { $('.begin [data-back-out]').focus({ preventScroll: true }); return; } if (beginWeek(ctx, plane, draft, starts.from)) ctx.redraw(); else draw(); }
   const close = () => { open = null; };
+  function fill() {
+    const { legs, short } = fillAround(world, save, plane.id, ends, usedNumbers(), now); steady(() => change(legs));
+    if (short.length) ctx.notice(`Some flights were left out, because no slot was free at ${short.map((x) => airportOf(world, x).city).join(' or ')}.`);
+  }
   function onClick(e) {
     if (dropped) { dropped = false; return; }
     const b = e.target.closest('button'), d = b?.dataset ?? {}, at = b || open || ctx.isPhone() ? null : spotOf(e);
@@ -284,7 +288,7 @@ export function showRoute(root, ctx, id) {
     else if (d.fareDay) { open = open?.kind === 'fare' && open.day === d.fareDay ? null : { kind: 'fare', day: d.fareDay }; draw(); } else if (d.sameDay !== undefined) { setDay(open.day, base()); keepDraft(); draw(); $('[data-one]').focus({ preventScroll: true }); }
     else if (d.shut !== undefined) { close(); draw(); } else if (fixes.press(d) || starts.press(d) || waits.press(d) || (open && box.press(d, open, close))) return;
     else if (d.tab) { today = d.tab; close(); draw(); } else if (d.clear !== undefined) { close(); wiped.set(plane.id, draft.legs); steady(() => change([])); } else if (d.back !== undefined) { const legs = wiped.get(plane.id); steady(() => change(legs)); }
-    else if (d.fill !== undefined) steady(() => change(fillWeek(plan(), ...ends, usedNumbers(), now))); else if (d.add !== undefined) addGhost(); else if (d.start !== undefined) start();
+    else if (d.fill !== undefined) fill(); else if (d.add !== undefined) addGhost(); else if (d.start !== undefined) start();
     else if (d.follow !== undefined) { fares().fares = airlineFares(world, save, ends, now); if (same) same.checked = true; holdDays(); keepDraft(); draw(); }
     else if (d.undo !== undefined) { close(); picked = null; draft = { aircraft: plane.id, ...fresh() }; keepDraft(); draw(); }
     else if (open && !e.target.closest('.pop, .forecast, .fares')) { close(); draw(); }

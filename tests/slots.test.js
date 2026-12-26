@@ -7,6 +7,8 @@ import { leaseAircraft } from '../sim/fleet.js';
 import { fillWeek, refMonday } from '../sim/timetable.js';
 import { advance, startWeek, act, planFor, marketOf } from '../sim/live.js';
 import { weekProblems } from '../sim/routes.js';
+import { fillAround } from '../sim/placing.js';
+import { fillAll } from '../sim/systems.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { DAY, WEEK } from '../sim/clock.js';
 import { slotsLeft, slotPrice, othersPrice, boxClosed, boxesADay, slotsNeeded, matchSlots, slotsInUse, slotsFor, getSlots } from '../sim/slots.js';
@@ -70,4 +72,23 @@ test('a slot whose flights keep being cancelled is at risk, then lost, and one w
   const { weeks, share, chances } = world.slots.review, s = fly(found(), 1, 'SYD', 4), end = start + (weeks + chances + 2) * WEEK.length * DAY, fine = advance(s, end, world); assert.ok(fine.slots.list.length >= s.slots.list.length && fine.slots.list.every((x) => !x.risk)); assert.ok(share < 1);
   const n = s.timetables[0].legs[0].n, step = (save, at) => { const next = advance(save, at, world); return { ...next, cancelled: [...next.cancelled, ...[0, 1].map((d) => ({ id: `${n}-${at}-${d}`, number: n, day: Math.floor(at / DAY) + d, at, plannedLeavesAt: at }))] }; };
   let bad = s; for (let at = start + DAY; at <= end; at += DAY) bad = step(bad, at); assert.ok(bad.notes.some((x) => x.kind === 'risk' || x.what === 'risk' || JSON.stringify(x).includes('risk')) || bad.slots.list.some((x) => x.risk));
+});
+test('Fill the Week keeps to half hours with a slot left, and can always be started', () => {
+  const plane = (n, type, freighter, at) => { const { id: _, ...cabin } = world.cabin.starts.find((x) => x.aircraft === type); return { id: n, type, registration: 'VH-TSA', at, built: start - 4000 * DAY, hours: 1, cycles: 1, checkedAt: start - 100 * DAY, leasedAt: start, deposit: 0, weekly: 0, bought: { price: 2e7 }, ...(freighter ? { freighter: { at: start, price: 1 } } : { cabin }) }; };
+  let clashes = 0;
+  for (const type of Object.keys(world.freighters.types)) for (const freighter of [true, false]) for (const [home, to] of [['ADL', 'SYD'], ['MEL', 'SYD'], ['BNE', 'SYD'], ['PER', 'SYD'], ['SYD', 'AKL']]) {
+    const s = fillAll(world, { ...found(home), fleet: [plane(1, type, freighter, home)], cash: 1e9 }), plain = fillWeek(planFor(world, s.fleet[0], s), home, to, new Set(), start), what = `${type} ${freighter} ${home}-${to}`;
+    const of = (legs) => ({ aircraft: 1, legs, fares: { [routeId(home, to)]: { ends: routeId(home, to).split('-'), fares: [200, 200] } } }), bad = (legs) => weekProblems(world, s, of(legs), start), had = bad(plain), { legs, short } = fillAround(world, s, 1, [home, to], new Set(), start), count = (list) => add(list, (x) => x.days.length);
+    if (!had.length) { assert.deepEqual(legs, plain, what); continue; } if (!had.every((p) => p.slot)) continue;
+    clashes += 1; assert.deepEqual(bad(legs), [], what); assert.ok(count(legs) >= count(plain) * 0.7, `${what}: ${count(legs)} of ${count(plain)}`); assert.equal(short.length > 0, count(legs) < count(plain), what); assert.ok(startWeek(s, of(legs), start, world).save, what);
+    for (const x of legs) assert.ok(x.extra <= world.flying.mostExtraMinutes && x.days.length, what);
+  }
+  assert.ok(clashes > 3, `${clashes} clashes`)
+});
+test('with hardly any slots, Fill the Week leaves out the days that have none, and says where', () => {
+  const s = found('ADL'), id = routeId('ADL', 'SYD'), fares = { [id]: { ends: id.split('-'), fares: [200, 200] } }, sparse = (perHour) => ({ ...world, slots: { ...world.slots, airports: world.slots.airports.map((a) => ({ ...a, perHour })) } }), aircraft = s.fleet[0].id;
+  const go = (w) => { const plain = fillWeek(planFor(w, s.fleet[0], s), 'ADL', 'SYD', new Set(), start), { legs, short } = fillAround(w, s, aircraft, ['ADL', 'SYD'], new Set(), start); return { plain, legs, short, days: add(legs, (x) => x.days.length), all: add(plain, (x) => x.days.length), bad: weekProblems(w, s, { aircraft, legs, fares }, start) }; };
+  const some = [8, 10, 12, 15, 20].map((n) => go(sparse(n))).filter((x) => x.short.length); assert.ok(some.length, 'at least one of these airports is short');
+  for (const x of some) { assert.deepEqual(x.bad, []); assert.ok(x.short.every((c) => ['ADL', 'SYD'].includes(c))); assert.ok(x.days > 0 && x.days < x.all); for (const [i, leg] of x.legs.entries()) if (i % 2) assert.equal(leg.days.length, x.legs[i - 1].days.length, 'a trip loses both its flights'); }
+  const none = go(sparse(0)); assert.deepEqual(none.legs, none.plain); assert.ok(none.bad.length && none.bad.every((p) => p.slot), 'with none at all, the page says what is full');
 });

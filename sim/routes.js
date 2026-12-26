@@ -70,7 +70,8 @@ function layOut(world, save, weeks, now) {
   return weeks.map(({ plane, legs }) => { const plan = planFor(world, plane, save); return { plane, plan, flights: flightsBetween(plan, legs, start, end) }; });
 }
 // A normal week on one route, with this plan for one aircraft beside the other aircraft's running weeks. Luck is averaged out. The player's other airlines are compared with the plan, not with the week it replaces (sim/systems/sisters.js).
-export const forecast = (world, save, plan, id, now) => { const { aircraft, legs, fares } = plan, next = planned(save, plan); return forecastOn(world, next, layOut(world, next, weeksWith(next, aircraft, legs), now), fares[id], id, now, false, fares); };
+// The plan counts as one of the airline's weeks, because freight is shared by every flight on the route. Without it, each planned flight would get what a single one does.
+export const forecast = (world, save, plan, id, now) => { const { aircraft, legs, fares } = plan, next = { ...planned(save, plan), timetables: [...save.timetables.filter((t) => t.aircraft !== aircraft), { aircraft, legs }] }; return forecastOn(world, next, layOut(world, next, weeksWith(next, aircraft, legs), now), fares[id], id, now, false, fares); };
 // One way on one route on one weekday of the week in all: its flights, what they cost and how many people want each.
 // Kept for as long as that week is, because the forecast of each route and the people who change planes both need it.
 const dayKept = new WeakMap();
