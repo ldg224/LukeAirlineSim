@@ -4,7 +4,7 @@ import { quoteFitting, storeAfter, sellStored, resaleOf } from '../fitting.js';
 
 // The save keeps store: the seats in storage, as [{ seat, count }], and favourites: the seats with a heart, by id. Each aircraft keeps its own copy of the cabin fitted to it, so changing a design never changes an aircraft that has it.
 export const seats = {
-  data: ['refits'],
+  data: ['refits', 'equipment', 'fleet-work'],
   fill: (world, save, mine) => ({ store: [], favourites: [], ...mine }),
   usable: ({ cabin }, mine) => Array.isArray(mine.store) && mine.store.every((s) => cabin.seats.some((x) => x.id === s.seat) && Number.isInteger(s.count) && s.count > 0) && (!mine.favourites || (Array.isArray(mine.favourites) && mine.favourites.every((id) => typeof id === 'string'))),
   holds: ({ refits }, save, plane, flight) => (plane.readyAt > flight.leavesAt ? { until: plane.readyAt, why: refits.why } : null),
