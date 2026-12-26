@@ -1,7 +1,7 @@
 // Turning an aircraft into a freighter.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { world } from './load.js';
+import { world as loaded } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { craftKey, craftOf, isUsableAircraft, typeOf } from '../sim/fleet.js';
 import { act } from '../sim/live.js';
@@ -11,6 +11,8 @@ import { conversionFor, convert, freighterOf } from '../sim/freighters.js';
 import { DAY } from '../sim/clock.js';
 import { fillAll } from '../sim/systems.js';
 
+// The rules are tried with converting on offer, whatever the data says today.
+const offering = (offered) => ({ ...loaded, freighters: { ...loaded.freighters, offered } }), world = offering(true);
 const begun = Date.UTC(2027, 1, 9, 21), types = Object.keys(world.freighters.types), empty = { ...bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, begun, { economy: world.economy, version: 1 }), world), cash: 9e8 };
 const does = (save, run, now = begun) => act(save, now, world, 'seats', (_, copy, out) => run(copy, out)), convertible = types[1];
 const owned = () => { const type = world.aircraftTypes.types.find((t) => t.id === convertible), start = world.cabin.starts.find((s) => s.aircraft === type.id); return fillAll(world, { ...empty, nextAircraft: 2, fleet: [{ id: 1, type: type.id, registration: 'VH-TSA', at: 'MEL', built: begun - 4000 * DAY, hours: 1, cycles: 1, checkedAt: begun - 30 * DAY, engines: world.aircraftMarket.types.find((t) => t.id === type.id).engines[0], came: start?.id, cabin: start ? { ...structuredClone(start), name: 'Mine' } : undefined, leasedAt: begun, deposit: 0, weekly: 0, bought: { price: 2e7 } }] }); };
@@ -33,4 +35,9 @@ test('it says why an aircraft can not be converted yet', () => {
   assert.equal(why(save, { ...plane, bought: undefined, lease: { until: begun } }), 'leased'); assert.equal(why({ ...save, cash: 1 }), 'cash'); assert.equal(why(save, { ...plane, readyAt: begun + DAY }), 'busy');
   assert.equal(why({ ...save, timetables: [{ aircraft: 1, legs: [{ days: [1] }] }] }), 'week'); assert.equal(why({ ...save, flights: [{ aircraft: 1, landed: false, leavesAt: begun }] }), 'flights');
   const other = world.aircraftTypes.types.find((t) => !types.includes(t.id)); assert.equal(conversionFor(world, save, { ...plane, type: other.id }, begun), null);
+});
+test('nothing can be converted while it is not on offer, and one already converted stays a freighter', () => {
+  const save = owned(), off = offering(false), [plane] = save.fleet; assert.equal(conversionFor(off, save, plane, begun), null);
+  const done = act(save, begun, off, 'seats', (_, copy, out) => convert(off, copy, out, 1, begun)); assert.equal(done.problem.kind, 'type'); assert.equal(save.cash, 9e8); assert.equal(save.fleet[0].freighter, undefined);
+  const made = does(save, (s, out) => convert(world, s, out, 1, begun)).save; assert.ok(craftOf(off, made.fleet[0]).freight); assert.ok(isUsableAircraft(off, made.fleet[0])); assert.ok(isUsableSave(JSON.parse(JSON.stringify(made)), 1, off));
 });

@@ -7,9 +7,9 @@ import { availabilityOf } from './fleet-work.js';
 
 export const freighterOf = (world, type) => world.freighters.types[type] ?? null;
 
-// What it would take, or why it can't be done now. An aircraft with a week or a flight still to come has to finish those first.
+// What it would take, or why it can't be done now. Nothing at all while converting isn't offered. An aircraft with a week or a flight still to come has to finish those first.
 export function conversionFor(world, save, plane, now) {
-  const facts = freighterOf(world, typeOf(world, plane)); if (!facts || plane.freighter) return null;
+  const facts = freighterOf(world, typeOf(world, plane)); if (!world.freighters.offered || !facts || plane.freighter) return null;
   const { state } = availabilityOf(world, save, plane, now), left = save.flights.some((f) => f.aircraft === plane.id && !f.landed), job = save.maintenance?.planes[plane.id]?.job;
   const why = !plane.bought ? 'leased' : save.auctions?.selling.some((s) => s.aircraft === plane.id) ? 'auction' : state === 'working' ? 'week' : left ? 'flights' : plane.readyAt > now || (job && job.startsAt < now + facts.days * DAY) ? 'busy' : facts.price > save.cash ? 'cash' : null;
   return { ...facts, stored: plane.cabin ? stripped(world, plane.cabin).out : [], readyAt: now + facts.days * DAY, short: Math.max(0, facts.price - save.cash), why };
