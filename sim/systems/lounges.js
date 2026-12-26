@@ -2,7 +2,7 @@
 import { airportOf } from '../demand.js';
 import { craftOf } from '../fleet.js';
 import { WEEK } from '../clock.js';
-import { loungeFacts, guestsFor, weeklyCost, loungeFor, isUsableDesign, refitCost, designOf } from '../lounges.js';
+import { hasLounge, loungeFacts, guestsFor, weeklyCost, loungeFor, isUsableDesign, refitCost, designOf } from '../lounges.js';
 
 const whole = Number.isInteger, due = (x, day) => x.open && day > x.since && !((day - x.since) % WEEK.length);
 // A normal week of flights out of one airport, each with the people likely to be in every cabin.
@@ -15,7 +15,10 @@ export function departuresFrom(world, save, iata) {
   }
   return out;
 }
-const count = (world, save, x) => { const g = guestsFor(world, departuresFrom(world, save, x.at), x.cabins); Object.assign(x, { peak: Math.round(g.peak), guests: Math.round(g.week) }); };
+const count = (world, save, x) => { const g = guestsFor(world, departuresFrom(world, save, x.at), x.cabins); const others = hostedIn(world, save, x.id); Object.assign(x, { peak: Math.round(g.peak + others * world.partnerships.lounges.peakShare), guests: Math.round(g.week + others) }); };
+// Guests a week from airlines that pay to use one of our lounges.
+export const hostedIn = (world, save, id) => (save.partnerships?.deals ?? []).filter((d) => d.kind === 'host' && d.lounge === id).reduce((n, d) => n + d.guests, 0);
+export const recount = count;
 
 export const lounges = {
   data: ['lounges'],
@@ -30,7 +33,7 @@ export const lounges = {
   bills: (world, save, at, day) => (save.lounges?.list ?? []).filter((x) => due(x, day)).map((x) => ({ bill: 'lounges', amount: weeklyCost(world, loungeFacts(world, x), x.guests) })),
   // Food and drink for the people from this flight who come in. sold may be a guess.
   costs(world, save, f, sold) {
-    if (!save.lounges?.list.length) return null;
+    if (!hasLounge(world, save, f.from, f.to)) return null;
     const { craft } = f, kinds = [...new Set(craft.cabins.map((c) => c.class))], cost = kinds.reduce((n, kind) => { const best = loungeFor(world, save, f.from, kind), people = f.by?.[kind] ?? (sold * craft.cabins.filter((c) => c.class === kind).reduce((m, c) => m + c.seats, 0)) / craft.seats; return n + (best ? best.facts.perGuest * people * world.lounges.comesShare : 0); }, 0);
     return cost ? { lounges: cost * world.economy.costTimes.service } : null;
   },

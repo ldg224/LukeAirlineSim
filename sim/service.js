@@ -94,7 +94,7 @@ export function cabinOn(world, profile, kind, craft, a, b) {
 }
 // Lounges belong to the airline and not to a profile, so what they add goes on top for the cabins that may use them.
 export function effectOn(world, save, craft, a, b) {
-  const e = profileEffect(world, profileOn(world, save, a, b), craft, a, b); if (!hasLounge(save, a, b)) return e;
+  const e = profileEffect(world, profileOn(world, save, a, b), craft, a, b); if (!hasLounge(world, save, a, b)) return e;
   const { marks } = world.service, cabins = e.cabins.map((c) => { const more = loungeLift(world, save, c.id, a, b); return { ...c, pay: c.pay + more.pay, lounge: more.pay, score: c.score + (marks - c.score) * more.score }; }), mean = (value) => cabins.reduce((n, c) => n + c.seats * value(c), 0) / craft.seats, pay = mean((c) => c.pay);
   return { ...e, cabins, pay, fare: pay / mean((c) => usualTimes(world, c.id, a, b)) };
 }

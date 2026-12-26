@@ -1,0 +1,17 @@
+{
+ "about": "Joining or starting an alliance, in Australian dollars. Members feed each other passengers as an interline deal does, with no fee for each deal, and can use each other's lounges for a set price. dues are paid every week. needs is what an alliance looks for in a new member",
+ "joining": 250000,
+ "founding": 500000,
+ "dues": {"base": 15000, "perMember": 1500, "perAircraft": 750},
+ "invite": 25000,
+ "needs": {"aircraft": 2, "routes": 3, "image": 45},
+ "points": {"start": 40, "aircraft": 3, "aircraftMost": 30, "image": 1, "newPlace": 2, "newPlaceMost": 16},
+ "invitePoints": 10,
+ "answerDays": [2, 5],
+ "askAgainDays": 28,
+ "nameLength": 28,
+ "mottoLength": 60,
+ "colours": ["#1f5fa8", "#b07a12", "#12808a", "#6f4aa0", "#a3345b", "#2f6b3c"],
+ "startName": "New Alliance",
+ "estimate": "Everything here is an estimate or game design"
+}

@@ -24,16 +24,23 @@ export const staffFor = ({ lounges: rules }, guests) => Math.max(rules.staff.lea
 export const qualityNow = ({ lounges: rules }, quality, { seats, peak, condition }) => quality * Math.min(1, seats / Math.max(1, peak)) * Math.min(1, condition / rules.wornBelow);
 export const weeklyCost = (world, facts, guests) => facts.rent + staffFor(world, guests) * world.lounges.staff.weekly;
 
+// Other airlines' lounges our people may use, through a deal or the alliance: { airline, tier, facts, quality }.
+const alliedTo = (world, save) => { const a = save?.alliance; return a?.own ? a.own.members : a?.joined ? world.alliances.alliances.find((x) => x.id === a.joined)?.members ?? [] : []; };
+const roomsOf = (world, airline) => world.airlines.airlines.find((a) => a.id === airline)?.lounges ?? [];
+export function guestRooms(world, save, iata, kind) {
+  const { tiers, openTo } = world.partnerships.lounges, room = (airline, perGuest) => roomsOf(world, airline).filter((x) => x.airport === iata).map((x) => ({ airline, tier: x.tier, facts: { perGuest: perGuest ?? tiers[x.tier].perGuest }, quality: tiers[x.tier].quality })), front = world.cabin.classes.slice(0, openTo).some((c) => c.id === kind);
+  return [...(save?.partnerships?.deals ?? []).filter((d) => d.kind === 'lounge' && d.at === iata && d.cabins.includes(kind)).flatMap((d) => room(d.airline)), ...(front ? alliedTo(world, save).flatMap((id) => room(id, world.partnerships.allianceGuest)) : [])];
+}
 // The best open lounge for one cabin at one airport: its quality now, or null. Peak people are counted when the week changes and kept with the lounge.
 export function loungeFor(world, save, iata, kind) {
-  const open = save?.lounges?.list.filter((x) => x.open && x.at === iata && x.cabins.includes(kind)); if (!open?.length) return null;
-  return open.map((x) => { const f = loungeFacts(world, x); return { lounge: x, facts: f, quality: qualityNow(world, f.quality, { seats: f.seats, peak: x.peak, condition: x.condition }) }; }).sort((a, b) => b.quality - a.quality)[0];
+  const open = (save?.lounges?.list ?? []).filter((x) => x.open && x.at === iata && x.cabins.includes(kind)), rooms = guestRooms(world, save, iata, kind); if (!open.length && !rooms.length) return null;
+  return [...rooms, ...open.map((x) => { const f = loungeFacts(world, x); return { lounge: x, facts: f, quality: qualityNow(world, f.quality, { seats: f.seats, peak: x.peak, condition: x.condition }) }; })].sort((a, b) => b.quality - a.quality)[0];
 }
 export const worthOf = ({ lounges: rules }, kind, quality) => (rules.worth[kind] * rules.comesShare * quality) / 100;
 // What lounges at both ends add for a cabin, for an average passenger flying either way.
 export function loungeLift(world, save, kind, a, b) {
   const list = [a, b].map((iata) => loungeFor(world, save, iata, kind)?.quality ?? 0); return { pay: add(list, (q) => worthOf(world, kind, q)) / 2, score: (add(list, (q) => q) / 2 / 100) * world.lounges.scoreLift };
 }
-export const hasLounge = (save, a, b) => Boolean(save?.lounges?.list.some((x) => x.open && (x.at === a || x.at === b)));
+export const hasLounge = (world, save, a, b) => Boolean(save?.lounges?.list.some((x) => x.open && (x.at === a || x.at === b))) || Boolean(save?.partnerships?.deals.some((d) => d.kind === 'lounge' && (d.at === a || d.at === b))) || alliedTo(world, save).some((id) => roomsOf(world, id).some((x) => x.airport === a || x.airport === b));
 
 export const isUsableDesign = ({ lounges: rules }, d) => { const within = (v, list) => Number.isInteger(v) && v >= 0 && v < list.length, between = (v, { least, most }) => Number.isFinite(v) && v >= least && v <= most; return between(d.area, rules.area) && between(d.space, rules.space) && within(d.finish, rules.finishes) && within(d.food, rules.food) && within(d.bar, rules.bar) && within(d.wifi, rules.wifi) && Number.isInteger(d.showers) && d.showers >= 0 && d.showers <= rules.showers.most && Array.isArray(d.extras) && d.extras.every((id) => rules.extras.some((x) => x.id === id)); };

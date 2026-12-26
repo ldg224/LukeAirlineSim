@@ -1,0 +1,37 @@
+{
+ "about": "Deals with other airlines. Money is Australian dollars. feed turns a partner's flights a week at an airport into the share of extra people who connect to ours there, and codeshareTimes is how much further a codeshare goes. connects is the share of our passengers at an airport who go on with a partner whose seats we sell, and commission is what we keep of that ticket. Whether an airline agrees goes from 0 to 100 points: how keen it is, plus and minus the rest",
+ "kinds": {
+  "interline": {"name": "Interline", "line": "One ticket for both airlines, with bags checked right through", "signing": 20000, "weekly": 3000, "points": 15},
+  "codeshare": {"name": "Codeshare", "line": "Each airline also sells the other's flights under its own code", "signing": 45000, "weekly": 6000, "points": 0}
+ },
+ "feed": [[0, 0], [20, 0.005], [100, 0.015], [400, 0.032], [1500, 0.055]],
+ "feedMost": 0.12,
+ "codeshareTimes": 1.6,
+ "connects": 0.05,
+ "commission": 0.1,
+ "fullShare": 0.75,
+ "answerDays": [1, 4],
+ "askAgainDays": 28,
+ "image": 0.5,
+ "wants": {"feed": 12, "long": 8, "seats": 10, "regional": 0},
+ "rivalRoute": 8,
+ "rivalMost": 30,
+ "sameAlliance": 35,
+ "otherAlliance": 15,
+ "meets": 12,
+ "generous": {"times": 3, "points": 25},
+ "leastChance": 3,
+ "mostChance": 97,
+ "words": [[0, "Very Unlikely"], [20, "Unlikely"], [40, "Even Chance"], [60, "Likely"], [80, "Very Likely"]],
+ "regional": {
+  "signing": 30000, "perFlight": 1000, "perHour": 900, "perSeatHour": 54, "flights": [7, 14, 21, 28], "startFlights": 1, "most": 12, "fullest": 0.88, "landingEach": 450, "points": 45, "leastKm": 80
+ },
+ "lounges": {
+  "tiers": {"business": {"name": "Business", "quality": 60, "perGuest": 42}, "first": {"name": "First", "quality": 80, "perGuest": 65}},
+  "signing": 10000, "openTo": 2, "points": 30, "hostPays": 38, "guestsPerFlight": 5, "peakShare": 0.03, "hostPoints": 30
+ },
+ "allianceGuest": 25,
+ "shown": 8,
+ "routesShown": 6,
+ "estimate": "Everything here is an estimate or game design"
+}
