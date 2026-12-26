@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { json } from './load.js';
+import { json, world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { leaseAircraft, offersLeft, depositFor, checkLetters, suggestLetters } from '../sim/fleet.js';
 const leases = json('data/leases.json'), rules = json('data/registrations.json'), airports = json('data/airports.json'), photos = json('data/photos.json'), economy = json('data/economy.json');
@@ -12,7 +12,7 @@ test('leasing takes the deposit once, and that aircraft leaves the market', () =
   assert.equal(after.fleet[0].registration, 'ZK-TST'); assert.ok(!offersLeft(after, leases).includes(offer));
   assert.equal(leaseAircraft(after, offer, 'ZK-TSU', 9, leases), null, 'cannot be leased twice');
   assert.equal(leaseAircraft({ ...before, cash: 1 }, offer, 'ZK-TST', 9, leases), null, 'cannot be leased without the deposit');
-  assert.ok(isUsableSave(JSON.parse(JSON.stringify(after)), 1, airports));
+  assert.ok(isUsableSave(JSON.parse(JSON.stringify(after)), 1, world));
 });
 test('registrations must be three letters and unique', () => {
   const fleet = [{ registration: 'ZK-TST' }];
@@ -21,9 +21,20 @@ test('registrations must be three letters and unique', () => {
 });
 test('an airline saved before leasing existed still opens', () => {
   const { fleet, nextAircraftId, ...old } = start();
-  assert.ok(isUsableSave(old, 1, airports)); assert.deepEqual(bringForward(old).fleet, []); assert.equal(bringForward(old).nextAircraftId, 1);
+  assert.ok(isUsableSave(old, 1, world)); assert.deepEqual(bringForward(old).fleet, []); assert.equal(bringForward(old).nextAircraftId, 1);
 });
 test('every offer is parked at a real airport and has a photo, and every country has a prefix', () => {
   for (const o of leases.offers) { assert.ok(airports.some((a) => a.iata === o.at), o.id); assert.ok(photos[o.photo]?.shows, o.id); }
   for (const c of Object.keys(json('data/region.json').countries)) assert.ok(rules.prefixes[c], c);
+});
+
+test('a damaged save is turned away, whatever part of it is damaged', () => {
+  const good = JSON.parse(JSON.stringify(leaseAircraft(start(), leases.offers[0], 'ZK-TST', 9, leases))), { id, name, ...layout } = world.cabin.starts[0];
+  good.cabins = [{ ...layout, id: 1, name: 'One', aircraft: world.aircraft[0].id }]; good.nextCabinId = 2;
+  good.flights = [{ number: 1, aircraft: 1, from: 'AKL', to: 'SYD', km: 2157, leavesAt: 1, landsAt: 2, lateMinutes: 0, seats: 10, sold: 5, profit: 3 }];
+  const usable = (change) => { const s = structuredClone(good); change(s); return isUsableSave(s, 1, world); };
+  assert.ok(usable(() => {}));
+  const damage = [(s) => { s.cabins[0].aircraft = 'zzz'; }, (s) => { s.cabins[0] = null; }, (s) => { s.cabins[0].id = '<img>'; }, (s) => { s.cabins[0].cabins = []; }, (s) => { s.cabins[0].cabins[0].rows = 1e9; }, (s) => { s.cabins[0].cabins[0].seat = 'gone'; }, (s) => { s.cabins[0].cabins[0].pitchM = 0; },
+    (s) => { s.fleet[0].offer = 'gone'; }, (s) => { s.fleet[0].at = 'ZZZ'; }, (s) => { s.flights[0].to = 'ZZZ'; }, (s) => { s.flights[0].profit = null; }, (s) => { s.ledger[0].amount = 'x'; }, (s) => { s.ledger.push({ at: 1, kind: 'bill', bill: 'gone', amount: -1 }); }, (s) => { s.airline.name = 5; }, (s) => { s.airline.home = 'ZZZ'; }, (s) => { s.cash = null; }, (s) => { delete s.airline; }];
+  damage.forEach((change, i) => assert.equal(usable(change), false, `damage ${i} got through`));
 });

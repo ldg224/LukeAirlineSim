@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { json } from './load.js';
-import { planCabin, rateCabins, rowsThatFit, layoutsFor, find, curve } from '../sim/cabin.js';
+import { planCabin, rateCabins, rowsThatFit, layoutsFor, find, curve, freeName } from '../sim/cabin.js';
 const cat = json('data/cabin.json'), craft = json('data/aircraft.json')[0];
 const copy = (x) => structuredClone(x);
 const start = (id) => copy(find(cat.starts, id));
@@ -54,4 +54,10 @@ test('a different aircraft works without any code change', () => {
   const short = { ...craft, id: 'test', cabinLengthM: 19, cabinWidthM: 2.57, maxSeats: 78, exits: [] };
   const d = start('one'); d.cabins[0].layout = '2-2'; d.cabins[0].rows = rowsThatFit(d, 0, short, cat);
   const p = planCabin(d, short, cat); assert.deepEqual(p.problems, []); assert.ok(p.seats > 40);
+});
+
+test('every design gets a name of its own that still fits', () => {
+  assert.equal(freeName('Reef', [], 32), 'Reef'); assert.equal(freeName('Reef', ['Reef'], 32), 'Reef 2'); assert.equal(freeName('Reef 2', ['Reef', 'Reef 2'], 32), 'Reef 3'); assert.equal(freeName('Layout 180', ['Layout 180'], 32), 'Layout 180 2');
+  const long = 'A'.repeat(32), next = freeName(long, [long], 32); assert.equal(next.length, 32); assert.notEqual(next, long);
+  const faces = '\u{1F6EB}'.repeat(16); assert.ok(freeName(faces, [faces], 32).isWellFormed());
 });

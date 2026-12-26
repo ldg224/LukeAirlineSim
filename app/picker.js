@@ -2,29 +2,32 @@
 import { esc, icon, placeName } from './dom.js';
 import { offersLeft } from '../sim/fleet.js';
 
-const plain = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+// Plain letters and numbers with single spaces, so accents, apostrophes and brackets never get in the way.
+const plain = (s) => String(s ?? '').normalize('NFD').replace(/[\p{M}'\u2018\u2019\u02bb]/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// Every word typed has to begin a word in the text, so "sin" finds Singapore but not business.
+const matches = (text, q) => { const words = ` ${plain(text)}`; return q.split(' ').every((w) => words.includes(` ${w}`)); };
 
 export function searchAirports({ airports, region, settings }, text) {
-  const q = plain(text.trim());
+  const q = plain(text);
   if (!q) return [];
   const sizes = ['large', 'medium', 'small'];
-  const exact = (a) => plain(a.iata) === q || plain(a.icao) === q;
-  const rank = (a) => (exact(a) ? 0 : plain(a.city).startsWith(q) ? 1 : 2);
-  return airports.filter((a) => exact(a) || plain(`${a.city} ${a.name} ${region.countries[a.country]}`).includes(q))
+  // The best matches first: its code, then its city, then a city that starts the same way.
+  const tests = [(a) => plain(a.iata) === q || plain(a.icao) === q, (a) => plain(a.city) === q, (a) => plain(a.city).startsWith(q)], rank = (a) => { const at = tests.findIndex((test) => test(a)); return at < 0 ? tests.length : at; };
+  return airports.filter((a) => matches(`${a.iata} ${a.icao ?? ''} ${a.city} ${a.name} ${region.countries[a.country]}`, q))
     .sort((a, b) => rank(a) - rank(b) || sizes.indexOf(a.size) - sizes.indexOf(b.size) || placeName(a).localeCompare(placeName(b))).slice(0, settings.ui.searchResults)
     .map((a) => ({ value: a, code: a.iata, title: placeName(a), note: `${a.name}, ${region.countries[a.country]}`, go: `#map/${a.iata}` }));
 }
 
 // The player's own aircraft and cabins first, then aircraft for lease, then airports.
 export function searchAll(world, save, text) {
-  const q = plain(text.trim());
+  const q = plain(text);
   if (!q) return [];
-  const offer = (id) => world.leases.offers.find((o) => o.id === id), has = (words) => plain(words).includes(q);
+  const offer = (id) => world.leases.offers.find((o) => o.id === id);
   return [
     ...save.fleet.map((a) => ({ mark: 'plane', title: a.registration, note: `Your ${offer(a.offer).name}`, go: `#aircraft/${a.id}` })),
     ...save.cabins.map((c) => ({ mark: 'armchair', title: c.name, note: 'Your cabin design', go: `#cabins/${c.id}` })),
     ...offersLeft(save, world.leases).map((o) => ({ mark: 'plane', title: o.name, note: 'Aircraft for lease', go: `#aircraft/${o.id}` })),
-  ].filter((x) => has(`${x.title} ${x.note}`)).concat(searchAirports(world, text)).slice(0, world.settings.ui.searchResults);
+  ].filter((x) => matches(`${x.title} ${x.note}`, q)).concat(searchAirports(world, text)).slice(0, world.settings.ui.searchResults);
 }
 
 export function bindPicker(box, list, { find, nothing, onPick, onType = () => {} }) {
@@ -46,5 +49,7 @@ export function bindPicker(box, list, { find, nothing, onPick, onType = () => {}
     else if (e.key === 'Enter' && results.length) { e.preventDefault(); pick(results[active]); }
     else if (e.key === 'Escape') close();
   });
-  list.addEventListener('pointerdown', (e) => { e.preventDefault(); pick(results[Number(e.target.closest('[data-i]')?.dataset.i ?? -1)]); });
+  // Pressing keeps the keyboard in the box, and only a full tap or click picks, so a finger can scroll the list.
+  list.addEventListener('mousedown', (e) => e.preventDefault());
+  list.addEventListener('click', (e) => pick(results[Number(e.target.closest('[data-i]')?.dataset.i ?? -1)]));
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { json } from './load.js';
+import { json, world } from './load.js';
 import { distanceKm, sunAt, isDaylight, pointAt, duskLatitude } from '../sim/geo.js';
 import { checkFounding, foundAirline, isUsableSave } from '../sim/airline.js';
 const astro = json('data/astronomy.json'), airports = json('data/airports.json'), region = json('data/region.json'), map = json('config/settings.json').map;
@@ -36,5 +36,5 @@ test('founding rejects bad input and a good one survives saving', () => {
   assert.deepEqual(checkFounding(input, rules, airports), {});
   const economy = json('data/economy.json'), a = foundAirline(input, 5, { economy, version: 1 });
   assert.deepEqual(a, foundAirline(input, 5, { economy, version: 1 })); assert.equal(a.airline.name, 'Test Air');
-  assert.ok(isUsableSave(JSON.parse(JSON.stringify(a)), 1, airports)); assert.ok(!isUsableSave({ hello: 1 }, 1, airports)); assert.ok(!isUsableSave(null, 1, airports));
+  assert.ok(isUsableSave(JSON.parse(JSON.stringify(a)), 1, world)); assert.ok(!isUsableSave({ hello: 1 }, 1, world)); assert.ok(!isUsableSave(null, 1, world));
 });

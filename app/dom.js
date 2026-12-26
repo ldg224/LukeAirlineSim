@@ -17,7 +17,8 @@ export function formats(locale, currency, shortMoney) {
   const minutes = (ms) => Math.max(0, Math.round(ms / (60 * 1000)));
   const count = (n, single, many) => `${whole.format(n)} ${n === 1 ? single : many}`;
   const lasts = (ms) => { const all = minutes(ms), h = Math.floor(all / 60); return h ? `${h} h ${String(all % 60).padStart(2, '0')} min` : `${all} min`; };
-  const zoned = (options) => (ms, timeZone) => new Intl.DateTimeFormat(locale, { ...options, timeZone }).format(ms);
+  // Setting up a clock is slow, so each time zone's is kept.
+  const zoned = (options) => { const made = new Map(); return (ms, timeZone) => { if (!made.has(timeZone)) made.set(timeZone, new Intl.DateTimeFormat(locale, { ...options, timeZone })); return made.get(timeZone).format(ms); }; };
   return {
     whole: (n) => whole.format(n), one: (n) => one.format(n), signed: (n) => signed.format(n), money: (n) => money.format(n),
     km: (n) => `${whole.format(n)} km`, m: (n) => `${whole.format(n)} m`, count,

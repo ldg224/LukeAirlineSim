@@ -124,3 +124,15 @@ export function serviceLevels(plan, catalog) {
     meals: { cover, effect: curve(rules.mealCover, cover), share: clamp(cover, 0, 1) },
   };
 }
+
+// A name no other design has: the same name with the next free number, cut to fit if it has to be.
+export function freeName(name, taken, longest) {
+  if (!taken.includes(name)) return name;
+  const plain = name.replace(/ \d+$/, ''), stem = taken.includes(plain) ? plain : name;
+  for (let n = 2; ; n++) {
+    const end = ` ${n}`, letters = [...stem];
+    while (letters.join('').trimEnd().length + end.length > longest) letters.pop();
+    const next = letters.join('').trimEnd() + end;
+    if (!taken.includes(next)) return next;
+  }
+}

@@ -1,10 +1,10 @@
 // The list of cabin designs, and the layouts to start from.
 import { esc, icon, photo, pill, pageHead } from '../dom.js';
-import { find } from '../../sim/cabin.js';
+import { find, freeName } from '../../sim/cabin.js';
 
 export function showCabins(root, ctx) {
   const { world, save, fmt, keep, go, planOf } = ctx, aircraft = world.aircraft[0];
-  const add = (from, name) => { const design = structuredClone({ ...from, id: save.nextCabinId++, name, aircraft: from.aircraft ?? aircraft.id }); save.cabins.push(design); keep(); return design; };
+  const add = (from) => { const design = structuredClone({ ...from, id: save.nextCabinId++, name: freeName(from.name, save.cabins.map((d) => d.name), world.founding.name.max), aircraft: from.aircraft ?? aircraft.id }); save.cabins.push(design); keep(); return design; };
   let asking = null;
   const row = (name, value) => `<tr><th scope="row">${name}</th><td>${value}</td></tr>`;
   const mix = (d, plan) => `<ul class="mix">${d.cabins.map((c, i) => `<li style="--c:var(--class-${esc(c.class)})">${esc(find(world.cabin.classes, c.class).name)} <b>${fmt.whole(plan.cabins[i].seats)}</b></li>`).join('')}</ul>`;
@@ -22,12 +22,14 @@ export function showCabins(root, ctx) {
   const on = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const { start, copy, ask, delete: remove } = b.dataset;
-    if (start) { const { id: _, ...from } = find(world.cabin.starts, start); go(`#cabins/${add(from, from.name).id}`); return; }
-    if (copy) { const from = save.cabins.find((d) => d.id === Number(copy)); add(from, `${from.name} Copy`.slice(0, world.founding.name.max)); }
+    if (start) { const { id: _, ...from } = find(world.cabin.starts, start); go(`#cabins/${add(from).id}`); return; }
+    // Where the keyboard goes next, because the button that was pressed is drawn again.
+    let next = '[data-cancel]';
+    if (copy) next = `[data-copy="${add(save.cabins.find((d) => d.id === Number(copy))).id}"]`;
+    else if (remove) { save.cabins = save.cabins.filter((d) => d.id !== Number(remove)); keep(); next = '[data-copy], [data-start]'; }
+    else if (!ask) next = `[data-ask="${asking}"]`;
     asking = ask ? Number(ask) : null;
-    if (remove) { save.cabins = save.cabins.filter((d) => d.id !== Number(remove)); keep(); }
-    if (copy || remove) { ctx.redraw(); return; }
-    draw(); if (ask) root.querySelector('[data-cancel]').focus();
+    draw(); ctx.refreshMenu(); root.querySelector(next)?.focus();
   };
   root.addEventListener('click', on); draw();
   return () => root.removeEventListener('click', on);

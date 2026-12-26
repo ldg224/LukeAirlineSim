@@ -5,20 +5,29 @@ const DAY = 24 * 60 * 60 * 1000;
 const add = (list, value) => list.reduce((total, x) => total + value(x), 0);
 
 // The calendar day somewhere, as text that sorts and compares, such as 2026-12-26.
-export const dayOf = (ms, zone) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms);
+// Setting up a calendar is slow, so each time zone's is kept.
+const calendars = new Map();
+export function dayOf(ms, zone) {
+  if (!calendars.has(zone)) calendars.set(zone, new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }));
+  return calendars.get(zone).format(ms);
+}
 const dayBefore = (day, n) => new Date(Date.parse(day) - n * DAY).toISOString().split('T')[0];
 
 export const balanceAt = (save, ms) => add(save.ledger.filter((x) => x.at <= ms), (x) => x.amount);
 
 // How cash has moved lately. The line is empty while nothing has changed, because a flat line says nothing.
 export function cashLately(save, now, days, points) {
-  const from = Math.max(save.foundedAt, now - days * DAY), line = Array.from({ length: points }, (_, i) => balanceAt(save, from + ((now - from) * i) / (points - 1)));
+  const from = Math.max(save.foundedAt, now - days * DAY), step = (now - from) / (points - 1), line = Array(points).fill(0);
+  // Each payment counts from the first point after it, then the points are added up along the line.
+  for (const x of save.ledger) if (x.at <= now) line[x.at <= from ? 0 : Math.min(points - 1, Math.ceil((x.at - from) / step))] += x.amount;
+  for (let i = 1; i < points; i++) line[i] += line[i - 1];
   return { change: add(save.ledger.filter((x) => x.at > now - days * DAY && x.at <= now && x.kind !== 'founding'), (x) => x.amount), line: line.some((v) => v !== line[0]) ? line : [] };
 }
 
 // Today so far at home. Only flights that have left count for punctuality and load factor.
 export function today(save, now, zone, lateAfterMinutes) {
-  const day = dayOf(now, zone), left = save.flights.filter((f) => f.leavesAt <= now && dayOf(f.leavesAt, zone) === day), landed = save.flights.filter((f) => f.landsAt <= now && dayOf(f.landsAt, zone) === day);
+  const day = dayOf(now, zone), recent = save.flights.filter((f) => f.leavesAt <= now && f.landsAt > now - 2 * DAY);
+  const left = recent.filter((f) => dayOf(f.leavesAt, zone) === day), landed = recent.filter((f) => f.landsAt <= now && dayOf(f.landsAt, zone) === day);
   const late = left.filter((f) => f.lateMinutes >= lateAfterMinutes).length, seatKm = add(left, (f) => f.seats * f.km);
   return { profit: add(landed, (f) => f.profit), landed: landed.length, left: left.length, late,
     onTime: left.length ? 1 - late / left.length : null, load: seatKm ? add(left, (f) => f.sold * f.km) / seatKm : null };
@@ -32,19 +41,23 @@ export const flightBoard = (save, now, rows) => [...flyingNow(save, now).sort((a
 // Whole days before today, oldest first. Empty until a flight has landed in one of them.
 export function profitByDay(save, now, zone, days) {
   const end = dayOf(now, zone), list = Array.from({ length: days }, (_, i) => ({ day: dayBefore(end, days - i), profit: 0, landed: 0 }));
-  for (const f of save.flights) { const d = f.landsAt <= now && list.find((x) => x.day === dayOf(f.landsAt, zone)); if (d) { d.profit += f.profit; d.landed += 1; } }
+  const byDay = new Map(list.map((d) => [d.day, d])), from = now - (days + 2) * DAY;
+  for (const f of save.flights) { const d = f.landsAt > from && f.landsAt <= now && byDay.get(dayOf(f.landsAt, zone)); if (d) { d.profit += f.profit; d.landed += 1; } }
   return list.some((d) => d.landed) ? list : [];
 }
 
-// Bills due soon. Rent starts with an aircraft's first flight and comes round every few days after that.
+// Bills due soon, one entry for each kind: when the first payment is due, when the last is, and what they come to.
+// Rent starts with an aircraft's first flight and comes round every few days after that.
 export function billsAhead(save, now, days, rentEveryDays) {
+  const began = new Map();
+  for (const f of save.flights) if (!(began.get(f.aircraft) <= f.leavesAt)) began.set(f.aircraft, f.leavesAt);
   const due = save.fleet.flatMap((a) => {
-    const first = Math.min(...save.flights.filter((f) => f.aircraft === a.id).map((f) => f.leavesAt)), every = rentEveryDays * DAY;
+    const first = began.get(a.id), every = rentEveryDays * DAY;
     if (!(first <= now)) return [];
     const next = first + Math.ceil((now - first) / every || 1) * every;
     return next <= now + days * DAY ? [{ kind: 'leases', at: next, amount: a.weekly }] : [];
   });
-  return due.length ? [{ kind: 'leases', at: Math.min(...due.map((b) => b.at)), amount: add(due, (b) => b.amount) }] : [];
+  return due.length ? [{ kind: 'leases', at: Math.min(...due.map((b) => b.at)), last: Math.max(...due.map((b) => b.at)), amount: add(due, (b) => b.amount) }] : [];
 }
 
 // What happened while the game was closed, or null if nothing did.

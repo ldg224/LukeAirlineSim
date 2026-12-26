@@ -10,11 +10,7 @@ export function showDashboard(root, ctx) {
   const { world, save, fmt, fig, home } = ctx, { ui, game, cashLine } = world.settings, { flying: rules } = world;
   const airport = (iata) => world.airports.find((a) => a.iata === iata), city = (iata) => placeName(airport(iata));
 
-  const done = stepsDone(save, ctx.now(), (iata) => airport(iata).country), steps = world.checklist, count = steps.filter((s) => done[s.id]).length;
-  const next = steps.find((s) => !done[s.id] && !s.notBuilt), look = (s) => (done[s.id] ? 'is-done' : s === next ? 'is-next' : '');
-  const state = (s) => (done[s.id] ? 'Done' : s === next ? 'Next' : s.notBuilt ? 'Coming Soon' : 'Later');
-  const checklist = count === steps.length ? '' : `<section class="card checklist"><h2><button type="button" class="fold" aria-controls="steps">Grow Your Airline<span>${count} of ${steps.length} Done</span>${next ? `<span class="fold-next">Next: <b>${esc(next.name)}</b></span>` : ''}<span class="mini" aria-hidden="true">${steps.map((s) => `<i class="${look(s)}"></i>`).join('')}</span>${icon('chevron-right')}</button></h2>
-    <div class="checklist-body" id="steps"><ol class="steps">${steps.map((s) => `<li><button type="button" class="${look(s)}" data-step="${esc(s.id)}">${esc(s.name)}<small>${state(s)}</small></button></li>`).join('')}</ol><div class="step-text" aria-live="polite"></div></div></section>`;
+  const steps = world.checklist, checklist = `<section class="card checklist" data-checklist><h2><button type="button" class="fold" aria-controls="steps"></button></h2><div class="checklist-body" id="steps"><ol class="steps" style="--steps:${steps.length}"></ol><div class="step-text" aria-live="polite"></div></div></section>`;
 
   const block = (title, side, body) => `<section class="card"><header class="card-head"><h2>${title}</h2>${side}</header>${body}</section>`;
   const problems = block('Problems to Fix', '', '<div data-problems></div>'), profit = block(`Profit, Last ${fmt.whole(ui.lookBackDays)} Days`, '<span data-week></span>', '<div data-profit></div>');
@@ -26,13 +22,22 @@ export function showDashboard(root, ctx) {
   const $ = (s) => root.querySelector(s), empty = (title, text) => `<p class="empty"><b>${title}</b>${text}</p>`;
   const map = createLiveMap($('.live-map'), world);
 
-  if (checklist) {
-    const fold = $('.fold'), body = $('#steps');
-    const setFold = (open) => { fold.setAttribute('aria-expanded', String(open)); body.hidden = !open; };
-    const tell = (s) => { root.querySelectorAll('[data-step]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.step === s.id))); $('.step-text').innerHTML = `<h3>${esc(s.name)}</h3><p>${esc(s.text)}</p>`; };
-    setFold(readText(game.foldKey) !== 'folded'); tell(next ?? steps.find((s) => !done[s.id]));
-    fold.onclick = () => { const open = fold.getAttribute('aria-expanded') !== 'true'; setFold(open); writeText(game.foldKey, open ? 'open' : 'folded'); };
-    $('.steps').onclick = (e) => { const b = e.target.closest('[data-step]'); if (b) tell(steps.find((s) => s.id === b.dataset.step)); };
+  const fold = $('.fold'), setFold = (open) => { fold.setAttribute('aria-expanded', String(open)); $('#steps').hidden = !open; };
+  let told = null; // the step the player chose to read about, if any
+  setFold(readText(game.foldKey) !== 'folded');
+  fold.onclick = () => { const open = fold.getAttribute('aria-expanded') !== 'true'; setFold(open); writeText(game.foldKey, open ? 'open' : 'folded'); };
+  $('.steps').onclick = (e) => { const b = e.target.closest('[data-step]'); if (b) { told = b.dataset.step; drawSteps(ctx.now()); } };
+
+  function drawSteps(now) {
+    const done = stepsDone(save, now, (iata) => airport(iata).country), count = steps.filter((s) => done[s.id]).length, left = steps.filter((s) => !done[s.id]);
+    $('[data-checklist]').hidden = !left.length;
+    if (!left.length) return;
+    const next = left.find((s) => !s.notBuilt), look = (s) => (done[s.id] ? 'is-done' : s === next ? 'is-next' : ''), state = (s) => (done[s.id] ? 'Done' : s === next ? 'Next' : s.notBuilt ? 'Coming Soon' : 'Later');
+    const shown = steps.find((s) => s.id === told) ?? next ?? left[0];
+    setHtml(fold, `Grow Your Airline<span>${count} of ${steps.length} Done</span>${next ? `<span class="fold-next">Next: <b>${esc(next.name)}</b></span>` : ''}<span class="mini" aria-hidden="true">${steps.map((s) => `<i class="${look(s)}"></i>`).join('')}</span>${icon('chevron-right')}`);
+    setHtml($('.steps'), steps.map((s) => `<li><button type="button" class="${look(s)}" data-step="${esc(s.id)}">${esc(s.name)}<small>${state(s)}</small></button></li>`).join(''));
+    root.querySelectorAll('[data-step]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.step === shown.id)));
+    setHtml($('.step-text'), `<h3>${esc(shown.name)}</h3><p>${esc(shown.text)}</p>`);
   }
 
   function drawFigures(now) {
@@ -44,8 +49,8 @@ export function showDashboard(root, ctx) {
     setHtml($('.strip'), figure('Cash', fig(fmt.money(save.cash)), `<p>${cash.change ? `<b class="${cash.change < 0 ? 'bad' : ''}">${fmt.change(cash.change)}</b> in ${fmt.whole(ui.lookBackDays)} Days` : save.cash === world.economy.startingCash ? 'Starting Money' : `No Change in ${fmt.whole(ui.lookBackDays)} Days`}</p>${line ? `<svg class="cash-line" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="M${line}"/></svg>` : ''}`, 'is-cash')
       + figure('Profit Today', fig(fmt.money(day.profit)), `<p>${day.landed ? fmt.count(day.landed, 'Flight Landed', 'Flights Landed') : 'No Flights Landed'}</p>`)
       + figure('Aircraft Flying', `${fig(fmt.whole(up))}${fleet ? `of ${fmt.whole(fleet)}` : ''}`, !fleet ? '<p>No Aircraft Yet</p>' : fleet > ui.maxPips ? share(up / fleet) : `<div class="pips">${save.fleet.map((_, i) => `<i class="${i < up ? 'is-on' : ''}"></i>`).join('')}</div>`)
-      + figure('On-Time Performance', day.left ? fig(fmt.percent(day.onTime)) : none, `<p>${day.left ? `${fmt.whole(day.late)} of ${fmt.count(day.left, 'Flight', 'Flights')} Late` : 'No Flights Today'}</p>`)
-      + figure('Load Factor', day.load === null ? none : `${fig(fmt.percent(day.load))}of Seats Filled`, day.load === null ? '<p>No Flights Today</p>' : share(day.load)));
+      + figure('On-Time Performance', day.left ? fig(fmt.percent(day.onTime)) : none, `<p>${day.left ? `${fmt.whole(day.late)} of ${fmt.count(day.left, 'Flight', 'Flights')} Late` : 'No Departures Today'}</p>`)
+      + figure('Load Factor', day.load === null ? none : `${fig(fmt.percent(day.load))}of Seats Filled`, day.load === null ? '<p>No Departures Today</p>' : share(day.load)));
   }
 
   const wrong = { length: (p) => `Its rows are ${fmt.whole(p.byM * world.cabin.cmPerM)} cm too long for the cabin`, seats: (p) => `It has ${fmt.count(p.by, 'seat', 'seats')} more than the aircraft may carry`, width: () => 'Its seats leave no room for the aisle', empty: () => 'It has no seats' };
@@ -79,14 +84,15 @@ export function showDashboard(root, ctx) {
     map.draw({ places, routes: [...pairs.values()], flying: up.map((f) => ({ from: airport(f.from), to: airport(f.to), share: (now - f.leavesAt) / (f.landsAt - f.leavesAt) })), label: `Map with ${fmt.count(places.length, 'airport', 'airports')} and ${fmt.count(up.length, 'flight', 'flights')} in the air` });
   }
 
+  const sameDay = (a, b) => dayOf(a, home.zone) === dayOf(b, home.zone), dueOn = (b, now) => `${sameDay(b.at, b.last) ? '' : 'First '}Due ${sameDay(b.at, now) ? 'Today' : fmt.dayName(b.at, home.zone)}`;
   function drawBills(now) {
     const bills = billsAhead(save, now, ui.lookAheadDays, world.leases.rentEveryDays), colour = (b) => `--c:var(--bill-${esc(b.kind)})`;
     $('[data-owed]').textContent = bills.length ? fmt.money(bills.reduce((total, b) => total + b.amount, 0)) : '';
-    setHtml($('[data-bills]'), bills.length ? `<div class="bill-split">${bills.map((b) => `<i style="--v:${b.amount};${colour(b)}"></i>`).join('')}</div><ul class="bills">${bills.map((b) => `<li style="${colour(b)}">${esc(world.bills.find((x) => x.id === b.kind).name)}<b>${fmt.money(b.amount)}</b><small>${dayOf(b.at, home.zone) === dayOf(now, home.zone) ? 'Due Today' : `Due ${fmt.dayName(b.at, home.zone)}`}</small></li>`).join('')}</ul>`
+    setHtml($('[data-bills]'), bills.length ? `<div class="bill-split">${bills.map((b) => `<i style="--v:${b.amount};${colour(b)}"></i>`).join('')}</div><ul class="bills">${bills.map((b) => `<li style="${colour(b)}">${esc(world.bills.find((x) => x.id === b.kind).name)}<b>${fmt.money(b.amount)}</b><small>${dueOn(b, now)}</small></li>`).join('')}</ul>`
       : empty('No Bills Due', 'Rent on an aircraft starts with its first flight.'));
   }
 
-  const draw = () => { const now = ctx.now(); drawFigures(now); drawProblems(); drawProfit(now); drawFlights(now); drawMap(now); drawBills(now); };
+  const draw = () => { const now = ctx.now(); drawSteps(now); drawFigures(now); drawProblems(); drawProfit(now); drawFlights(now); drawMap(now); drawBills(now); };
   draw();
   const timer = setInterval(draw, ui.dashboardRefreshMs);
   return () => { clearInterval(timer); map.destroy(); };

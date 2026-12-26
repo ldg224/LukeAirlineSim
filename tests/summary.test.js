@@ -45,3 +45,10 @@ test('every step on the checklist can be checked', () => {
   const done = stepsDone({ ...start(), flights: [flight(-3, 1, { to: 'AKL' })] }, noon, (c) => (c === 'AKL' ? 'NZ' : 'AU'));
   for (const step of json('data/checklist.json')) assert.equal(typeof done[step.id], 'boolean', step.id); assert.equal(done.abroad, true); assert.equal(done.leased, false);
 });
+
+test('bills say when the first and the last payment are due', () => {
+  let s = start(); leases.offers.slice(0, 2).forEach((o, i) => { s = leaseAircraft(s, o, `VH-TS${i}`, noon - 240 * H, leases); });
+  s = { ...s, flights: [{ ...flight(-30, 1), aircraft: 1 }, { ...flight(-100, 1), aircraft: 2 }] };
+  const [bill, ...more] = billsAhead(s, noon, 7, 7); assert.equal(more.length, 0); assert.equal(bill.amount, leases.offers[0].weekly + leases.offers[1].weekly);
+  assert.equal(bill.at, noon + (7 * 24 - 100) * H); assert.equal(bill.last, noon + (7 * 24 - 30) * H);
+});

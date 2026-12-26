@@ -4,7 +4,7 @@ import { drawPlan } from '../plan.js';
 import { planCabin, rateCabins, rowsThatFit, layoutsFor, serviceLevels, find } from '../../sim/cabin.js';
 
 export function showEditor(root, ctx, design) {
-  const { world, fmt, keep, phone } = ctx, cat = world.cabin, aircraft = find(world.aircraft, design.aircraft), hourRule = cat.comfort.flightHours;
+  const { world, fmt, keep, isPhone } = ctx, cat = world.cabin, aircraft = find(world.aircraft, design.aircraft), hourRule = cat.comfort.flightHours;
   let open = 0, tab = 'seating', hours = hourRule.start, plan;
   const past = [], snapshot = () => JSON.stringify(design);
   let last = snapshot();
@@ -12,7 +12,7 @@ export function showEditor(root, ctx, design) {
   const cm = (m) => Math.round(m * cat.cmPerM), inches = (m) => fmt.whole((m * cat.cmPerM) / cat.cmPerInch);
   const options = (list, chosen, name = (x) => x.name) => list.map((x) => `<option value="${esc(x.id)}" ${x.id === chosen ? 'selected' : ''}>${esc(name(x))}</option>`).join('');
   const priced = (each) => (x) => (x.price ? `${x.name}, ${fmt.money(x.price)}${each}` : x.name);
-  const type = (c) => find(cat.classes, c.class), color = (c) => `--c:var(--class-${esc(c.class)})`;
+  const type = (c) => find(cat.classes, c.class), color = (c) => `--c:var(--class-${esc(c.class)});--c-ink:var(--class-${esc(c.class)}-ink)`;
 
   root.innerHTML = `<div class="page editor"><p class="crumb"><a href="#cabins">Cabins</a>${icon('chevron-right')}<span data-crumb></span></p>
     <div class="editor-body"><div class="editor-main">
@@ -20,7 +20,7 @@ export function showEditor(root, ctx, design) {
       <div data-problems aria-live="polite"></div>
       <div class="tabs"><p data-count></p><div class="segment" role="group" aria-label="What to edit"><button type="button" data-tab="seating">${icon('armchair')}Seating</button><button type="button" data-tab="onboard">${icon('utensils')}Toilets, Food and Wi-Fi</button></div></div>
       <section class="card" data-controls></section></div>
-    <aside class="editor-side" data-results></aside></div>${phone ? '<div class="live-strip" data-strip></div>' : ''}</div>`;
+    <aside class="editor-side" data-results></aside></div><div class="live-strip" data-strip></div></div>`;
   const $ = (s) => root.querySelector(s);
   const naming = () => { $('#design-name').value = design.name; $('h1').textContent = design.name; $('[data-crumb]').textContent = design.name; };
   naming();
@@ -40,17 +40,20 @@ export function showEditor(root, ctx, design) {
   };
   const level = (effect) => (effect > 0 ? ['is-good', 'Plenty'] : effect < 0 ? ['is-warn', 'Short'] : ['is-good', 'Enough']);
 
-  function draw() {
+  // next is where the keyboard should go afterwards, if not back to the same button.
+  function draw(next = null) {
     plan = planCabin(design, aircraft, cat);
     const ratings = rateCabins(design, plan, hours, cat), rating = ratings[open], levels = serviceLevels(plan, cat);
-    const focus = document.activeElement, id = focus?.id, step = focus?.dataset?.step ? `[data-step="${focus.dataset.step}"][data-by="${focus.dataset.by}"][data-i="${focus.dataset.i}"]` : null;
+    const focus = document.activeElement, id = focus?.id, pressed = focus?.matches?.('button') && root.contains(focus) ? [...focus.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `[${a.name}="${a.value}"]`).join('') : null;
 
-    $('[data-plan]').innerHTML = `${drawPlan(plan, design, aircraft, cat, world.settings.drawing, { upright: phone, selected: open, label: `Seat plan with ${plan.seats} seats` })}
-      <ul class="legend">${design.cabins.map((c) => `<li style="${color(c)}">${esc(type(c).name)}</li>`).join('')}<li class="is-toilet">Toilet</li><li class="is-galley">Food Space</li>${plan.front.wardrobe ? '<li class="is-wardrobe">Wardrobe</li>' : ''}<li class="is-door">Door</li><li class="is-exit">Overwing Exit</li></ul>`;
-    $('[data-count]').innerHTML = `Seats <b>${fmt.whole(plan.seats)} / ${fmt.whole(aircraft.maxSeats)}</b> ${plan.problems.length ? pill('Does Not Fit', 'is-bad', 'x') : pill('Fits', 'is-good', 'check')}${plan.freeM > 0 ? `<span class="dim">${fmt.whole(cm(plan.freeM))} cm free</span>` : ''}`;
+    $('[data-plan]').innerHTML = `${drawPlan(plan, design, aircraft, cat, world.settings.drawing, { upright: isPhone(), selected: open, label: `Seat plan with ${plan.seats} seats` })}
+      <ul class="legend">${design.cabins.filter((c, i, all) => all.findIndex((x) => x.class === c.class) === i).map((c) => `<li style="${color(c)}">${esc(type(c).name)}</li>`).join('')}<li class="is-toilet">Toilet</li><li class="is-galley">Food Space</li>${plan.front.wardrobe ? '<li class="is-wardrobe">Wardrobe</li>' : ''}<li class="is-door">Door</li><li class="is-exit">Overwing Exit</li></ul>`;
+    $('[data-count]').innerHTML = `${plan.problems.length ? pill('Does Not Fit', 'is-bad', 'x') : pill('Fits', 'is-good', 'check')}${plan.freeM > 0 ? `<span class="dim">${fmt.whole(cm(plan.freeM))} cm free</span>` : ''}`;
     $('[data-problems]').innerHTML = plan.problems.map((p) => {
-      const end = design.cabins.length - 1, box = (text, more = '') => `<p class="problem-box">${icon('circle-alert')}<span>${text}</span>${more}</p>`;
-      if (p.kind === 'length') return box(`This layout is ${fmt.whole(cm(p.byM))} cm too long. Remove rows or tighten the row spacing.`, `<button type="button" class="button" data-fit="${end}">Cut ${esc(type(design.cabins[end]).name)} to ${fmt.count(rowsThatFit(design, end, aircraft, cat), 'Row', 'Rows')}</button>`);
+      const box = (text, more = '') => `<p class="problem-box">${icon('circle-alert')}<span>${text}</span>${more}</p>`;
+      // Offer to shorten the cabin nearest the back that would still have rows left.
+      const end = design.cabins.findLastIndex((_, i) => rowsThatFit(design, i, aircraft, cat) > 0);
+      if (p.kind === 'length') return box(`This layout is ${fmt.whole(cm(p.byM))} cm too long. Remove rows or tighten the row spacing.`, end < 0 ? '' : `<button type="button" class="button" data-fit="${end}">Cut ${esc(type(design.cabins[end]).name)} to ${fmt.count(rowsThatFit(design, end, aircraft, cat), 'Row', 'Rows')}</button>`);
       if (p.kind === 'seats') return box(`The ${esc(aircraft.short)} may carry ${fmt.whole(aircraft.maxSeats)} seats at most. This layout has ${fmt.whole(p.by)} too many.`);
       if (p.kind === 'width') return box(`${esc(type(design.cabins[p.cabin]).name)} is too wide to leave the aisle clear. Choose fewer seats across.`);
       return box('This layout has no seats. Add some rows.');
@@ -63,18 +66,20 @@ export function showEditor(root, ctx, design) {
 
     const top = Math.max(1, ...(rating?.parts ?? []).map((p) => Math.abs(p.value)));
     const gauge = (mark, name, count, l, text) => `<div class="gauge"><h3><span class="gauge-icon is-${mark}">${icon(mark === 'toilet' ? 'toilet' : 'utensils')}</span>${name} <b>${count}</b>${pill(level(l.effect)[1], level(l.effect)[0])}</h3><span class="meter ${l.effect < 0 ? 'is-warn' : 'is-good'}"><i style="--v:${l.share}"></i></span><p class="hint">${text}</p></div>`;
-    $('[data-results]').innerHTML = `<section class="card totals"><div><dt>Seats</dt><dd>${fmt.whole(plan.seats)}</dd></div><div><dt>Cabin Crew</dt><dd>${fmt.whole(plan.crew)}</dd></div><div><dt>Cost to Fit</dt><dd>${fmt.money(plan.cost.total)}</dd></div></section>
+    $('[data-results]').innerHTML = `<section class="card totals"><div><dt>Seats</dt><dd>${fmt.whole(plan.seats)}<small>of ${fmt.whole(aircraft.maxSeats)}</small></dd></div><div><dt>Cost to Fit</dt><dd>${fmt.money(plan.cost.total)}</dd></div></section>
       <section class="card side-card"><h2>Passenger Comfort</h2><div class="field"><label for="hours">On a Flight Of <b data-hours>${fmt.hours(hours)}</b></label><input type="range" id="hours" min="${hourRule.min}" max="${hourRule.max}" step="${hourRule.step}" value="${hours}"></div>
         <ul class="scores">${design.cabins.map((c, i) => `<li style="${color(c)}"><button type="button" data-open="${i}" aria-pressed="${i === open}"><span>${esc(type(c).name)}</span><span class="meter"><i style="--v:${ratings[i] ? ratings[i].score / cat.comfort.max : 0}"></i></span><b>${ratings[i] ? fmt.one(ratings[i].score) : '0'}</b></button></li>`).join('')}</ul>
-        ${rating ? `<h3>Why ${esc(type(design.cabins[open]).name)} scores ${fmt.one(rating.score)}</h3><ul class="parts">${rating.parts.filter((p) => Math.abs(p.value) >= cat.comfort.smallest).map((p) => `<li><span>${esc(p.name)}</span><span class="meter ${p.value < 0 ? 'is-bad' : 'is-good'}"><i style="--v:${Math.abs(p.value) / top}"></i></span><b class="${p.value < 0 ? 'bad' : 'good'}">${fmt.signed(p.value)}</b></li>`).join('')}</ul><p class="hint">${fmt.whole(cat.comfort.neutral)} is average. Comfort matters more on longer flights.</p>` : ''}</section>
-      <section class="card side-card"><h2>On Board</h2>${gauge('toilet', 'Toilets', fmt.whole(plan.toilets), levels.toilets, plan.toilets ? `${fmt.whole(plan.seats / plan.toilets)} seats for each toilet` : 'This layout has no toilets')}${gauge('galley', 'Meals', fmt.whole(plan.meals), levels.meals, `Room to carry meals for ${fmt.whole(Math.min(plan.meals, plan.seats))} of ${fmt.count(plan.seats, 'passenger', 'passengers')}`)}</section>
-      <section class="card side-card"><h2>Cost to Fit Each Aircraft</h2><table class="costs"><tbody>${plan.cost.lines.map((l) => `<tr><th scope="row">${esc(l.name)}</th><td>${fmt.money(l.amount)}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total</th><td>${fmt.money(plan.cost.total)}</td></tr></tfoot></table><p class="hint">Prices, crew and comfort scores are estimates.</p></section>`;
-    if (phone) $('[data-strip]').innerHTML = `<b>${fmt.whole(plan.seats)} seats</b><span>${plan.freeM < 0 ? `${fmt.whole(cm(-plan.freeM))} cm too long` : `${fmt.whole(cm(plan.freeM))} cm free`}</span><span>${rating ? `Comfort ${fmt.one(rating.score)}` : 'No seats'}</span><span>${fmt.money(plan.cost.total)}</span>`;
+        ${rating ? `<h3>What Makes Up the ${esc(type(design.cabins[open]).name)} Score</h3><ul class="parts">${rating.parts.filter((p) => Math.abs(p.value) >= cat.comfort.smallest).map((p) => `<li><span>${esc(p.name)}</span><span class="meter ${p.value < 0 ? 'is-bad' : 'is-good'}"><i style="--v:${Math.abs(p.value) / top}"></i></span><b class="${p.value < 0 ? 'bad' : 'good'}">${fmt.signed(p.value)}</b></li>`).join('')}</ul><p class="hint">${fmt.whole(cat.comfort.neutral)} is average. Comfort matters more on longer flights.</p>` : ''}</section>
+      <section class="card side-card"><h2>On Board</h2>${gauge('toilet', 'Toilets', fmt.whole(plan.toilets), levels.toilets, plan.toilets ? `${fmt.whole(plan.seats / plan.toilets)} seats for each toilet` : 'This layout has no toilets')}${gauge('galley', 'Meals', fmt.whole(plan.meals), levels.meals, `Room to carry meals for ${fmt.whole(Math.min(plan.meals, plan.seats))} of ${fmt.count(plan.seats, 'passenger', 'passengers')}`)}<p class="crew">${icon('users')}Cabin Crew Needed <b>${fmt.whole(plan.crew)}</b></p></section>
+      <section class="card side-card"><h2>Where the Money Goes</h2><table class="costs"><tbody>${plan.cost.lines.map((l) => `<tr><th scope="row">${esc(l.name)}</th><td>${fmt.money(l.amount)}</td></tr>`).join('')}</tbody></table><p class="hint">Prices, crew and comfort scores are estimates.</p></section>`;
+    $('[data-strip]').innerHTML = `<b>${fmt.whole(plan.seats)} seats</b><span>${plan.freeM < 0 ? `${fmt.whole(cm(-plan.freeM))} cm too long` : `${fmt.whole(cm(plan.freeM))} cm free`}</span><span>${rating ? `Comfort ${fmt.one(rating.score)}` : 'No seats'}</span><span>${fmt.money(plan.cost.total)}</span>`;
     $('[data-undo]').disabled = !past.length;
-    if (id && document.activeElement?.id !== id) document.getElementById(id)?.focus({ preventScroll: true });
-    else if (step) root.querySelector(step)?.focus({ preventScroll: true });
+    // Most of the page is drawn again, so put the keyboard back where it was, or on the cabin that changed.
+    const found = next ?? (id ? `#${id}` : pressed), spot = found && root.querySelector(found);
+    if (found && document.activeElement !== spot) (spot && !spot.disabled ? spot : document.getElementById(`class-${open}`))?.focus({ preventScroll: true });
   }
-  const changed = () => { remember(); draw(); ctx.refreshMenu(); };
+  const changed = (next) => { remember(); draw(next); ctx.refreshMenu(); };
+  ctx.relayout = () => draw();
   // Keeps a cabin valid after its class or seat changes.
   const settle = (c) => {
     if (!type(c).seats.includes(c.seat)) { [c.seat] = type(c).seats; c.pitchM = find(cat.seats, c.seat).standardPitchM; }
@@ -99,16 +104,17 @@ export function showEditor(root, ctx, design) {
     if (shape) { open = Number(shape.dataset.cabin); tab = 'seating'; draw(); $(`[data-card="${open}"]`).scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
     if (!b) return;
     const d = b.dataset, i = Number(d.i);
+    let next;
     if (d.tab) tab = d.tab;
     else if ('open' in d) open = Number(d.open);
     else if (d.step) { open = i; setNumber(list[i], d.step, (d.step === 'rows' ? list[i].rows : cm(list[i].pitchM)) + Number(d.by)); }
-    else if (d.fit) { open = Number(d.fit); list[open].rows = rowsThatFit(design, open, aircraft, cat); }
-    else if (d.move) { open = i + Number(d.move); [list[i], list[open]] = [list[open], list[i]]; }
-    else if ('remove' in d) { list.splice(i, 1); open = Math.max(0, i - 1); }
-    else if ('add' in d) { const base = cat.classes[cat.classes.length - 1], c = { class: base.id, seat: base.seats[0], layout: '', rows: cat.defaultRows, pitchM: find(cat.seats, base.seats[0]).standardPitchM, screens: cat.screens[0].id, power: cat.power[0].id }; settle(c); list.push(c); open = list.length - 1; }
+    else if (d.fit) { open = Number(d.fit); list[open].rows = rowsThatFit(design, open, aircraft, cat); next = `#rows-${open}`; }
+    else if (d.move) { open = i + Number(d.move); [list[i], list[open]] = [list[open], list[i]]; next = `[data-move="${d.move}"][data-i="${open}"]`; }
+    else if ('remove' in d) { list.splice(i, 1); open = Math.max(0, i - 1); next = `#class-${open}`; }
+    else if ('add' in d) { const base = cat.classes[cat.classes.length - 1], c = { class: base.id, seat: base.seats[0], layout: '', rows: cat.defaultRows, pitchM: find(cat.seats, base.seats[0]).standardPitchM, screens: cat.screens[0].id, power: cat.power[0].id }; settle(c); list.push(c); open = list.length - 1; next = `#class-${open}`; }
     else if ('undo' in d && past.length) { last = past.pop(); for (const k of Object.keys(design)) delete design[k]; Object.assign(design, JSON.parse(last)); open = Math.min(open, design.cabins.length - 1); naming(); keep(); }
     else return;
-    changed();
+    changed(next);
   };
   root.addEventListener('input', onInput); root.addEventListener('change', onChange); root.addEventListener('click', onClick);
   draw();

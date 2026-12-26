@@ -1,2 +1,2 @@
-{ "photo": "sydney-runway", "name": { "min": 2, "max": 32 }, "iataPattern": "^(?=.*[A-Z])[A-Z0-9]{2}$", "icaoPattern": "^[A-Z]{3}$",
+{ "photo": "sydney-runway", "name": { "min": 2, "max": 32 }, "iataLength": 2, "icaoLength": 3, "iataPattern": "^(?=.*[A-Z])[A-Z0-9]{2}$", "icaoPattern": "^[A-Z]{3}$",
   "colour": "#07402f" }

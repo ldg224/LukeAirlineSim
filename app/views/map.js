@@ -6,7 +6,7 @@ import { distanceKm, flightHours, isDaylight, sunAt } from '../../sim/geo.js';
 let satellite = false, chosenType = null;
 
 export function showMap(root, ctx, focus = null) {
-  const { world, save, fmt, home, phone } = ctx, { astronomy: astro, flying, settings, region, leases } = world;
+  const { world, save, fmt, home, isPhone } = ctx, { astronomy: astro, flying, settings, region, leases } = world;
   const country = (a) => region.countries[a.country], airport = (iata) => world.airports.find((a) => a.iata === iata);
   // Your own aircraft come first, then the ones you could lease.
   const mine = save.fleet.map((a) => leases.offers.find((o) => o.id === a.offer)), types = [...new Set([...mine, ...leases.offers])];
@@ -50,7 +50,7 @@ export function showMap(root, ctx, focus = null) {
   const button = (a) => `<button type="button" class="row-button">${esc(placeName(a))}</button>`, clock = (a) => `<span data-zone="${esc(a.zone)}"></span>`;
   function drawNear() {
     const nearest = world.airports.filter((a) => a !== home && inReach(a) && canLand(a)).sort((a, b) => facts.get(a.iata).km - facts.get(b.iata).km).slice(0, settings.ui.nearestAirports);
-    $('.near').innerHTML = !nearest.length ? '<p class="empty">No other airport is close enough.</p>' : phone
+    $('.near').innerHTML = !nearest.length ? '<p class="empty">No other airport is close enough.</p>' : isPhone()
       ? `<ul class="near-phone">${nearest.map((a) => `<li data-iata="${esc(a.iata)}"><span class="chip">${esc(a.iata)}</span><div>${button(a)}<small>${esc(country(a))}, ${clock(a)}</small></div><div><b>${fmt.km(facts.get(a.iata).km)}</b><small>${hoursTo(a)}</small></div></li>`).join('')}</ul>`
       : `<table><thead><tr><th scope="col">Airport</th><th scope="col">Code</th><th scope="col">Country</th><th scope="col" class="num">Distance</th><th scope="col" class="num">Flight Time</th><th scope="col" class="num">Local Time</th><th scope="col" class="num">Runway</th></tr></thead><tbody>${nearest.map((a) => `<tr data-iata="${esc(a.iata)}"><td>${button(a)}</td><td><span class="chip">${esc(a.iata)}</span></td><td>${esc(country(a))}</td><td class="num">${fmt.km(facts.get(a.iata).km)}</td><td class="num">${hoursTo(a)}</td><td class="num">${clock(a)}</td><td class="num">${fmt.m(facts.get(a.iata).runway)}</td></tr>`).join('')}</tbody></table>`;
   }
@@ -59,6 +59,7 @@ export function showMap(root, ctx, focus = null) {
     chosen = a; map.select(a.iata, { move }); drawSpot();
     root.querySelectorAll('.near [data-iata]').forEach((row) => row.classList.toggle('is-on', row.dataset.iata === a.iata));
   }
+  ctx.relayout = () => { drawNear(); choose(chosen); };
   function reach() { map.setReach(aircraft.rangeKm, inReach); drawNear(); choose(chosen); }
 
   root.firstElementChild.addEventListener('click', (e) => {
