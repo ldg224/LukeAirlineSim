@@ -53,10 +53,10 @@ export function seatsShown(seats, { classes = null, kind = null, words = '', fit
   return seats.filter((s) => (!classes || classes.includes(s.id)) && (!kind || s.kind === kind) && parts.every((w) => text(s).includes(w)) && (!fits || fits(s))).sort(SORTS[sort]);
 }
 
-// Which of the seats being compared wins each line. Nobody wins a line where they are all the same, and a figure nobody published can't win.
+// Which of the seats being compared wins each line, going by the figures as shown: a hidden decimal never picks a winner. Nobody wins a line where they are all the same, and a figure nobody published can't win.
 export function winners(seats, lines) {
-  return new Map(lines.map(({ id, value, low }) => {
-    const known = seats.map((s) => ({ id: s.id, v: value(s) })).filter((x) => Number.isFinite(x.v)), all = known.map((x) => x.v), best = low ? Math.min(...all) : Math.max(...all);
-    return [id, new Set(all).size < 2 ? [] : known.filter((x) => x.v === best).map((x) => x.id)];
+  return new Map(lines.map(({ id, value, low, say = value }) => {
+    const known = seats.map((s) => ({ id: s.id, v: value(s), words: say(s) })).filter((x) => Number.isFinite(x.v)), all = known.map((x) => x.v), best = low ? Math.min(...all) : Math.max(...all), top = known.find((x) => x.v === best)?.words;
+    return [id, new Set(known.map((x) => x.words)).size < 2 ? [] : known.filter((x) => x.words === top).map((x) => x.id)];
   }));
 }
