@@ -83,7 +83,7 @@
 .near-phone li.quiet { display: block; background: var(--sunk); color: var(--ink-dim); font-size: var(--text-s); } .near-phone .quiet b { display: block; font-size: var(--text-m); }
 /* On a phone the words matter more than the bars, so the registration is never cut short. */
 [data-layout="phone"] .craft-bars { display: none; } [data-layout="phone"] .craft-text > b { grid-column: 1 / -1; } [data-layout="phone"] .craft-text .craft-state { white-space: normal; } .week-empty .actions { flex: none; }
-.craft:not(:has(> .plane-fit)) { grid-template-columns: minmax(0, 1fr); padding-left: var(--s4); }
+
 /* Ways to fix a week, and when a changed one starts. */
 .as-link { padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; font-weight: var(--medium); text-decoration: underline; cursor: pointer; } .pop-scope { display: flex; } .pop-scope button { flex: 1; } .pop-scope + .hint { margin-top: var(--s2); }
 .fixes { flex-wrap: wrap; margin: calc(-1 * var(--s3)) var(--card-x) var(--s5); } .starts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); margin: 0 var(--card-x) var(--s5); padding: var(--s3) var(--s4); border-radius: var(--round); background: var(--sunk); } .starts > label { font-weight: var(--medium); } .starts .verdict { flex: 1 1 auto; margin: 0; } .starts .button { margin-left: auto; }
