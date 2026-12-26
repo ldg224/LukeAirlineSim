@@ -77,8 +77,8 @@ export function yearlyPassengers(world, a, b) {
   if (quiet) return { people: quiet, source: 'estimate', flown: true, aircraftSeats: away ? seatsAbroad(world, a, b, km, quiet) : rules.unlisted.seatsAFlight.find((x) => km <= x.upToKm).seats };
   // Two airports for the same city.
   if (away && km < rules.abroadInside.tooCloseKm) return { people: 0, source: 'estimate', flown: false };
-  // What is left inside a country is flights to its own islands far away, such as Norfolk Island.
-  const people = guessFor(world, a, b), flown = domestic ? !away && a.country !== b.country && people > rules.assumedFlownAbove : Boolean(pairOf(world.overseasFlownToday, world.overseasFlownToday.pairs, a, b));
+  // What is left inside a country is flights to its islands that have a country code of their own. They go by the formula alone.
+  const people = guessFor(world, a, b), flown = domestic ? a.country !== b.country && people > rules.assumedFlownAbove : Boolean(pairOf(world.overseasFlownToday, world.overseasFlownToday.pairs, a, b));
   return { people: people * (flown ? 1 : rules.notFlownTodayTimes), source: domestic ? 'estimate' : 'overseas', flown };
 }
 
