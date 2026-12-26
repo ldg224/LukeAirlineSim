@@ -2,6 +2,7 @@
 import { esc, icon, pill } from '../dom.js';
 import { drawPlan } from '../plan.js';
 import { planCabin, rateCabins, rowsThatFit, layoutsFor, spacesFor, seatsFor, classesFor, serviceLevels, find } from '../../sim/cabin.js';
+import { familyOf, versionsOf } from '../../sim/seats.js';
 
 export function showEditor(root, ctx, design) {
   const { world, fmt, keep, isPhone } = ctx, cat = world.cabin, aircraft = find(world.aircraft, design.aircraft), hourRule = cat.comfort.flightHours;
@@ -28,12 +29,20 @@ export function showEditor(root, ctx, design) {
   const stepper = (key, i, value, min, max, less, more) => `<span class="stepper"><button type="button" data-step="${key}" data-by="-1" data-i="${i}" aria-label="${less}" ${value > min ? '' : 'disabled'}>${icon('minus')}</button><input id="${key}-${i}" type="number" inputmode="numeric" min="${min}" max="${max}" value="${value}" data-set="${key}" data-i="${i}"><button type="button" data-step="${key}" data-by="1" data-i="${i}" aria-label="${more}" ${value < max ? '' : 'disabled'}>${icon('add')}</button></span>`;
   const pick = (key, i, label, html, wide = '') => `<p class="field ${wide}"><label for="${key}-${i}">${label}</label><select id="${key}-${i}" data-set="${key}" data-i="${i}">${html}</select></p>`;
 
+  // One line for each seat: the ones with a heart first, then each maker's, lowest price first.
+  const offered = (c, keep = null) => seatsFor(c.class, aircraft, cat, keep);
+  function seatList(c) {
+    const now = familyOf(find(cat.seats, c.seat), cat), list = [...new Set(offered(c, c.seat).map((s) => familyOf(s, cat)))], isLoved = (s) => ctx.save.seats.favourites.includes(s.id), makers = [...new Set(list.map((s) => s.maker ?? 'Other'))].sort();
+    const group = (label, seats) => (seats.length ? `<optgroup label="${esc(label)}">${options(seats, now.id, (s) => `${s.maker ? `${s.maker} ` : ''}${s.name}, ${fmt.money(s.price)} each`)}</optgroup>` : '');
+    return group('Favourites', list.filter(isLoved)) + makers.map((maker) => group(maker, list.filter((s) => (s.maker ?? 'Other') === maker && !isLoved(s)))).join('');
+  }
+  const waysOf = (c) => versionsOf(find(cat.seats, c.seat), cat).filter((s) => s.id === c.seat || offered(c).includes(s));
   const cabinCard = (c, i, rating) => {
     const seat = find(cat.seats, c.seat), room = rowsThatFit(design, i, aircraft, cat), lastOne = design.cabins.length - 1;
     return `<li class="cabin-card ${i === open ? 'is-open' : ''}" style="${color(c)}" data-card="${i}"><header><span class="class-code">${esc(type(c).code)}</span><h3>${esc(type(c).name)}</h3>
       <p class="cabin-sum"><b>${fmt.whole(plan.cabins[i].seats)}</b> seats<span>Comfort <b>${rating ? fmt.one(rating.score) : '0'}</b> / ${cat.comfort.max}</span></p>
       <span class="icon-buttons"><button type="button" data-move="-1" data-i="${i}" aria-label="Move towards the front" title="Move towards the front" ${i ? '' : 'disabled'}>${icon('arrow-left')}</button><button type="button" data-move="1" data-i="${i}" aria-label="Move towards the back" title="Move towards the back" ${i < lastOne ? '' : 'disabled'}>${icon('arrow-right')}</button><button type="button" data-remove data-i="${i}" aria-label="Remove cabin" title="Remove cabin" ${lastOne ? '' : 'disabled'}>${icon('trash')}</button></span></header>
-      <div class="cabin-fields">${pick('class', i, 'Class', options(classesFor(aircraft, cat, c.class), c.class))}${pick('seat', i, 'Seat', options(seatsFor(c.class, aircraft, cat, c.seat), c.seat, (s) => `${s.maker ? `${s.maker} ` : ''}${s.name}, ${fmt.money(s.price)} each`), 'is-wide')}${pick('layout', i, 'Seats Across', options(layoutsFor(seat, aircraft, cat), c.layout, (l) => l.id))}
+      <div class="cabin-fields">${pick('class', i, 'Class', options(classesFor(aircraft, cat, c.class), c.class))}${pick('seat', i, 'Seat', seatList(c), 'is-wide')}${waysOf(c).length > 1 ? pick('version', i, 'Version', options(waysOf(c), c.seat, (s) => `${s.version ?? 'Standard'}, ${fmt.money(s.price)}`), 'is-wide') : ''}${pick('layout', i, 'Seats Across', options(layoutsFor(seat, aircraft, cat), c.layout, (l) => l.id))}
         <div class="field"><label for="rows-${i}">Rows</label>${stepper('rows', i, c.rows, 0, cat.maxRows, 'One row fewer', 'One row more')}<span class="hint">${room === c.rows ? 'Full' : `Room for ${fmt.whole(room)}. <button type="button" class="text-button" data-fit="${i}">Use ${fmt.whole(room)}</button>`}</span></div>
         <div class="field"><label for="pitchM-${i}">Spacing, cm</label>${stepper('pitchM', i, cm(c.pitchM), cm(seat.minPitchM), cm(seat.maxPitchM), 'Less space', 'More space')}<span class="hint">${inches(c.pitchM)} inches</span></div>
         ${pick('screens', i, 'Screens', options(cat.screens, c.screens, priced(' a seat')), 'is-wide')}${pick('power', i, 'Power', options(cat.power, c.power, priced(' a seat')), 'is-wide')}</div><p class="hint">${seat.note ? `${esc(seat.note)} ` : ''}${seat.estimate?.includes('width') ? 'About ' : ''}${fmt.whole(seat.cushionWidthM * cat.cmPerM)} cm wide.</p></li>`;
@@ -82,7 +91,7 @@ export function showEditor(root, ctx, design) {
   ctx.relayout = () => draw();
   // Keeps a cabin valid after its class or seat changes.
   const settle = (c) => {
-    const offered = seatsFor(c.class, aircraft, cat); if (!find(cat.seats, c.seat).classes.includes(c.class)) { c.seat = offered[0].id; c.pitchM = find(cat.seats, c.seat).standardPitchM; }
+    if (!find(cat.seats, c.seat).classes.includes(c.class)) { c.seat = offered(c)[0].id; c.pitchM = find(cat.seats, c.seat).standardPitchM; }
     const seat = find(cat.seats, c.seat), fits = layoutsFor(seat, aircraft, cat);
     c.pitchM = Math.min(seat.maxPitchM, Math.max(seat.minPitchM, c.pitchM)); if (!fits.some((l) => l.id === c.layout)) c.layout = fits[0].id;
   };
@@ -95,7 +104,12 @@ export function showEditor(root, ctx, design) {
     else if (set) {
       open = Number(t.dataset.i); const c = design.cabins[open];
       if (set === 'rows' || set === 'pitchM') setNumber(c, set, Number(t.value));
-      else { c[set] = t.value; if (set === 'seat') c.pitchM = find(cat.seats, c.seat).standardPitchM; settle(c); }
+      else {
+        const isSeat = set === 'seat' || set === 'version'; c[isSeat ? 'seat' : set] = t.value;
+        // A seat can be too wide for this aircraft the usual way, and fit the way another airline has it.
+        if (set === 'seat' && !layoutsFor(find(cat.seats, c.seat), aircraft, cat).length) c.seat = waysOf(c).find((s) => offered(c).includes(s))?.id ?? c.seat;
+        if (isSeat) c.pitchM = find(cat.seats, c.seat).standardPitchM; settle(c);
+      }
     }
     changed();
   };

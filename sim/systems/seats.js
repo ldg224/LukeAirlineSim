@@ -2,11 +2,11 @@
 import { typeOf } from '../fleet.js';
 import { quoteFitting, storeAfter, sellStored, resaleOf } from '../fitting.js';
 
-// The save keeps store: the seats in storage, as [{ seat, count }]. Each aircraft keeps its own copy of the cabin fitted to it, so changing a design never changes an aircraft that has it.
+// The save keeps store: the seats in storage, as [{ seat, count }], and favourites: the seats with a heart, by id. Each aircraft keeps its own copy of the cabin fitted to it, so changing a design never changes an aircraft that has it.
 export const seats = {
   data: ['refits'],
-  fill: (world, save, mine) => ({ store: [], ...mine }),
-  usable: ({ cabin }, mine) => Array.isArray(mine.store) && mine.store.every((s) => cabin.seats.some((x) => x.id === s.seat) && Number.isInteger(s.count) && s.count > 0),
+  fill: (world, save, mine) => ({ store: [], favourites: [], ...mine }),
+  usable: ({ cabin }, mine) => Array.isArray(mine.store) && mine.store.every((s) => cabin.seats.some((x) => x.id === s.seat) && Number.isInteger(s.count) && s.count > 0) && (!mine.favourites || (Array.isArray(mine.favourites) && mine.favourites.every((id) => typeof id === 'string'))),
   holds: ({ refits }, save, plane, flight) => (plane.readyAt > flight.leavesAt ? { until: plane.readyAt, why: refits.why } : null),
 };
 
@@ -26,3 +26,5 @@ export function sellSeats(world, save, out, seat, count) {
   const store = sellStored(save.seats.store, seat, count); if (!store) return { problem: { kind: 'count' } };
   save.seats.store = store; const amount = resaleOf(world, seat, count); out.receive('seats', amount, { seat, count }); return { amount };
 }
+// Puts a heart on a seat, or takes it off.
+export const favour = (mine, seat) => { mine.favourites = mine.favourites.includes(seat) ? mine.favourites.filter((id) => id !== seat) : [...mine.favourites, seat]; };

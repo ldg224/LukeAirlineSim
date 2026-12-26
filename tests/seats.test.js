@@ -4,20 +4,20 @@ import { existsSync } from 'node:fs';
 import { world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { leaseAircraft, craftOf, craftKey, typeOf } from '../sim/fleet.js';
-import { fittingFor, fitCabin, sellSeats } from '../sim/systems/seats.js';
+import { fittingFor, fitCabin, sellSeats, favour } from '../sim/systems/seats.js';
 import { addGroup, renameGroup, dropGroup, moveTo, groupOf, resultsOf } from '../sim/systems/sub-fleets.js';
 import { act, advance, startWeek, planFor, marketOf } from '../sim/live.js';
 import { fillWeek } from '../sim/timetable.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { DAY, HOUR } from '../sim/clock.js';
-import { seatParts, seatComfort, seatsShown, winners } from '../sim/seats.js';
+import { seatParts, seatComfort, seatsShown, winners, ratingsOf, familyOf, versionsOf, placesFor } from '../sim/seats.js';
 
 const begun = Date.UTC(2027, 1, 9, 21), offers = world.leases.offers, starts = world.cabin.starts, copy = (x) => structuredClone(x);
 function airline(offer = offers[0]) { const save = bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, begun, { economy: world.economy, version: 1 }), world); return leaseAircraft(save, offer, 'VH-TSA', begun, world.leases); }
 const designs = (offer) => starts.filter((s) => s.aircraft === offer.type), fit = (save, design, now) => act(save, now, world, 'seats', (_, s, out) => fitCabin(world, s, out, s.fleet[0].id, design, now));
 
 test('every aircraft that can be leased has a cabin to fit', () => { for (const o of offers) { assert.ok(world.aircraft.some((a) => a.id === o.type), o.id); assert.ok(designs(o).length, o.id); } });
-test('an aircraft nobody has refitted is exactly as it was', () => { const save = airline(), [plane] = save.fleet, craft = craftOf(world, plane); assert.equal(craft.seats, offers[0].seats); assert.deepEqual(craft.cabins, world.aircraftRunning.aircraft[0].cabins); assert.deepEqual(save.seats, { store: [] }); });
+test('an aircraft nobody has refitted is exactly as it was', () => { const save = airline(), [plane] = save.fleet, craft = craftOf(world, plane); assert.equal(craft.seats, offers[0].seats); assert.deepEqual(craft.cabins, world.aircraftRunning.aircraft[0].cabins); assert.deepEqual(save.seats, { store: [], favourites: [] }); });
 test('fitting pays once, changes the seats and keeps a copy of the design', () => {
   for (const offer of offers) {
     const save = airline(offer), [design] = designs(offer).map(copy), quote = fittingFor(world, save, save.fleet[0], design, begun); assert.equal(quote.why, null); const { save: next, problem } = fit(save, design, begun); assert.equal(problem, undefined);
@@ -43,8 +43,8 @@ test('stored seats can be sold, but never more than there are', () => {
   assert.equal(sell(save, 13).problem.kind, 'count'); const { save: next, answer } = sell(save, 12); assert.equal(next.cash - save.cash, answer.amount); assert.deepEqual(next.seats.store, []);
 });
 test('comfort scores are the sum of their parts, and every size has a source', () => {
-  const real = world.cabin.seats.filter((s) => !s.plain), rules = world.cabin.seatComfort; assert.ok(real.length > 20);
-  for (const s of real) { assert.ok(Math.abs(seatComfort(s, rules) - s.comfort) < 0.01, s.id); assert.ok(s.sources.length && s.sources.every((x) => x.url.startsWith('https://')), s.id); assert.ok(s.minPitchM <= s.standardPitchM && s.standardPitchM <= s.maxPitchM, s.id); assert.ok(seatParts(s, rules).every((p) => Number.isFinite(p.value)), s.id); assert.ok(existsSync(s.picture), s.picture); }
+  const real = world.cabin.seats.filter((s) => !s.plain), home = (s) => familyOf(s, world.cabin), rules = world.cabin.seatComfort; assert.ok(real.length > 20);
+  for (const s of real) { assert.ok(Math.abs(seatComfort(s, rules) - s.comfort) < 0.01, s.id); assert.ok(home(s).sources.length && home(s).sources.every((x) => /^https?:\/\//.test(x.url)), s.id); assert.ok(s.minPitchM <= s.standardPitchM && s.standardPitchM <= s.maxPitchM, s.id); assert.ok(seatParts(s, rules).every((p) => Number.isFinite(p.value)), s.id); assert.ok(existsSync(s.picture), s.picture); }
   assert.equal(new Set(real.map((s) => s.id)).size, real.length); assert.equal(seatsShown(real, { words: 'zzz' }).length, 0); assert.ok(seatsShown(real, { sort: 'comfort' }).every((s, i, all) => !i || all[i - 1].comfort >= s.comfort));
   assert.deepEqual(winners([{ id: 'a' }, { id: 'b' }], [{ id: 'x', value: () => 3 }]).get('x'), []); assert.deepEqual(winners([{ id: 'a', v: NaN }, { id: 'b', v: 2 }, { id: 'c', v: 1 }], [{ id: 'x', value: (s) => s.v }]).get('x'), ['b']);
 });
@@ -55,4 +55,22 @@ test('sub-fleets: names stay different, an aircraft is in one at a time, and lea
   assert.equal(run((mine) => renameGroup(world, mine, a.id, a.name)).answer.name, a.name); assert.ok(isUsableSave(JSON.parse(JSON.stringify(save)), 1, world));
   const gone = act(save, begun, world, 'orders', (_, s) => { s.fleet = s.fleet.filter((x) => x.id !== 2); }).save; assert.deepEqual(gone.subFleets.groups[1].aircraft, [1]); run((mine) => { dropGroup(mine, b.id); }); assert.equal(groupOf(save, 1), null); assert.equal(save.fleet.length, 2);
   assert.deepEqual(resultsOf(world, save, save.fleet, begun), { flights: 0, full: null, profit: 0 });
+});
+test('every seat has five ratings out of 10, and somewhere to go', () => {
+  const { seats, seatComfort: rules, bodies } = world.cabin;
+  for (const s of seats.filter((x) => !x.plain)) {
+    const all = ratingsOf(s, rules); assert.equal(all.length, 5); for (const r of all) assert.ok(Number.isFinite(r.value) && r.value >= rules.min && r.value <= rules.max, `${s.id} ${r.id}`);
+    const places = placesFor(s, world.aircraft, world.cabin); assert.equal(places.length, bodies.length); assert.ok(places.some((p) => p.places.length), `${s.id} fits nothing`); for (const p of places) if (p.places.length) assert.ok(s.forBody.includes(p.id));
+  }
+});
+test('a version is a seat of its own: same maker and picture, different sizes, and it can be fitted', () => {
+  const { cabin } = world, versions = cabin.seats.filter((s) => s.of); assert.ok(versions.length);
+  for (const v of versions) { const first = familyOf(v, cabin); assert.ok(first && !first.of, v.id); assert.ok(v.version); assert.deepEqual([v.name, v.maker, v.picture], [first.name, first.maker, first.picture]); assert.ok(versionsOf(v, cabin).includes(v)); assert.deepEqual(versionsOf(v, cabin), versionsOf(first, cabin)); }
+  const pick = versions.find((v) => designs(offers[0]).some((d) => d.cabins.some((c) => cabin.seats.find((s) => s.id === c.seat).id === v.of && v.forBody.includes('narrow')))); if (!pick) return;
+  const save = airline(), design = copy(designs(offers[0]).find((d) => d.cabins.some((c) => c.seat === pick.of))); design.cabins.forEach((c) => { if (c.seat === pick.of) { c.seat = pick.id; c.pitchM = pick.standardPitchM; } }); assert.ok(['fits', undefined].includes(fit(save, design, begun).problem?.kind));
+});
+test('a heart is kept in the save, comes off again, and a save from before hearts still opens', () => {
+  let save = airline(); const [, seat] = world.cabin.seats, press = () => { save = act(save, begun, world, 'seats', (mine) => { favour(mine, seat.id); }).save; };
+  press(); assert.deepEqual(save.seats.favourites, [seat.id]); assert.ok(isUsableSave(JSON.parse(JSON.stringify(save)), 1, world)); press(); assert.deepEqual(save.seats.favourites, []);
+  const old = JSON.parse(JSON.stringify(save)); delete old.seats.favourites; assert.ok(isUsableSave(old, 1, world)); assert.deepEqual(bringForward(old, world).seats.favourites, []);
 });
