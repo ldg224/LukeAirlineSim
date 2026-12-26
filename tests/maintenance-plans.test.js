@@ -10,9 +10,10 @@ import { fillWeek } from '../sim/timetable.js';
 import { typeOf } from '../sim/fleet.js';
 import { usedOn } from '../sim/aircraft-market.js';
 import { takeUsed, nextLetters } from '../sim/systems/orders.js';
-import { familyOfType, faultOn, healthOf } from '../sim/maintenance.js';
-import { setRule, soldUntil } from '../sim/systems/maintenance.js';
-import { bookNight, dropCheck, flightsOut, mayCover, nightsFor, setSpare, waysOn } from '../sim/maintenance-plans.js';
+import { airlinesIn } from '../sim/airlines.js';
+import { bodyOf, familyOfType, faultOn, healthOf, placesFor } from '../sim/maintenance.js';
+import { maintenance, setAirportRule, setContract, setLimit, setRule, soldUntil, waitingFor } from '../sim/systems/maintenance.js';
+import { baysBetween, bookNight, dropCheck, flightsOut, mayCover, nightsFor, setSpare, waysOn } from '../sim/maintenance-plans.js';
 const startIt = (save, plan) => { const done = startWeek(save, plan, now, world); assert.equal(done.problem, undefined); return done.save; };
 const DAY = 24 * 60 * 60 * 1000, now = Date.UTC(2026, 11, 28, 2), rules = world.maintenance;
 const blank = () => fillAll(world, bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, now, { economy: { ...world.economy, startingCash: 5e8 }, version: 1 }), world));
@@ -46,3 +47,20 @@ test('keeping, restoring and replacing add up, and a big check means fewer fault
   for (const finance of ['lease', 'buy']) { const save = fly(take(blank(), undefined, finance)), { ways, years } = waysOn(world, save, save.fleet[0], now); assert.equal(years, rules.compare.years); for (const w of ways) { assert.ok(w.lines.every((l) => Number.isFinite(l.amount) && l.amount >= 0), JSON.stringify(w)); assert.equal(w.total, w.lines.reduce((n, l) => n + l.amount, 0)); } assert.ok(ways[1].faults <= ways[0].faults); console.log(finance, JSON.stringify(ways)); }
 });
 test('a spare has its own luck with faults', () => { const save = pair(), f = save.flights[0]; assert.doesNotThrow(() => faultOn(world, save, save.fleet[1], { ...f, instead: 1 })); });
+
+test('a bay in another airline’s hangar can only be used once it is rented, and it is kept while an aircraft is booked in', () => {
+  const s = fly(take(blank())), [plane] = s.fleet, body = bodyOf(world, plane), hangar = world.maintenance.airlineHangars.find((h) => h.bodies.includes(body) && h.heavy), at = (x) => placesFor(world, x, plane, 'big', 'MEL', now).find((p) => p.id === hangar.id), out = { canPay: () => true, pay: (_, n) => { paid += n; } }; let paid = 0;
+  for (const h of world.maintenance.airlineHangars) { assert.ok(airlinesIn(world).some((a) => a.id === h.airline), h.id); assert.ok(world.airports.some((a) => a.iata === h.iata), h.id); assert.ok(h.bodies.every((b) => world.orders.bodies[b]), h.id); }
+  assert.equal(at(s), undefined); assert.equal(setContract(world, s, out, hangar.id, hangar.bays + 1).problem.kind, 'bays'); assert.deepEqual(setContract(world, s, out, hangar.id, 1), {}); assert.ok(paid > 0); assert.ok(at(s).free);
+  const night = nightsFor(world, s, plane, 'big', now, hangar.id)[0]; assert.ok(!bookNight(world, s, plane.id, { kind: 'big', day: night.day, only: hangar.id }, now).problem); assert.equal(setContract(world, s, out, hangar.id, 0).problem.kind, 'busy');
+  const rows = baysBetween(world, s, night.job.startsAt, night.job.until); assert.equal(rows.filter((r) => r.place === hangar.id).length, 1); assert.equal(rows.find((r) => r.place === hangar.id).jobs[0].plane.id, plane.id);
+});
+
+test('a spending limit or an airport’s rule holds a check back, and it can still be booked by hand', () => {
+  const s = fly(take(blank())), [plane] = s.fleet, r = s.maintenance.planes[plane.id], mine = s.maintenance, later = now + 200 * 24 * 36e5; r.job = null; delete s.onSaleUntil; assert.equal(waitingFor(world, s, plane, later), null);
+  assert.equal(setLimit(world, mine, 'small', -5).problem.kind, 'limit'); for (const kind of ['small', 'medium', 'big']) setLimit(world, mine, kind, 1); const wait = waitingFor(world, s, plane, later); assert.equal(wait.why, 'limit'); assert.ok(wait.job.cost > 1);
+  assert.ok(nightsFor(world, s, plane, 'small', now).every((n) => n.barred === 'limit')); const family = familyOfType(world, typeOf(world, plane)); setLimit(world, mine, wait.kind, 1e9, family); assert.equal(waitingFor(world, s, plane, later), null);
+  for (const kind of ['small', 'medium', 'big']) setLimit(world, mine, kind, null); setLimit(world, mine, wait.kind, null, family); assert.deepEqual(mine.limits, {});
+  for (const iata of ['MEL', 'HBA']) setAirportRule(world, mine, iata, 'checks', 'none'); assert.equal(waitingFor(world, s, plane, later).why, 'airport'); assert.ok(maintenance.usable(world, mine));
+  for (const iata of ['MEL', 'HBA']) setAirportRule(world, mine, iata, 'checks', 'every'); assert.deepEqual(mine.airports, {}); assert.ok(!maintenance.usable(world, { ...mine, limits: { every: { small: 'lots' } } }));
+});
