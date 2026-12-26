@@ -1,0 +1,308 @@
+{
+ "about": "Liveries from before painting moved out of the game, when they were made from shapes and used the airline's three colours by name.",
+ "brand": {
+  "second": "#f2b632",
+  "third": "#ffffff",
+  "lettering": "fast",
+  "mark": {
+   "symbol": "stars",
+   "colour": "second",
+   "back": "fin",
+   "backColour": "main"
+  },
+  "liveries": [
+   {
+    "id": 1,
+    "name": "Classic Sweep",
+    "paint": {
+     "body": "#f7f7f4",
+     "belly": "#f7f7f4",
+     "fin": "main",
+     "engine": "main",
+     "tips": "second"
+    },
+    "pieces": [
+     {
+      "kind": "pattern",
+      "shape": "sweep",
+      "on": "body",
+      "x": 74,
+      "y": 50,
+      "size": 100,
+      "turn": 0,
+      "colour": "second"
+     },
+     {
+      "kind": "pattern",
+      "shape": "sweep",
+      "on": "body",
+      "x": 78,
+      "y": 50,
+      "size": 100,
+      "turn": 0,
+      "colour": "main"
+     },
+     {
+      "kind": "name",
+      "on": "body",
+      "x": 25,
+      "y": 17,
+      "size": 24,
+      "turn": 0,
+      "colour": "main"
+     },
+     {
+      "kind": "logo",
+      "on": "tail",
+      "x": 50,
+      "y": 50,
+      "size": 50,
+      "turn": 0,
+      "colour": "second"
+     }
+    ],
+    "painted": {}
+   },
+   {
+    "id": 2,
+    "name": "White and Simple",
+    "paint": {
+     "body": "#f7f7f4",
+     "belly": "#f7f7f4",
+     "fin": "main",
+     "engine": "#f7f7f4",
+     "tips": "main"
+    },
+    "pieces": [
+     {
+      "kind": "name",
+      "on": "body",
+      "x": 25,
+      "y": 17,
+      "size": 24,
+      "turn": 0,
+      "colour": "main"
+     },
+     {
+      "kind": "logo",
+      "on": "tail",
+      "x": 50,
+      "y": 50,
+      "size": 50,
+      "turn": 0,
+      "colour": "second"
+     }
+    ],
+    "painted": {}
+   },
+   {
+    "id": 3,
+    "name": "Old Stripes",
+    "paint": {
+     "body": "#f7f7f4",
+     "belly": "#c9ced4",
+     "fin": "#f7f7f4",
+     "engine": "#f7f7f4",
+     "tips": "#f7f7f4"
+    },
+    "pieces": [
+     {
+      "kind": "pattern",
+      "shape": "stripe",
+      "on": "body",
+      "x": 50,
+      "y": 48,
+      "size": 20,
+      "turn": 0,
+      "colour": "main"
+     },
+     {
+      "kind": "pattern",
+      "shape": "stripe",
+      "on": "body",
+      "x": 50,
+      "y": 63,
+      "size": 7,
+      "turn": 0,
+      "colour": "second"
+     },
+     {
+      "kind": "pattern",
+      "shape": "stripe",
+      "on": "tail",
+      "x": 50,
+      "y": 62,
+      "size": 22,
+      "turn": 0,
+      "colour": "main"
+     },
+     {
+      "kind": "pattern",
+      "shape": "stripe",
+      "on": "tail",
+      "x": 50,
+      "y": 78,
+      "size": 7,
+      "turn": 0,
+      "colour": "second"
+     },
+     {
+      "kind": "name",
+      "on": "body",
+      "x": 25,
+      "y": 19,
+      "size": 24,
+      "turn": 0,
+      "colour": "main"
+     },
+     {
+      "kind": "logo",
+      "on": "tail",
+      "x": 50,
+      "y": 28,
+      "size": 36,
+      "turn": 0,
+      "colour": "main"
+     }
+    ],
+    "painted": {}
+   },
+   {
+    "id": 4,
+    "name": "All One Colour",
+    "paint": {
+     "body": "main",
+     "belly": "main",
+     "fin": "main",
+     "engine": "second",
+     "tips": "second"
+    },
+    "pieces": [
+     {
+      "kind": "name",
+      "on": "body",
+      "x": 25,
+      "y": 17,
+      "size": 24,
+      "turn": 0,
+      "colour": "third"
+     },
+     {
+      "kind": "logo",
+      "on": "tail",
+      "x": 50,
+      "y": 50,
+      "size": 56,
+      "turn": 0,
+      "colour": "second"
+     }
+    ],
+    "painted": {}
+   },
+   {
+    "id": 5,
+    "name": "Big Name",
+    "paint": {
+     "body": "second",
+     "belly": "second",
+     "fin": "main",
+     "engine": "main",
+     "tips": "main"
+    },
+    "pieces": [
+     {
+      "kind": "pattern",
+      "shape": "curve",
+      "on": "body",
+      "x": 80,
+      "y": 50,
+      "size": 100,
+      "turn": 0,
+      "colour": "main"
+     },
+     {
+      "kind": "name",
+      "on": "body",
+      "x": 36,
+      "y": 50,
+      "size": 74,
+      "turn": 0,
+      "colour": "main"
+     },
+     {
+      "kind": "logo",
+      "on": "tail",
+      "x": 50,
+      "y": 50,
+      "size": 50,
+      "turn": 0,
+      "colour": "second"
+     }
+    ],
+    "painted": {}
+   },
+   {
+    "id": 6,
+    "name": "Sunrise",
+    "paint": {
+     "body": "#f7f7f4",
+     "belly": "main",
+     "fin": "second",
+     "engine": "main",
+     "tips": "second"
+    },
+    "pieces": [
+     {
+      "kind": "pattern",
+      "shape": "ribbon",
+      "on": "body",
+      "x": 50,
+      "y": 66,
+      "size": 34,
+      "turn": 0,
+      "colour": "second"
+     },
+     {
+      "kind": "pattern",
+      "shape": "fan",
+      "on": "tail",
+      "x": 50,
+      "y": 88,
+      "size": 100,
+      "turn": 0,
+      "colour": "main"
+     },
+     {
+      "kind": "name",
+      "on": "body",
+      "x": 25,
+      "y": 17,
+      "size": 24,
+      "turn": 0,
+      "colour": "main"
+     }
+    ],
+    "painted": {}
+   }
+  ],
+  "next": 8,
+  "fleet": 1,
+  "own": {
+   "2": 4
+  },
+  "pictures": {},
+  "art": {},
+  "kits": [
+   {
+    "id": 7,
+    "name": "Old Look",
+    "main": "#112233",
+    "second": "#445566",
+    "third": "#ffffff",
+    "lettering": "fine",
+    "mark": null,
+    "livery": 2
+   }
+  ]
+ }
+}

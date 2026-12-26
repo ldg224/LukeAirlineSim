@@ -45,7 +45,7 @@
     { "page": "pricing", "name": "Pricing" },
     { "page": "cargo", "name": "Cargo" },
     { "page": "service", "name": "Service Profiles" },
-    { "page": "brand", "name": "Brand & Liveries" },
+    { "page": "brand", "name": "Liveries" },
     { "page": "marketing", "name": "Marketing" }
   ] },
   { "folder": "finance", "name": "Finance", "icon": "wallet", "holds": [
