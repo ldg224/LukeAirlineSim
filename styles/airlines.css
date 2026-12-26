@@ -1,0 +1,2 @@
+/* An airline's tail, large, and its rows in the lists */
+.line-tail .tail { display: block; width: var(--line-tail); height: var(--line-tail); } .lines .is-own { background: var(--go-soft); } .lines td small { color: var(--ink-dim); } .port-partners .line-fare { grid-template-columns: var(--line-name) 1fr; } .line-fare b { text-align: right; }

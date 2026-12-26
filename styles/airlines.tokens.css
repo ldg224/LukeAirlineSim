@@ -1,0 +1,3 @@
+/* Sizes for Airlines, World Overview and Alliances. Colours are always in tokens.css. */
+:root { --line-tail: 4.5rem; --line-name: 10rem; }
+:root[data-layout="phone"] { --line-tail: 3.25rem; }
