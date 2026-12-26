@@ -2,6 +2,7 @@
 import { curve } from './cabin.js';
 import { airportOf, routeId } from './demand.js';
 import { distanceKm } from './geo.js';
+import { hasLounge, loungeLift } from './lounges.js';
 
 const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0), byId = (list, id) => list.find((x) => x.id === id), clone = (x) => JSON.parse(JSON.stringify(x));
 const kept = new WeakMap(), remember = (owner, key, make) => { if (!kept.has(owner)) kept.set(owner, new Map()); const known = kept.get(owner); if (!known.has(key)) known.set(key, make()); return known.get(key); };
@@ -91,7 +92,12 @@ export function cabinOn(world, profile, kind, craft, a, b) {
   const { hours, work, covered, cabins } = profileEffect(world, profile, craft, a, b), at = { hours, work, screens: craft.screens, wifi: craft.wifi !== 'none', covered };
   return cabins.find((c) => c.id === kind) ?? seen(world, kind, cabinEffect(world, profile, kind, at), cabinEffect(world, usualProfile(world), kind, { ...at, covered: 1 }), 0);
 }
-export const effectOn = (world, save, craft, a, b) => profileEffect(world, profileOn(world, save, a, b), craft, a, b);
+// Lounges belong to the airline and not to a profile, so what they add goes on top for the cabins that may use them.
+export function effectOn(world, save, craft, a, b) {
+  const e = profileEffect(world, profileOn(world, save, a, b), craft, a, b); if (!hasLounge(save, a, b)) return e;
+  const { marks } = world.service, cabins = e.cabins.map((c) => { const more = loungeLift(world, save, c.id, a, b); return { ...c, pay: c.pay + more.pay, lounge: more.pay, score: c.score + (marks - c.score) * more.score }; }), mean = (value) => cabins.reduce((n, c) => n + c.seats * value(c), 0) / craft.seats, pay = mean((c) => c.pay);
+  return { ...e, cabins, pay, fare: pay / mean((c) => usualTimes(world, c.id, a, b)) };
+}
 // What the service sells and costs for each passenger on a flight. by is how many people sit in each cabin; without it, every cabin is as full as the others.
 export function servedTo(effect, by) {
   const people = by && add(Object.values(by), (n) => n); if (!people) return effect; const cabin = (kind) => effect.cabins.find((c) => c.id === kind);
