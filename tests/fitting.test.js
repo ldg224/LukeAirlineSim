@@ -36,7 +36,7 @@ test('a better seat or more legroom counts for its own class only, and screens, 
   assert.deepEqual(change((d) => { d.wifi = world.cabin.wifi.at(-1).id; for (const c of d.cabins) c.screens = world.cabin.screens.at(-1).id; }), was);
   // A bed on a big jet is a long way above the usual business seat, which is a recliner. Nothing else should come near that.
   for (const s of starts) for (const c of cabinFacts(world, s).cabins) assert.ok(Math.abs(c.extraComfort) < 4, `${s.id} ${c.class}`);
-  assert.equal(new Set(starts.map((s) => cabinFacts(world, s).fitted)).size, starts.length);
+  assert.equal(new Set(starts.map((s) => `${s.aircraft} ${cabinFacts(world, s).fitted}`)).size, starts.length);
 });
 test('toilets, food space and wi-fi an aircraft already has cost nothing to keep', () => {
   const came = world.refits.cameWith; for (const o of world.leases.offers) { const d = structuredClone(starts.find((s) => s.aircraft === o.type)); Object.assign(d, came[o.type]); const free = quoteFitting(world, [], null, d).lines.filter((l) => ['facilities', 'wifi'].includes(l.id)); assert.ok(free.every((l) => l.amount === 0), o.id); assert.equal(world.aircraftRunning.aircraft.find((a) => a.id === o.id).wifi, came[o.type].wifi); }

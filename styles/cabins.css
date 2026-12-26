@@ -1,2 +1,3 @@
 /* The baggage hold on a seat plan, for aircraft that carry bags beside the cabin */
 .plan .block-bags rect { fill: var(--border); }
+.craft.is-text { grid-template-columns: minmax(0, 1fr); padding-left: var(--s4); } .craft-find { max-width: var(--craft-most); }
