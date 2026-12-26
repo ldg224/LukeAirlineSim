@@ -3,7 +3,6 @@ import { DAY, WEEK } from './clock.js';
 import { chance } from './chance.js';
 import { airportOf } from './demand.js';
 import { craftOf, typeFacts, typeOf } from './fleet.js';
-import { find } from './cabin.js';
 import { familyOfType } from './maintenance.js';
 import { planFor } from './live.js';
 import { flightsBetween } from './timetable.js';
@@ -19,8 +18,18 @@ export const crewOn = (world, craft) => Math.ceil(craft.seats / world.personnel.
 export const isBase = (save, iata) => iata === save.airline.home || Boolean(save.personnel?.bases.includes(iata));
 
 const count = (list) => list.reduce((n, x) => n + x, 0);
-export const payTimes = (world, mine, group) => find(world.personnel.pay, mine.pay[group]).times * world.economy.costTimes.crew;
-export const headcount = (mine, group) => (group === 'pilots' ? count(Object.values(mine.pilots)) : group === 'ground' ? count(Object.values(mine.ground)) : mine[group]);
+// Every pilot is one person: { id, name, rating, times, mood }. times is their pay beside the usual. The list is replaced, never changed, when anyone joins, leaves or gets other pay, so what it adds up to can be kept.
+const tallies = new WeakMap();
+export function tallyOf(mine) {
+  if (!tallies.has(mine.people)) { const by = {}; for (const p of mine.people) { const t = (by[p.rating] ??= { n: 0, times: 0 }); t.n += 1; t.times += p.times; } tallies.set(mine.people, by); }
+  return tallies.get(mine.people);
+}
+export const pilotsFor = (mine, rating) => tallyOf(mine)[rating]?.n ?? 0;
+export const moodOf = (world, mine, group) => (group !== 'pilots' ? mine.mood[group] : mine.people.length ? count(mine.people.map((p) => p.mood)) / mine.people.length : world.personnel.mood.start);
+export const nameFor = (world, save, key) => { const { given, family } = world.personnel.names, one = (list, part) => list[Math.floor(chance(`${save.seed}:${part}:${key}`, world.chance) * list.length)]; return `${one(given, 'given')} ${one(family, 'family')}`; };
+// The pay of a group beside the usual. For pilots it is the pay new ones start on.
+export const payTimes = (world, mine, group) => mine.pay[group] * world.economy.costTimes.crew;
+export const headcount = (mine, group) => (group === 'pilots' ? mine.people.length : group === 'ground' ? count(Object.values(mine.ground)) : mine[group]);
 export const neededIn = (need, group) => (group === 'pilots' ? count(Object.values(need.pilots)) : group === 'ground' ? count(Object.values(need.ground)) : need[group]);
 export const contractTurn = (world, seats) => (world.personnel.contract.perTurn + world.personnel.contract.perSeat * seats) * world.economy.costTimes.crew;
 
@@ -42,37 +51,61 @@ export function needOf(world, save, timetables = save.timetables) {
   const heads = (h, times) => Math.ceil((h * times) / rules.hoursAWeek), pilots = Object.fromEntries(Object.entries(hours).sort().map(([r, h]) => [r, heads(h, pilotReserve)])), crew = heads(crewHours, crewReserve);
   const { ground: g, office: o } = rules.groups, ground = Object.fromEntries(Object.keys(mine?.ground ?? {}).map((iata) => [iata, places[iata] ? g.base + Math.ceil(places[iata].seats / g.seatsEach) : 0]));
   const office = flights ? o.base + Math.floor((count(Object.values(pilots)) + crew + count(Object.values(ground))) / o.staffEach) + Math.floor(Object.keys(places).length / o.airportsEach) : 0;
-  return { pilots, crew, ground, office, reserve: { pilots: pilotReserve, crew: crewReserve }, away, places };
+  return { pilots, crew, ground, office, reserve: { pilots: pilotReserve, crew: crewReserve }, parts: { base: reserve.base, ratings: reserve.perExtraRating * Math.max(0, ratings.size - 1), classes: reserve.perExtraClass * Math.max(0, classes.size - 1), away: awayExtra }, hours, crewHours, away, places };
 }
 // The part worth keeping in the save: how many of each.
 export const keptNeed = ({ pilots, crew, ground, office, away }) => ({ pilots, crew, ground, office, away });
 export const hotelFor = (world, save, n) => { const { nights } = world.personnel, home = airportOf(world, save.airline.home); return nights[airportOf(world, n.iata).country === home.country ? 'home' : 'abroad'] * n.people * world.economy.costTimes.crew; };
 export const hotelsWeekly = (world, save, away) => count(away.filter((n) => !isBase(save, n.iata)).map((n) => hotelFor(world, save, n)));
 
-export const pilotWeekly = (world, mine, rating) => tierOf(world, rating).weekly * payTimes(world, mine, 'pilots');
+// What the job usually pays a week, and what one pilot gets.
+export const usualWeekly = (world, group, rating) => (group === 'pilots' ? tierOf(world, rating) : world.personnel.groups[group]).weekly * world.economy.costTimes.crew;
+export const pilotWeekly = (world, pilot) => usualWeekly(world, 'pilots', pilot.rating) * pilot.times;
 export const weeklyEach = (world, mine, group) => world.personnel.groups[group].weekly * payTimes(world, mine, group);
-export const groupWeekly = (world, mine, group) => (group === 'pilots' ? count(Object.entries(mine.pilots).map(([r, n]) => n * pilotWeekly(world, mine, r))) : headcount(mine, group) * weeklyEach(world, mine, group));
+export const groupWeekly = (world, mine, group) => (group === 'pilots' ? count(Object.entries(tallyOf(mine)).map(([r, t]) => t.times * usualWeekly(world, 'pilots', r))) : headcount(mine, group) * weeklyEach(world, mine, group));
 export const wagesWeekly = (world, mine) => count(GROUPS.map((g) => groupWeekly(world, mine, g)));
 // Paid for each hour flown, on top of the weekly wage.
 export function flyingPay(world, save, craft, plane, hours) {
-  const mine = save.personnel, pay = (g) => (mine ? payTimes(world, mine, g) : world.economy.costTimes.crew);
-  return hours * (pilotsOn(world, hours) * tierOf(world, ratingOf(world, plane)).perHour * pay('pilots') + crewOn(world, craft) * world.personnel.groups.crew.perHour * pay('crew'));
+  const mine = save.personnel, rating = ratingOf(world, plane), pay = (g) => (mine ? payTimes(world, mine, g) : world.economy.costTimes.crew), those = mine && tallyOf(mine)[rating], pilots = those ? (those.times / those.n) * world.economy.costTimes.crew : pay('pilots');
+  return hours * (pilotsOn(world, hours) * tierOf(world, rating).perHour * pilots + crewOn(world, craft) * world.personnel.groups.crew.perHour * pay('crew'));
 }
 
-export const schoolOf = (world, mine) => world.personnel.schools[mine.school];
-export const placesFree = (world, mine) => Math.max(0, schoolOf(world, mine).places - count(mine.courses.map((c) => c.count)));
-export const courseFor = (world, mine, rating) => { const t = tierOf(world, rating), s = schoolOf(world, mine); return { cost: t.course * s.price, days: Math.max(1, Math.round(t.days * s.days)) }; };
-export const inTraining = (mine, rating) => count(mine.courses.filter((c) => c.rating === rating).map((c) => c.count));
-// Pilots with a licence who are looking for a job. The list is new every week.
-export function lookingFor(world, save, rating, day) {
-  const mine = save.personnel, week = Math.floor(day / WEEK.length), { least, most } = world.personnel.market, all = Math.round(least + (most - least) * chance(`${save.seed}:pilots:${rating}:${week}`, world.chance));
-  return Math.max(0, all - (mine.hired.week === week ? mine.hired.by[rating] ?? 0 : 0));
+// Your campuses together: how many can be on a course, what they cost a week, and which licences have a simulator.
+export function schoolOf(world, mine) {
+  const { outside, campus, room, simulator, bigger } = world.personnel.training, all = mine.campuses, sum = (value) => count(all.map(value));
+  return { places: outside.places + sum((c) => campus.places + c.rooms * room.places + c.simulators.length * simulator.places), weekly: sum((c) => campus.weekly + c.rooms * room.weekly + c.simulators.length * simulator.weekly + (c.big ? bigger.weekly : 0)), simulators: new Set(all.flatMap((c) => c.simulators)) };
 }
-export const joiningCost = (world, mine, rating, n) => Math.max(0, n - mine.free) * tierOf(world, rating).joining;
+export const roomIn = (world, c) => { const { campus, bigger } = world.personnel.training, of = (key) => campus[key] + (c.big ? bigger[key] : 0); return { rooms: of('rooms') - c.rooms, simulators: of('simulators') - c.simulators.length }; };
+export const placesFree = (world, mine) => Math.max(0, schoolOf(world, mine).places - count(mine.courses.map((c) => c.count)));
+export function courseFor(world, mine, rating) {
+  const t = tierOf(world, rating), { campus, simulator } = world.personnel.training, own = schoolOf(world, mine).simulators.has(rating), off = (mine.campuses.length ? campus.saves : 0) + (own ? simulator.saves : 0);
+  return { cost: Math.round(t.course * (1 - off)), days: Math.max(1, Math.round(t.days * (own ? 1 - simulator.faster : 1))) };
+}
+export const inTraining = (mine, rating) => count(mine.courses.filter((c) => c.rating === rating).map((c) => c.count));
+// Pilots with a licence who are looking for a job. The list is new every week, and the fewer are left, the more they ask for.
+export function marketFor(world, save, rating, day) {
+  const mine = save.personnel, week = Math.floor(day / WEEK.length), { market, pay } = world.personnel, roll = (key) => chance(`${save.seed}:pilots:${rating}:${week}${key}`, world.chance), between = ([from, to], share) => from + (to - from) * share;
+  const all = Math.round(between([market.least, market.most], roll(''))), taken = new Set(mine.hired.week === week ? mine.hired.by[rating] ?? [] : []), left = all - taken.size, extra = market.scarceAdds * Math.max(0, 1 - left / market.most / market.scarceBelow), usual = tierOf(world, rating);
+  const list = Array.from({ length: all }, (_, n) => n).filter((n) => !taken.has(n)).map((n) => {
+    const lost = roll(`:${n}:from`) < market.outOfWork, asks = Math.round((between(market.asks, roll(`:${n}:asks`)) * (1 + extra)) / pay.step) * pay.step, times = Math.max(asks, mine.pay.pilots), fee = lost ? 0 : Math.round(usual.joining * between(market.fees, roll(`:${n}:fee`)) * (1 + extra));
+    return { n, name: nameFor(world, save, `${rating}:${week}:${n}`), rating, lost, times, fee, weekly: usualWeekly(world, 'pilots', rating) * times };
+  });
+  // The best value first. While pilots still join for nothing, only their pay counts.
+  const worth = (x) => yearOf(world, mine.free ? 0 : x.fee, x.weekly); return { all, left, extra, week, list: list.sort((a, b) => worth(a) - worth(b) || a.n - b.n) };
+}
+// What someone costs in their first year: the fee or course, then their pay from the day they can fly.
+export const yearOf = (world, first, weekly, days = 0) => first + (weekly * (world.orders.yearDays - days)) / WEEK.length;
+// The first pilots of a new airline join for nothing. That covers the dearest fees first.
+export const joiningCost = (mine, list) => count(list.map((x) => x.fee).sort((a, b) => b - a).slice(mine.free));
+// Who a standing order would put on a course now: enough for its spare pilots, or the number it trains each week.
+export function wantedBy(mine, order, day) {
+  const learning = count(mine.courses.filter((c) => c.order === order.id).map((c) => c.count));
+  return Math.max(0, order.kind === 'spare' ? (mine.need.pilots[order.rating] ?? 0) + order.count - pilotsFor(mine, order.rating) - inTraining(mine, order.rating) : day % WEEK.length ? 0 : order.count - learning);
+}
 
 export const shortOf = (have, need) => (need > 0 ? Math.max(0, 1 - have / need) : 0);
-export const shortageIn = (mine, group) => { const { need } = mine; if (group === 'pilots' || group === 'ground') { const all = neededIn(need, group); return all ? count(Object.entries(need[group]).map(([k, n]) => Math.max(0, n - (mine[group][k] ?? 0)))) / all : 0; } return shortOf(mine[group], need[group]); };
-export const moodTarget = (world, mine, group) => { const { mood, pay } = world.personnel; return Math.min(mood.most, Math.max(0, mood.start + (find(pay, mine.pay[group]).times - 1) * mood.perPay - (shortageIn(mine, group) + shortageIn(mine, 'office')) * mood.perShortage)); };
+export const shortageIn = (mine, group) => { const { need } = mine; if (group === 'pilots' || group === 'ground') { const all = neededIn(need, group); return all ? count(Object.entries(need[group]).map(([k, n]) => Math.max(0, n - (group === 'pilots' ? pilotsFor(mine, k) : mine[group][k] ?? 0)))) / all : 0; } return shortOf(mine[group], need[group]); };
+export const moodTarget = (world, mine, group, times = mine.pay[group]) => { const { mood } = world.personnel; return Math.min(mood.most, Math.max(0, mood.start + (times - 1) * mood.perPay - (shortageIn(mine, group) + shortageIn(mine, 'office')) * mood.perShortage)); };
 export const lookOf = (world, v) => world.personnel.mood.looks.find((x) => v >= x.from);
 // What passengers notice: the cabin crew, and your own people at the airports.
 export const servingMood = (mine) => (headcount(mine, 'ground') ? (mine.mood.crew + mine.mood.ground) / 2 : mine.mood.crew);
