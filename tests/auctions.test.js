@@ -60,3 +60,9 @@ test('after every kind of auction message the airline still opens, and the messa
   const mine = owned(), at = mine.advancedTo, { id } = mine.fleet[0]; for (const lowest of [1, 9e9]) check(advance(sell(mine, id, lowest, 6, at).save, at + 8 * DAY, world));
   assert.deepEqual([...kinds].sort(), ['lost', 'no-money', 'outbid', 'sold', 'unsold', 'won']);
 });
+test('being outbid leaves an airline that opens again, and one already stuck is mended', () => {
+  const save = start(), lot = openLots(world, save, now).find((x) => x.closes > now + 2 * DAY) ?? openLots(world, save, now)[0], low = bid(save, lot.id, standing(lot, null, now).next), later = after(low.save ?? low, 8);
+  const reload = (s) => JSON.parse(JSON.stringify(s)); assert.ok(notes(later, 'outbid').length || notes(later, 'lost').length || notes(later, 'won').length); assert.ok(later.notes.every((n) => Number.isInteger(n.id))); assert.ok(isUsableSave(reload(later), 1, world));
+  const stuck = reload(later); stuck.notes.push({ id: lot.id, at: now, system: 'auctions', kind: 'outbid', type: lot.type, price: 1, most: 1 }); assert.ok(isUsableSave(stuck, 1, world));
+  const mended = bringForward(stuck, world).notes; assert.ok(mended.every((n) => Number.isInteger(n.id))); assert.equal(new Set(mended.map((n) => n.id)).size, mended.length); assert.equal(mended.at(-1).lot, lot.id);
+});
