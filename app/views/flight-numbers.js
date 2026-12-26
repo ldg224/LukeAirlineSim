@@ -1,4 +1,6 @@
 // Every flight number the airline uses. #flight-numbers/<number> is one of them: its next flights, how it has done, and its number.
+import { meetRows } from '../meets.js';
+import { meetings } from '../../sim/routes.js';
 import { esc, icon, pageHead, pill, placeName } from '../dom.js';
 import { MINUTE, HOUR, DAY, WEEK, localAt, mondayOf, weekday } from '../../sim/clock.js';
 import { airportOf, leavingAppeal } from '../../sim/demand.js';
@@ -75,7 +77,7 @@ function showList(root, ctx) {
 }
 
 function showNumber(root, ctx, n) {
-  const { world, fmt } = ctx, { nextDays, resultBars } = world.settings.network, airport = (iata) => airportOf(world, iata), city = (iata) => esc(placeName(airport(iata))), zone = homeZone(world, ctx.save);
+  const { world, fmt } = ctx, { nextDays, resultBars, meetsShown } = world.settings.network, airport = (iata) => airportOf(world, iata), city = (iata) => esc(placeName(airport(iata))), zone = homeZone(world, ctx.save);
   let kept = null; // Fares moved but not saved, so a redraw doesn't lose them.
   const { lowest, highest } = world.flying.numbers, wrong = { range: `Use a whole number from ${fmt.whole(lowest)} to ${highest}.`, used: 'You already use that number, or the one beside it.', empty: 'That number is kept for your empty flights.', flown: 'A flight with that number has already left today. Choose another, or try again tomorrow.' };
 
@@ -91,6 +93,7 @@ function showNumber(root, ctx, n) {
         <div class="net-trip"><div><b>${clock(fmt, x.leaves)}</b><span>${city(x.from)}</span><small>${x.from}</small></div><div class="net-track"><i></i><small>${fmt.lasts(x.minutes * MINUTE)}</small><small>${fmt.km(x.km)}</small></div><div><b>${clock(fmt, x.lands)}</b><span>${city(x.to)}</span><small>${x.to}${x.nextDay ? `, ${x.nextDay > 0 ? 'Next Day' : 'Day Before'}` : ''}</small></div></div>
         <dl class="net-facts"><div><dt>Aircraft</dt><dd><a href="#aircraft/${x.plane.id}">${esc(x.plane.registration)}</a></dd></div><div><dt>Route</dt><dd><a href="#routes/${route.ends.join('-')}">Flights and Fares</a></dd></div><div><dt>Fare One Way</dt><dd>${fareText(ctx, x, route)}</dd></div><div><dt>Service</dt><dd>${esc(profileOn(world, save, x.from, x.to).name)}</dd></div>${other === undefined ? '' : `<div><dt>${x.n % 2 ? 'Comes Back As' : 'Goes Out As'}</dt><dd><a href="#flight-numbers/${other}">${code} ${other}</a></dd></div>`}</dl></section>
       <section class="card"><header class="card-head"><h2>Next ${fmt.whole(nextDays)} Days</h2><span>Seats Booked So Far</span></header><ol class="net-next-days">${coming.map(({ day, f }) => `<li>${f ? `<a href="#operating-flights/${encodeURIComponent(f.id)}"><b>${fmt.day(day * DAY, 'UTC')}</b>${booked(f, now)}</a>` : `<div><b>${fmt.day(day * DAY, 'UTC')}</b><small>${!x.days.includes(weekday(day)) ? 'Does Not Fly' : day === today && x.leaves <= localAt(now, airport(x.from).zone).minutes ? 'Already Left' : 'Not on Sale'}</small></div>`}</li>`).join('')}</ol></section>
+      ${meets(now)}
       <div class="pair"><section class="card"><header class="card-head"><h2>How It Has Done</h2><span>Last ${fmt.whole(world.flying.keepDays)} Days</span></header>${done.flights ? `<dl class="net-figures"><div><dt>Flights</dt><dd>${fmt.whole(done.flights)}</dd></div><div><dt>Seats Filled</dt><dd>${fmt.percent(done.load)}</dd></div><div><dt>On Time</dt><dd>${fmt.percent(done.onTime)}</dd></div><div><dt>Flight Profit</dt><dd class="${done.profit < 0 ? 'bad' : ''}">${fmt.money(done.profit)}</dd></div></dl>
           <ol class="net-bars" aria-label="Seats filled on each flight">${landed.map((f) => `<li><a href="#operating-flights/${encodeURIComponent(f.id)}" title="${fmt.day(f.leavesAt, airport(f.from).zone)}: ${fmt.percent(f.sold / f.seats)} full, ${fmt.change(f.profit)}" style="--v:${f.sold / f.seats}" class="${f.profit < 0 ? 'is-loss' : ''}"><span class="only-read">${fmt.day(f.leavesAt, airport(f.from).zone)}, ${fmt.percent(f.sold / f.seats)} full</span></a></li>`).join('')}</ol><p class="net-small">Each bar is one flight and how full it was. Orange bars lost money before rent and airport bills.</p>` : '<p class="empty"><b>Not Landed Yet</b>Its results will show here after its first flight.</p>'}</section>
         <div class="net-side"><section class="card"><header class="card-head"><h2>Fares</h2></header><div class="net-fares"></div></section><section class="card"><header class="card-head"><h2>What Passengers Think</h2></header><dl class="net-reasons">${reasons.map(([label, text, share]) => { const by = Math.round((share - 1) * 100); return `<div><dt>${label}</dt><dd>${text}</dd><dd class="net-effect ${by > 0 ? 'is-good' : by ? 'is-bad' : ''}">${by ? `${by > 0 ? '+' : ''}${fmt.whole(by)}% Passengers` : 'No Difference'}</dd></div>`; }).join('')}</dl>${worst[2] < 1 ? `<p class="net-small">${worst[0]} costs it the most passengers.</p>` : ''}</section>
@@ -103,6 +106,11 @@ function showNumber(root, ctx, n) {
       e.preventDefault(); if (!check()) return; const next = renumber(save, n, Number(input.value.trim()), ctx.now(), world); if (next.problem) { ctx.notice(wrong[next.problem]); return; }
       Object.assign(save, next.save); ctx.keep(); ctx.notice(`${save.airline.iata} ${n} is now ${save.airline.iata} ${next.names.get(n)}. Everyone who has booked keeps their seat.`); ctx.go(`#flight-numbers/${next.names.get(n)}`);
     };
+  }
+  // Who changes to and from this flight in a normal week. Left out until the airline has another flight to change to.
+  function meets(now) {
+    const { before, after } = meetings(world, ctx.save, n, now), side = (label, rows, key) => `<div><h3>${label}</h3>${rows.length ? meetRows(ctx, rows, key, meetsShown) : '<p class="net-small">None of your flights fit.</p>'}</div>`; if (!before.length && !after.length) return '';
+    return `<section class="card"><header class="card-head"><div><h2>Connections</h2><p>People who change planes to or from this flight. They only take seats that would be empty.</p></div><span>People a Week, Estimate</span></header><div class="net-sides">${side('They Come From', before, 'before')}${side('They Go On To', after, 'after')}</div></section>`;
   }
   // Each cabin's fare on this flight alone. Moving one shows what it would do, and nothing changes until it is saved.
   function drawFares(x, route, craft) {
