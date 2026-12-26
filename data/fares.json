@@ -9,6 +9,7 @@
  "highestPercent": 180,
  "businessTimes": 2.2,
  "internationalAddsCharges": true,
+ "extras": {"about": "Bags, seat choice, food and freight, before GST", "perPassenger": 30, "perKm": 0.015},
  "publishedCheck": {"what": "Average discounted return fare, short regional routes", "returnFare": 392},
- "estimate": ["includesGst", "base", "perKm", "busyRouteTimes", "busyAboveRivalFlightsAWeek", "businessTimes", "internationalAddsCharges", "lowestPercent", "highestPercent"]
+ "estimate": ["includesGst", "base", "perKm", "busyRouteTimes", "busyAboveRivalFlightsAWeek", "businessTimes", "internationalAddsCharges", "lowestPercent", "highestPercent", "extras"]
 }

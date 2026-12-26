@@ -3,7 +3,7 @@
 import { MINUTE, DAY, WEEK, weekday, localAt, momentOf } from './clock.js';
 import { chance } from './chance.js';
 import { airportOf, marketFor, routeId, shareOut } from './demand.js';
-import { flightCosts, salesPerPassenger, airportWeekly, total } from './costs.js';
+import { flightCosts, salesPerPassenger, extrasPerPassenger, airportWeekly, total } from './costs.js';
 import { craftOf, plannerFor, flightsBetween, flightsOn, openFrom } from './timetable.js';
 
 const plans = new WeakMap(), markets = new WeakMap();
@@ -89,7 +89,7 @@ function learnDelays(world, save, until) {
 
 function leave(world, save, f) {
   const plane = planeOf(save, f.aircraft), plan = planFor(world, plane), trip = plan.trip(f.from, f.to), { sold, sales } = bookedBy(world, f, f.plannedLeavesAt);
-  Object.assign(f, { sold, sales, profit: Math.round(sales - total(flightCosts(world, plan.craft, { ...trip, leavesAt: f.leavesAt }, sold))), left: true });
+  Object.assign(f, { sold, sales, profit: Math.round(sales + sold * extrasPerPassenger(world, trip.km) - total(flightCosts(world, plan.craft, { ...trip, leavesAt: f.leavesAt }, sold))), left: true });
   // Rent and airport bills begin with the first flight and come round every week after that.
   const firstBill = (x) => { if (!x.firstFlightAt) { x.firstFlightAt = f.leavesAt; x.billAt = f.leavesAt + world.leases.rentEveryDays * DAY; } };
   firstBill(plane); if (f.seats) for (const code of [f.from, f.to]) firstBill(save.stations.find((x) => x.iata === code));

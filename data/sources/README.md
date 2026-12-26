@@ -36,9 +36,10 @@
 | demand.json | Fitted to routes.json and airport-traffic.json, leaving out the four mining towns and Orange | Estimate |
 | appeal.json, bookings.json | Game design | Estimates |
 | fares.json | One check figure: Productivity Commission, Determinants of Regional Airfares, interim report, Nov 2026, figure 1.5 ($392 return) | Estimates |
+| fares.json, extras | IdeaWorksCompany, Global Estimate, Nov 2025: US$157 billion earned from extras in 2025, about US$31 a passenger at about 5 billion passengers. Freight is not in that figure. Ours, $30 plus 1.5 cents a km, covers both | Estimate |
 | lateness.json | Target and cancellations: BITRE, Domestic Airline On-Time Performance 2025-26 (77.8% left on time, 2.2% cancelled). The delay shares are tuned to it | Target published, shares estimated |
 | flight-costs.json, fuelPerKg | IATA's 2027 forecast of US$162 a barrel, reported by The Astana Times, Dec 2026, at the Reserve Bank's US$0.6519 on 24 Dec 2026 and 0.8 kg a litre | Worked out from a forecast |
-| flight-costs.json, the rest | Game design | Estimates |
+| flight-costs.json, the rest | Game design, set so a well planned aircraft earns plenty and a poor choice still loses money | Estimates, kinder than real life |
 | airports.json, Orange (OAG) | OurAirports (public domain), worked out the same way as airports.json. OurAirports says Orange has no scheduled service, which is why it was missed. BITRE counts 99,800 Sydney passengers last year | Published |
 | rights.json, home AU | Department of Infrastructure, Register of Available Capacity, 17 Dec 2026. The public copy says it is not the authoritative one. New Caledonia, and unlimited flights from other cities to Jakarta and Bali, checked against the International Air Services Commission's Annual Report 2025-26, pages 19 to 21. The 7 flights on "Route 2" are French Polynesia according to the Commission's 2001-02 report | Published |
 | rights.json, other homes to AU | Department of Infrastructure, Growth Potential for Foreign Airlines, April 2024. Read from pictures of the pages | Published, but two years old. A May 2026 edition exists and its site refuses automated reading. `newerUnconfirmed` holds figures a search service quoted from it |

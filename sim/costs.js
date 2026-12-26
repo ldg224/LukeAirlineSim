@@ -17,4 +17,6 @@ export const total = (costs) => Object.values(costs).reduce((sum, x) => sum + x,
 
 // Business seats sell for more, so a full aircraft earns more than its seats times the fare.
 export const salesPerPassenger = (world, craft, fare) => fare * (1 + (craft.businessSeats / craft.seats) * (world.fares.businessTimes - 1));
+// Bags, seat choice, food and freight. Longer flights sell more of them.
+export const extrasPerPassenger = ({ fares: { extras } }, km) => extras.perPassenger + extras.perKm * km;
 export const airportWeekly = (world, airport) => world.flightCosts.airportWeekly[airport.size];
