@@ -1,2 +1,21 @@
-// Statements. Not made yet: its title and nothing else.
-export { blank as show } from '../blank.js';
+// Statements: what the airline owns and owes, what it earned, and the accounts behind both.
+import { esc, icon, pageHead } from '../dom.js';
+import { block, financeStyles, segment, signed } from '../money.js';
+import { localAt, mondayOf } from '../../sim/clock.js';
+import { lineName, moneyOf, statements } from '../../sim/finance.js';
+
+export const styles = financeStyles;
+const view = { time: 'four' }, TIMES = { week: 'This Week', four: '4 Weeks', all: 'All Time' }, OWN = { cash: 'Cash', deposits: 'Aircraft Deposits', 'on-order': 'Paid for Aircraft on Order', 'aircraft-bought': 'Aircraft' };
+export function show(root, ctx) {
+  const { world, save, fmt, home } = ctx, row = (name, x, cls = '', note = '') => `<li class="${cls}"><span>${name}</span><small>${note}</small><b>${x}</b></li>`;
+  function draw() {
+    const now = ctx.now(), today = localAt(now, home.zone).day, from = { week: mondayOf(today), four: today - world.accounts.routeDays + 1, all: -Infinity }[view.time], s = statements(world, save, now, from), name = (x) => esc(lineName(world, x.side, x.bill)), big = (a, b) => Math.abs(b.amount) - Math.abs(a.amount), sum = (list) => list.reduce((n, x) => n + x.amount, 0);
+    const income = sum(s.revenue) + Math.max(0, s.gain), costs = sum(s.costs) - s.down + Math.min(0, s.gain), earned = Math.round(s.earned), accounts = new Map(); for (const x of moneyOf(world, save)) { const key = `${x.side}|${x.bill}`, a = accounts.get(key) ?? { side: x.side, bill: x.bill, in: 0, out: 0 }; accounts.set(key, a); if (x.amount > 0) a.in += x.amount; else a.out -= x.amount; }
+    root.innerHTML = `<div class="page">${pageHead('Statements', 'Something you buy and keep, such as an aircraft, isn\'t a cost straight away. Its price is spread over its life, so what you earned here can differ from the change in your cash.')}
+      <div class="fin-split">${block('What You Own and Owe', `<div class="fin-side"><h3>You Own</h3><ul class="fin-list">${s.own.map((x) => row(esc(OWN[x.id] ?? lineName(world, 'other', x.id)), fmt.money(x.amount))).join('')}${row('Total', fmt.money(s.assets), 'is-total')}</ul><h3>You Owe</h3><ul class="fin-list">${s.debt ? row('Loans', fmt.money(s.debt)) : ''}${row('Total', fmt.money(s.debt), 'is-total')}</ul><h3>What Your Airline Is Worth on Paper</h3><ul class="fin-list">${row('Starting Money', fmt.money(s.started))}${row('Earned Since Then', signed(fmt, s.kept))}${row('Total', fmt.money(s.equity), 'is-total', 'Own Less Owe')}</ul></div>`, fmt.date(now, home.zone))}
+      ${block('What You Earned', `<div class="fin-side"><h3>Revenue</h3><ul class="fin-list">${s.revenue.sort(big).map((x) => row(name(x), fmt.money(x.amount))).join('')}${s.gain > 0 ? row('Made on Sales of Aircraft', fmt.money(s.gain)) : ''}${row('Total', fmt.money(income), 'is-total')}</ul><h3>Costs</h3><ul class="fin-list">${s.costs.sort(big).map((x) => row(name(x), fmt.change(x.amount))).join('')}${s.down ? row('Aircraft and Other Things Losing Value', fmt.change(-s.down), '', 'Estimate') : ''}${s.gain < 0 ? row('Lost on Sales of Aircraft', fmt.change(s.gain)) : ''}${row('Total', costs ? fmt.change(costs) : fmt.money(0), 'is-total')}</ul><ul class="fin-list">${row('Earned', signed(fmt, earned), 'is-total', income ? `${fmt.percent(earned / income)} of Revenue` : '')}</ul></div>`, '', segment('time', TIMES, view.time, 'Time'))}</div>
+      <section class="card"><details class="fin-accounts"><summary>${icon('chevron-right')}<h2>Accounts</h2><span class="dim">The ${fmt.whole(accounts.size + 2)} Accounts Behind Both</span></summary><table class="net-table"><thead><tr><th scope="col">Account</th><th scope="col" class="num fin-way">Money In</th><th scope="col" class="num fin-way">Money Out</th><th scope="col" class="num">Balance</th></tr></thead><tbody><tr><td>Starting Money</td><td class="num fin-way">${fmt.money(s.started)}</td><td class="num fin-way">${fmt.money(0)}</td><td class="num">${fmt.money(s.started)}</td></tr>${[...accounts.values()].map((a) => `<tr><td>${name(a)}</td><td class="num fin-way">${fmt.money(a.in)}</td><td class="num fin-way">${fmt.money(a.out)}</td><td class="num">${signed(fmt, a.in - a.out)}</td></tr>`).join('')}<tr class="fin-total"><th scope="row">Cash</th><td class="fin-way"></td><td class="fin-way"></td><td class="num">${fmt.money(save.cash)}</td></tr></tbody></table></details></section></div>`;
+  }
+  root.onclick = (e) => { const t = e.target.closest('[data-time]')?.dataset.time; if (t) { view.time = t; draw(); root.querySelector(`[data-time="${t}"]`).focus({ preventScroll: true }); } };
+  draw(); return () => { root.onclick = null; };
+}

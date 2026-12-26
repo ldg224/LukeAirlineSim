@@ -1,0 +1,7 @@
+// What an airline that ran out of money shows in place of its pages. Its Finance pages and Settings still open, so the player can see what went wrong.
+import { esc, pageHead } from '../dom.js';
+export function showClosed(root, { world, save, fmt, home, replaceSave }) {
+  const { closedAt, shortSince } = save.loans, flown = [...save.days, ...save.flights.filter((f) => f.landed && f.seats)], people = flown.reduce((sum, x) => sum + x.sold, 0), date = (ms) => fmt.date(ms, home.zone);
+  root.innerHTML = `<div class="page">${pageHead('Your Airline Has Closed')}<section class="card side-card"><p class="lead">${esc(save.airline.name)} was below $0 from ${date(shortSince)}, and closed on ${date(closedAt)}. It began on ${date(save.foundedAt)} and carried ${fmt.count(people, 'passenger', 'passengers')}.</p><p>The Finance pages still open, so you can see where the money went. Starting again removes this airline from the browser. You can download a copy in Settings first.</p><p class="actions" data-end><button type="button" class="button is-main" data-again>Start a New Airline</button></p></section></div>`;
+  const box = root.querySelector('[data-end]'); box.onclick = (e) => { if (e.target.closest('[data-yes]')) replaceSave(null); else if (e.target.closest('[data-again]')) { box.innerHTML = `<b>Remove ${esc(save.airline.name)} and start again?</b><button type="button" class="button is-main" data-yes>Yes, Start Again</button><a class="button" href="#settings">Go to Settings</a>`; box.querySelector('[data-yes]').focus(); } };
+}

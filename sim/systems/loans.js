@@ -24,7 +24,7 @@ export function creditOf(world, save, now) {
   return { limit: Math.max(most, debt), debt, left: Math.max(0, most - debt), parts };
 }
 // The average rate over the part of the limit a loan would use.
-export function rateFor(world, credit, amount) { const { lowestRate: low, highestRate: high } = world.loans, used = (x) => (credit.limit ? Math.min(1, x / credit.limit) : 1); return Math.round((low + ((high - low) * (used(credit.debt) + used(credit.debt + amount))) / 2) * 10000) / 10000; }
+export function rateFor(world, credit, amount) { const { lowestRate: low, highestRate: high, rateSteps } = world.loans, used = (x) => (credit.limit ? Math.min(1, x / credit.limit) : 1); return Math.round((low + ((high - low) * (used(credit.debt) + used(credit.debt + amount))) / 2) * rateSteps) / rateSteps; }
 export const payOffCost = (world, loan, day) => { const left = owed(world, loan, day); return { left, interest: Math.round(left * aWeek(world, loan.rate) * world.loans.payOffWeeks) }; };
 
 export function borrow(world, save, mine, out, { amount, weeks }) {

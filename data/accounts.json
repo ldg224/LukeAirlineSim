@@ -16,6 +16,6 @@
   {"id": "other", "name": "Other", "bills": []}
  ],
  "writeDown": {"aircraft": {"years": 20, "left": 0.1}, "lounges": {"years": 10, "left": 0}},
- "weeksShown": 6, "routeDays": 28, "aheadDays": 14, "topRoutes": 3, "ledgerDays": 14, "rowsShown": 50,
+ "weeksShown": 6, "longWeeks": 4, "routeDays": 28, "aheadDays": 14, "topRoutes": 3, "ledgerDays": 14, "rowsShown": 50,
  "sources": {"writeDown": "Straight line, in the way airlines report it. Years and what is left are estimates"}
 }
