@@ -1,2 +1,3 @@
 /* Sizes for Airport Map. Colours are always in tokens.css. */
-:root { --air-filter: 9.5rem; --air-found: 20rem; --air-end: -2; }
+:root { --air-filter: 9.5rem; --air-found: 20rem; --air-end: -2; --air-lists: minmax(0, 2fr) minmax(0, 3fr); }
+:root[data-size="tablet"] { --air-lists: minmax(0, 1fr); }

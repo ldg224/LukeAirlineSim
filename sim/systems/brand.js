@@ -1,7 +1,7 @@
 // The liveries the airline's aircraft wear. What this can plug into is listed at the top of sim/systems.js.
 // save.brand is { liveries, next, fleet, own, pictures, art }. fleet is the id the whole fleet wears, or null. own is { aircraft id: livery id } for those that wear something else.
 //   liveries  [{ id, name, painted, paint, pieces, registration }]. An aircraft with no livery is plain white with its registration.
-//   painted   { drawing: { picture, dark, tones, whole } } for each kind of aircraft the player has painted. The pictures are in art, where two liveries can share one. dark says if the registration should be white on it, tones are its colours along the tail and the body, and whole means its windows and shading are already in it.
+//   painted   { drawing: { picture, dark, tones, whole } } for each kind of aircraft the player has painted. The pictures are in art, where two liveries can share one. dark says if the registration should be white on it, tones are its colours along the tail and the body, and whole means it is shown just as it was painted. The first ones, from earlier on 27 December 2026, may not be: they go under the plane's windows and shading.
 //   registration { show, colour }, or left out for one that shows in whichever colour can be read.
 //   paint and pieces are what a kind that isn't painted wears: plain white, or a design made in the game before 27 December 2026. Such a design also has lettering and symbol, and may use pictures.
 const HEX = /^#[0-9a-f]{6}$/i, PICTURE = /^data:image\/(png|webp);base64,[A-Za-z0-9+/=]+$/, KINDS = ['name', 'logo', 'pattern', 'picture'], FREIGHTER = '-freighter', has = (list, id) => list.some((x) => x.id === id), maybe = (x, test) => x === undefined || test(x);
@@ -51,10 +51,10 @@ export function addLivery(world, mine, name, from = null) {
   const id = mine.next++; mine.liveries.push({ ...structuredClone(old ?? plainLivery(world)), id, name: freeName(world, mine, name) }); mine.fleet ??= id; return { id };
 }
 export function nameLivery(world, mine, id, name) { const l = mine.liveries.find((x) => x.id === id), called = name.trim(), wrong = nameProblem(world, mine, called, l); if (wrong) return wrong; l.name = called; return {}; }
-// Puts a painting on one kind of aircraft in a livery, in place of any it had.
+// Puts a painting on one kind of aircraft in a livery, in place of any it had, and shows it just as it was painted.
 export function paintPlane(world, mine, id, drawing, { data, ...facts }) {
   const { most } = world.liveries, l = mine.liveries.find((x) => x.id === id), picture = `a${Math.max(0, ...Object.keys(mine.art).map((x) => Number(x.slice(1)))) + 1}`;
-  mine.art = { ...mine.art, [picture]: data }; l.painted = { ...l.painted, [drawing]: { picture, ...facts } }; tidy(mine);
+  mine.art = { ...mine.art, [picture]: data }; l.painted = { ...l.painted, [drawing]: { picture, ...facts, whole: true } }; tidy(mine);
   if (!liveryOk(world, mine, l)) return { problem: { kind: 'design' } }; return Object.keys(mine.art).length > most.art || room(mine.art) > most.artAll ? { problem: { kind: 'art' } } : {};
 }
 export function cleanPlane(mine, id, drawing) { const l = mine.liveries.find((x) => x.id === id), { [drawing]: gone, ...rest } = l.painted; l.painted = rest; tidy(mine); }

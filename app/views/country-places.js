@@ -5,7 +5,7 @@ import { citiesIn, regionName, regionsIn, serving } from '../../sim/places.js';
 
 const none = '<span class="dim">-</span>', plain = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').replace(/\u0111/g, 'd').toLowerCase();
 const crumbs = (list) => `<nav class="land-crumbs" aria-label="Where this is"><a href="#countries">Countries</a>${list.map(([href, name]) => `${icon('chevron-right')}<a href="${href}">${esc(name)}</a>`).join('')}</nav>`;
-export const landTabs = (land, open) => `${crumbs([])}<nav class="land-tabs" aria-label="${esc(land.name)}">${[['', 'Overview'], ['regions', 'States & Regions'], ['cities', 'Cities']].map(([key, name]) => `<a href="#countries/${land.code}${key && `/${key}`}" ${key === open ? 'aria-current="page"' : ''}>${esc(name)}</a>`).join('')}</nav>`;
+export const landTabs = (land, open) => `${crumbs([])}<nav class="page-tabs" aria-label="${esc(land.name)}">${[['', 'Overview'], ['regions', 'States & Regions'], ['cities', 'Cities']].map(([key, name]) => `<a href="#countries/${land.code}${key && `/${key}`}" ${key === open ? 'aria-current="page"' : ''}>${esc(name)}</a>`).join('')}</nav>`;
 const cityLink = (c) => `<a class="row-button" href="#countries/${c.country}/city/${c.id}">${esc(c.name)}</a>`;
 const wide = (world) => ({ ...world, settings: { ...world.settings, liveMap: { ...world.settings.liveMap, ...world.airportPages.map } } });
 

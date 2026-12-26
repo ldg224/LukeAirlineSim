@@ -1,5 +1,5 @@
 /* The guided tours: a ring round the real button, and a note beside it. */
-.tour-ring { position: fixed; z-index: var(--tour-layer); outline: var(--tour-ring) solid var(--orange); outline-offset: var(--tour-out); border-radius: var(--round-s); pointer-events: none; } .tour-ring[hidden] { display: none; }
+.tour-ring { position: fixed; z-index: var(--tour-layer); outline: var(--tour-ring) solid var(--live); outline-offset: var(--tour-out); border-radius: var(--round-s); pointer-events: none; } .tour-ring[hidden] { display: none; }
 .tour { position: fixed; z-index: var(--tour-layer); width: var(--tour-w); scroll-margin-top: var(--tour-gap); padding: var(--s4); border: var(--line-w) solid var(--edge); border-radius: var(--round-l); background: var(--panel); color: var(--ink); box-shadow: var(--shadow-l); }
 .tour small { color: var(--ink-dim); font-size: var(--text-s); } .tour p { margin: var(--s1) 0 var(--s4); } .tour .actions { display: flex; flex-wrap: wrap; gap: var(--s2); } .tour .button[hidden] { display: none; }
 .step-show { margin-top: var(--s3); }
