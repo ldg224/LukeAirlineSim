@@ -39,6 +39,14 @@ test('buying costs more now and nothing later, and three or more are cheaper', (
   assert.ok(three.each < one.each); assert.equal(one.weekly, 0); const { save } = order(start(), { finance: 'buy' }), [plane] = save.fleet; assert.equal(plane.weekly, 0); assert.ok(plane.bought.price > 0); assert.equal(craftOf(world, plane).seats > 0, true);
   const lease = (years) => newQuote(world, { type: made[0], count: 1, finance: 'lease', years, design: design(made[0]) }).weekly; assert.ok(lease(1) > lease(5) && lease(5) > lease(15));
 });
+test('seats in storage go into new aircraft first, once each, and only what is bought is paid for', () => {
+  const plain = order(start(), { count: 2 }), used = design(made[0]).cabins[0].seat, need = plain.answer.quote.cabins[0].seats.find((s) => s.seat === used).need, price = world.cabin.seats.find((s) => s.id === used).price, spare = world.cabin.seats.find((s) => !design(made[0]).cabins.some((c) => c.seat === s.id)).id;
+  // Enough for the first aircraft and five seats of the second. A seat it doesn't use stays where it is.
+  const before = start(); before.seats.store = [{ seat: used, count: need + 5 }, { seat: spare, count: 3 }]; const { save, answer } = order(before, { count: 2 });
+  assert.equal(answer.quote.saved, price * (need + 5)); assert.equal(answer.quote.stored, need + 5); assert.equal(plain.answer.quote.dueNow - answer.quote.dueNow, price * (need + 5)); assert.equal(paid(before, save), -answer.quote.dueNow);
+  assert.deepEqual(save.seats.store, [{ seat: spare, count: 3 }]); assert.equal(before.seats.store.length, 2);
+  const poor = start(1000); poor.seats.store = [{ seat: used, count: 9 }]; assert.deepEqual(order(poor).save.seats.store, poor.seats.store);
+});
 test('an order that can’t be paid for, or makes no sense, changes nothing', () => {
   const poor = start(1000), wrong = [[poor, {}, 'cash'], [start(), { count: 0 }, 'order'], [start(), { count: 1.5 }, 'order'], [start(), { years: 99 }, 'order'], [start(), { letters: '1' }, 'letters'], [start(), { type: types.find((t) => t.noLongerMade).id }, 'order']];
   for (const [save, more, kind] of wrong) { const done = order(save, more); assert.equal(done.problem.kind, kind); assert.equal(done.save, save); }
@@ -66,4 +74,11 @@ test('giving one up: a bought one is sold for less than it cost, a leased one co
 test('a dearer aircraft never costs less to lease than a cheaper one in its family', () => {
   const types = world.aircraftTypes.types.filter((t) => !t.noLongerMade).map((t) => ({ family: t.family, ...newQuote(world, { type: t.id, count: 1, finance: 'lease', years: world.orders.leaseNew.usual }) }));
   for (const a of types) for (const b of types) if (a.family === b.family && a.price > b.price) assert.ok(a.weekly >= b.weekly, `${a.family} ${a.price}`);
+});
+test('winglets and extra tanks can come with an order, are paid for once each, and stay on the aircraft', () => {
+  const { tanks } = world.equipment, type = made.find((id) => tanks.types[id]), most = tanks.types[type].most, before = start(), plain = order(before, { type, count: 4 }), { save, answer } = order(before, { type, count: 4, tanks: most });
+  assert.equal(answer.quote.equipment, tanks.price * most); assert.equal(answer.quote.dueNow - plain.answer.quote.dueNow, tanks.price * most * 4); assert.equal(paid(before, save), -answer.quote.dueNow);
+  assert.ok([...save.fleet, ...save.orders.waiting].every((p) => p.tanks === most)); assert.ok(craftOf(world, save.fleet[0]).rangeKm > craftOf(world, plain.save.fleet[0]).rangeKm); assert.ok(isUsableSave(JSON.parse(JSON.stringify(save)), 1, world));
+  assert.ok(advance(save, now + 40 * DAY, world).fleet.every((p) => p.tanks === most));
+  for (const more of [{ type, tanks: most + 1 }, { type, tanks: -1 }, { type, winglets: true }]) assert.equal(order(before, more).problem.kind, 'order');
 });
