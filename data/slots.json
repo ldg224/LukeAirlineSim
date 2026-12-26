@@ -3,6 +3,8 @@
  "boxMinutes": 30,
  "newAirline": {"freeADay": 6, "about": "Slots an airline can have at one airport on one day before it pays. New airlines come first for free slots, up to 6 a day"},
  "idle": {"warnDays": 14, "loseDays": 28, "about": "Days a slot can go unused before a warning, and before it goes back. The real rule is 80% use over a season, made simpler here"},
+ "review": {"weeks": 8, "share": 0.8, "chances": 2, "about": "A slot's flights are counted over this many weeks. If fewer than share of them went, because they were cancelled or there was none, the next few (chances) must all go or the slot is lost. 80% is the real rule, counted over a season"},
+ "refund": {"minutes": 30, "share": 0.75, "about": "Handing back a slot you paid for gives it all back within minutes, and this share after. Set for the game"},
  "price": {"quietTimes": 0.5, "busyTimes": 1.6, "roundTo": 500, "about": "A slot's price goes from price times quietTimes when nobody wants it, to price times busyTimes when everybody does. Real slots here are given out and swapped, not sold"},
  "others": {"priceTimes": 2.5, "swapFrom": 0.8, "about": "What another airline asks for one of its slots when none are left, and how much of that slot's usual price yours must be worth for a straight swap"},
  "smallMove": {"boxes": 1, "about": "How many half hours a slot you already have can move, even into a full time. Real airports allow small changes"},
