@@ -3,14 +3,14 @@
 //   mark      { symbol, colour, back, backColour } if the logo was made in the game, so it can be changed later.
 //   liveries  [{ id, name, paint: { body, belly, fin, engine, tips }, pieces }]. fleet is the id the whole fleet wears, or null. own is { aircraft id: livery id } for those that wear something else.
 //   pieces    from back to front: { kind: 'name', 'logo', 'pattern' or 'picture', on, x, y, size, turn, colour }, and shape or picture for the last two. A colour is main, second, third or one of its own.
-//   painted   on a livery, { type: { picture, dark } } for types that wear a picture the player painted in another program instead. The pictures are in art.
+//   painted   on a livery, { type: { picture, dark, tones } } for types that wear a picture the player painted in another program instead. The pictures are in art.
 //   kits      whole looks to swap between: [{ id, name, main, second, third, lettering, mark, logo, livery }].
 const HEX = /^#[0-9a-f]{6}$/i, PICTURE = /^data:image\/(png|webp);base64,[A-Za-z0-9+/=]+$/, KINDS = ['name', 'logo', 'pattern', 'picture'], has = (list, id) => list.some((x) => x.id === id);
 const colourOk = (world, x) => has(world.liveries.colours, x) || (typeof x === 'string' && HEX.test(x)), within = (x, [least, most]) => Number.isFinite(x) && x >= least && x <= most;
 const pieceOk = (world, mine, p) => KINDS.includes(p.kind) && p.on in world.liveries.places && Object.entries(world.liveries.limits).every(([key, limits]) => within(p[key], limits)) && colourOk(world, p.colour)
   && (p.kind !== 'pattern' || has(world.liveries.patterns, p.shape) || has(world.liveries.symbols, p.shape)) && (p.kind !== 'picture' || Object.hasOwn(mine.pictures, p.picture));
 const looksOk = (world, mine, { paint, pieces, painted }) => world.liveries.parts.every(({ id }) => colourOk(world, paint?.[id])) && Array.isArray(pieces) && pieces.length <= world.liveries.most.pieces && pieces.every((p) => pieceOk(world, mine, p))
-  && (painted === undefined || Object.entries(painted).every(([type, p]) => has(world.aircraftTypes.types, type) && Object.hasOwn(mine.art, p.picture) && [true, false, null].includes(p.dark)));
+  && (painted === undefined || Object.entries(painted).every(([type, p]) => has(world.aircraftTypes.types, type) && Object.hasOwn(mine.art, p.picture) && [true, false, null].includes(p.dark) && Array.isArray(p.tones) && p.tones.length > 0 && p.tones.every((c) => HEX.test(c))));
 const markOk = ({ liveries: rules }, { symbol, back, colour, backColour }) => (symbol === rules.letterSymbol.id || has(rules.symbols, symbol)) && has(rules.backs, back) && [colour, backColour].every((c) => colourOk({ liveries: rules }, c));
 const picturesOk = (list, most, letters) => Object.keys(list).length <= most && Object.values(list).every((x) => typeof x === 'string' && x.length <= letters && PICTURE.test(x)), named = (x, most) => Number.isInteger(x.id) && typeof x.name === 'string' && x.name.length <= most.name;
 const kitOk = (world, k) => named(k, world.liveries.most) && [k.main, k.second, k.third].every((c) => HEX.test(c)) && has(world.liveries.letterings, k.lettering) && (!k.mark || markOk(world, k.mark)) && (k.logo === undefined || (k.logo.length <= world.airlineRules.logoMost && PICTURE.test(k.logo))) && (k.livery === null || Number.isInteger(k.livery));
