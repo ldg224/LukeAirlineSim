@@ -13,6 +13,7 @@ import { countriesIn } from '../sim/geo.js';
 import { problemsToFix, goForward } from '../sim/summary.js';
 import { advance, act } from '../sim/live.js';
 import { showAway } from './views/away.js';
+import { unread } from '../sim/story.js';
 import { showClosed } from './views/closed.js';
 import { takeOff } from './takeoff.js';
 import { loadFilm, playFilm } from './film.js';
@@ -57,8 +58,8 @@ function readSave() {
 }
 
 function showCount() {
-  const count = problemsToFix(save, planOf).length, box = app.querySelector('[data-count-problems]');
-  if (box) { box.hidden = !count; box.textContent = fmt.whole(count); box.setAttribute('aria-label', fmt.count(count, 'problem to fix', 'problems to fix')); }
+  const counts = { problems: [problemsToFix(save, planOf).length, 'problem to fix', 'problems to fix'], messages: [unread(world, save), 'message not read', 'messages not read'] };
+  for (const box of app.querySelectorAll('[data-count]')) { const [count, one, many] = counts[box.dataset.count]; box.hidden = !count; box.textContent = fmt.whole(count); box.setAttribute('aria-label', fmt.count(count, one, many)); }
 }
 
 const isPhone = () => root.dataset.layout === 'phone', searchHint = () => (isPhone() ? 'Search' : 'Search Airports, Routes, Aircraft and Cabins');

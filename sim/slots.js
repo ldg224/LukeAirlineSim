@@ -56,10 +56,12 @@ export function nearestFree(world, held, { at, day, box }) {
 // How the missing slots would be got, cheapest way first: a spare one that day moves to the new time for the difference in price (a small move works even when the time is full), then the free ones for new airlines, then cash.
 // Gives { held, takes: [{ at, day, box, how, price }], cost, full }. full lists the flights that can't have one.
 export function getSlots(world, held, needs, day) {
-  const { missing, spare } = matchSlots(held, needs), takes = [], full = []; let next = [...held];
-  for (const n of missing) {
-    const none = slotsLeft(world, next, n.at, n.day, n.box) < 1, i = spare.findIndex((s) => sameDay(s) === sameDay(n) && (!none || Math.abs(s.box - n.box) <= world.slots.smallMove.boxes)); if (none && i < 0) { full.push(n); continue; }
-    const price = slotPrice(world, n.at, n.day, n.box), old = i < 0 ? null : spare.splice(i, 1)[0];
+  const { missing, spare } = matchSlots(held, needs), takes = [], full = [], { boxes } = world.slots.smallMove, away = (s, n) => Math.abs(s.box - n.box); let next = [...held];
+  // Full times choose first, because only a slot close by can move into one. Each flight takes the nearest spare slot.
+  const isFull = (n) => slotsLeft(world, held, n.at, n.day, n.box) < 1, inTurn = [...missing.filter(isFull), ...missing.filter((n) => !isFull(n))];
+  for (const n of inTurn) {
+    const none = slotsLeft(world, next, n.at, n.day, n.box) < 1, old = spare.filter((s) => sameDay(s) === sameDay(n) && (!none || away(s, n) <= boxes)).sort((a, b) => away(a, n) - away(b, n) || a.box - b.box)[0]; if (none && !old) { full.push(n); continue; }
+    const price = slotPrice(world, n.at, n.day, n.box); if (old) spare.splice(spare.indexOf(old), 1);
     if (old) { const { bought, idleSince, ...kept } = old, more = Math.max(0, price - slotPrice(world, old.at, old.day, old.box)); next = next.map((s) => (s === old ? { ...kept, box: n.box, paid: old.paid + more, ...(none ? { bought: true } : {}) } : s)); takes.push({ ...n, how: 'moved', price: more }); continue; }
     const free = next.filter((s) => sameDay(s) === sameDay(n)).length < world.slots.newAirline.freeADay, paid = free ? 0 : price;
     next.push({ at: n.at, day: n.day, box: n.box, since: day, paid }); takes.push({ ...n, how: free ? 'free' : 'cash', price: paid });

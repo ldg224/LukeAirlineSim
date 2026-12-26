@@ -67,6 +67,8 @@
 | fares.json, base and perKm | Raised when service profiles came in, because bags, seats and food now earn less than the flat extras they replaced | Estimate |
 | travellers.json | How many of each airport's passengers fly for work. From general knowledge of each city: government and mining towns high, holiday places low | Estimates |
 | aircraft-running.json, meals, screens, wifi | Room for two meals for every seat on the two jets and one on the propeller aircraft. Screens and Wi-Fi are typical of the type | Estimates |
+| slots.json | Which airports need slots: IATA's list of 8 December 2026. Flights an hour: Sydney's law (80), and the airports' own notices for Brisbane (75), Perth (38) and Auckland (45). Bali's 33 is second hand. The free slots for new airlines and the use-it-or-lose-it rule follow the worldwide guidelines and Sydney's scheme, made simpler | Airports published. Other limits, how busy each time is and all prices are estimates |
+| gates.json | Gate names, terminals and places: © OpenStreetMap contributors (ODbL), read 26 December 2026, with the airports' own sizes where they publish them | Gates published, missing sizes estimated. Rents, which gates are for rent and what one is worth are estimates |
 | loans.json | Rates, the credit limit, what paying off early costs, and the days before the bank steps in | Game design, estimated |
 | accounts.json | How money is grouped on the Finance pages. Aircraft are written down evenly over 20 years to a tenth of their price | Grouping is our own; years are estimates |
 | lateness.json | Target and cancellations: BITRE, Domestic Airline On-Time Performance 2025-26 (77.8% left on time, 2.2% cancelled). The delay shares are tuned to it | Target published, shares estimated |

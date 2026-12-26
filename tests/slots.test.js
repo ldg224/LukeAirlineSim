@@ -9,7 +9,7 @@ import { advance, startWeek, act, planFor, marketOf } from '../sim/live.js';
 import { weekProblems } from '../sim/routes.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { DAY, WEEK } from '../sim/clock.js';
-import { slotsLeft, slotPrice, othersPrice, boxClosed, boxesADay, slotsNeeded, matchSlots, slotsInUse, slotsFor, slotAirport } from '../sim/slots.js';
+import { slotsLeft, slotPrice, othersPrice, boxClosed, boxesADay, slotsNeeded, matchSlots, slotsInUse, slotsFor, getSlots } from '../sim/slots.js';
 import { takeSlots, fromOthers, swapsFor, giveBack } from '../sim/systems/slots.js';
 
 const start = Date.parse('2026-12-07T00:00:00Z'), { idle, newAirline } = world.slots, add = (list, of) => list.reduce((n, x) => n + of(x), 0);
@@ -48,6 +48,10 @@ test('slots nobody uses go back after a warning, the same live or closed, and on
 });
 test('when the clocks change, slots move with the flights', () => {
   const s = fly(found('BNE'), 1, 'SYD', 4), at = Date.parse('2027-04-20T00:00:00Z'), later = advance(s, at, world); assert.ok(covered(later, at)); assert.ok(covered(s, refMonday(start) * DAY)); assert.equal(later.ledger.filter((x) => x.bill === 'slots').length, s.ledger.filter((x) => x.bill === 'slots').length);
+});
+test('a slot moves by one half hour into a full time, and no further', () => {
+  const slot = (box) => ({ id: 1, at: 'SYD', day: full.day, box, since: 0, paid: 0 }), move = (box) => getSlots(world, [slot(box)], [full], 1), near = [full.box - 1, full.box + 1].find((b) => !boxClosed(world, 'SYD', b)), far = boxes.find((b) => Math.abs(b - full.box) > 1 && !boxClosed(world, 'SYD', b));
+  assert.deepEqual(move(near).takes.map((t) => t.how), ['moved']); assert.equal(move(near).held.length, 1); assert.equal(move(near).held[0].box, full.box); assert.equal(move(far).full.length, 1);
 });
 test('a full time can be bought from another airline or swapped for, and only spare slots can go', () => {
   let s = found(); const cost = othersPrice(world, 'SYD', full.day, full.box); assert.equal(hand(s, (c, m, out) => takeSlots(world, c, m, out, { at: 'SYD', box: full.box, days: [full.day] })).problem.kind, 'full');
