@@ -21,12 +21,13 @@ export function createLiveMap(host, { settings, outline }) {
     const at = (a) => { const p = flat(a); return { x: (p.x - (left + right) / 2) * k + width / 2, y: (p.y - (top + bottom) / 2) * k + height / 2 }; };
     const along = (a, b, t) => { const p = at(a), q = at(b); return { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t - Math.hypot(q.x - p.x, q.y - p.y) * rules.bow * t * (1 - t) }; };
     const line = (a, b, share) => `M${Array.from({ length: rules.curvePoints + 1 }, (_, i) => { const p = along(a, b, (share * i) / rules.curvePoints); return `${p.x} ${p.y}`; }).join('L')}`;
-    const taken = [], codes = places.map((a) => {
+    const taken = [], dots = places.map(at), near = rules.dotPx, dotted = places.map((a, i) => `<circle cx="${dots[i].x}" cy="${dots[i].y}" r="${rules.dotPx}"><title>${esc(a.iata)}</title></circle>`), codes = places.map((a) => {
       const p = at(a), w = rules.codeWidthPx, h = rules.codeHeightPx, gap = rules.codeGapPx;
       const options = [{ x: p.x + gap, y: p.y }, { x: p.x - gap - w, y: p.y }, { x: p.x - w / 2, y: p.y + h }, { x: p.x - w / 2, y: p.y - h }];
-      const spot = options.find((o) => o.x > 0 && o.x + w < width && !taken.some((t) => Math.abs(t.x - o.x) < w && Math.abs(t.y - o.y) < h)) ?? options[0];
-      taken.push(spot);
-      return `<circle cx="${p.x}" cy="${p.y}" r="${rules.dotPx}"/><text x="${spot.x}" y="${spot.y}">${esc(a.iata)}</text>`;
+      const spot = options.find((o) => o.x > 0 && o.x + w < width && !taken.some((t) => Math.abs(t.x - o.x) < w + near && Math.abs(t.y - o.y) < h) && !dots.some((d) => d.x > o.x - near && d.x < o.x + w + near && Math.abs(d.y - o.y) < h / 2));
+      // Where codes would run into each other, the later one is left out. Its dot still says which airport it is.
+      if (spot) taken.push(spot);
+      return spot ? `<text x="${spot.x}" y="${spot.y}">${esc(a.iata)}</text>` : '';
     });
     const craft = flying.map(({ from, to: end, share }) => {
       const p = along(from, end, share), q = along(from, end, Math.min(1, share + rules.aheadShare));
@@ -34,7 +35,7 @@ export function createLiveMap(host, { settings, outline }) {
     });
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`); svg.setAttribute('aria-label', label);
     world.setAttribute('transform', `translate(${width / 2 - ((left + right) / 2) * k} ${height / 2 - ((top + bottom) / 2) * k}) scale(${k})`);
-    over.innerHTML = routes.map(([a, b]) => `<path class="route" d="${line(a, b, 1)}"/>`).join('') + flying.map((f) => `<path class="flown" d="${line(f.from, f.to, f.share)}"/>`).join('') + codes.join('') + craft.join('');
+    over.innerHTML = routes.map(([a, b]) => `<path class="route" d="${line(a, b, 1)}"/>`).join('') + flying.map((f) => `<path class="flown" d="${line(f.from, f.to, f.share)}"/>`).join('') + dotted.join('') + craft.join('') + codes.join('');
   }
   const watcher = new ResizeObserver(() => draw());
   watcher.observe(host);
