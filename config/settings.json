@@ -11,5 +11,5 @@
   "routeMap": { "minSpanDeg": 17, "marginPx": 34 },
   "film": { "mostWaitMs": 4000 },
   "takeOff": { "bowShare": 0.12, "mostBowPx": 110 },
-  "cashLine": { "widthPx": 100, "heightPx": 50, "padPx": 5 }
+  "cashChart": { "widthPx": 1000, "heightPx": 260 }, "cashLine": { "widthPx": 100, "heightPx": 50, "padPx": 5 }
 }

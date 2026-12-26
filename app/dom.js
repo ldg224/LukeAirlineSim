@@ -15,6 +15,7 @@ export function formats(locale, currency, shortMoney) {
   const short = new Intl.NumberFormat(locale, { style: 'currency', currency, ...shortMoney });
   const exact = new Intl.NumberFormat(locale, { style: 'currency', currency });
   const share = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 });
+  const rate = new Intl.NumberFormat(locale, { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const minutes = (ms) => Math.max(0, Math.round(ms / (60 * 1000)));
   const count = (n, single, many) => `${whole.format(n)} ${n === 1 ? single : many}`;
   const lasts = (ms) => { const all = minutes(ms), h = Math.floor(all / 60); return h ? `${h} h ${String(all % 60).padStart(2, '0')} min` : `${all} min`; };
@@ -25,7 +26,7 @@ export function formats(locale, currency, shortMoney) {
     // Small amounts for one passenger: cents under a dollar, then dollars and cents.
     cents: (n) => (Math.round(Math.abs(n) * 100) < 100 ? `${whole.format(Math.round(n * 100))}c` : exact.format(n)),
     km: (n) => `${whole.format(n)} km`, m: (n) => `${whole.format(n)} m`, count,
-    change: (n) => change.format(n), short: (n) => short.format(n), percent: (n) => share.format(n),
+    change: (n) => change.format(n), short: (n) => short.format(n), percent: (n) => share.format(n), rate: (n) => rate.format(n),
     // How long something takes, in brief for tables and in full for sentences.
     lasts,
     lastsFull: (ms) => { const all = minutes(ms), d = Math.floor(all / (24 * 60)), h = Math.floor(all / 60) % 24, m = all % 60; return [d && count(d, 'day', 'days'), h && count(h, 'hour', 'hours'), !d && m && count(m, 'minute', 'minutes')].filter(Boolean).join(' '); },
