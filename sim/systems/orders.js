@@ -49,13 +49,13 @@ export const nextLetters = (world, save) => suggestLetters(save.airline.icao, pr
 export function orderNew(world, save, out, ask, now) {
   const { type, count, finance, years, design, engines, letters } = ask, facts = find(world.aircraftTypes.types, type), rules = world.orders, prefix = prefixOf(world, save);
   if (!stillMade(facts) || !Number.isInteger(count) || count < 1 || count > rules.mostAtOnce || design?.aircraft !== type || (finance === 'lease' && !rules.leaseNew.years.includes(years))) return { problem: { kind: 'order' } };
-  const quote = newQuote(world, ask); if (!out.canPay(quote.dueNow)) return { problem: { kind: 'cash', short: quote.dueNow - save.cash } };
+  const quote = newQuote(world, ask, save.seats.store); if (!out.canPay(quote.dueNow)) return { problem: { kind: 'cash', short: quote.dueNow - save.cash } };
   const wrong = checkRegistration(world, save, letters); if (wrong) return { problem: { kind: 'letters', text: wrong } };
-  const { days, line } = deliveriesOf(world, save, type, count, now), { id: _, ...cabin } = structuredClone(design), made = []; save.orders.line = { ...save.orders.line, [type]: line };
+  const { days, line } = deliveriesOf(world, save, type, count, now), { id: _, ...cabin } = structuredClone(design), made = []; save.seats.store = quote.leaves; save.orders.line = { ...save.orders.line, [type]: line };
   days.forEach((dueAt, i) => {
     const mine = i ? suggestLetters(letters, prefix, world.registrations, lettersTaken(save)) : letters, order = { id: save.orders.nextId++, type, engines, registration: prefix + mine, cabin: structuredClone(cabin), orderedAt: now, dueAt, weekly: quote.weekly, deposit: quote.deposit, ...(finance === 'lease' ? { years, lessor: rules.lessors[(save.orders.nextId + rules.lessors.length) % rules.lessors.length] } : { bought: { price: quote.each } }) };
     if (quote.deposit) out.pay('deposits', quote.deposit, { order: order.id }); else out.pay('aircraft-bought', quote.each, { order: order.id });
-    if (quote.cabin) out.pay('refits', quote.cabin, { order: order.id });
+    out.pay('refits', quote.cabins[i].total, { order: order.id });
     made.push(dueAt <= now ? handOver(world, save, order, now) : (save.orders.waiting = [...save.orders.waiting, order], order));
   });
   return { made, quote };
