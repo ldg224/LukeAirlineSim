@@ -5,7 +5,7 @@
   "reserve": { "base": 0.1, "perExtraRating": 0.03, "most": 0.3, "perExtraClass": 0.03, "away": 0.15 },
   "seatsPerCrew": 50,
   "pilots": { "each": 2, "long": [{ "fromHours": 10.5, "each": 3 }, { "fromHours": 14, "each": 4 }] },
-  "sameRating": { "A320neo": "A320", "A330neo": "A330", "737 Next Generation": "737", "737 MAX": "737", "E-Jet E2": "E-Jet", "340": "Saab 340", "1900": "Beechcraft 1900" },
+  "sameRating": { "A320neo": "A320", "A330neo": "A330", "737 Next Generation": "737", "737 MAX": "737", "E-Jet E2": "E-Jet", "340": "Saab 340", "1900": "Beechcraft 1900", "737 Classic": "737", "A310": "A300", "757": "767", "MD-90": "MD-80" },
   "tiers": {
     "turboprop": { "weekly": 2500, "perHour": 60, "joining": 35000, "course": 22000, "days": 4 },
     "regional": { "weekly": 3000, "perHour": 80, "joining": 50000, "course": 30000, "days": 5 },

@@ -54,3 +54,38 @@ Article names are English Wikipedia. "Missing" means null in the data (noLongerM
 | b777-300er | Boeing 777; EASA TCDS IM.A.003; Fuel economy in aircraft | noLongerMade, cruiseKmh | - | noLongerMade = last passenger delivery, from a web-search excerpt (777F continued). Infobox 14,685 km disagrees with its own 7,370 nmi (13,649 km, used). No airline fits 550. |
 | b747-400 | Boeing 747-400; EASA TCDS IM.A.196; Fuel economy in aircraft | fuelKg | - | Last passenger -400 built 2005; last freighter 2009. 660 is the Japanese domestic layout. |
 | a380-800 | Airbus A380; EASA TCDS A.110; Fuel economy in aircraft | - | - | mostSeats is Emirates' 615; certified 853 layout is unused; TCDS evacuation limit 868. |
+| a318 | Airbus A318 | noLongerMade, fuelKg, fuelKgPerKm | - | Burn scaled from the A319 by empty weight. |
+| a319neo | Airbus A320neo family; Fuel economy in aircraft | inService, fuelKg | - | Fuel is the standard tanks, 23,859 L. Certified Dec 2018 to enter service in 2019. Burn is the 1,000 nmi row. |
+| a310-300 | Airbus A310 (Jan 2025); Airbus A310 page; aerocorner.com | firstFlew, inService, fuelKgPerKm | - | Range is with typical seats. Take-off from aerocorner. Burn set beside the 767-200ER, which weighs about the same empty. |
+| a300-600r | Airbus A300; Airbus A300-600 page | firstFlew, inService, fuelKgPerKm | - | noLongerMade is the last passenger one (Japan Air System, Nov 2002); freighters went on to 2007. Certified Mar 1988. Burn set beside the 767-300ER. |
+| a330-800 | Airbus A330neo (Jan 2025); Fuel economy in aircraft | typicalSeats, runwayM | - | Typical seats is the middle of 220 to 260. Runway is the A330-900 figure in this file. Burn from the 4,650 nmi row. |
+| a340-200 | Airbus A340; Airbus A340-200 page | firstFlew, noLongerMade, typicalSeats, fuelKgPerKm | - | Typical seats is the middle of the published range for three classes. Burn scaled from the A340-300. |
+| a340-300 | Airbus A340; Fuel economy in aircraft; Airbus A340-300 page | noLongerMade, typicalSeats | - | Burn is the 6,000 nmi row; the 3,000 nmi row gives 6.81. |
+| a340-500 | Airbus A340; Airbus A340-500 page | typicalSeats, fuelKgPerKm | - | Burn set between the A340-300 and the 777-300ER by weight and engines. |
+| a340-600 | Airbus A340; Airbus A340-600 page | typicalSeats, fuelKgPerKm | - | Burn set just above the 777-300ER, which replaced it for that reason. |
+| b737-300 | Boeing 737 Classic (Nov 2024); Fuel economy in aircraft | fuelKg | - | Burn is the 507 nmi row. |
+| b737-400 | Boeing 737 Classic (Nov 2024) | fuelKg, fuelKgPerKm | - | Burn scaled from the 737-300 by empty weight. |
+| b737-500 | Boeing 737 Classic (Nov 2024) | fuelKg, fuelKgPerKm | - | Burn scaled from the 737-300 by empty weight. |
+| b737-600 | Boeing 737 Next Generation (Jan 2025); Fuel economy in aircraft | fuelKg | - | Wingspan without winglets. |
+| b737-7 | Boeing 737 MAX (Jan 2025 and now); Fuel economy in aircraft | - | inService | Certified 3 Aug 2026 and first handed over 15 Dec 2026, so not in airline service on the day this was read. |
+| b737-9 | Boeing 737 MAX (Jan 2025); Fuel economy in aircraft | - | - | Burn is the 660 nmi row, as for the MAX 8. |
+| b757-200 | Boeing 757 (Jan 2025); Fuel economy in aircraft; airportspotting.com | fuelKg | - | Burn is the 1,000 nmi row with 200 seats. |
+| b757-300 | Boeing 757 (Jan 2025); Fuel economy in aircraft; aviatorinsider.com | fuelKg | - | Cabin length from one source only, but it is 7.12 m more than the 757-200, the same as the stretch. |
+| b767-200er | Boeing 767 (Jan 2025); Fuel economy in aircraft | noLongerMade, heightM | - | Height is the 767-300ER figure. The last airliners were near 2001 as far as known; it left the price list in 2014. |
+| b767-400er | Boeing 767 (Jan 2025); Fuel economy in aircraft | noLongerMade, heightM | - | Only 37 went to airlines. Burn is the 3,000 nmi row with 304 seats. |
+| md11 | McDonnell Douglas MD-11; aerocorner.com | fuelKgPerKm | - | noLongerMade is the last passenger one (Sabena, Apr 1998); freighters went on to 2001. Burn set between the 777-200ER and 777-300ER, higher for its three older engines. |
+| md83 | McDonnell Douglas MD-80 | fuelKg, fuelKgPerKm | - | The longest range of the MD-80s. Runway is the top of 7,200 to 8,000 ft. Burn set above the 737-400 for its older engines. |
+| md90 | McDonnell Douglas MD-90 | fuelKgPerKm | seatsLimit | Typical seats is within 153 to 158. Burn set beside the 737-800. |
+| crj200 | Bombardier CRJ100/200; Fuel economy in aircraft | inService | seatsLimit | Long-range version. The CRJ200 article also gives Feb 1994 for its first flight in service, which is before the first flight in the fuel article (1995). |
+| crj700 | Bombardier CRJ700 series (Dec 2024); Fuel economy in aircraft; aerocorner.com | noLongerMade | - | noLongerMade is the end of the whole family. |
+| crj1000 | Bombardier CRJ700 series (Dec 2024); Fuel economy in aircraft | noLongerMade | - | Burn is from the maker, on a different trip from the CRJ900, so it looks better beside it than it is. |
+| erj135 | Embraer ERJ family; Fuel economy in aircraft; embraercommercialaviation.com | noLongerMade | - | Long-range version. noLongerMade is the end of the whole family. |
+| erj140 | Embraer ERJ family; embraercommercialaviation.com; aerocorner.com | noLongerMade, fuelKgPerKm | - | 74 had been handed over by early 2005. Burn is halfway between the ERJ-135 and ERJ-145. |
+| erj145xr | Embraer ERJ family; Fuel economy in aircraft; embraercommercialaviation.com | firstFlew, inService, noLongerMade, fuelKgPerKm | - | The longest range ERJ. Burn is the ERJ-145ER figure. |
+| emb120 | Embraer EMB 120 Brasilia; Fuel economy in aircraft; airlines-inform.com; globalair.com | - | seatsLimit | Fuel is 5,856 lb from globalair. Burn is the 300 nmi row. |
+| e195 | Embraer E-Jet family; Fuel economy in aircraft | noLongerMade | - | Only the E175 is still made. The year the E195 stopped is not published. |
+| do328 | Dornier 328; Fuel economy in aircraft; aerocorner.com | fuelKg | seatsLimit | The 328-110. Burn is the 600 nmi row. |
+| j41 | British Aerospace Jetstream 41 | fuelKgPerKm | seatsLimit | Cruise is the top cruising speed. Runway is the take-off run. Burn scaled from the EMB 120 by weight. |
+| ssj100 | Sukhoi Superjet 100; Fuel economy in aircraft; aerocorner.com | noLongerMade | seatsLimit | The 95LR. noLongerMade is when its French and Russian engine stopped being supplied; a version with Russian engines is being tested. |
+| tu204 | Tupolev Tu-204 | noLongerMade, cruiseKmh, fuelKgPerKm | seatsLimit | Range with a full load. Flown by two pilots and a flight engineer. Burn set beside the 757-200. Related Tu-214s are still built in small numbers. |
+| tu154m | Tupolev Tu-154 | typicalSeats, runwayM, fuelKg, fuelKgPerKm | seatsLimit | Range with a full load. Flown by two pilots and a flight engineer. Production ended in 1997 apart from a few put together later, the last in 2013. Runway is what its designers were asked for. Burn set from its size and three older engines. |

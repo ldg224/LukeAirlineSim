@@ -3,8 +3,8 @@
  "rows": 8,
  "moveMs": 5000,
  "lookMs": 30000,
- "rearEngines": ["crj900", "f70", "f100", "c909", "b717-200"],
- "fourEngines": ["rj100", "b747-400", "a380-800"],
+ "rearEngines": ["crj900", "f70", "f100", "c909", "b717-200", "md83", "md90", "crj200", "crj700", "crj1000", "erj135", "erj140", "erj145xr", "tu154m"],
+ "fourEngines": ["rj100", "b747-400", "a380-800", "a340-200", "a340-300", "a340-500", "a340-600"],
  "size": {
   "fullAtPx": 34,
   "least": 0.36,
