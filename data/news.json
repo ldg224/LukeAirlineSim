@@ -55,6 +55,31 @@
    "headlines": ["{airline} Reaches a Milestone: {name}", "{name} for {airline}"],
    "leads": ["{airline} has reached a new mark: {name}.", "There was cake at {airline} this week. The reason: {name}."],
    "ends": ["The airline has been flying for {days}.", "It took {days} to get there."]
+  },
+  "allyStarted": {
+   "headlines": ["{airline} Starts an Alliance: {ally}", "Meet {ally}, a New Alliance", "{ally} Is Looking for Members"],
+   "leads": ["{airline} has started its own alliance. It is called {ally}.", "There is a new alliance in the region. {airline} has set up {ally} and runs it from {home}."],
+   "ends": ["It has one member so far.", "Airlines that aren't in an alliance can now be asked to join."]
+  },
+  "allyJoined": {
+   "headlines": ["{airline} Joins {ally}", "{ally} Welcomes {airline}", "{airline} Is Now Part of {ally}"],
+   "leads": ["{airline} is the newest member of {ally}.", "{ally} has said yes to {airline}, which joins straight away."],
+   "ends": ["Members now sell its flights with their own.", "One ticket will now cover a trip on any of them."]
+  },
+  "allyMember": {
+   "headlines": ["{other} Joins {ally}", "{ally} Grows with {other}", "{other} Teams Up with {airline}"],
+   "leads": ["{other} has joined {ally}, the alliance {airline} started.", "{ally} has a new member. {other} is in."],
+   "ends": ["Its passengers can now connect to {airline} on one ticket.", "The two airlines will start selling each other's flights straight away."]
+  },
+  "allyLeft": {
+   "headlines": ["{airline} Leaves {ally}", "{ally} Loses {airline}"],
+   "leads": ["{airline} is no longer a member of {ally}.", "{airline} has walked away from {ally}."],
+   "ends": ["The other members have stopped selling its flights.", "Its passengers can no longer use the other members' lounges."]
+  },
+  "allyClosed": {
+   "headlines": ["{airline} Closes {ally}", "{ally} Is No More"],
+   "leads": ["{airline} has closed {ally}, the alliance it started.", "{ally} has ended. {airline} made the decision."],
+   "ends": ["Its members are free to join another.", "Its members have gone back to selling their own flights."]
   }
  }
 }

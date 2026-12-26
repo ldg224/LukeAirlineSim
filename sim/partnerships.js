@@ -30,8 +30,11 @@ export function sellers(world, save) {
   const found = new Map(allies(world, save).map((id) => [id, 1])); for (const d of dealsOf(save)) if (world.partnerships.kinds[d.kind]) found.set(d.airline, d.kind === 'codeshare' ? codeshareReach(world, d) : 1); return [...found].map(([airline, times]) => ({ airline, times }));
 }
 // How many times likelier a route is to be chosen because of people connecting at either end.
-export function feedTimes(world, save, from, to, day) {
-  const list = sellers(world, save); if (!list.length) return 1; const { feed, feedMost } = world.partnerships, id = routeId(from, to);
+export const feedTimes = (world, save, from, to, day) => timesFrom(world, save, sellers(world, save), from, to, day);
+// The same for freight, which only members of the player's alliance pass on.
+export const freightTimes = (world, save, from, to, day) => timesFrom(world, save, allies(world, save).map((airline) => ({ airline, times: world.allianceRules.freightTimes })), from, to, day);
+function timesFrom(world, save, list, from, to, day) {
+  if (!list.length) return 1; const { feed, feedMost } = world.partnerships, id = routeId(from, to);
   return 1 + Math.min(feedMost, add(list, ({ airline, times }) => times * curve(feed, flightsAt(world, save, airline, from, day, id) + flightsAt(world, save, airline, to, day, id))));
 }
 // Seats a week the airline has out of each airport.

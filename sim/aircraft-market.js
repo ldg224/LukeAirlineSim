@@ -85,7 +85,8 @@ export const readyNow = (world, save, type, at) => deliveriesOf(world, save, typ
 export function leavingOf(world, save, plane, at) {
   const rules = world.orders, facts = typeFacts(world, plane.type ?? world.leases.offers.find((o) => o.id === plane.offer).type), flying = save.flights.some((f) => f.aircraft === plane.id && f.left && !f.landed), state = stateOf(world, plane, at);
   const base = { ...state, flying, booked: save.flights.filter((f) => f.aircraft === plane.id && f.seats && !f.left).length };
-  if (plane.bought) { const value = valueOf(world, facts.type, state.years, state.condition); return { ...base, kind: 'sell', value, amount: hundreds(value * rules.sellingShare) }; }
+  // Never more than was paid for it, or a big order at a lower price could be sold on for a profit.
+  if (plane.bought) { const value = Math.min(valueOf(world, facts.type, state.years, state.condition), plane.bought.price); return { ...base, kind: 'sell', value, amount: hundreds(value * rules.sellingShare) }; }
   const until = leaseEnd(world, plane), weeksLeft = Math.max(0, Math.ceil((until - at) / weekMs(world))), fee = Math.min(weeksLeft, rules.breakWeeks) * plane.weekly;
   return { ...base, kind: 'return', until, weeksLeft, fee, amount: plane.deposit - fee };
 }

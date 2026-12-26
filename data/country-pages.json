@@ -1,0 +1,5 @@
+{
+ "about": "Countries, states and cities: how many rows are shown at a time, how far away an airport can be and still serve a city, how many of those are listed, and how close a city's map goes",
+ "rows": 25, "servesKm": 100, "servesShown": 8,
+ "map": { "minSpanDeg": 1.6, "marginPx": 60 }
+}

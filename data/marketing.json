@@ -5,6 +5,12 @@
  "newPlace": 30,
  "imageFrom": [[1, 0], [2.5, 25], [3.6, 50], [4.3, 80], [5, 100]],
  "imageShareAWeek": 0.15,
+ "imageAlso": {"about": "Points added to where image is heading, for how staff feel (0 to 100) and the condition of the fleet (0 to 1). Nothing in the usual range", "staff": [[0, -10], [40, 0], [60, 0], [100, 8]], "aircraft": [[0.3, -10], [0.6, 0], [0.85, 0], [1, 4]]},
+ "freight": {"about": "Freight has an image of its own, from the share of flights on time. shippers is how many times likelier people are to send freight with the airline", "imageFrom": [[0, 0], [0.5, 25], [0.75, 50], [0.95, 75], [1, 85]], "shippers": [[0, 0.8], [50, 1], [100, 1.2]]},
+ "regions": [{"id": "new-zealand-pacific", "name": "New Zealand and the Pacific", "countries": ["NZ", "PG", "SB", "VU", "NC", "FJ", "TO", "WS", "AS", "KI", "TV", "NR", "CK", "NU", "PF", "WF", "FM", "MH", "PW", "GU", "MP", "NF"]}, {"id": "south-east-asia", "name": "South-East Asia", "countries": ["ID", "TL", "SG", "MY", "BN", "PH", "TH", "VN", "KH", "LA", "MM"]}],
+ "pastKept": 30,
+ "chartWeeks": [13, 26, 52, 104],
+ "fewBars": 13,
  "flyingEarns": [[0, 0], [1, 44], [3, 50], [28, 53], [140, 62]],
  "flyingShareAWeek": 0.15,
  "restShareAWeek": 0.03,
@@ -12,8 +18,6 @@
  "brand": [[0, 0.6], [30, 0.86], [50, 1], [75, 1.25], [100, 1.45]],
  "words": [[0, "Hardly Known", "Poor"], [30, "A Little Known", "Weak"], [45, "Known", "Usual"], [60, "Well Known", "Good"], [80, "Famous", "Excellent"]],
  "weeksOfHistory": 104,
- "weeksShown": 13,
- "phoneWeeksShown": 6,
  "placesShown": 8,
  "effectsShown": 3,
  "adverts": {
@@ -75,5 +79,5 @@
   {"iata": "MGB", "people": 30875},
   {"iata": "ASP", "people": 30875}
  ],
- "estimate": ["imageFrom", "flyingEarns", "fading", "brand", "adverts", "peoplePerPassenger", "mostOfCountry"]
+ "estimate": ["imageFrom", "imageAlso", "freight", "flyingEarns", "fading", "brand", "adverts", "peoplePerPassenger", "mostOfCountry"]
 }
