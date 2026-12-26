@@ -33,7 +33,7 @@ export function showRoute(root, ctx, id) {
   const none = !fleet.length, places = (a) => (a === home ? 'Your Home Base' : save.stations.some((s) => s.iata === a.iata) ? 'You Fly Here' : 'New Airport');
   root.innerHTML = `<div class="page">
   <section class="card route-top"><div class="route-text"><p class="crumb"><a href="#routes">${icon('arrow-left')}All Routes</a></p>
-    <div class="ends"><h1><b>${esc(placeName(A))}</b><svg viewBox="0 0 160 40" role="img" aria-label="to"><path d="M8 32Q80 -20 152 32"/><circle cx="8" cy="32" r="6"/><circle cx="152" cy="32" r="6"/></svg><b>${esc(placeName(B))}</b></h1><small>${places(A)}</small><small>${places(B)}</small></div>
+    <div class="ends"><h1><b>${esc(placeName(A))}</b><span class="only-read"> to </span><svg viewBox="0 0 160 40" aria-hidden="true"><path d="M8 32Q80 -20 152 32"/><circle cx="8" cy="32" r="6"/><circle cx="152" cy="32" r="6"/></svg><b>${esc(placeName(B))}</b></h1><small>${places(A)}</small><small>${places(B)}</small></div>
     <div><div class="route-checks"></div><p class="rights"></p></div></div><div class="live-map"></div></section>
   <dl class="card strip route-strip">
     <div><dt>Passengers a Week</dt><dd>${fig(fmt.whole(Math.round(market.peopleAWeek)))}</dd><p>Both Ways${market.source === 'official' ? '' : ', Estimate'}</p></div>
@@ -252,7 +252,7 @@ export function showRoute(root, ctx, id) {
     if (keepFocus) { const again = (inPop ? $('.pop') : root).querySelector(keepFocus); if (again && again !== document.activeElement) again.focus({ preventScroll: true }); }
   }
   // Keeps the week where it is on the screen when the box above it goes away.
-  function steady(work) { const top = () => $('.week').getBoundingClientRect().top, before = top(); work(); scrollBy({ top: top() - before, behavior: 'instant' }); }
+  function steady(work) { const mark = [$('.week'), $('.hop-list')].find((x) => x.offsetParent), top = () => mark.getBoundingClientRect().top, before = top(); work(); scrollBy({ top: top() - before, behavior: 'instant' }); }
   const change = (legs) => { draft.legs = settle(plan(), legs, monday); if (legs.length) wiped.delete(plane.id); keepDraft(); draw(); }, edit = (n, more) => change(draft.legs.map((x) => (x.n === n ? { ...x, ...more } : x)));
   const setTime = (leg, minutes) => edit(leg.n, { at: Math.max(0, Math.min(allDay - rules.stepMinutes, Math.round(minutes / rules.stepMinutes) * rules.stepMinutes)), follows: null, shift: 0 });
   function start() {
@@ -270,7 +270,7 @@ export function showRoute(root, ctx, id) {
     else if (d.hop) { open = { kind: 'flight', n: Number(d.hop), day: d.on }; draw(); } else if (d.turn) { open = { kind: 'turn', n: Number(d.turn), day: d.on }; draw(); }
     else if (d.shut !== undefined) { close(); draw(); } else if (d.move) setTime(leg, leg.at + Number(d.move)); else if (d.extra) edit(leg.n, { extra: Math.max(0, Math.min(rules.mostExtraMinutes, leg.extra + Number(d.extra))) });
     else if (d.day) { const days = leg.days.includes(d.day) ? leg.days.filter((x) => x !== d.day) : WEEK.filter((x) => x === d.day || leg.days.includes(x)); if (days.length) { if (!days.includes(open.day)) open.day = days[0]; change(setDays(draft.legs, leg, days)); } else ctx.notice('A flight needs at least one day. Remove it instead.'); }
-    else if (d.tab) { today = d.tab; close(); draw(); } else if (d.remove !== undefined) { const other = d.remove === 'both' ? partnerOf(draft.legs, leg) : null; close(); change(draft.legs.filter((x) => x !== leg && x !== other)); } else if (d.clear !== undefined) { close(); wiped.set(plane.id, draft.legs); change([]); } else if (d.back !== undefined) { const legs = wiped.get(plane.id); steady(() => change(legs)); }
+    else if (d.tab) { today = d.tab; close(); draw(); } else if (d.remove !== undefined) { const other = d.remove === 'both' ? partnerOf(draft.legs, leg) : null; close(); change(draft.legs.filter((x) => x !== leg && x !== other)); } else if (d.clear !== undefined) { close(); wiped.set(plane.id, draft.legs); steady(() => change([])); } else if (d.back !== undefined) { const legs = wiped.get(plane.id); steady(() => change(legs)); }
     else if (d.fill !== undefined) steady(() => change(fillWeek(plan(), ...ends, usedNumbers(), now))); else if (d.add !== undefined) addGhost(); else if (d.start !== undefined) start();
     else if (d.undo !== undefined) { close(); draft = { aircraft: plane.id, ...fresh() }; keepDraft(); draw(); }
     else if (open && !e.target.closest('.pop, .forecast, .fares')) { close(); draw(); }
