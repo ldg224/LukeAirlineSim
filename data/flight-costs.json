@@ -1,6 +1,5 @@
 {
  "currency": "AUD",
- "fuelPerKg": 1.75,
  "fuel": {
   "about": "The usual price of jet fuel, and how it moves. Each wave turns every so many days and moves the price by up to its size. Start is the seed whose price on 26 December 2026 is as far below usual as the real one was",
   "usdPerBarrel": 145.10, "usdPerAud": 0.6519, "litresPerBarrel": 158.987, "kgPerLitre": 0.8,

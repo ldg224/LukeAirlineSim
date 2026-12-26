@@ -13,4 +13,3 @@ test('fuel moves like the real price, without sudden jumps or silly prices', () 
   assert.ok(days.every((x, i) => !i || Math.abs(x / days[i - 1] - 1) < 0.03)); assert.ok(Math.min(...days) > 0.55 && Math.max(...days) < 1.7);
   const mean = days.reduce((a, b) => a + b) / days.length; assert.ok(Math.abs(mean - 1) < 0.15, `average ${mean}`); assert.ok(Math.max(...days) / Math.min(...days) > 1.4);
 });
-test('the plain price a kilogram is the usual price', () => assert.ok(Math.abs(usualPerLitre(world) / world.flightCosts.fuel.kgPerLitre - world.flightCosts.fuelPerKg) < 0.01 && perKg(world, start) > 0));
