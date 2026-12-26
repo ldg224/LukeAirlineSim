@@ -65,3 +65,5 @@ export function wearsNow(world, save, aircraft, { small = true } = {}) {
   const livery = liveryOf(save, aircraft.id), type = drawnAs(world, aircraft); if (!planeOf(world, type)) return '';
   return `<span class="plane-box">${drawPlane(world, type, livery ?? plainLivery(world), lookOf(save), { small, registration: aircraft.registration, label: livery ? `${aircraft.registration} in ${livery.name}` : `${aircraft.registration}, not painted yet` })}</span>`;
 }
+// Whether that is more than plain white: its livery has a painting for its type, or a design made in the game.
+export const isPainted = (world, save, aircraft) => { const livery = liveryOf(save, aircraft.id); return Boolean(livery && (livery.pieces.length || livery.painted[planeOf(world, drawnAs(world, aircraft))?.id])); };

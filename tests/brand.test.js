@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { json, world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { act } from '../sim/live.js';
+import { pictureOfFleet } from '../app/aircraft-picture.js';
 import { typesNow } from '../sim/aircraft-market.js';
 import { addLivery, cleanPlane, colourFrom, dropLivery, freighterDrawing, liveryOf, nameLivery, paintPlane, wear, wearing } from '../sim/systems/brand.js';
 const now = Date.UTC(2026, 11, 28, 2), { liveries: rules } = world, copy = (x) => JSON.parse(JSON.stringify(x)), old = json('tests/old-liveries.json').brand, [first, second] = world.planes.types.filter((t) => !t.like && world.aircraftTypes.types.some((x) => x.id === t.id)).map((t) => t.id);
@@ -31,6 +32,10 @@ test('a painting goes on its own kind of aircraft, two liveries can share it, an
 });
 test('a new painting is shown just as it was painted, and one from before that keeps the look it had', () => {
   const save = withOne(); assert.equal(save.brand.liveries[0].painted[first].whole, true); for (const whole of [false, true]) { const s = copy(save); s.brand.liveries[0].painted[first].whole = whole; assert.ok(isUsableSave(s, 1, world)); assert.equal(bringForward(s, world).brand.liveries[0].painted[first].whole, whole); }
+});
+test('the picture that stands for an airline is its first painted aircraft, or its first one, or none at all', () => {
+  const plane = (id, type) => ({ id, registration: `VH-TS${id}`, type }), fleet = [plane(1, second), plane(2, first), plane(3, first)], shown = (save) => pictureOfFleet(world, { ...save, fleet }).match(/VH-TS\d/)?.[0];
+  assert.equal(pictureOfFleet(world, blank()), ''); assert.equal(shown(blank()), 'VH-TS1'); assert.equal(shown(ok(change(blank(), (mine) => addLivery(world, mine, 'Livery')))), 'VH-TS1'); assert.equal(shown(withOne()), 'VH-TS2');
 });
 test('paintings share one amount of room, and one too many changes nothing', () => {
   const size = rules.most.artLetters - 'data:image/webp;base64,'.length, fits = Math.floor(rules.most.artAll / rules.most.artLetters), types = world.planes.types.filter((t) => world.aircraftTypes.types.some((x) => x.id === t.id)).map((t) => t.id); let save = withOne(); save = ok(change(save, (mine) => { cleanPlane(mine, 1, first); }));
