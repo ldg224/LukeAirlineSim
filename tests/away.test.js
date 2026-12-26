@@ -6,10 +6,11 @@ import { foundAirline } from '../sim/airline.js';
 import { leaseAircraft } from '../sim/fleet.js';
 import { craftOf } from '../sim/fleet.js';
 import { plannerFor, fillWeek } from '../sim/timetable.js';
-import { advance, startWeek, marketOf } from '../sim/live.js';
+import { advance, inSteps, startWeek, marketOf } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { routeResults } from '../sim/routes.js';
-import { goForward, today, profitByDay, dayOf } from '../sim/summary.js';
+import { inTurns } from '../app/catch-up.js';
+import { forward, goForward, today, profitByDay, dayOf } from '../sim/summary.js';
 import { DAY, HOUR } from '../sim/clock.js';
 
 const add = (list, value) => list.reduce((total, x) => total + value(x), 0), began = Date.UTC(2026, 11, 26, 2), zone = 'Australia/Sydney', reload = (x) => JSON.parse(JSON.stringify(x));
@@ -31,6 +32,14 @@ test('the report covers the whole time away, however long it was', () => {
     assert.equal(report.landed, add(totals, (d) => d.flights), `${days} days: flights`); assert.equal(report.passengers, add(totals, (d) => d.sold), `${days} days: passengers`);
     assert.ok(report.best.profit > 0 && report.worst.lateMinutes >= world.flying.lateAfterMinutes);
   }
+});
+test('going a stretch at a time gives the same airline and the same report as going at once', async () => {
+  const start = flying(), left = began + 3 * HOUR, now = left + 40 * DAY, { ui } = json('config/settings.json'), busy = { ...ui, catchUpWorkMs: 0 }, heard = [];
+  const once = goForward(reload(start), left, now, world), parts = await inTurns(forward(reload(start), left, now, world, ui.catchUpHours * HOUR), { ui: busy, tell: (at) => heard.push(at) });
+  assert.deepEqual(parts, once); assert.ok(heard.length >= 40 && heard.every((at, i) => at <= now && (!i || at > heard[i - 1])), 'it says how far it has come, always further');
+  assert.deepEqual(await inTurns(inSteps(reload(start), now, world, ui.catchUpHours * HOUR), { ui: busy }), advance(reload(start), now, world));
+  let tries = 3; const before = reload(start), stopped = await inTurns(inSteps(before, now, world, HOUR), { ui: busy, still: () => (tries -= 1) > 0 });
+  assert.equal(stopped, undefined, 'it stops when something else changed the airline'); assert.deepEqual(before, start, 'and leaves the airline it was given as it was');
 });
 test('a flight without passengers is named, and never counted as a flight landed or as late', () => {
   const start = flying(), [first] = start.flights.filter((f) => !f.seats); assert.ok(first, 'the aircraft has to get to its route');

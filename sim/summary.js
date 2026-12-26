@@ -1,7 +1,7 @@
 // The figures on the dashboard, worked out from the save. Times are always passed in; nothing here reads a clock.
 // A flight is { number, aircraft, from, to, km, leavesAt, landsAt, lateMinutes, seats, sold, profit }, with the times it really leaves and lands.
 // A bill in the ledger is { at, kind: 'bill', bill, amount }, where bill is an id in data/bills.json and the amount is below zero.
-import { advance, bookedBy, carries } from './live.js';
+import { bookedBy, carries, inSteps } from './live.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const add = (list, value) => list.reduce((total, x) => total + value(x), 0);
@@ -70,11 +70,14 @@ export function whileAway(save, since, now, lateAfterMinutes) {
 }
 // Moves the airline forward to now and tells what happened since the game was last open. It goes a few weeks at a time and collects the flights on the way,
 // because older ones are put away as daily totals, so the report covers the whole time however long that was.
-export function goForward(before, since, now, world) {
-  const from = Math.max(since, before.advancedTo), flights = new Map(); let save = advance(before, from, world);
-  while (save.advancedTo < now) { save = advance(save, Math.min(now, save.advancedTo + world.flying.keepDays * DAY), world); for (const f of save.flights) if (f.leavesAt <= now && f.landsAt > from) flights.set(f.id, f); }
+// It goes in stretches of ms, and says the moment it has reached after each (inSteps in live.js).
+export function* forward(before, since, now, world, ms) {
+  const from = Math.max(since, before.advancedTo), flights = new Map(); let save = yield* inSteps(before, from, world, ms);
+  while (save.advancedTo < now) { save = yield* inSteps(save, Math.min(now, save.advancedTo + world.flying.keepDays * DAY), world, ms); for (const f of save.flights) if (f.leavesAt <= now && f.landsAt > from) flights.set(f.id, f); }
   return { save, report: whileAway({ flights: [...flights.values()], ledger: save.ledger }, from, now, world.flying.lateAfterMinutes) };
 }
+// The same, all at once.
+export function goForward(before, since, now, world) { const steps = forward(before, since, now, world, Infinity); for (;;) { const { done, value } = steps.next(); if (done) return value; } }
 
 // What needs the player's attention: aircraft that cost rent but have no flights, cabin designs that could not fly, and what the other parts of the game say.
 export const problemsToFix = (save, planOf, notices = []) => [

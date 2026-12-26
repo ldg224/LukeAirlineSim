@@ -4,7 +4,9 @@ import { pack, unpack } from './pack.js';
 import { openText, put, putRaw } from './shelf.js';
 import { readText } from './store.js';
 import { isUsableSave, bringForward } from '../sim/airline.js';
-import { act, advance } from '../sim/live.js';
+import { inTurns } from './catch-up.js';
+import { HOUR } from '../sim/clock.js';
+import { act, inSteps } from '../sim/live.js';
 import { cantClose, crossOff, idOf, learn, newSister, receive, send, summaryOf } from '../sim/systems/sisters.js';
 
 const OPEN = 'list', FIRST = 1;
@@ -17,7 +19,7 @@ export const backupOf = (all) => JSON.stringify(all.length > 1 ? { airlines: all
 
 // current() is the airline being played, and swap(next) puts a changed one in its place on the screen.
 export function makeSisters({ world, now, current, swap, changed, unread }) {
-  const { game } = world.settings, places = Array.from({ length: world.sisters.most }, (_, i) => FIRST + i), keyOf = (place) => (place === FIRST ? game.saveKey : `${game.sistersKey}${place}`), used = () => places.filter((p) => readText(keyOf(p)));
+  const { game, ui } = world.settings, places = Array.from({ length: world.sisters.most }, (_, i) => FIRST + i), keyOf = (place) => (place === FIRST ? game.saveKey : `${game.sistersKey}${place}`), used = () => places.filter((p) => readText(keyOf(p)));
   const chosen = () => { const place = Number(readText(`${game.sistersKey}${OPEN}`)); return used().includes(place) ? place : (used()[0] ?? FIRST); };
   let place = chosen(); const looked = new Map();
   const write = (at, save) => new Promise((done) => { put(keyOf(at), pack(save, game.packFromLetters), game.squashFromLetters, done); });
@@ -44,6 +46,14 @@ export function makeSisters({ world, now, current, swap, changed, unread }) {
       if (to) await change(to, (copy, out) => receive(world, copy, out, idOf(from.save), note), flown); await change(from, (copy) => crossOff(copy, note), flown);
     }
   }
+  // Another airline flown up to now. Someone may change it while it is being flown, and then it is flown again. Whoever asks a second time meanwhile carries on from the first.
+  async function flown(at) {
+    for (;;) {
+      const text = readText(keyOf(at)); if (!text) return null; const had = looked.get(at);
+      const fly = async () => { const from = had?.text === text ? await had.save : await read(at); return from && inTurns(inSteps(from, Math.max(now(), from.advancedTo), world, ui.catchUpHours * HOUR), { ui }); }, job = { text, save: fly() }; looked.set(at, job);
+      try { const save = await job.save; if (readText(keyOf(at)) === text) return save; } catch (error) { looked.delete(at); throw error; }
+    }
+  }
   // Only one thing at a time may read and write several airlines.
   let last = Promise.resolve(); const inTurn = (job) => { const next = last.then(job); last = next.catch(() => {}); return next; };
   // Finishes anything a closed page left half done, then tells the open airline what the others fly.
@@ -54,10 +64,9 @@ export function makeSisters({ world, now, current, swap, changed, unread }) {
   return {
     key: () => keyOf(place), count: () => used().length, settle,
     // Everything the player has, flown up to now to look at. Nothing is saved by looking, and looking again only flies the time since, unless what is kept has changed.
-    all: async () => (await Promise.all(used().map(async (at) => {
-      if (at === place) return { at, open: true, get save() { return current(); } }; const text = readText(keyOf(at)), from = looked.get(at)?.text === text ? looked.get(at).save : await read(at); if (!from) return { at, open: false, save: null };
-      const save = advance(from, Math.max(now(), from.advancedTo), world); looked.set(at, { text, save }); return { at, open: false, save };
-    }))).filter((x) => x.save), read: () => read(place), write: (save) => write(place, save),
+    async all() {
+      for (;;) { const open = place, list = await Promise.all(used().map(async (at) => (at === open ? { at, open: true, get save() { return current(); } } : { at, open: false, save: await flown(at) }))); if (open === place) return list.filter((x) => x.save); }
+    }, read: () => read(place), write: (save) => write(place, save),
     // Looks again at which airline is open, after the saves were changed from outside.
     again(anew) { if (anew || !readText(keyOf(place))) place = chosen(); },
     choose(at) { place = at; mark(); },
