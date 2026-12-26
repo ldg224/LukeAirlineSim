@@ -10,7 +10,7 @@ const flatX = (lon) => (lon + 180) / 360, flatY = (lat) => (1 - Math.log(Math.ta
 export function createGateMap({ plan, place, satellite, rules, onPick }) {
   const node = document.createElement('div'), world = rules.earthM * Math.cos(place.lat * radians), from = [flatX(place.lon), flatY(place.lat)], pictures = new Map(), touches = new Map(); let marks = [], view = null, moved = 0, dead = !satellite.key;
   node.className = 'gate-map'; node.tabIndex = 0; node.setAttribute('role', 'group'); node.setAttribute('aria-label', 'Airport from above. Arrow keys move it, plus and minus zoom.');
-  node.innerHTML = `<div class="gate-photos" aria-hidden="true"></div><svg aria-hidden="true">${plan.terminals.map(([, ring]) => `<polygon points="${ring.map((p) => p.join()).join(' ')}"/>`).join('')}</svg><div class="gate-names" aria-hidden="true"></div><div class="gate-marks"></div>
+  node.innerHTML = `<div class="gate-photos" aria-hidden="true"></div><svg aria-hidden="true">${plan.terminals.map(([name, ring]) => `<polygon class="is-t${[...new Set(plan.terminals.map(([x]) => x))].sort().indexOf(name) % rules.terminalColours}" points="${ring.map((p) => p.join()).join(' ')}"/>`).join('')}</svg><div class="gate-names" aria-hidden="true"></div><div class="gate-marks"></div>
     <div class="gate-zoom"><button type="button" data-zoom="1" aria-label="Closer"><span aria-hidden="true">+</span></button><button type="button" data-zoom="-1" aria-label="Further Away"><span aria-hidden="true">−</span></button><button type="button" data-zoom="0">Whole Airport</button></div>
     ${dead ? '' : `<a class="gate-logo" href="${esc(satellite.home)}" target="_blank" rel="noopener"><img src="${esc(satellite.logo)}" alt="${esc(satellite.name)}"></a>`}`;
   const [photos, drawing, names, dots] = ['.gate-photos', 'svg', '.gate-names', '.gate-marks'].map((s) => node.querySelector(s));
@@ -27,8 +27,15 @@ export function createGateMap({ plan, place, satellite, rules, onPick }) {
   names.innerHTML = [...biggest.keys()].map((name) => `<b>${esc(name)}</b>`).join('');
 
   const all = spots.length ? spots : plan.terminals.flatMap(([, ring]) => ring);
-  // How much room each gate has: far away, one without enough is a dot instead of its number.
-  const roomOf = (p) => Math.min(...spots.filter((q) => q !== p).map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])));
+  // Where each gate's number goes: on a side of its dot where it covers no other dot or number, or nowhere until there is room. The chosen gate always has one.
+  function putNumbers(at) {
+    const { dotPx, letterPx, linePx, besidePx } = rules, half = dotPx / 2, taken = at.map(([x, y]) => [x - half, y - half, x + half, y + half]), clear = ([x0, y0, x1, y1], i) => taken.every(([a, b, c, d], n) => n === i || x1 <= a || x0 >= c || y1 <= b || y0 >= d);
+    const order = marks.map((m, i) => i).sort((a, b) => Number(marks[b].chosen) - Number(marks[a].chosen));
+    for (const i of order) {
+      const m = marks[i], [x, y] = at[i], w = m.name.length * letterPx, out = half + besidePx, up = linePx / 2, sides = { right: [x + out, y - up, x + out + w, y + up], left: [x - out - w, y - up, x - out, y + up], top: [x - w / 2, y - out - linePx, x + w / 2, y - out], bottom: [x - w / 2, y + out, x + w / 2, y + out + linePx] };
+      const side = m.dim && !m.chosen ? null : Object.keys(sides).find((k) => clear(sides[k], i)) ?? (m.chosen ? 'right' : null); if (side) taken.push(sides[side]); dots.children[i].dataset.side = side ?? '';
+    }
+  }
   function whole() {
     const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]), [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], w = node.clientWidth, h = node.clientHeight - 2 * (node.querySelector('.gate-zoom').offsetHeight + rules.edgePx);
     return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, px: Math.min(rules.mostPxPerM, w / (x1 - x0 + 2 * rules.edgeM), h / (y1 - y0 + 2 * rules.edgeM)) };
@@ -54,7 +61,7 @@ export function createGateMap({ plan, place, satellite, rules, onPick }) {
     if (!node.clientWidth) return; view ??= whole(); const w = node.clientWidth / view.px, h = node.clientHeight / view.px;
     drawing.setAttribute('viewBox', `${view.x - w / 2} ${view.y - h / 2} ${w} ${h}`);
     [...biggest.values()].forEach((a, i) => { const [x, y] = toPx(a.at); names.children[i].style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; });
-    marks.forEach((m, i) => { const [x, y] = toPx(m.at); dots.children[i].classList.toggle('is-dot', m.room * view.px < rules.nameApartPx); dots.children[i].style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; }); drawPhotos();
+    const at = marks.map((m) => toPx(m.at)); at.forEach(([x, y], i) => { dots.children[i].style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; }); putNumbers(at); drawPhotos();
   }
   // Zooms on a point of the map, in pixels from its corner, which stays where it is.
   function zoom(times, [px, py] = [node.clientWidth / 2, node.clientHeight / 2]) {
@@ -75,5 +82,5 @@ export function createGateMap({ plan, place, satellite, rules, onPick }) {
   node.addEventListener('keydown', (e) => { const by = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (by) pan(by[0] * rules.panPx, by[1] * rules.panPx); else if (e.key === '+' || e.key === '=') zoom(rules.zoomTimes); else if (e.key === '-') zoom(1 / rules.zoomTimes); else return; e.preventDefault(); });
   node.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); if (b.dataset.zoom === '0') { view = whole(); draw(); } else if (b.dataset.zoom) zoom(rules.zoomTimes ** Number(b.dataset.zoom)); else if (moved < rules.dragPx || !e.detail) onPick(b.dataset.gate); });
   let wide = 0; new ResizeObserver(() => { if (node.clientWidth && node.clientWidth !== wide) { wide = node.clientWidth; view = null; } draw(); }).observe(node);
-  return { node, update(next) { marks = next.map((m) => ({ ...m, room: roomOf(m.at) })); const focus = dots.contains(document.activeElement) && document.activeElement.dataset.gate; dots.innerHTML = marks.map((m) => `<button type="button" class="st-gate ${m.look} ${m.dim ? 'is-dim' : ''}" data-gate="${esc(m.id)}" aria-pressed="${m.chosen}" aria-label="${esc(m.say)}" title="${esc(m.say)}"><span>${esc(m.name)}</span></button>`).join(''); if (focus) dots.querySelector(`[data-gate="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true }); if (view) draw(); } };
+  return { node, update(next) { marks = next; const focus = dots.contains(document.activeElement) && document.activeElement.dataset.gate; dots.innerHTML = marks.map((m) => `<button type="button" class="gate-mark ${m.dim ? 'is-dim' : ''}" data-gate="${esc(m.id)}" aria-pressed="${m.chosen}" aria-label="${esc(m.say)}" title="${esc(m.say)}"><i class="gate-key ${m.look}"></i><span>${esc(m.name)}</span></button>`).join(''); if (focus) dots.querySelector(`[data-gate="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true }); if (view) draw(); } };
 }
