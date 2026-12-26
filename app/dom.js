@@ -31,7 +31,7 @@ export function formats(locale, currency, shortMoney) {
     lastsFull: (ms) => { const all = minutes(ms), d = Math.floor(all / (24 * 60)), h = Math.floor(all / 60) % 24, m = all % 60; return [d && count(d, 'day', 'days'), h && count(h, 'hour', 'hours'), !d && m && count(m, 'minute', 'minutes')].filter(Boolean).join(' '); },
     time: zoned({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
     weekday: zoned({ weekday: 'long' }), dayName: zoned({ weekday: 'short' }),
-    day: zoned({ weekday: 'short', day: 'numeric', month: 'short' }),
+    day: zoned({ weekday: 'short', day: 'numeric', month: 'short' }), shortDay: zoned({ day: 'numeric', month: 'short' }),
     date: zoned({ day: 'numeric', month: 'long', year: 'numeric' }),
     hours: (h) => lasts(h * 60 * 60 * 1000),
   };

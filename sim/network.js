@@ -1,0 +1,118 @@
+// The airline's network as a whole: the airports it serves, its flight numbers, every single flight, and what one is likely to make.
+import { MINUTE, HOUR, WEEK, localAt } from './clock.js';
+import { airportOf, routeId } from './demand.js';
+import { airportWeekly, flightMoney } from './costs.js';
+import { advance, bookedBy, planFor } from './live.js';
+import { flownRoutes } from './routes.js';
+import { flightsOn, partnerOf, refMonday } from './timetable.js';
+
+const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0);
+const planeOf = (save, id) => save.fleet.find((a) => a.id === id);
+
+// The airports the airline flies to and the routes between them, busiest first.
+export function networkOf(save) {
+  const routes = flownRoutes(save).sort((a, b) => b.flights - a.flights), airports = new Map();
+  for (const { route, flights } of routes) route.ends.forEach((iata, i) => {
+    const a = airports.get(iata) ?? { iata, flights: 0, routes: [] };
+    a.flights += flights; a.routes.push({ route, flights, to: route.ends[1 - i] }); airports.set(iata, a);
+  });
+  return { routes, flights: add(routes, (r) => r.flights), airports: [...airports.values()].sort((a, b) => b.flights - a.flights || b.routes.length - a.routes.length || (a.iata < b.iata ? -1 : 1)) };
+}
+
+// Every flight number in use, with its local times in a normal week.
+export function numbersOf(world, save, now) {
+  const monday = refMonday(now);
+  return save.timetables.flatMap((t) => {
+    const plane = planeOf(save, t.aircraft), plan = planFor(world, plane, save), week = flightsOn(plan, t.legs, monday, monday + WEEK.length - 1);
+    return t.legs.filter((leg) => leg.days.length).map((leg) => {
+      const f = week.find((x) => x.n === leg.n), { minutes, km } = plan.trip(leg.from, leg.to), [leaves, lands] = [localAt(f.leavesAt, f.zones[0]), localAt(f.landsAt, f.zones[1])];
+      return { n: leg.n, leg, plane, from: leg.from, to: leg.to, route: routeId(leg.from, leg.to), days: leg.days, minutes, km, leaves: leaves.minutes, lands: lands.minutes, nextDay: lands.day - leaves.day };
+    });
+  }).sort((a, b) => a.n - b.n);
+}
+
+// Flights that leave on one local day at home, first to last. Cancelled ones are in the list too.
+export const flightsOnDay = (save, day, zone) => [...save.flights, ...save.cancelled].filter((f) => localAt(f.plannedLeavesAt, zone).day === day).sort((a, b) => a.plannedLeavesAt - b.plannedLeavesAt || a.number - b.number);
+export const flightById = (save, id) => save.flights.find((f) => f.id === id) ?? save.cancelled.find((f) => f.id === id);
+export const isCancelled = (f) => f.at !== undefined;
+export function stateOf(world, f, now) {
+  if (isCancelled(f)) return 'cancelled';
+  return f.landsAt <= now ? 'landed' : f.leavesAt <= now ? 'air' : f.leavesAt - now < world.flying.boardingMinutes * MINUTE ? 'boarding' : 'planned';
+}
+export const isLate = (world, f) => !isCancelled(f) && f.lateMinutes >= world.flying.lateAfterMinutes;
+
+// Passengers and money for one flight: what really happened once it has left, and until then what is likely if bookings go on as usual.
+export function outlook(world, save, f) {
+  if (isCancelled(f)) return { sold: 0, sales: 0, money: {}, profit: 0, sure: true };
+  if (f.left) return { sold: f.sold, sales: f.sales, money: f.money ?? {}, profit: f.profit, sure: true };
+  const { sold, sales } = bookedBy(world, f, f.plannedLeavesAt), money = moneyWith(world, save, f, sold, sales);
+  return { sold, sales, money, profit: add(Object.values(money), (x) => x), sure: false };
+}
+function moneyWith(world, save, f, sold, sales) {
+  const plane = planeOf(save, f.aircraft), { craft, ...plan } = planFor(world, plane, save), { km, abroad, hours } = plan.trip(f.from, f.to);
+  const { made, spent } = flightMoney(world, save, { plane, craft, number: f.number, from: f.from, to: f.to, km, abroad, hours, leavesAt: f.leavesAt, day: f.day }, sold, sales);
+  return Object.fromEntries([...Object.entries(made), ...Object.entries(spent).map(([kind, cost]) => [kind, -cost])].map(([kind, x]) => [kind, Math.round(x)]).filter(([, x]) => x));
+}
+
+// This flight's part of the weekly bills: rent by the hours the aircraft flies, and each airport's bill by the flights that use it.
+export function sharesOf(world, save, f) {
+  const plane = planeOf(save, f.aircraft); if (!plane || !f.seats) return { leases: 0, airports: 0 };
+  const plan = planFor(world, plane, save), legs = save.timetables.find((t) => t.aircraft === plane.id)?.legs ?? [], hours = add(legs, (x) => x.days.length * plan.trip(x.from, x.to).hours), all = save.timetables.flatMap((t) => t.legs);
+  const using = (iata) => add(all.filter((x) => x.from === iata || x.to === iata), (x) => x.days.length), airport = (iata) => (using(iata) ? airportWeekly(world, airportOf(world, iata)) / using(iata) : 0);
+  return { leases: hours ? Math.round((plane.weekly * plan.trip(f.from, f.to).hours) / hours) : 0, airports: Math.round(airport(f.from) + airport(f.to)) };
+}
+// How full a flight has to be to pay for itself, its part of the weekly bills included. null when it can't, however full it is.
+export function breakEven(world, save, f) {
+  if (!f.seats || !planeOf(save, f.aircraft)) return null;
+  const { sold, sales } = outlook(world, save, f), each = sold ? sales / sold : f.each ?? 0, profit = (people) => add(Object.values(moneyWith(world, save, f, people, people * each)), (x) => x), shares = sharesOf(world, save, f), empty = profit(0) - shares.leases - shares.airports, perHead = (profit(f.seats) - profit(0)) / f.seats;
+  const share = perHead > 0 ? -empty / perHead / f.seats : Infinity; return share <= 1 ? Math.max(0, share) : null;
+}
+
+// What about a flight is worth a look, most serious first.
+export function flagsOf(world, save, f, now) {
+  if (isCancelled(f)) return ['cancelled'];
+  const { emptyBelow, soldOutHours } = world.flying.attention, list = []; if (isLate(world, f)) list.push('late'); if (!f.seats) return list;
+  const { sold, profit } = outlook(world, save, f), booked = bookedBy(world, f, now).sold;
+  if (profit < 0) list.push('loss');
+  if (sold / f.seats < emptyBelow) list.push('quiet');
+  if (!f.left && booked >= f.seats && f.leavesAt - now > soldOutHours * HOUR) list.push('sold-out');
+  return list;
+}
+
+// How a flight sold, from the day it went on sale until it left, as [moment, share of the seats].
+export function sellingOf(world, f, points) {
+  const open = { ...f, left: false }; return Array.from({ length: points + 1 }, (_, i) => f.onSaleAt + ((f.plannedLeavesAt - f.onSaleAt) * i) / points).map((ms) => [ms, bookedBy(world, open, ms).sold / f.seats]);
+}
+
+// The flights its aircraft makes just before and after, with the time on the ground between them.
+export function besideOf(world, save, f) {
+  const plane = planeOf(save, f.aircraft); if (!plane) return { before: null, after: null };
+  const list = save.flights.filter((x) => x.aircraft === f.aircraft).sort((a, b) => a.plannedLeavesAt - b.plannedLeavesAt), i = list.indexOf(f), plan = planFor(world, plane, save);
+  const ground = (a, b) => (a && b && a.to === b.from ? { needs: plan.ground(a, b).minutes, planned: Math.round((b.plannedLeavesAt - a.plannedLandsAt) / MINUTE) } : null);
+  return { before: list[i - 1] ?? null, after: list[i + 1] ?? null, groundBefore: ground(list[i - 1], f), groundAfter: ground(f, list[i + 1]) };
+}
+
+// How some of the airline's flights have done, from the ones that have landed and are still kept.
+export function resultsOf(world, flights) {
+  const list = flights.filter((f) => f.landed), seats = add(list, (f) => f.seats);
+  return { flights: list.length, seats, sold: add(list, (f) => f.sold), load: seats ? add(list, (f) => f.sold) / seats : null, onTime: list.length ? list.filter((f) => !isLate(world, f)).length / list.length : null, profit: add(list, (f) => f.profit), sales: add(list, (f) => f.sales ?? 0) };
+}
+
+// Flight numbers go in pairs, odd on the way out and even on the way back, so a flight and its partner change together.
+// Flights that have landed keep the number they flew with.
+export const pairOf = (legs, n) => { const leg = legs.find((x) => x.n === n), other = leg && partnerOf(legs, leg); return [n, other?.n].filter((x) => x !== undefined).sort((a, b) => a - b); };
+const evenUp = (n) => (n % 2 ? n : n - 1);
+export function numberProblem(world, save, n, wanted) {
+  const { lowest, highest } = world.flying.numbers, t = save.timetables.find((x) => x.legs.some((leg) => leg.n === n)), pair = pairOf(t.legs, n), first = evenUp(wanted);
+  if (!Number.isInteger(wanted) || wanted < lowest || wanted > highest) return 'range';
+  const next = [first, first + 1], empties = save.fleet.map((a) => world.flying.emptyNumber + a.id - 1), used = [...save.timetables, ...save.drafts].flatMap((x) => x.legs.map((leg) => leg.n)).filter((x) => !pair.includes(x));
+  return next.some((x) => empties.includes(x)) ? 'empty' : next.some((x) => used.includes(x)) ? 'used' : null;
+}
+export function renumber(before, n, wanted, clock, world) {
+  const problem = numberProblem(world, before, n, wanted); if (problem) return { save: before, problem };
+  const save = { ...advance(before, Math.max(clock, before.advancedTo), world) }, pair = pairOf(save.timetables.find((t) => t.legs.some((x) => x.n === n)).legs, n), first = evenUp(wanted);
+  const names = new Map(pair.map((x) => [x, x % 2 ? first : first + 1])), now = (x) => names.get(x) ?? x, week = (t) => ({ ...t, legs: t.legs.map((x) => ({ ...x, n: now(x.n), follows: x.follows === null ? null : now(x.follows) })) });
+  save.timetables = save.timetables.map(week); save.drafts = save.drafts.map(week);
+  save.flights = save.flights.map((f) => (f.landed || !names.has(f.number) ? f : { ...f, number: now(f.number), id: f.id.replace(String(f.number), String(now(f.number))) }));
+  return { save, names };
+}
