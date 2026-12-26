@@ -20,6 +20,7 @@ import { showCabin } from './aircraft-cabin.js';
 import { fuelStops } from '../week.js';
 import { conditionBar } from './aircraft.js';
 import { stuck, waysOn } from '../../sim/maintenance-plans.js';
+import { fuelStops } from '../week.js';
 
 const TABS = { overview: 'Overview', flights: 'Flights', cabin: 'Cabin', equipment: 'Engines & Equipment', maintenance: 'Maintenance', history: 'History' }, FLIGHTS = { next: 'Upcoming', past: 'Past', cancelled: 'Cancelled' };
 // The route being checked, kept while the game is open.
