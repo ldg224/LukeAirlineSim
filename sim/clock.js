@@ -3,7 +3,8 @@
 export const MINUTE = 60 * 1000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 export const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const fromSunday = [WEEK.at(-1), ...WEEK.slice(0, -1)];
-export const weekday = (day) => fromSunday[new Date(day * DAY).getUTCDay()];
+const firstDay = new Date(0).getUTCDay(); // The weekday of day 0. Counting on from it is much quicker than asking for each date.
+export const weekday = (day) => { const at = (firstDay + Math.floor(day)) % WEEK.length; return fromSunday[at < 0 ? at + WEEK.length : at]; };
 export const mondayOf = (day) => day - WEEK.indexOf(weekday(day));
 
 // How far a place's clock is ahead of UTC. Asking for it is slow, and it rarely changes, so a day that starts and ends the same is asked for once.
@@ -33,6 +34,7 @@ export function momentOf(day, minutes, zone) {
   const exact = [local - Math.max(before, after), local - Math.min(before, after)].find((ms) => ms + offsetAt(ms, zone) === local);
   return exact ?? local - before;
 }
-export const minutesOf = (text) => { const [h, m] = text.split(':').map(Number); return h * 60 + m; };
+const read = new Map();
+export const minutesOf = (text) => { if (!read.has(text)) { const [h, m] = text.split(':').map(Number); read.set(text, h * 60 + m); } return read.get(text); };
 // Is a time of day inside a stretch such as 22:00 to 05:00, which may pass midnight?
 export const isWithin = (minutes, { from, until }) => { const a = minutesOf(from), b = minutesOf(until); return a < b ? minutes >= a && minutes < b : minutes >= a || minutes < b; };

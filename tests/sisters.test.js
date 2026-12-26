@@ -1,0 +1,74 @@
+// More than one airline for one player: starting, switching, moving money and aircraft, sharing a route, and closing the page at the worst moment.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { json, world as data } from './load.js';
+const world = { ...data, settings: json('config/settings.json') };
+const kept = new Map(); let room = Infinity, writes = 0, stopAfter = Infinity;
+globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem(k, v) { if (v.length + [...kept].reduce((n, [key, x]) => n + (key === k ? 0 : x.length), 0) > room) throw new Error('full'); if (writes >= stopAfter) throw new Error('closed'); writes++; kept.set(k, v); }, removeItem(k) { if (writes >= stopAfter) throw new Error('closed'); writes++; kept.delete(k); } };
+const { foundAirline, bringForward, isUsableSave } = await import('../sim/airline.js'), { leaseAircraft } = await import('../sim/fleet.js'), { fillWeek } = await import('../sim/timetable.js'), { act, advance, marketAt, marketOf, planFor, startWeek } = await import('../sim/live.js'), { airportOf, routeId } = await import('../sim/demand.js'), { fillAll } = await import('../sim/systems.js');
+const { cantClose, cantMove, cantStart, idOf, mayLiveIn, overlapOf, receive, summaryOf } = await import('../sim/systems/sisters.js'), { backupOf, makeSisters, openBackup } = await import('../app/sisters.js'), { pack } = await import('../app/pack.js');
+
+const DAY = 24 * 60 * 60 * 1000, start = Date.parse('2026-12-07T00:00:00Z'), { game } = world.settings, copy = (x) => JSON.parse(JSON.stringify(x)), input = { name: 'Second Air', iata: 'Z9', icao: 'SEC', home: 'BNE', colour: '#07402f' };
+// An airline with a week on one route, and spare aircraft on the ground.
+function airline(pair = ['MEL', 'SYD'], spare = 5, cash = 1e8) {
+  let save = bringForward(foundAirline({ name: 'First Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, start, { economy: { ...world.economy, startingCash: cash }, version: 1 }), world);
+  save = leaseAircraft(save, world.leases.offers.find((o) => o.id === 'a220-asp'), 'VH-TSA', start, world.leases); const [one] = save.fleet; save.fleet = Array.from({ length: 1 + spare }, (_, i) => ({ ...structuredClone(one), id: i + 1, registration: `VH-TS${'ABCDEFGH'[i]}`, at: pair[0] })); save.nextAircraftId = 2 + spare; save = fillAll(world, save);
+  const legs = fillWeek(planFor(world, save.fleet[0], save), ...pair, new Set(), start), id = routeId(...pair), ends = id.split('-'), next = startWeek(save, { aircraft: 1, legs, fares: { [id]: { ends, fares: ends.map((c) => Math.round(marketOf(world, ...ends).fare(airportOf(world, c), start))) } } }, start, world); assert.equal(next.problem, undefined); return next.save;
+}
+// The game as main.js runs it: one airline on the screen, and the rest in the browser.
+function open(save, at) { let screen = save, time = at; const s = makeSisters({ world, now: () => time, current: () => screen, swap: (next) => { screen = Object.assign(screen, next); }, changed: () => {}, unread: () => assert.fail('unreadable') }); return { s, get save() { return screen; }, tick: (ms) => { time += ms; }, async load() { s.again(true); screen = await s.read(); } }; }
+const fresh = (save) => { kept.clear(); room = Infinity; stopAfter = Infinity; writes = 0; kept.set(game.saveKey, pack(save, game.packFromLetters)); return open(copy(save), start + DAY); };
+const every = async (g) => (await g.s.all()).map((x) => x.save), total = (all) => all.reduce((n, s) => n + s.cash, 0), planes = (all) => all.flatMap((s) => s.fleet.map((a) => a.registration)).sort(), saved = async () => { const g = open(null, start + DAY); await g.load(); return g; };
+
+test('an airline from before there could be two opens the same, with the same money', () => {
+  const save = airline(), { sisters: _, ...old } = copy(save); assert.ok(isUsableSave(copy(old), 1, world)); const opened = bringForward(copy(old), world); assert.deepEqual(opened.sisters, { others: [], sent: [], got: {}, next: 1 }); assert.equal(opened.cash, save.cash); assert.deepEqual(advance(opened, start + 9 * DAY, world).ledger, advance(save, start + 9 * DAY, world).ledger);
+});
+test('with one airline nothing new is saved', async () => { const g = fresh(airline()); await g.s.settle(); await g.s.write(g.save); assert.deepEqual([...kept.keys()], [game.saveKey]); assert.equal(g.s.count(), 1); });
+test('another needs enough aircraft and money, and a home where the first may fly', () => {
+  assert.equal(cantStart(world, airline(['MEL', 'SYD'], 1), 1).kind, 'aircraft'); assert.equal(cantStart(world, { ...airline(), cash: 1e6 }, 1).kind, 'cash'); assert.equal(cantStart(world, airline(), 1), null); assert.equal(cantStart(world, airline(), world.sisters.most).kind, 'most');
+  assert.ok(mayLiveIn(world, 'MEL', 'BNE')); assert.ok(mayLiveIn(world, 'MEL', 'AKL')); assert.ok(!mayLiveIn(world, 'MEL', 'SIN'));
+});
+test('starting one moves the money, and both open again', async () => {
+  const g = fresh(airline()), before = advance(g.save, start + DAY, world).cash, done = await g.s.start(input, 7e6); assert.equal(done.at, 2); const all = await every(g); assert.equal(all.length, 2); assert.equal(total(all), before); assert.equal(all[1].cash, 7e6); assert.equal(all[1].seed, all[0].seed);
+  for (const s of all) { assert.ok(isUsableSave(copy(s), 1, world)); assert.equal(s.sisters.sent.length, 0); } g.s.choose(2); const again = await saved(); assert.equal(again.save.airline.name, 'Second Air'); await again.s.settle(); assert.deepEqual(again.save.sisters.others.map((x) => x.name), ['First Air']);
+});
+test('money and aircraft are never lost or doubled, wherever the page closes', async () => {
+  const base = fresh(airline()); await base.s.start(input, 7e6); const safe = new Map(kept), [a, b] = await every(base), cash = total(await every(base)), regs = planes([a, b]);
+  for (const what of [{ amount: 3e6 }, { aircraft: 4 }]) {
+    kept.clear(); for (const [k, v] of safe) kept.set(k, v); writes = 0; stopAfter = Infinity; const full = await saved(); await full.s.move(idOf(a), idOf(b), what); const steps = writes; assert.ok(steps >= 3);
+    for (let stop = 0; stop <= steps; stop++) {
+      kept.clear(); for (const [k, v] of safe) kept.set(k, v); writes = 0; stopAfter = Infinity; const g = await saved(); writes = 0; stopAfter = stop; await g.s.move(idOf(a), idOf(b), what).catch(() => {}); stopAfter = Infinity;
+      const next = await saved(); await next.s.settle(); const all = await every(next); assert.equal(total(all), cash, `money, closed after ${stop}`); assert.deepEqual(planes(all), regs, `aircraft, closed after ${stop}`); assert.ok(all.every((s) => s.sisters.sent.length === 0 && isUsableSave(copy(s), 1, world)));
+    }
+  }
+});
+test('starting an airline is finished too, wherever the page closes', async () => {
+  const save = airline(), cash = advance(save, start + DAY, world).cash; for (let stop = 0; stop < 6; stop++) { const g = fresh(save); writes = 0; stopAfter = stop; await g.s.start(input, 7e6).catch(() => {}); stopAfter = Infinity; const next = await saved(); await next.s.settle(); const all = await every(next); assert.equal(total(all.map((s) => advance(s, start + DAY, world))), cash, `closed after ${stop}`); assert.ok(all.length === 1 || all.length === 2); }
+});
+test('an aircraft moves with its care and history, and gets the next number there', async () => {
+  const g = fresh(airline()); await g.s.start(input, 7e6); const [a, b] = await every(g), plane = a.fleet.find((x) => x.id === 3), care = structuredClone(a.maintenance.planes[3]); assert.equal(cantMove(world, a, 1, start + DAY).kind, 'busy'); assert.equal((await g.s.move(idOf(a), idOf(b), { aircraft: 1 })).problem.kind, 'busy'); await g.s.move(idOf(a), idOf(b), { aircraft: 3 });
+  const [one, two] = await every(g), [moved] = two.fleet; assert.equal(moved.id, 1); assert.equal(two.nextAircraftId, 2); assert.equal(moved.registration, plane.registration); assert.equal(moved.weekly, plane.weekly); assert.deepEqual(two.maintenance.planes[1], care); assert.ok(!one.fleet.some((x) => x.id === 3) && !one.maintenance.planes[3]); assert.equal(one.seats.store.length, a.seats.store.length);
+});
+test('two alike take each other’s passengers, and two that differ mostly don’t', () => {
+  const save = airline(), at = start + 20 * DAY, day = Math.floor(at / DAY), rivals = (s) => marketAt(world, s, 'MEL', 'SYD', at, day).rivalFlightsAWeek, twin = { ...summaryOf(world, save), id: '1' }, id = routeId('MEL', 'SYD'), with_ = (change) => ({ ...save, sisters: { ...save.sisters, others: [{ ...twin, routes: { [id]: { ...twin.routes[id], ...change } } }] } });
+  const none = rivals(save), alike = rivals(with_({})) - none, comfy = rivals(with_({ front: 0.25 })) - none, mine = twin.routes[id]; assert.ok(alike > 0 && comfy > 0 && comfy < alike / 2); assert.equal(overlapOf(world, mine, mine, 'MEL'), 1); assert.equal(overlapOf(world, mine, { ...mine, fares: { MEL: mine.fares.MEL * 5, SYD: 1 } }, 'MEL'), world.sisters.leastOverlap);
+  const sold = (s) => advance(fillAll(world, s), start + 28 * DAY, world).flights.concat(advance(s, start + 28 * DAY, world).days).reduce((n, x) => n + (x.sold ?? 0), 0); assert.ok(sold(with_({ flights: 300 })) < sold(save));
+});
+test('a receipt counts once, and an airline only closes when it is empty', async () => {
+  const save = airline(), note = { n: 1, to: 'x', at: start, amount: 5 }, once = act(save, start, world, 'sisters', (_, c, out) => receive(world, c, out, 'y', note)).save, twice = act(once, start, world, 'sisters', (_, c, out) => receive(world, c, out, 'y', note)).save; assert.equal(once.cash, save.cash + 5); assert.equal(twice.cash, once.cash);
+  assert.equal(cantClose(save).kind, 'aircraft'); const g = fresh(save); await g.s.start(input, 7e6); const all = await every(g), cash = total(all); await g.s.close(idOf(all[1])); assert.equal(g.s.count(), 1); assert.equal(g.save.cash, cash); assert.deepEqual([...kept.keys()], [game.saveKey]);
+});
+test('if the first airline goes, the next takes its place under the first name', async () => {
+  const g = fresh(airline()); await g.s.start(input, 7e6); g.s.drop(); assert.deepEqual([...kept.keys()], [game.saveKey]); const next = await saved(); assert.equal(next.save.airline.name, 'Second Air');
+});
+test('a backup holds them all, an old one still opens, and one that doesn’t fit changes nothing', async () => {
+  const g = fresh(airline()); await g.s.start(input, 7e6); const all = await every(g), text = backupOf(all); assert.deepEqual(openBackup(world, text).map((s) => s.airline.name), ['First Air', 'Second Air']); assert.equal(openBackup(world, backupOf([all[0]])).length, 1); assert.throws(() => openBackup(world, '{"airlines":[]}')); assert.throws(() => openBackup(world, JSON.stringify({ airlines: [all[0], all[0]] })));
+  const parts = JSON.stringify({ parts: Object.fromEntries(kept) }); assert.equal(openBackup(world, parts).length, 2); await g.s.replace(openBackup(world, text)); assert.equal((await saved()).save.airline.name, 'First Air'); const before = [...kept]; room = before.reduce((n, [, x]) => n + x.length, 0) + 9; await assert.rejects(g.s.replace(openBackup(world, backupOf([all[1], { ...all[0], extra: 'x'.repeat(room) }])))); room = Infinity; assert.equal((await saved()).save.airline.name, 'First Air'); assert.equal(kept.size, before.length);
+});
+test('three airlines full of pictures fit in one browser, and one too many changes nothing', async () => {
+  const LETTERS = 1.3e6, BROWSER = 5.2e6, noise = (seed) => { let x = seed, out = ''; while (out.length < LETTERS) { x = (x * 1103515245 + 12345) % 2147483648; out += x.toString(36); } return out.slice(0, LETTERS); };
+  const g = fresh({ ...airline(), pictures: noise(1) }); room = BROWSER; await g.s.settle(); await g.s.write(g.save); await g.s.start(input, 7e6); let all = await every(g); const cash = total(all);
+  const big = all.map((s, i) => ({ ...s, pictures: noise(i + 2) })), third = { ...copy(big[1]), foundedAt: big[1].foundedAt + 1, airline: { ...big[1].airline, name: 'Third Air', iata: 'Z8', icao: 'THR' }, pictures: noise(9) }; await g.s.replace([...big, third]);
+  const next = await saved(); await next.s.settle(); all = await every(next); assert.equal(all.length, 3); assert.equal(total(all), cash + third.cash); for (const s of all) assert.equal(s.pictures.length, LETTERS);
+  await next.s.move(idOf(all[0]), idOf(all[2]), { amount: 1e6 }); const after = await every(await saved()); assert.equal(total(after), cash + third.cash); room = Infinity;
+});

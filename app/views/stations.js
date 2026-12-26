@@ -21,7 +21,7 @@ const fresh = (at) => ({ at, day: 0, ask: null, all: false, gate: null, terminal
 let view = fresh(null);
 const boards = { bridge: 'By Bridge', bus: 'By Bus', walk: 'Walk Out', '': '' };
 
-export function show(root, ctx, id, tab) {
+export function show(root, ctx, id, tab, gate) {
   const { world, fmt, fig } = ctx, city = (iata) => esc(placeName(airportOf(world, iata))), monday = () => refMonday(ctx.now()), week = () => monday() * DAY, sum = (list, of) => list.reduce((n, x) => n + of(x), 0), hours = (iata) => world.curfews.curfews.find((c) => c.iata === iata);
   const legsAt = (iata) => sum(ctx.save.timetables, (t) => sum(t.legs.filter((x) => x.from === iata || x.to === iata), (x) => x.days.length)), lately = (iata) => ctx.save.flights.filter((f) => f.landed && f.seats && (f.from === iata || f.to === iata) && f.landsAt > ctx.now() - WEEK.length * DAY), plural = (n, a, b) => `<b>${fmt.whole(n)}</b> <small>${n === 1 ? a : b}</small>`;
 
@@ -78,7 +78,7 @@ export function show(root, ctx, id, tab) {
     const chip = (g) => `<button type="button" class="st-gate is-${g.kind ?? 'shared'}" data-gate="${esc(g.id)}" aria-pressed="${g.id === view.gate}" aria-label="Gate ${esc(g.name)}, ${looks[g.kind]}">${esc(g.name)}</button>`;
     const about = !a ? `Nobody has mapped the gates at ${city(iata)}, so how many there are is our estimate.` : `${a.guessed?.includes('name') ? 'The numbers are ours, as none are published. ' : a.guessed?.includes('painted') ? 'The numbers are the ones painted on the ground. ' : ''}${a.rents ? 'Choose a gate to see it or rent it.' : `${city(iata)} doesn’t rent out gates: airlines share them.`}`;
     return `<section class="card"><header class="card-head"><div><h2>Gate Map</h2><p>${about}</p></div></header>${kinds.length > 2 ? `<div class="net-tools">${segment('only', kinds.map(([k, name]) => [k, name]), view.only, 'Show')}</div>` : ''}
-      <div class="st-plan-box"><div>${map ? '<div data-map></div>' : `<div class="st-chips">${all.map(chip).join('')}</div>`}${map && off.length ? `<p class="st-unknown"><span>${a ? 'Not on the map, as their place isn’t published:' : 'Gates, by our estimate:'}</span>${off.map(chip).join('')}</p>` : ''}</div><div class="st-chosen" aria-live="polite">${chosen ? oneGate(iata, chosen, plan) : gateHelp(iata, plan)}</div></div>
+      <div class="st-plan-box"><div>${map ? '<div data-map></div>' : `<div class="st-chips">${all.map(chip).join('')}</div>`}${map ? [['Not on the map, as their place isn’t published:', off.filter((g) => !g.guessed)], [a ? 'More gates nobody has mapped, by our estimate:' : 'Gates, by our estimate:', off.filter((g) => g.guessed)]].filter(([, list]) => list.length).map(([text, list]) => `<p class="st-unknown"><span>${text}</span>${list.map(chip).join('')}</p>`).join('') : ''}</div><div class="st-chosen" aria-live="polite">${chosen ? oneGate(iata, chosen, plan) : gateHelp(iata, plan)}</div></div>
       ${map ? `<p class="net-small">Gates and Terminals: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">${esc(world.gates.credit)}</a>${satellite.key ? `. Pictures: <a href="${esc(satellite.creditPage)}" target="_blank" rel="noopener">${esc(satellite.credit)}</a>` : ''}</p>` : ''}</section>`;
   }
   // The map is made once for each visit and put back each time the page is drawn, so it keeps its place.
@@ -139,7 +139,7 @@ export function show(root, ctx, id, tab) {
         : `${strip([['Flights a Week', fig(fmt.whole(legsAt(iata))), 'In and Out'], ['Passengers', fig(fmt.whole(sum(recent, (f) => f.sold))), 'Last 7 Days'], ['On Time', recent.length ? fig(fmt.percent(1 - late / recent.length)) : '-', recent.length ? 'Last 7 Days' : 'No Flights Yet'], ['Stops a Week', fig(fmt.whole(plan.length)), 'Aircraft at a Gate']])}<div class="fin-split">${routesHere(iata)}<div class="net-side">${belongings(iata)}${block('About This Station', `<dl class="station-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`)}${closing(iata)}</div></div>`}</div>`;
   }
   const draw = () => { const known = id && ctx.save.stations.some((s) => s.iata === id); if (known) { drawOne(id); if (tab === 'gates') putMap(id); } else drawList(); };
-  if (view.at !== id) view = fresh(id);
+  if (view.at !== id) view = fresh(id); if (gate) view.gate = decodeURIComponent(gate);
   const problems = { cash: 'You do not have enough cash.', gone: 'That gate has gone.', lent: 'Another airline is using that gate. End the deal first.', used: 'Something of yours is still there.' };
   const run = (change, done) => { const { problem, answer } = ctx.act('gates', change); ctx.notice(problem ? problems[problem.kind] ?? 'That could not be done.' : typeof done === 'function' ? done(answer) : done); view.ask = null; view.closing = false; everyone = null; draw(); };
   const back = (s) => root.querySelector(s)?.focus({ preventScroll: true });

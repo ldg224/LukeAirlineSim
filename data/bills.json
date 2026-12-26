@@ -31,5 +31,7 @@
   {"id": "alliance", "name": "Alliance"},
   {"id": "loans", "name": "Loans"},
   {"id": "loan-payments", "name": "Loan Payments"},
-  {"id": "interest", "name": "Interest"}
+  {"id": "interest", "name": "Interest"},
+  {"id": "sister-in", "name": "From Your Other Airline"},
+  {"id": "sister-out", "name": "To Your Other Airline"}
 ]

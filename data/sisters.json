@@ -1,0 +1,7 @@
+{
+ "about": "More than one airline in one player's game. most is how many in all, needsAircraft how many the airline starting another must have, and leastMove the least money to give a new one. On a route two of them fly, each counts as a rival of the other. Two that are alike take each other's passengers fully. The further apart their fares and their share of seats in front of Economy are, the less they take, down to leastOverlap. fareApart and frontApart are the differences, as shares, that are far enough on their own. farePower is how much a cheaper sister pulls",
+ "estimate": ["needsAircraft", "leastOverlap", "fareApart", "frontApart", "farePower"],
+ "source": "leastMove is what airline.game asks for, read 26 Dec 2026",
+ "most": 3, "profitDays": 7, "needsAircraft": 5, "leastMove": 5000000,
+ "leastOverlap": 0.25, "fareApart": 0.5, "frontApart": 0.25, "farePower": 1.5
+}

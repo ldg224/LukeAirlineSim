@@ -6,6 +6,7 @@ import { effectOn, usualTimes } from './service.js';
 import { cabinFare, cabinsOn } from './seating.js';
 import { airlinesOn, airlineOf } from './airlines.js';
 import { cabinOf } from './rival-planes.js';
+import { wayThere } from './stops.js';
 import { check, flightsBetween, refMonday } from './timetable.js';
 import { canChange, changeMs, joinUp } from './connections.js';
 import { limitFor, usedBy } from './rights.js';
@@ -23,8 +24,8 @@ export function routeChecks(world, save, craft, from, to) {
   return { limit, range: { ok: km <= craft.rangeKm, over: km - craft.rangeKm }, runway: { ok: short ? false : unknown ? null : true, at: short ?? unknown ?? null }, curfews: shut, rights: { ok: limit.allowed } };
 }
 
-// Can the aircraft get to this route from where it is parked, by flying there empty?
-export const canReach = (world, craft, at, ends) => ends.some((x) => x === at || marketOf(world, at, x).km <= craft.rangeKm);
+// Can the aircraft get to this route from where it is parked, by flying there empty, with stops for fuel?
+export const canReach = (world, save, plane, ends) => ends.some((x) => x === plane.at || wayThere(world, planFor(world, plane, save), plane.at, x, longEnough));
 
 // Out-and-back flights a week under one limit, across every aircraft. If the two directions differ, the larger counts.
 function rightsUsed(world, save, weeks) {
@@ -70,7 +71,12 @@ function layOut(world, save, weeks, now) {
 // A normal week on one route, with this plan for one aircraft beside the other aircraft's running weeks. Luck is averaged out.
 export const forecast = (world, save, { aircraft, legs, fares }, id, now) => forecastOn(world, save, layOut(world, save, weeksWith(save, aircraft, legs), now), fares[id], id, now, false, fares);
 // One way on one route on one weekday of the week in all: its flights, what they cost and how many people want each.
-function oneDay(world, save, all, route, [from, to], i, now, real) {
+// Kept for as long as that week is, because the forecast of each route and the people who change planes both need it.
+const dayKept = new WeakMap();
+function oneDay(world, save, all, route, ends, i, now, real) {
+  if (!dayKept.has(all)) dayKept.set(all, new Map()); const known = dayKept.get(all), key = `${ends} ${i} ${real}`; if (known.get(key)?.route !== route) known.set(key, { route, day: dayFor(world, save, all, route, ends, i, now, real) }); return known.get(key).day;
+}
+function dayFor(world, save, all, route, [from, to], i, now, real) {
   const id = routeId(from, to), monday = refMonday(now), start = momentOf(monday, 0, homeZone(world, save)), day = WEEK[i], list = all.filter((x) => !x.plan.craft.freight).flatMap(({ plan, plane, flights }) => flights.filter((f) => f.from === from && f.to === to && weekday(f.day) === day).map((f) => ({ ...f, plan, plane }))), date = list[0]?.day ?? monday + i;
   const fares = list.map((f) => (real ? fareFor(world, save, route, from, date, f.n) : numberFare(world, save, route, from, day, f.n, start))), that = marketAt(world, save, from, to, list[0]?.leavesAt ?? start, date, !real), usual = that.fare(airportOf(world, from), start), served = new Map(list.map((f) => [f.plane, effectOn(world, save, f.plan.craft, ...id.split('-')).fare]));
   const sways = list.map((f) => swayOf(world, save, { from, to, day: date, at: f.leavesAt, craft: f.plan.craft })), rows = list.map((f, k) => cabinsOn(world, save, f.plan.craft, id, fares[k], sways[k].pay, f.n));
