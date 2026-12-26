@@ -9,7 +9,7 @@ import { advance, startWeek, planFor, marketOf, bookedBy, homeZone } from '../si
 import { airportOf, routeId } from '../sim/demand.js';
 import { airportWeekly } from '../sim/costs.js';
 import { DAY, localAt, weekday } from '../sim/clock.js';
-import { routeTotals, routeWeeks } from '../sim/routes.js';
+import { forecast, peopleIn, routeTotals, routeWeeks, whoCarries } from '../sim/routes.js';
 import { networkOf, numbersOf, flightsOnDay, flightById, outlook, sharesOf, breakEven, flagsOf, sellingOf, besideOf, resultsOf, numberProblem, numbersFrom, renumber, renumberAll, stateOf } from '../sim/network.js';
 
 const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0), start = Date.parse('2026-12-07T00:00:00Z');
@@ -79,4 +79,10 @@ test('several flights can be numbered again at once, also over numbers they alre
   const sold = (s) => add(s.flights.filter((f) => !f.landed), (f) => bookedBy(world, f, now).sold); assert.equal(sold(done.save), sold(running));
   assert.equal(numbersFrom(world, running, list, low + 2).problem, 'flown'); const fresh = { ...running, flights: running.flights.filter((f) => !f.landed) }, over = renumberAll(fresh, list, low + 2, now, world); assert.equal(over.problem, undefined); assert.equal(new Set(over.save.flights.map((f) => f.id)).size, over.save.flights.length);
   assert.equal(numbersFrom(world, running, [low], list.find((n) => n > low + 1)).problem, 'used'); assert.equal(numbersFrom(world, running, list, world.flying.numbers.highest).problem, 'range');
+});
+test('what a route cost stays true after its flights are packed away, and everyone on it adds up to all its seats and passengers', () => {
+  const later = advance(running, now + 40 * DAY, world), id = routeId('MEL', 'HBA'), weeks = routeWeeks(later, id, later.advancedTo, 12); assert.ok(weeks.every((w) => w.spent >= 0 && w.spent + w.profit >= w.sales - 12 * w.flights)); assert.ok(add(weeks, (w) => w.spent) > 0);
+  const packed = { ...later, days: later.days.map(({ spent, ...d }) => d) }; assert.ok(routeWeeks(packed, id, later.advancedTo, 12).some((w) => w.spent === null));
+  const route = running.routes.find((r) => r.id === id), week = forecast(world, running, { aircraft: 1, legs: running.timetables[0].legs, fares: { [id]: route } }, id, now), all = whoCarries(world, running, id, week, route.fares, now);
+  assert.ok(all.length > 1 && all[0].own); for (const key of ['room', 'passengers']) assert.ok(Math.abs(add(all, (x) => x[key]) - 1) < 1e-6); assert.ok(all.every((x) => Object.values(x.cabins).every((v) => v > 0))); assert.ok(peopleIn(world, running, id, Math.floor(now / DAY)) > 0);
 });
