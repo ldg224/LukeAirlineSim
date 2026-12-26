@@ -1,0 +1,60 @@
+// Every route in the region, to look into before choosing an aircraft: who travels, who flies it already and whether this airline may.
+import { DAY, WEEK } from './clock.js';
+import { airportOf, routeId, yearlyPassengers, rivalsOn } from './demand.js';
+import { limitFor } from './rights.js';
+import { planFor, marketOf } from './live.js';
+import { routeChecks, rightsLeft } from './routes.js';
+
+const kept = new WeakMap(), once = (world, key, make) => { if (!kept.has(world.demand)) kept.set(world.demand, new Map()); const mine = kept.get(world.demand); if (!mine.has(key)) mine.set(key, make()); return mine.get(key); };
+const nameOf = (a) => a.city || a.name;
+
+// Pairs of airports that some airline flies today.
+const flownPairs = (world) => once(world, 'flown', () => {
+  const listed = [...world.routes.routes, ...world.routesOverseas.routes].map((r) => r.between), pairs = new Map([...listed, ...world.flownToday.pairs, ...world.overseasFlownToday.pairs].map((p) => [routeId(...p), p]));
+  // Flights inside the other countries aren't listed anywhere, so the busy ones are taken as flown.
+  for (const country of new Set(world.airports.map((a) => a.country))) world.airports.filter((a) => a.country === country).forEach((a, i, list) => { for (const b of list.slice(i + 1)) if (!pairs.has(routeId(a.iata, b.iata)) && yearlyPassengers(world, a, b).flown) pairs.set(routeId(a.iata, b.iata), [a.iata, b.iata]); });
+  return [...pairs.values()];
+});
+
+// Routes from one airport, or every route someone flies when from is null. Each route starts at that airport, or at home, or is in order of name.
+export const marketsFrom = (world, home, from) => once(world, `${home}>${from}`, () => {
+  const near = airportOf(world, home).country, first = from ?? home, pairs = from ? world.airports.filter((a) => a.iata !== from).map((a) => [from, a.iata]) : flownPairs(world);
+  return pairs.map((pair) => {
+    const ends = pair.includes(first) ? [first, pair.find((x) => x !== first)] : [...pair].sort((a, b) => nameOf(airportOf(world, a)).localeCompare(nameOf(airportOf(world, b)))), [a, b] = ends.map((x) => airportOf(world, x));
+    return { id: routeId(...ends), a, b, market: marketOf(world, ...ends), limit: limitFor(world, near, a, b) };
+  });
+});
+
+// The part of a list the player asked for, in the order they asked for. Routes without the figure being sorted by come last either way.
+export const SHOWS = { all: () => true, home: (x) => !x.market.abroad, abroad: (x) => x.market.abroad, quiet: (x) => !x.market.flown };
+const VALUES = { route: (x) => nameOf(x.b), km: (x) => x.market.km, people: (x) => x.market.peopleAWeek, flights: (x) => x.market.rivalFlightsAWeek, filled: (x) => x.market.seatsFilled, fare: (x, now) => x.market.fare(x.a, now), mine: (x, _, mine) => mine.get(x.id) || null };
+export function pickMarkets(list, { show, allowed, sort, down }, now, mine = new Map()) {
+  const value = VALUES[sort], way = down ? -1 : 1, rows = list.filter((x) => SHOWS[show](x) && (!allowed || x.limit.allowed)).map((x) => ({ x, v: value(x, now, mine) }));
+  const order = (p, q) => (p.v === null || q.v === null ? (p.v === null) - (q.v === null) : typeof p.v === 'string' ? p.v.localeCompare(q.v) * way : (p.v - q.v) * way);
+  return rows.sort((p, q) => order(p, q) || q.x.market.peopleAWeek - p.x.market.peopleAWeek || (p.x.id < q.x.id ? -1 : 1)).map((r) => r.x);
+}
+
+// The share of each route's passengers this airline carried lately. sold covers `days` days, and the market is a week.
+export function myShares(world, save, now, days) {
+  const sold = new Map(); for (const f of save.flights) if (f.route && f.landed && f.landsAt > now - days * DAY) sold.set(f.route, (sold.get(f.route) ?? 0) + f.sold);
+  return new Map([...sold].map(([id, n]) => [id, Math.min(1, (n * WEEK.length) / days / marketOf(world, ...id.split('-')).peopleAWeek)]));
+}
+
+// How much of an agreement between two countries is still free, once this airline's own flights are counted.
+export function limitLeft(world, save, limit) { const [t] = save.timetables; return Math.max(0, Math.floor(t ? rightsLeft(world, save, t.aircraft, t.legs, limit) : limit.left)); }
+
+// Who carries the passengers, with this airline first. The other airlines share what it leaves.
+export function whoFlies(world, save, a, b, now, days) {
+  const id = routeId(a.iata, b.iata), share = myShares(world, save, now, days).get(id) ?? 0, flights = save.timetables.reduce((n, t) => n + t.legs.filter((x) => routeId(x.from, x.to) === id).reduce((m, x) => m + x.days.length, 0), 0);
+  return { share, flights, rivals: rivalsOn(world, a, b, marketOf(world, a.iata, b.iata)).map((r) => ({ ...r, share: r.share * (1 - share) })) };
+}
+
+// Passengers on each day of a normal week, both ways together.
+export const peopleByDay = (world, market) => WEEK.map((day) => ({ day, people: (market.peopleAWeek / WEEK.length) * world.demand.weekdayTimes[day] }));
+
+// Each kind of aircraft the airline has, or can lease before it has any, and what stops it flying here.
+export function craftsFor(world, save, a, b) {
+  const planes = save.fleet.length ? save.fleet : world.leases.offers.map((o) => ({ offer: o.id })), kinds = new Map();
+  for (const plane of planes) { const { craft, trip } = planFor(world, plane, save), known = kinds.get(craft.name) ?? { name: craft.name, seats: craft.seats, craft, checks: routeChecks(world, save, craft, a.iata, b.iata), ms: trip(a.iata, b.iata).ms, count: 0 }; known.count += 1; kinds.set(craft.name, known); }
+  return [...kinds.values()];
+}

@@ -21,6 +21,11 @@ function traffic(world, a, domestic) {
   const guess = a.country === home.country ? home.australianNotListed : home.otherCountriesBySize[a.size];
   return ((domestic ? local ?? everyone : everyone ?? local) ?? guess) / 1000;
 }
+// Passengers a year at an airport, for showing. known is false for a guess, and domestic says when overseas flights are left out.
+export function airportPeople(world, a) {
+  const { airportTraffic: home, airportTrafficWorld: all } = world, listed = byCode(home).get(a.iata), wide = byCode(all).get(a.iata), everyone = wide?.passengersAYear;
+  return { people: 1000 * traffic(world, a, false), known: Boolean(everyone ?? listed?.passengersAYear), domestic: !everyone && Boolean(listed?.passengersAYear) };
+}
 function hasRoad({ roadCountries, noRoadToRestOfCountry }, a, b) {
   const island = noRoadToRestOfCountry.find((x) => x.airports.includes(a.iata) || x.airports.includes(b.iata));
   return roadCountries.includes(a.country) && (!island || (island.joinedToEachOther.includes(a.iata) && island.joinedToEachOther.includes(b.iata)));
@@ -88,7 +93,7 @@ export function marketFor(world, a, b) {
   const { loadFactor, seatsAFlight } = world.rightsEstimates, typical = aircraftSeats ?? seatsAFlight, rivalFlights = flown ? flights ?? people / loadFactor / typical : 0, size = seats ? seats / flights : typical;
   const weeks = rules.daysAYear / WEEK.length, fares = world.fares, rivalsAWeek = rivalFlights / weeks;
   const usual = (fares.base + fares.perKm * km) * (rivalsAWeek > fares.busyAboveRivalFlightsAWeek ? fares.busyRouteTimes : 1);
-  return { km, abroad, source, flown, peopleAWeek: people / weeks, rivalFlightsAWeek: rivalsAWeek, seatsFilled: seats ? people / seats : null,
+  return { km, abroad, source, flown, peopleAWeek: people / weeks, rivalFlightsAWeek: rivalsAWeek, seatsFilled: seats ? people / seats : null, flightsKnown: Boolean(flights),
     rivalHours: km / rules.rivals.speeds.find((s) => size <= s.upToSeats).cruiseKmh + world.flying.groundAndClimbHours,
     fare: (from, leavesAt) => Math.round(usual + (abroad && fares.internationalAddsCharges ? headCharges(world, from, true, leavesAt) : 0)) };
 }
