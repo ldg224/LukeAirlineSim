@@ -5,12 +5,12 @@ import { world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { leaseAircraft } from '../sim/fleet.js';
 import { fillWeek, partnerOf } from '../sim/timetable.js';
-import { advance, startWeek, planFor, marketOf, bookedBy, homeZone } from '../sim/live.js';
+import { advance, startWeek, planFor, marketOf, bookedBy, homeZone, callOff, goesWith } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { airportWeekly } from '../sim/costs.js';
 import { DAY, localAt, weekday } from '../sim/clock.js';
 import { forecast, peopleIn, routeTotals, routeWeeks, whoCarries } from '../sim/routes.js';
-import { networkOf, numbersOf, flightsOnDay, flightById, outlook, sharesOf, breakEven, flagsOf, sellingOf, besideOf, resultsOf, numberProblem, numbersFrom, renumber, renumberAll, stateOf } from '../sim/network.js';
+import { appealOf, crewAndGates, loadOf, networkOf, numbersOf, flightsOnDay, flightById, outlook, sharesOf, breakEven, flagsOf, sellingOf, besideOf, resultsOf, numberProblem, numbersFrom, renumber, renumberAll, stateOf } from '../sim/network.js';
 
 const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0), start = Date.parse('2026-12-07T00:00:00Z');
 function fly(save, aircraft, from, to, now, trips) {
@@ -85,4 +85,16 @@ test('what a route cost stays true after its flights are packed away, and everyo
   const packed = { ...later, days: later.days.map(({ spent, ...d }) => d) }; assert.ok(routeWeeks(packed, id, later.advancedTo, 12).some((w) => w.spent === null));
   const route = running.routes.find((r) => r.id === id), week = forecast(world, running, { aircraft: 1, legs: running.timetables[0].legs, fares: { [id]: route } }, id, now), all = whoCarries(world, running, id, week, route.fares, now);
   assert.ok(all.length > 1 && all[0].own); for (const key of ['room', 'passengers']) assert.ok(Math.abs(add(all, (x) => x[key]) - 1) < 1e-6); assert.ok(all.every((x) => Object.values(x.cabins).every((v) => v > 0))); assert.ok(peopleIn(world, running, id, Math.floor(now / DAY)) > 0);
+});
+test('cancelling one flight takes its way back too, looks after everyone, and stays when the week is changed', () => {
+  const at = now + 60 * 60 * 1000, base = advance(running, at, world), f = base.flights.find((x) => x.from === 'MEL' && !x.left && x.leavesAt > at + 3 * DAY), pair = goesWith(base, f.id); assert.equal(pair.length, 2); assert.equal(pair[1].to, 'MEL'); const had = add(pair, (x) => bookedBy(world, x, at).sold);
+  const done = callOff(base, f.id, at, world); assert.equal(done.lost, had); assert.equal(Math.round(base.cash - done.save.cash), had * world.flying.cancelled.perPassenger); assert.ok(pair.every((x) => !done.save.flights.some((y) => y.id === x.id) && done.save.cancelled.some((y) => y.id === x.id))); assert.ok(isUsableSave(JSON.parse(JSON.stringify(done.save)), 1, world));
+  const week = done.save.timetables.find((x) => x.aircraft === f.aircraft), again = startWeek(done.save, { aircraft: week.aircraft, legs: week.legs, fares: {} }, at, world).save; assert.ok(!again.flights.some((x) => x.id === f.id));
+  const numbered = renumber(done.save, f.number, 601, at, world).save, moved = pair.map((x) => done.save.cancelled.find((y) => y.id === x.id)); assert.ok(!numbered.flights.some((x) => x.day === f.day && x.number === 601)); assert.equal(moved.length, 2);
+  const later = advance(done.save, f.leavesAt + 2 * DAY, world); assert.equal(later.cancelled.length, done.save.cancelled.length, 'nothing else is cancelled because of it'); assert.equal(callOff(base, base.flights.find((x) => x.landed).id, at, world).problem, 'back');
+});
+test('a flight says why people choose it, what it carries and who flies it', () => {
+  const f = running.flights.find((x) => x.from === 'MEL' && x.to === 'HBA' && !x.left), look = appealOf(world, running, f), load = loadOf(world, running, f), hands = crewAndGates(world, running, f);
+  assert.ok(look.reasons.length > 5 && look.reasons.every((r) => r.times > 0)); assert.ok(look.cabins.every((c) => c.likely <= c.seats + 1e-6 && c.booked <= c.likely + 1)); assert.ok(load.people > 0 && load.people + load.bags + load.freight <= load.most + 1); assert.ok(hands.pilots >= 2 && hands.crew >= 1);
+  assert.ok(running.flights.filter((x) => x.landed && x.seats).slice(-3).every((x) => appealOf(world, running, x).cabins.length));
 });
