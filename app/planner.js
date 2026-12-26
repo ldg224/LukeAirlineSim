@@ -97,18 +97,22 @@ export function fixButtons(ctx, { draft, put }) {
   };
 }
 
-// When a changed week starts: as soon as it can, or at a midnight while bookings are open, with who would lose their booking.
+// When a changed week starts: as soon as it can, or at a midnight while bookings are open, with what happens to those who booked. Where that costs money, the button at the bottom asks first (holds), with Go Back where that button was, so a double tap pays for nothing (askIn), and the free date beside it.
 export function startDate(ctx, { draft, redraw }) {
-  const { world, save, fmt } = ctx, zone = homeZone(world, save), kept = once(); let from = 0;
-  const dates = () => startDates(world, save, ctx.now());
+  const { world, save, fmt } = ctx, zone = homeZone(world, save), kept = once(); let from = 0, asked = null;
+  const dates = () => startDates(world, save, ctx.now()), at = () => (dates().includes(from) ? from : 0), key = () => JSON.stringify([draft(), at()]);
+  const upset = () => kept(JSON.stringify([{ ...draft(), from: at() }, save.flights.length, Math.floor(ctx.now() / MINUTE)]), () => upsetBy(save, { ...draft(), from: at() }, ctx.now(), world)), move = (to) => { from = to; asked = null; redraw(); return true; };
+  const later = ({ left, safe }) => (left && dates().includes(safe) ? `<button type="button" class="button" data-safe="${safe}">Start on ${fmt.day(safe, zone)} for Free</button>` : '');
   return {
-    get from() { return dates().includes(from) ? from : 0; }, reset() { from = queuedOf(save, draft().aircraft)?.cut ?? 0; },
+    get from() { return at(); }, reset() { from = queuedOf(save, draft().aircraft)?.cut ?? 0; asked = null; },
     html() {
-      const list = dates(), at = this.from, week = { ...draft(), from: at }, upset = kept(JSON.stringify([week, save.flights.length]), () => upsetBy(save, week, ctx.now(), world)), safe = upset.left && list.includes(upset.safe) ? upset.safe : null, told = droppedLine(ctx, upset);
-      return `<div class="starts"><label for="starts-on">New Week Starts</label><span class="choose"><select id="starts-on" data-starts><option value="0">As Soon as It Can</option>${list.map((ms) => `<option value="${ms}" ${ms === at ? 'selected' : ''}>${fmt.day(ms, zone)}</option>`).join('')}</select>${icon('chevron-right')}</span>
-        <p class="verdict ${told.bad ? 'is-bad' : ''}">${icon(told.bad ? 'circle-alert' : 'check')}<span>${told.text}</span></p>${safe ? `<button type="button" class="button" data-safe="${safe}">Start on ${fmt.day(safe, zone)} for Free</button>` : ''}</div>`;
+      const told = droppedLine(ctx, upset());
+      return `<div class="starts"><label for="starts-on">New Week Starts</label><span class="choose"><select id="starts-on" data-starts><option value="0">As Soon as It Can</option>${dates().map((ms) => `<option value="${ms}" ${ms === at() ? 'selected' : ''}>${fmt.day(ms, zone)}</option>`).join('')}</select>${icon('chevron-right')}</span>
+        <p class="verdict ${told.bad ? 'is-bad' : ''}">${icon(told.bad ? 'circle-alert' : 'check')}<span>${told.text}</span></p>${later(upset())}</div>`;
     },
-    press(d) { if (!d.safe) return false; from = Number(d.safe); redraw(); return true; }, changed(t) { if (!t.matches('[data-starts]')) return false; from = Number(t.value); redraw(); return true; },
+    holds() { if (!upset().cost || asked === key()) return false; asked = key(); redraw(); return true; },
+    askIn(bar) { const { left, cost } = asked && asked === key() ? upset() : {}; bar.classList.toggle('is-asking', Boolean(cost)); if (cost) bar.innerHTML = `<p class="hint bad">${fmt.count(left, 'person', 'people')} would lose their seat.</p><div class="actions"><button type="button" class="button is-bad" data-start>Pay ${fmt.money(cost)}</button>${later(upset())}<button type="button" class="button" data-back-out>Go Back</button></div>`; },
+    press(d) { if (d.backOut !== undefined) return move(from); return d.safe ? move(Number(d.safe)) : false; }, changed(t) { return t.matches('[data-starts]') ? move(Number(t.value)) : false; },
   };
 }
 
@@ -116,7 +120,7 @@ export function startDate(ctx, { draft, redraw }) {
 export function waitingWeek(ctx, { plane, redraw }) {
   const { world, save, fmt } = ctx;
   return {
-    html() { const q = queuedOf(save, plane().id), runs = save.timetables.some((t) => t.aircraft === plane().id), back = q && cancelQueued(save, plane().id, ctx.now(), world).dropped; return q ? `<div class="starts"><p class="verdict">${icon('clock')}<span><b>${q.legs.length ? 'This week starts' : `${esc(plane().registration)} stops flying`} on ${fmt.day(q.cut, homeZone(world, save))}.</b>${runs ? ' Until then it flies the week before.' : ''}${back?.lost ? ` If you take it back: ${droppedLine(ctx, back).text}` : ''}</span></p><button type="button" class="button" data-take-back>Take It Back</button></div>` : ''; },
+    html() { const q = queuedOf(save, plane().id), runs = save.timetables.some((t) => t.aircraft === plane().id), back = q && cancelQueued(save, plane().id, ctx.now(), world, true).dropped; return q ? `<div class="starts"><p class="verdict">${icon('clock')}<span><b>${q.legs.length ? 'This week starts' : `${esc(plane().registration)} stops flying`} on ${fmt.day(q.cut, homeZone(world, save))}.</b>${runs ? ' Until then it flies the week before.' : ''}${back?.lost ? ` If you take it back: ${droppedLine(ctx, back).text}` : ''}</span></p><button type="button" class="button" data-take-back>Take It Back</button></div>` : ''; },
     press(d) {
       if (d.takeBack === undefined) return false; const done = cancelQueued(save, plane().id, ctx.now(), world); if (done.problem) { ctx.notice("That can't be taken back now."); return true; }
       Object.assign(save, done.save); save.drafts = save.drafts.filter((x) => x.aircraft !== plane().id); ctx.keep(); ctx.refreshMenu(); ctx.notice(`${plane().registration} keeps the week it had.`); redraw(); return true;
