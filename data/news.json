@@ -1,0 +1,60 @@
+{
+ "about": "News stories, written from what really happens in the game each week. {words} are filled in. weeksFirst and weeksMore are how many weeks are shown at first and each time you ask for older news. perWeek is the most stories about other airlines in one week. Stories appear up to spreadHours after the week starts. fuelMove is how far fuel has to move in fuelWeeks to be news. photoTimes is how often a story shows a photo of the scenery instead of a map. scenes are photos that show no airline's name, by the country an airline is from. post holds the limits for your own announcements",
+ "estimate": ["perWeek", "spreadHours", "fuelMove", "fuelWeeks", "photoTimes", "post"],
+ "weeksFirst": 2, "weeksMore": 2, "perWeek": 6, "salesPerWeek": 2, "spreadHours": 60, "fuelMove": 0.08, "fuelWeeks": 4, "photoTimes": 0.25, "linksShown": 4, "namesShown": 3,
+ "fuelDesk": "Fuel Watch",
+ "scenes": { "anywhere": ["night-landing", "jet-sunset"], "AU": ["murray-river", "bass-strait", "reef"] },
+ "post": { "aDay": 3, "headline": [3, 140], "body": [20, 4000], "foldAt": 420 },
+ "stories": {
+  "openedOne": {
+   "headlines": ["{airline} Adds {from} to {to}", "{from} to {to}, Now with {airline}", "{airline} Starts Flying {from} to {to}", "{airline} Joins {from} to {to}"],
+   "leads": ["{airline} has started flying from {from} to {to}, with {flights} a week each way.", "There is a new way to get from {from} to {to}. {airline} began this week with {flights} a week each way.", "{airline} now goes from {from} to {to}, with {flights} a week each way."],
+   "ends": ["The {type} on the route has {seats} seats. The airline plans to fill most of them.", "It is flying the {type}, with {seats} seats on every trip.", "Each flight has {seats} seats on the {type}. Window seats are expected to go first, as usual."]
+  },
+  "openedMany": {
+   "headlines": ["{airline} Opens {count} New Routes", "A Big Week for {airline}", "{airline} Is Spreading Out", "{count} More Routes for {airline}"],
+   "leads": ["{airline} has opened {count} routes in one week: {names}.", "It has been a busy Monday at {airline}. The new timetable adds {count} routes: {names}.", "{airline} has added {count} routes in one go: {names}."],
+   "ends": ["Between them they have {flights} a week each way.", "That adds {flights} a week each way, and a lot of new luggage tags.", "In all, that is {flights} more each week in each direction."]
+  },
+  "closedOne": {
+   "headlines": ["{airline} Drops {from} to {to}", "{airline} Leaves the {from} to {to} Route", "No More {airline} Flights to {to} from {from}"],
+   "leads": ["{airline} has stopped flying from {from} to {to}.", "The last {airline} flight from {from} to {to} has landed.", "{airline} has taken {from} to {to} out of its timetable."],
+   "ends": ["It had {flights} a week each way there.", "That was {flights} a week each way, and some passengers are now looking for another airline.", "It had {flights} a week each way. Anyone else flying there may notice fuller cabins."]
+  },
+  "closedMany": {
+   "headlines": ["{airline} Cuts {count} Routes", "{airline} Trims Its Timetable", "{count} Routes Go at {airline}"],
+   "leads": ["{airline} has dropped {count} routes: {names}.", "The new {airline} timetable is shorter. The {count} cuts are {names}.", "{airline} has stopped flying {count} routes this week: {names}."],
+   "ends": ["Together they had {flights} a week each way.", "That is {flights} a week each way that somebody else could fly."]
+  },
+  "sale": {
+   "headlines": ["{airline} Takes {percent} Off Everything", "{percent} Off at {airline}", "{airline} Has a Sale On", "Cheap Seats at {airline} This Week"],
+   "leads": ["Every {airline} fare is {percent} lower until Sunday.", "{airline} has cut all its fares by {percent} for one week.", "For this week only, {airline} is selling every seat for {percent} less."],
+   "ends": ["Airlines on the same routes can expect a quieter week.", "The sale ends on Sunday night, and fares go back up on Monday.", "Bargain hunters have already been seen refreshing the page."]
+  },
+  "fuelUp": {
+   "headlines": ["Fuel Climbs {percent} in a Month", "Fuel Up {percent}, and Airlines Are Counting", "Filling Up Now Costs {percent} More"],
+   "leads": ["Jet fuel costs {price} a litre, up {percent} in four weeks.", "The price of jet fuel has risen {percent} since last month, to {price} a litre."],
+   "ends": ["Long flights and older aircraft feel it most. The usual price is {usual}.", "The usual price is {usual} a litre."]
+  },
+  "fuelDown": {
+   "headlines": ["Fuel Falls {percent} in a Month", "Cheaper Fuel for Everyone", "Fuel Is Down {percent}"],
+   "leads": ["Jet fuel costs {price} a litre, down {percent} in four weeks.", "The price of jet fuel has dropped {percent} since last month, to {price} a litre."],
+   "ends": ["Every airline pays the same, so nobody gets a head start. The usual price is {usual}.", "The usual price is {usual} a litre."]
+  },
+  "founded": {
+   "headlines": ["Meet {airline}, the Region's Newest Airline", "{airline} Is Open for Business"],
+   "leads": ["A new airline has set up in {home}. It is called {airline}, and nobody has been on it yet.", "{home} has a new airline. {airline} opened its doors with money in the bank and plenty still to prove."],
+   "ends": ["The other airlines say they are not worried. They have said that before.", "First flights will follow as soon as it has an aircraft and somewhere to go."]
+  },
+  "route": {
+   "headlines": ["{airline} Starts {from} to {to}", "{airline} Takes On {from} to {to}", "{from} to {to}: {airline} Is In"],
+   "leads": ["{airline} has opened its route between {from} and {to}.", "Travellers between {from} and {to} have a new choice, with {airline} now on the route."],
+   "ends": ["The airline has {count} so far.", "It takes the airline's network to {count}."]
+  },
+  "milestone": {
+   "headlines": ["{airline} Reaches a Milestone: {name}", "{name} for {airline}"],
+   "leads": ["{airline} has reached a new mark: {name}.", "There was cake at {airline} this week. The reason: {name}."],
+   "ends": ["The airline has been flying for {days}.", "It took {days} to get there."]
+  }
+ }
+}

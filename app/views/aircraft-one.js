@@ -16,6 +16,7 @@ import { availabilityOf, canRefit, extendLease, ferry, historyOf, longerLease, r
 import { STATES } from './operating-flights.js';
 import { showCabin } from './aircraft-cabin.js';
 import { conditionBar } from './aircraft.js';
+import { stuck, waysOn } from '../../sim/maintenance-plans.js';
 
 const TABS = { overview: 'Overview', flights: 'Flights', cabin: 'Cabin', equipment: 'Engines & Equipment', maintenance: 'Maintenance', history: 'History' }, FLIGHTS = { next: 'Upcoming', past: 'Past', cancelled: 'Cancelled' };
 // The route being checked, kept while the game is open.
@@ -40,6 +41,11 @@ export function showOne(root, ctx, plane, tab = 'overview') {
   }
   const byTime = (a, b) => a.plannedLeavesAt - b.plannedLeavesAt, coming = flights.filter((f) => !isCancelled(f) && !f.landed).sort(byTime);
 
+  // Keeping it, giving it a big check now, or replacing it, side by side.
+  function threeWays() {
+    const { years, ways, gone } = waysOn(world, save, plane, now()), least = Math.min(...ways.map((w) => w.total)), names = { keep: 'Keep It As It Is', restore: 'Big Check Now', replace: `Replace It with a New ${esc(craft.name)}` };
+    return `<section class="card am-step"><h2>The Next ${fmt.whole(years)} Years</h2><p class="dim">What each choice costs, flying the week it has now. Fuel, crew and everyday upkeep are the same each way, so they are left out.${gone ? ' It is no longer made, so a new one can’t be ordered.' : ''}</p><div class="fo-ways">${ways.map((w) => `<section><h3>${names[w.id]}</h3>${w.total === least ? pill('Costs Least', 'is-good') : ''}<p class="fo-way-sum">${fmt.money(w.total)}</p><table class="facts"><tbody>${w.lines.filter((l) => l.amount).map((l) => row(l.name, fmt.money(l.amount))).join('')}${row('Extra Faults', `About ${fmt.whole(w.faults)}`)}</tbody></table>${w.id === 'restore' && !stuck(world, save, plane, now()) ? `<a class="button" href="#maintenance/plan/${id}/big">Choose a Night</a>` : ''}</section>`).join('')}</div><p class="hint">Estimates. A new one would come on a ${fmt.whole(years)}-year lease with the same cabin. Flights left out during a check aren’t counted.</p></section>`;
+  }
   const pages = {
     overview() {
       const facts = listingOf(world, plane), r = resultsOf(world, save, [plane], now()), week = weekOf(world, save, plane, now()), record = save.maintenance.planes[id], reach = world.airports.filter((a) => a !== home && distanceKm(home, a, world.astronomy) <= craft.rangeKm && a.runways.some((x) => x.lengthM >= craft.runwayM)).length, stranded = distanceKm(airportOf(world, plane.at), home, world.astronomy) > craft.rangeKm;
@@ -63,7 +69,7 @@ export function showOne(root, ctx, plane, tab = 'overview') {
       const used = (kind) => { const l = limits[kind], x = record[kind]; return [['Hours Flown', record.hours - x.hours, l.hours], ['Landings', record.cycles - x.cycles, l.cycles], ['Days', (at - x.at) / (24 * 60 * 60 * 1000), l.days]].map(([name, v, most]) => row(name, `${fmt.whole(Math.max(0, v))} of ${fmt.whole(most)}`)).join(''); };
       body.innerHTML = `<section class="card am-step"><h2>Condition</h2>${conditionBar(world, fmt, health)}<table class="facts"><tbody>${row('Best It Could Be', `${fmt.percent(stateOf(world, plane, at).condition)}, straight after its checks`)}${row('Chance of a Fault', `${fmt.rate(faultChance(world, health))} of flights`)}${row('Next Visit', job ? `${esc(checks[job.kind]?.name ?? 'Repair')} at ${esc(job.name)}, ${when(job.startsAt)} until ${when(job.until)}` : 'Nothing booked')}</tbody></table></section>
         <div class="fo-checks">${Object.keys(checks).map((kind) => { const share = shares[kind], due = dueAt(world, save, plane, kind, at, week); return `<section class="card am-step"><h2>${checks[kind].name}</h2><span class="meter ${share >= 1 ? 'is-bad' : share >= 1 - world.maintenance.early[1].share ? 'is-warn' : 'is-good'}"><i style="--v:${Math.min(1, share)}"></i></span><p>${share >= 1 ? '<b class="bad">Due Now</b>' : `Due about <b>${date(due)}</b>`}</p>${kind === 'big' ? `<table class="facts"><tbody>${row('Last Done', date(stateOf(world, plane, at).checkedAt))}</tbody></table>` : `<table class="facts"><tbody>${used(kind)}</tbody></table>`}<p class="hint">${esc(checks[kind].text)}</p></section>`; }).join('')}</div>
-        <section class="card"><header class="card-head"><h2>Work Done</h2></header>${log.length ? `<table class="net-table"><thead><tr><th scope="col">Finished</th><th scope="col">Work</th><th scope="col">Where</th><th scope="col" class="num">Cost</th></tr></thead><tbody>${log.map((x) => `<tr><td>${date(x.at)}</td><td>${esc(checks[x.kind]?.name ?? 'Repair')}</td><td>${esc(x.name)}</td><td class="num">${fmt.money(x.cost)}</td></tr>`).join('')}</tbody></table>` : '<p class="empty"><b>Nothing Yet</b>Checks and repairs show here once they are done.</p>'}</section>`;
+        ${threeWays()}<section class="card"><header class="card-head"><h2>Work Done</h2></header>${log.length ? `<table class="net-table"><thead><tr><th scope="col">Finished</th><th scope="col">Work</th><th scope="col">Where</th><th scope="col" class="num">Cost</th></tr></thead><tbody>${log.map((x) => `<tr><td>${date(x.at)}</td><td>${esc(checks[x.kind]?.name ?? 'Repair')}</td><td>${esc(x.name)}</td><td class="num">${fmt.money(x.cost)}</td></tr>`).join('')}</tbody></table>` : '<p class="empty"><b>Nothing Yet</b>Checks and repairs show here once they are done.</p>'}</section>`;
     },
     history() {
       const { list, rent } = historyOf(world, save, plane), { checks } = world.maintenance, tanks = (n) => `${fmt.count(Math.abs(n), 'extra tank', 'extra tanks')} ${n > 0 ? 'added' : 'taken out'}`;

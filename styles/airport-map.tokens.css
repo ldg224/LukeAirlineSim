@@ -1,0 +1,2 @@
+/* Sizes for Airport Map. Colours are always in tokens.css. */
+:root { --air-filter: 9.5rem; --air-found: 20rem; --air-end: -2; }

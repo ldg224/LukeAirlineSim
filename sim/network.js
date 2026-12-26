@@ -114,6 +114,7 @@ export function renumber(before, n, wanted, clock, world) {
   const save = { ...advance(before, Math.max(clock, before.advancedTo), world) }, pair = pairOf(save.timetables.find((t) => t.legs.some((x) => x.n === n)).legs, n), first = evenUp(wanted);
   const names = new Map(pair.map((x) => [x, x % 2 ? first : first + 1])), now = (x) => names.get(x) ?? x, week = (t) => ({ ...t, legs: t.legs.map((x) => ({ ...x, n: now(x.n), follows: x.follows === null ? null : now(x.follows) })) });
   save.timetables = save.timetables.map(week); save.drafts = save.drafts.map(week); save.queued = (save.queued ?? []).map(week);
+  if (save.pricing?.flights) save.pricing = { ...save.pricing, flights: Object.fromEntries(Object.entries(save.pricing.flights).map(([x, own]) => [now(Number(x)), own])) };
   save.flights = save.flights.map((f) => (f.landed || !names.has(f.number) ? f : { ...f, number: now(f.number), id: f.id.replace(String(f.number), String(now(f.number))) }));
   return { save, names };
 }

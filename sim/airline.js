@@ -1,4 +1,5 @@
 // Founding an airline. Returns plain data that can be saved as it is.
+import { markOwn } from './pricing.js';
 import { WEEK, localAt } from './clock.js';
 import { airportOf, marketFor } from './demand.js';
 import { firstService, isUsableService, completeService } from './service.js';
@@ -70,7 +71,7 @@ export function bringForward(save, world) {
   const fleet = save.fleet ?? [], paid = fleet.reduce((total, a) => total + a.deposit, 0);
   const ledger = [{ at: save.foundedAt, kind: 'founding', amount: save.cash + paid }, ...fleet.map((a) => ({ at: a.leasedAt, kind: 'deposit', amount: -a.deposit, aircraft: a.id }))];
   const { books, ...fresh } = freshPlans(save.foundedAt, save.airline.iata);
-  return withService(withBooks({ nextAircraftId: 1, fleet, flights: [], ledger, ...fresh, ...save }, world), world);
+  const now = withService(withBooks({ nextAircraftId: 1, fleet, flights: [], ledger, ...fresh, ...save }, world), world); return save.pricing?.flights ? now : markOwn(world, now);
 }
 
 // Is this something we saved, with everything in it known to the game? Used for the save in this browser and for a backup file,
