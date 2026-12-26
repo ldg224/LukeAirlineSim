@@ -68,6 +68,38 @@
     { "id": "batam", "name": "Ferry Terminal Technic", "iata": "BTH", "bays": 5, "heavy": true, "bodies": ["turboprop", "narrow"], "price": 0.98, "takes": 1.1 },
     { "id": "jeepney", "name": "Jeepney Jet Works", "iata": "MNL", "bays": 5, "heavy": true, "bodies": ["wide"], "price": 1.04, "takes": 0.95 }
   ],
+  "aboutAirlineHangars": "Bays the other airlines rent out in their own hangars. Which airline, where and for what size follow the real airlines they are modelled on. bays is how many they will rent out, and is made up. Nobody can just turn up: a bay has to be rented first",
+  "airlineHangars": [
+    { "id": "quantas-syd", "airline": "bluegum", "name": "Quantas Giant Jet Hangar", "iata": "SYD", "bays": 2, "heavy": false, "bodies": ["wide"], "price": 1.08, "takes": 0.85 },
+    { "id": "quantas-bne-narrow", "airline": "bluegum", "name": "Quantas Heavy Hangar 1", "iata": "BNE", "bays": 2, "heavy": true, "bodies": ["narrow"], "price": 1.1, "takes": 0.9 },
+    { "id": "quantas-bne-wide", "airline": "bluegum", "name": "Quantas Heavy Hangar 2", "iata": "BNE", "bays": 1, "heavy": true, "bodies": ["wide"], "price": 1.1, "takes": 0.9 },
+    { "id": "quantas-mel", "airline": "bluegum", "name": "Quantas Overnight Hangar", "iata": "MEL", "bays": 1, "heavy": false, "bodies": ["narrow", "wide"], "price": 1.12, "takes": 0.9 },
+    { "id": "virgo-bne", "airline": "longreach", "name": "Virgo Overnight Hangar", "iata": "BNE", "bays": 1, "heavy": false, "bodies": ["narrow"], "price": 1.05, "takes": 0.95 },
+    { "id": "fernleaf-akl", "airline": "fernleaf", "name": "Fernleaf Hangar 4", "iata": "AKL", "bays": 1, "heavy": true, "bodies": ["wide"], "price": 1.08, "takes": 0.9 },
+    { "id": "fernleaf-chc", "airline": "fernleaf", "name": "Fernleaf Propeller Hangar", "iata": "CHC", "bays": 2, "heavy": true, "bodies": ["turboprop"], "price": 1.02, "takes": 0.95 },
+    { "id": "straits-sin", "airline": "straits", "name": "Straits Wing Engineering", "iata": "SIN", "bays": 2, "heavy": true, "bodies": ["wide"], "price": 1.1, "takes": 0.75 },
+    { "id": "nusa-cgk-narrow", "airline": "nusa-raya", "name": "Nusa Raya Long Hangar", "iata": "CGK", "bays": 4, "heavy": true, "bodies": ["narrow"], "price": 0.92, "takes": 1 },
+    { "id": "nusa-cgk-wide", "airline": "nusa-raya", "name": "Nusa Raya Big Jet Hangar", "iata": "CGK", "bays": 1, "heavy": true, "bodies": ["wide"], "price": 0.94, "takes": 1 },
+    { "id": "saffron-bkk", "airline": "saffron", "name": "Saffron Overnight Hangar", "iata": "BKK", "bays": 1, "heavy": false, "bodies": ["wide"], "price": 0.98, "takes": 0.95 },
+    { "id": "saffron-dmk", "airline": "saffron", "name": "Saffron Heavy Hangars", "iata": "DMK", "bays": 2, "heavy": true, "bodies": ["wide"], "price": 0.95, "takes": 1 },
+    { "id": "lotus-han", "airline": "lotus", "name": "Lotus Heavy Hangars", "iata": "HAN", "bays": 2, "heavy": true, "bodies": ["narrow", "wide"], "price": 0.92, "takes": 1.05 },
+    { "id": "lotus-sgn", "airline": "lotus", "name": "Lotus Big Jet Hangar", "iata": "SGN", "bays": 1, "heavy": true, "bodies": ["wide"], "price": 0.92, "takes": 1.05 },
+    { "id": "melati-szb", "airline": "melati", "name": "Melati Hangar 4", "iata": "SZB", "bays": 2, "heavy": true, "bodies": ["narrow", "wide"], "price": 0.95, "takes": 0.95 },
+    { "id": "monsoon-kul", "airline": "monsoon", "name": "Monsoon Quick Turn Hangar", "iata": "KUL", "bays": 3, "heavy": true, "bodies": ["narrow"], "price": 0.93, "takes": 0.95 }
+  ],
+  "airlineBays": { "about": "What a bay in another airline's hangar costs to rent, beside a reserved place at a workshop", "weeklyTimes": 2.5 },
+  "aboutAirports": "What an airport can have its own rule for. checks lists what may be done for an aircraft resting there, and who lists the kinds of place that may do it: own hangars, bays held for you, workshops anyone can use, and call-out mechanics",
+  "airportChecks": [
+    { "id": "every", "name": "Every Check", "checks": ["small", "medium", "big"] },
+    { "id": "small", "name": "Small Checks Only", "checks": ["small"] },
+    { "id": "none", "name": "No Checks", "checks": [] }
+  ],
+  "airportWho": [
+    { "id": "anyone", "name": "Anyone", "places": ["own", "held", "shop", "callOut"] },
+    { "id": "mine", "name": "Only Your Hangars and Bays", "places": ["own", "held"] },
+    { "id": "noCallOut", "name": "Never Call-Out Mechanics", "places": ["own", "held", "shop"] }
+  ],
+  "limitStep": 5000, "timelinePages": 4,
   "hangars": {
     "line": { "name": "Overnight Hangar", "text": "Small checks and repairs", "checks": ["small"], "bay": 1200000, "weekly": 9000 },
     "heavy": { "name": "Full Hangar", "text": "Every check and repair", "checks": ["small", "medium", "big"], "bay": 5500000, "weekly": 32000 },
@@ -79,5 +111,5 @@
     "makes": { "IAE V2500-A5": { "fuel": 0.985, "upkeep": 1.05 }, "Pratt & Whitney PW1100G": { "fuel": 0.99, "upkeep": 1.08 }, "Pratt & Whitney PW4000": { "fuel": 1.01, "upkeep": 1.02 }, "Rolls-Royce Trent 700": { "fuel": 0.99, "upkeep": 1.04 }, "General Electric CF6": { "fuel": 0.995, "upkeep": 0.98 }, "Rolls-Royce RB211": { "fuel": 1.015, "upkeep": 1.05 }, "Rolls-Royce Trent 800": { "fuel": 0.99, "upkeep": 1.03 }, "General Electric GE90": { "fuel": 0.985, "upkeep": 1.05 }, "Rolls-Royce Trent 1000": { "fuel": 0.985, "upkeep": 1.1 }, "Engine Alliance GP7200": { "fuel": 0.99, "upkeep": 1 } }
   },
   "keepLog": 60,
-  "estimate": ["shares", "limits", "ageing", "wear", "care", "faults", "workshops", "hangars", "engines", "callOut", "contract", "busy", "ferry"]
+  "estimate": ["shares", "limits", "ageing", "wear", "care", "faults", "workshops", "airlineHangars", "airlineBays", "hangars", "engines", "callOut", "contract", "busy", "ferry"]
 }
