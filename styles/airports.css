@@ -8,7 +8,7 @@
 
 /* One airport: its code and name, the time there, and its facts */
 .port-top header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s4) var(--s6); padding: var(--card-y) var(--card-x) var(--s4); } .port-top header > div:first-child { display: flex; align-items: center; gap: var(--s5); min-width: 0; } .port-top header p { color: var(--ink-dim); }
-.port-code > * { display: block; height: var(--port-code); font: var(--head) var(--port-code)/1 var(--font-head); color: var(--heading); letter-spacing: var(--snug); } .port-code .figure { height: var(--port-code); }
+.port-code > * { display: block; height: var(--port-code); font: var(--head) var(--port-code)/1 var(--font-head); color: var(--heading); letter-spacing: var(--snug); } .port-code .figure { font-size: var(--port-code); }
 .port-now { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); } .port-now b { font-size: var(--text-xl); color: var(--heading); } .port-now > span:not(.pill) { color: var(--ink-dim); }
 .port-facts { display: grid; grid-template-columns: repeat(var(--port-facts), minmax(0, 1fr)); border-top: var(--line-w) dashed var(--dash); margin: 0 var(--card-x); } .port-facts div { padding: var(--s4) var(--s4) var(--s4) 0; } .port-facts div + div { padding-left: var(--s4); border-left: var(--line-w) dashed var(--dash); }
 .port-facts :is(dt, p) { font-size: var(--text-s); color: var(--ink-dim); } .port-facts dd { font-size: var(--text-xl); font-weight: var(--bold); color: var(--heading); line-height: var(--leading); }
@@ -16,7 +16,7 @@
 .port-tabs [aria-current] { color: var(--heading); } .port-tabs [aria-current]::after { content: ""; position: absolute; inset: auto 0 0; height: var(--port-tab-line); background: var(--orange); transform: skewX(var(--lean)); }
 
 /* The board of flights leaving or landing now */
-.port-board td { height: var(--port-row); } .port-board .port-time { font-size: var(--port-time); font-weight: var(--bold); color: var(--heading); } .port-board .is-over > td:not(:last-child) { opacity: var(--port-over); } .port-number { font-weight: var(--medium); white-space: nowrap; } .port-craft { color: var(--ink-dim); } .port-gate { white-space: nowrap; } .port-gate small { color: var(--ink-dim); } .port-gate-word { display: none; }
+.port-board td { height: var(--port-row); } .port-board .port-time { font-size: var(--port-time); font-weight: var(--bold); color: var(--heading); } .port-board .is-over > td:not(:last-child), .port-board .is-over > td:not(:last-child) :is(a, b, span) { color: var(--ink-dim); font-weight: var(--regular); } .port-board .is-over .tail { opacity: var(--port-over); } .port-number { font-weight: var(--medium); white-space: nowrap; } .port-craft { color: var(--ink-dim); } .port-gate { white-space: nowrap; } .port-gate small { color: var(--ink-dim); } .port-gate-word { display: none; }
 .port-board .is-own, .port-shares .is-own { background: var(--go-soft); } .port-board .is-own .port-number { font-weight: var(--bold); } .port-day th { padding-top: var(--s4); padding-bottom: var(--s2); color: var(--heading); font-weight: var(--bold); }
 
 /* The week's timetable, by place */

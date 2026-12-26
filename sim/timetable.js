@@ -163,12 +163,16 @@ export function setDays(legs, leg, days) {
   return legs.map((x) => (x === leg ? { ...x, days } : x === other ? { ...x, days: moveDays(days, by) } : x));
 }
 
+// Whether the last flight is back by the end of the day's flying, on the day the first one left.
+export function homeBy(plan, legs, day) {
+  const { world } = plan, zone = airportOf(world, legs[0].from).zone, out = legs.find((x) => x.n === legs.at(-1).follows), left = flightOn(plan, legs, legs[0], day, true), back = flightOn(plan, legs, legs.at(-1), day + out.shift + legs.at(-1).shift, true), lands = localAt(back.landsAt, zone);
+  return lands.day === localAt(left.leavesAt, zone).day && lands.minutes <= minutesOf(world.flying.fill.until);
+}
 // A full week of return trips between two airports: each one leaves as soon as the aircraft is ready, until the last would land too late.
 export function fillWeek(plan, from, to, used, now) {
-  const { world } = plan, day = refMonday(now), { from: start, until, extraMinutes: spare } = world.flying.fill, zone = airportOf(world, from).zone, taken = new Set(used), works = (legs) => !check(plan, legs, now).length;
+  const { world } = plan, day = refMonday(now), { from: start, until, extraMinutes: spare } = world.flying.fill, taken = new Set(used), works = (legs) => !check(plan, legs, now).length;
   const pair = (more, extra = spare) => { const [out, back] = nextNumbers(world, taken); return [newLeg(out, from, to, { extra, ...more }), newLeg(back, to, from, { extra: spare, follows: out, days: more.days ?? [...WEEK] })]; };
   const build = (legs, more, extra) => settle(plan, [...legs, ...pair(more, extra)], day);
-  const homeBy = (legs) => { const out = legs.find((x) => x.n === legs.at(-1).follows), left = flightOn(plan, legs, legs[0], day, true), back = flightOn(plan, legs, legs.at(-1), day + out.shift + legs.at(-1).shift, true), lands = localAt(back.landsAt, zone); return lands.day === localAt(left.leavesAt, zone).day && lands.minutes <= minutesOf(until); };
   let legs = build([], { at: minutesOf(start) });
   if (!works(legs)) {
     // Long trips can land when an airport is closed, so try leaving later, then waiting longer, then flying every second day.
@@ -179,7 +183,7 @@ export function fillWeek(plan, from, to, used, now) {
   for (;;) {
     for (const x of legs) taken.add(x.n);
     const next = build(legs, { follows: legs.at(-1).n });
-    if (!homeBy(next) || !works(next)) return legs;
+    if (!homeBy(plan, next, day) || !works(next)) return legs;
     legs = next;
   }
 }

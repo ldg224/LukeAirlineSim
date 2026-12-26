@@ -2,10 +2,6 @@
   { "page": "dashboard", "showsCash": true, "count": "problems", "name": "Dashboard", "icon": "gauge", "tab": true },
   { "page": "inbox", "count": "messages", "name": "Inbox", "icon": "mail" },
   { "page": "news", "name": "News", "icon": "newspaper" },
-  { "page": "airlines", "name": "Airlines", "icon": "building" },
-  { "page": "your-airlines", "name": "Your Airlines", "icon": "plane-takeoff", "founds": true },
-  { "page": "airline-history", "name": "Airline History", "icon": "history" },
-  { "page": "guide", "name": "Guide", "icon": "book" },
   { "folder": "fleet", "name": "Fleet", "icon": "plane", "tab": true, "holds": [
     { "page": "aircraft", "name": "Fleet Overview" },
     { "page": "engine-storage", "name": "Engine Storage" },
@@ -52,12 +48,6 @@
     { "page": "brand", "name": "Brand & Liveries" },
     { "page": "marketing", "name": "Marketing" }
   ] },
-  { "folder": "alliance", "name": "Alliance", "icon": "handshake", "holds": [
-    { "page": "alliance", "name": "Overview", "title": "Alliance Overview" },
-    { "page": "alliance-members", "name": "Members", "title": "Alliance Members" },
-    { "page": "alliance-lounges", "name": "Shared Lounges" },
-    { "page": "alliance-settings", "name": "Settings", "title": "Alliance Settings" }
-  ] },
   { "folder": "finance", "name": "Finance", "icon": "wallet", "holds": [
     { "page": "finance", "showsCash": true, "name": "Overview", "title": "Finance Overview" },
     { "page": "profit-and-loss", "name": "Profit & Loss" },
@@ -65,6 +55,17 @@
     { "page": "ledger", "name": "Ledger" },
     { "page": "loans", "name": "Loans & Credit" },
     { "page": "statements", "name": "Statements" }
+  ] },
+  { "folder": "alliance", "name": "Alliance", "icon": "handshake", "holds": [
+    { "page": "alliance", "name": "Overview", "title": "Alliance Overview" },
+    { "page": "alliance-members", "name": "Members", "title": "Alliance Members" },
+    { "page": "alliance-lounges", "name": "Shared Lounges" },
+    { "page": "alliance-settings", "name": "Settings", "title": "Alliance Settings" }
+  ] },
+  { "folder": "airlines-all", "name": "Airlines", "icon": "building", "holds": [
+    { "page": "airlines", "name": "All Airlines", "title": "Airlines" },
+    { "page": "your-airlines", "name": "Your Airlines", "founds": true },
+    { "page": "airline-history", "name": "Airline History" }
   ] },
   { "folder": "world", "name": "World Data", "icon": "globe", "holds": [
     { "page": "countries", "name": "Countries" },
@@ -76,5 +77,6 @@
     { "page": "world-overview", "name": "World Overview" },
     { "page": "flight-search", "name": "Flight Search" }
   ] },
+  { "page": "guide", "name": "Guide", "icon": "book", "end": true },
   { "page": "settings", "name": "Settings", "icon": "settings", "end": true }
 ]

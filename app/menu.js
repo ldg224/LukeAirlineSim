@@ -16,7 +16,7 @@ export function drawMenu(nav, options, kept = null) {
   // A favourite is marked as the page you are on in one place only: among the favourites.
   const link = (x, name = x.name, current = x.page === page && !likes(page)) => `<a href="#${esc(x.page)}" ${current ? 'aria-current="page"' : ''}>${x.icon ? icon(x.icon) : ''}<span>${esc(name)}</span>${x.count ? `<em class="count" data-count="${esc(x.count)}" hidden></em>` : ''}</a>`;
   const button = (x, open, mark) => `<button type="button" data-folder="${esc(x.folder)}" class="${holds(x) ? 'has-page' : ''}" aria-expanded="${open}" aria-controls="${id(x)}">${x.icon ? icon(x.icon) : ''}<span>${esc(x.name)}</span>${mark}</button>`;
-  const list = (items, inside) => `<ul>${items.map((x) => `<li>${x.holds ? `${button(x, kept ? kept.open.has(x.folder) : (holds(x) && !likes(page)) || (chosen[x.folder] ?? Boolean(inside)), icon('chevron-right'))}<div class="folder" id="${id(x)}">${list(x.holds, true)}</div>` : `${link(x)}${choosing && inside ? heart(x) : ''}`}</li>`).join('')}</ul>`;
+  const list = (items, inside) => `<ul>${items.map((x) => `<li>${x.holds ? `${button(x, kept ? kept.open.has(x.folder) : (holds(x) && !likes(page)) || (inside ? chosen[x.folder] ?? true : !within.some((p) => p.page === page) && Boolean(chosen[x.folder])), icon('chevron-right'))}<div class="folder" id="${id(x)}">${list(x.holds, true)}</div>` : `${link(x)}${choosing && inside ? heart(x) : ''}`}</li>`).join('')}</ul>`;
   const mover = (x, step, word, off) => `<button type="button" class="like is-${step < 0 ? 'up' : 'down'}" data-move="${step}" data-of="${esc(x.page)}" aria-label="Move ${esc(x.title ?? x.name)} ${word}" ${off ? 'disabled' : ''}>${icon('chevron-right')}</button>`;
   const favourites = `<section class="likes" aria-label="Favourites"><header><b>Favourites</b><button type="button" data-choose aria-pressed="${choosing}">${choosing ? 'Done' : 'Choose'}</button></header>
     ${liked.length ? `<ul class="liked">${liked.map((x, i) => `<li>${link(x, x.title ?? x.name, x.page === page)}${choosing ? `${mover(x, -1, 'up', !i)}${mover(x, 1, 'down', i === liked.length - 1)}${heart(x)}` : ''}</li>`).join('')}</ul>` : ''}${choosing && !liked.length ? '<p>Open a folder and press the heart beside a page to keep it here.</p>' : ''}</section>`;
@@ -25,7 +25,7 @@ export function drawMenu(nav, options, kept = null) {
   if (isPhone) {
     const tabs = [...menu.filter((x) => x.tab), { folder: 'more', name: 'More', icon: 'menu', top: favourites, holds: menu.filter((x) => !x.tab) }];
     nav.innerHTML = `<ul class="tabs-bar">${tabs.map((x) => `<li>${x.holds ? sheet(x) : link(x)}</li>`).join('')}</ul><div class="menu-veil"></div>`;
-  } else nav.innerHTML = `<div class="menu-list">${favourites}${list(menu.filter((x) => !x.end), false)}</div>${list(menu.filter((x) => x.end), false)}`;
+  } else nav.innerHTML = `<div class="menu-list">${liked.length || choosing ? favourites : ''}${list(menu.filter((x) => !x.end), false)}${liked.length || choosing ? '' : favourites}</div>${list(menu.filter((x) => x.end), false)}`;
 
   const box = nav.querySelector('.menu-list'), sheets = [...nav.querySelectorAll('.tabs-bar > li > button')], shut = () => sheets.forEach((b) => b.setAttribute('aria-expanded', false));
   // Draws it again where it stands, with the button just pressed in the same place under the pointer.
@@ -48,6 +48,8 @@ export function drawMenu(nav, options, kept = null) {
     }
     const b = e.target.closest('[data-folder]'); if (!b) { if (e.target.closest('a, .menu-veil')) shut(); return; }
     const open = b.getAttribute('aria-expanded') !== 'true'; if (sheets.includes(b)) { shut(); b.setAttribute('aria-expanded', open); return; }
+    // One folder open at a time, so the menu stays short.
+    if (open) for (const other of b.closest('ul').querySelectorAll(':scope > li > [data-folder][aria-expanded="true"]')) if (!b.closest('.folder')) { other.setAttribute('aria-expanded', false); chosen[other.dataset.folder] = false; }
     b.setAttribute('aria-expanded', open); chosen[b.dataset.folder] = open; writeText(key, JSON.stringify(chosen));
     // Once it has opened, bring all of it into view.
     if (open) Promise.all(b.nextElementSibling.getAnimations().map((run) => run.finished)).then(() => { b.parentElement.scrollIntoView({ block: 'nearest' }); b.scrollIntoView({ block: 'nearest' }); }, () => {});

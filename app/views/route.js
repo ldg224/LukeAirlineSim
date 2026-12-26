@@ -10,8 +10,8 @@ import { craftCard, fixButtons, flightBox, placeBox, startDate, waitingWeek, wee
 import { slotsFor } from '../../sim/slots.js';
 import { MINUTE, DAY, WEEK, weekday, localAt, minutesOf } from '../../sim/clock.js';
 import { airportOf, routeId } from '../../sim/demand.js';
-import { numbersTaken, settle, refMonday, fillWeek, hoursByDay } from '../../sim/timetable.js';
-import { tripAt, roomFor } from '../../sim/placing.js';
+import { numbersTaken, settle, refMonday, hoursByDay } from '../../sim/timetable.js';
+import { tripAt, roomFor, fillAround } from '../../sim/placing.js';
 import { airlineFares, planFor, marketAt, startOf, fareOn, hoursLeftAt, homeZone } from '../../sim/live.js';
 import { workShare, profileOn } from '../../sim/service.js';
 import { limitFor, wayForward } from '../../sim/rights.js';
@@ -124,7 +124,7 @@ export function showRoute(root, ctx, id) {
   // Green can fly this route any time, orange only at some times, and red can't. One whose whole week is on this route is simply full.
   const rooms = new Map();
   function standing(a) {
-    const no = cannot(a), legs = legsOf(a); if (no) return ['is-out', no]; if (!legs.length) return ['is-free', `Available<span> in ${esc(city(a.at))}</span>`];
+    const no = cannot(a), legs = legsOf(a); if (no) return ['is-out', no]; if (!legs.length) return a.readyAt > now ? ['is-some', `Free From ${fmt.day(a.readyAt, home.zone)}`] : ['is-free', `Available<span> in ${esc(city(a.at))}</span>`];
     const k = `${a.id}${JSON.stringify(legs)}`; if (!rooms.has(k)) rooms.set(k, roomFor(world, save, { aircraft: a.id, legs }, ends, usedNumbers(), now)); const room = rooms.get(k);
     if (!room) return flies(legs) ? ['', 'Full on This Route'] : ['is-out', 'No Room for This Route'];
     return ['is-some', room.by === 'night' ? 'Only Free at Night' : room.days.length < WEEK.length ? `Free ${fmt.count(room.days.length, 'Day', 'Days')} a Week` : `Free From ${clock(room.minutes)}`];
@@ -217,8 +217,8 @@ export function showRoute(root, ctx, id) {
     const box = $('[data-past]'), weeks = routeWeeks(save, key, now, world.settings.network.historyWeeks).filter((w) => w.flights).reverse(); box.hidden = !weeks.length; if (!weeks.length) return;
     const most = Math.max(...weeks.map((w) => Math.abs(w.profit)), 1), when = (w) => `${fmt.day(w.from * DAY, 'UTC')} to ${fmt.day((w.from + WEEK.length - 1) * DAY, 'UTC')}`, mine = (w) => fmt.percent(Math.min(1, (w.sold - w.joined) / peopleIn(world, save, key, w.from))), bad = (v) => (v < 0 ? 'bad' : '');
     box.innerHTML = `<header class="card-head"><div><h2>How It Has Done</h2><p>Flights that landed, before rent and airport bills.</p></div></header>${ctx.isPhone()
-      ? `<ul class="who-list">${weeks.map((w) => `<li><b>${when(w)}</b><span class="${bad(w.profit)}">${fmt.money(w.profit)}</span><small>${fmt.count(w.flights, 'Flight', 'Flights')}, ${w.seats ? `${fmt.percent(w.sold / w.seats)} Full` : 'Freight'}, ${w.spent === null ? '' : `${fmt.money(w.profit + w.spent)} Sales, `}${mine(w)} of All Passengers</small></li>`).join('')}</ul>`
-      : `<table class="route-list who-table"><thead><tr><th scope="col">Week</th><th scope="col" class="num">Flights</th><th scope="col" class="num">Passengers</th><th scope="col" class="num">Seats Filled</th><th scope="col" class="num">Your Share</th><th scope="col" class="num">Sales</th><th scope="col" class="num">Costs</th><th scope="col" class="num">Profit</th><th scope="col"><span class="only-read">Profit beside the best week</span></th></tr></thead><tbody>${weeks.map((w) => `<tr><td>${when(w)}</td><td class="num">${fmt.whole(w.flights)}</td><td class="num">${fmt.whole(w.sold)}</td><td class="num">${w.seats ? fmt.percent(w.sold / w.seats) : 'Freight'}</td><td class="num">${mine(w)}</td><td class="num">${w.spent === null ? '-' : fmt.money(w.profit + w.spent)}</td><td class="num">${w.spent === null ? '-' : fmt.money(w.spent)}</td><td class="num ${bad(w.profit)}">${fmt.money(w.profit)}</td><td class="who-best"><span class="meter ${w.profit < 0 ? 'is-bad' : ''}"><i style="--v:${Math.abs(w.profit) / most}"></i></span></td></tr>`).join('')}</tbody></table>`}`;
+      ? `<ul class="who-list">${weeks.map((w) => `<li><b>${when(w)}</b><span class="${bad(w.profit)}">${fmt.money(w.profit)}</span><small>${fmt.count(w.flights, 'Flight', 'Flights')}, ${w.seats ? `${fmt.percent(w.sold / w.seats)} Full` : 'Freight'}${w.spent === null ? '' : `, ${fmt.money(w.profit + w.spent)} Sales`}${w.seats ? `, ${mine(w)} of All Passengers` : ''}</small></li>`).join('')}</ul>`
+      : `<table class="route-list who-table"><thead><tr><th scope="col">Week</th><th scope="col" class="num">Flights</th><th scope="col" class="num">Passengers</th><th scope="col" class="num">Seats Filled</th><th scope="col" class="num">Your Share</th><th scope="col" class="num">Sales</th><th scope="col" class="num">Costs</th><th scope="col" class="num">Profit</th><th scope="col"><span class="only-read">Profit beside the best week</span></th></tr></thead><tbody>${weeks.map((w) => `<tr><td>${when(w)}</td><td class="num">${fmt.whole(w.flights)}</td><td class="num">${w.seats ? fmt.whole(w.sold) : '-'}</td><td class="num">${w.seats ? fmt.percent(w.sold / w.seats) : 'Freight'}</td><td class="num">${w.seats ? mine(w) : '-'}</td><td class="num">${w.spent === null ? '-' : fmt.money(w.profit + w.spent)}</td><td class="num">${w.spent === null ? '-' : fmt.money(w.spent)}</td><td class="num ${bad(w.profit)}">${fmt.money(w.profit)}</td><td class="who-best"><span class="meter ${w.profit < 0 ? 'is-bad' : ''}"><i style="--v:${Math.abs(w.profit) / most}"></i></span></td></tr>`).join('')}</tbody></table>`}`;
   }
   function drawMoney() {
     const f = forecast(world, save, draft, key, now), flying = f.flights > 0; drawDays(f.days);
@@ -236,7 +236,8 @@ export function showRoute(root, ctx, id) {
     const running = runs(plane), dirty = changed(), empty = !draft.legs.some((x) => x.days.length), ready = !problems.length && dirty && (!empty || running), next = running && save.flights.filter((x) => x.aircraft === plane.id && !x.left).sort((a, b) => a.leavesAt - b.leavesAt)[0], date = (ms, at) => `${fmt.weekday(ms, at)} at ${fmt.time(ms, at)}`;
     const begins = ready && !empty ? startOf(world, save, plane, draft.legs, ctx.now(), starts.from) : null;
     const hint = problems.length ? 'Fix the problem in your week of flights first.' : begins ? `First ${running ? 'changed ' : ''}flight ${date(begins.at, begins.first.zones[0])}.${begins.empty ? emptyFirst(ctx, begins.empty) : running ? " Today's flights stay as they are." : slotsFor(world, save, draft, now).cost ? '' : ' Nothing to pay today.'}` : empty && !running ? (cannot(plane) ? '' : 'Your week needs at least one flight each way.') : empty ? "It stops after today's flights." : running && !dirty && !flies(draft.legs) ? `${plane.registration} flies other routes. Add a flight here, or choose another aircraft.` : next ? `Next flight ${date(next.leavesAt, airport(next.from).zone)}.` : '';
-    $('.begin').innerHTML = `<div class="actions">${running && dirty ? '<button type="button" class="button" data-undo>Undo</button>' : ''}${running && !dirty ? (flies(draft.legs) ? pill('Flying', 'is-good', 'check') : '') : `<button type="button" class="button is-main" data-start ${ready ? '' : 'disabled'}>${!running ? 'Start Flying' : empty ? 'Stop Flying' : 'Save Changes'}</button>`}</div><p class="hint">${esc(hint)}${ready && !empty ? ` ${slotLine(ctx, draft)}` : ''}${dirty && f.share ? routeNote(ctx, draft, key, f) : ''}</p>${flying ? `<p class="answer"><small>Likely Profit a Week</small><b class="${f.high < 0 ? 'bad' : ''}">${money(f.low)} to ${money(f.high)}</b></p>` : ''}`;
+    const more = `${ready && !empty ? ` ${slotLine(ctx, draft)}` : ''}${dirty && f.share ? routeNote(ctx, draft, key, f) : ''}`.trimEnd();
+    $('.begin').innerHTML = `<div class="actions">${running && dirty ? '<button type="button" class="button" data-undo>Undo</button>' : ''}${running && !dirty ? (flies(draft.legs) ? pill('Flying', 'is-good', 'check') : '') : `<button type="button" class="button is-main" data-start ${ready ? '' : 'disabled'}>${!running ? 'Start Flying' : empty ? 'Stop Flying' : 'Save Changes'}</button>`}</div><p class="hint ${more ? 'is-long' : ''}">${esc(hint)}${more}</p>${flying ? `<p class="answer"><small>Likely Profit a Week</small><b class="${f.high < 0 ? 'bad' : ''}">${money(f.low)} to ${money(f.high)}</b></p>` : ''}`;
     starts.askIn($('.begin'));
   }
 
@@ -273,6 +274,10 @@ export function showRoute(root, ctx, id) {
   const box = flightBox(ctx, { at: () => ({ plane, plan: plan(), draft, week }), put, redraw: () => draw() }), fixes = fixButtons(ctx, { draft: () => draft, put }), starts = startDate(ctx, { draft: () => draft, redraw: () => draw() }), waits = waitingWeek(ctx, { plane: () => plane, redraw: () => { take(); starts.reset(); ctx.redraw(); } }); if (plane) starts.reset();
   function start() { if (starts.holds()) { $('.begin [data-back-out]').focus({ preventScroll: true }); return; } if (beginWeek(ctx, plane, draft, starts.from)) ctx.redraw(); else draw(); }
   const close = () => { open = null; };
+  function fill() {
+    const { legs, short } = fillAround(world, save, plane.id, ends, usedNumbers(), now); steady(() => change(legs));
+    if (short.length) ctx.notice(`Some flights were left out, because no slot was free at ${short.map((x) => airportOf(world, x).city).join(' or ')}.`);
+  }
   function onClick(e) {
     if (dropped) { dropped = false; return; }
     const b = e.target.closest('button'), d = b?.dataset ?? {}, at = b || open || ctx.isPhone() ? null : spotOf(e);
@@ -283,7 +288,7 @@ export function showRoute(root, ctx, id) {
     else if (d.fareDay) { open = open?.kind === 'fare' && open.day === d.fareDay ? null : { kind: 'fare', day: d.fareDay }; draw(); } else if (d.sameDay !== undefined) { setDay(open.day, base()); keepDraft(); draw(); $('[data-one]').focus({ preventScroll: true }); }
     else if (d.shut !== undefined) { close(); draw(); } else if (fixes.press(d) || starts.press(d) || waits.press(d) || (open && box.press(d, open, close))) return;
     else if (d.tab) { today = d.tab; close(); draw(); } else if (d.clear !== undefined) { close(); wiped.set(plane.id, draft.legs); steady(() => change([])); } else if (d.back !== undefined) { const legs = wiped.get(plane.id); steady(() => change(legs)); }
-    else if (d.fill !== undefined) steady(() => change(fillWeek(plan(), ...ends, usedNumbers(), now))); else if (d.add !== undefined) addGhost(); else if (d.start !== undefined) start();
+    else if (d.fill !== undefined) fill(); else if (d.add !== undefined) addGhost(); else if (d.start !== undefined) start();
     else if (d.follow !== undefined) { fares().fares = airlineFares(world, save, ends, now); if (same) same.checked = true; holdDays(); keepDraft(); draw(); }
     else if (d.undo !== undefined) { close(); picked = null; draft = { aircraft: plane.id, ...fresh() }; keepDraft(); draw(); }
     else if (open && !e.target.closest('.pop, .forecast, .fares')) { close(); draw(); }

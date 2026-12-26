@@ -43,8 +43,8 @@ export function guestRooms(world, save, iata, kind, rank = 0) {
   const { tiers, openTo } = world.partnerships.lounges, room = (airline, perGuest) => roomsOf(world, airline).filter((x) => x.airport === iata).map((x) => ({ airline, tier: x.tier, facts: { perGuest: perGuest ?? tiers[x.tier].perGuest }, quality: tiers[x.tier].quality })), front = world.cabin.classes.slice(0, openTo).some((c) => c.id === kind);
   return [...(save?.partnerships?.deals ?? []).filter((d) => d.kind === 'lounge' && d.at === iata && d.cabins.includes(kind)).flatMap((d) => room(d.airline)), ...(front && rank >= 0 ? alliedTo(world, save).flatMap((id) => room(id, world.partnerships.allianceGuest)) : [])];
 }
-// The terminals at an airport, and the one with most gates for flights like this. Where the gates aren't known it is one terminal with no name: null.
-export const terminalsAt = (world, iata) => [...new Set(gatesAt(world, iata).map((g) => g.terminal))].map((name) => ({ name, abroad: gatesAt(world, iata).some((g) => g.terminal === name && (g.either || g.abroad)) }));
+// The terminals at an airport, with whether each has flights at home and abroad, and the terminal with most gates for flights like this. Where the gates aren't known it is one terminal with no name: null.
+export const terminalsAt = (world, iata) => [...Map.groupBy(gatesAt(world, iata), (g) => g.terminal)].map(([name, gates]) => ({ name, home: gates.some((g) => g.either || !g.abroad), abroad: gates.some((g) => g.either || g.abroad) }));
 export function usualTerminal(world, iata, abroad) { const count = new Map(); for (const g of gatesAt(world, iata)) if (g.either || g.abroad === abroad) count.set(g.terminal, (count.get(g.terminal) ?? 0) + 1); return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null; }
 // Which terminals a route uses at one end: [[terminal, share of its flights]]. Counted when the week changes, and kept in the save.
 const spotsOf = (world, save, at, role, ends) => save?.lounges?.spots?.[at]?.[role]?.[routeId(...ends)] ?? [[usualTerminal(world, at, airportOf(world, ends[0]).country !== airportOf(world, ends[1]).country), 1]];
