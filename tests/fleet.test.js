@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
 import { json, world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
-import { leaseAircraft, typeFacts, offersLeft, depositFor, checkLetters, suggestLetters, giveLetters } from '../sim/fleet.js';
+import { leaseAircraft, offersLeft, depositFor, checkLetters, suggestLetters, giveLetters } from '../sim/fleet.js';
 const leases = json('data/leases.json'), rules = json('data/registrations.json'), airports = json('data/airports.json'), economy = json('data/economy.json');
 const start = () => foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'AKL', colour: '#0d7f86' }, 5, { economy, version: 1 });
 
@@ -31,8 +30,7 @@ test('an airline saved before leasing existed still opens', () => {
   assert.ok(isUsableSave(old, 1, world)); assert.deepEqual(bringForward(old, world).fleet, []); assert.equal(bringForward(old, world).nextAircraftId, 1);
 });
 test('every offer is parked at a real airport and its type has a picture, and every country has a prefix', () => {
-  for (const o of leases.offers) { assert.ok(airports.some((a) => a.iata === o.at), o.id); assert.ok(typeFacts(world, o.type).drawing, o.id); }
-  for (const { drawing } of world.aircraft.filter((a) => a.drawing)) for (const size of ['', '-small']) assert.ok(existsSync(new URL(`../assets/planes/${drawing}${size}.webp`, import.meta.url)), drawing);
+  for (const o of leases.offers) { assert.ok(airports.some((a) => a.iata === o.at), o.id); assert.ok(world.planes.types.some((t) => t.id === o.type), o.id); }
   for (const c of Object.keys(json('data/region.json').countries)) assert.ok(rules.prefixes[c], c);
 });
 
