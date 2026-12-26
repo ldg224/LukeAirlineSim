@@ -1,0 +1,44 @@
+{
+  "currency": "AUD",
+  "estimate": "Weekly pay starts from published Australian pay for 2025 and 2026, raised to what airlines pay above the legal minimum. Everything else is set for the game.",
+  "hoursAWeek": 35,
+  "reserve": { "base": 0.1, "perExtraRating": 0.03, "most": 0.3, "perExtraClass": 0.03, "away": 0.15 },
+  "seatsPerCrew": 50,
+  "pilots": { "each": 2, "long": [{ "fromHours": 10.5, "each": 3 }, { "fromHours": 14, "each": 4 }] },
+  "sameRating": { "A320neo": "A320", "A330neo": "A330", "737 Next Generation": "737", "737 MAX": "737", "E-Jet E2": "E-Jet", "340": "Saab 340", "1900": "Beechcraft 1900" },
+  "tiers": {
+    "turboprop": { "weekly": 2500, "perHour": 60, "joining": 35000, "course": 22000, "days": 4 },
+    "regional": { "weekly": 3000, "perHour": 80, "joining": 50000, "course": 30000, "days": 5 },
+    "narrow": { "weekly": 4200, "perHour": 110, "joining": 75000, "course": 45000, "days": 6 },
+    "wide": { "weekly": 5200, "perHour": 150, "joining": 120000, "course": 75000, "days": 9 }
+  },
+  "free": 40,
+  "market": { "least": 25, "most": 70 },
+  "groups": {
+    "pilots": { "name": "Pilots", "one": "pilot", "many": "pilots" },
+    "crew": { "name": "Cabin Crew", "one": "person", "many": "people", "weekly": 1300, "perHour": 22, "joining": 1500 },
+    "office": { "name": "Office", "one": "person", "many": "people", "weekly": 1450, "joining": 1500, "base": 3, "staffEach": 25, "airportsEach": 4 },
+    "ground": { "name": "Ground Staff", "one": "person", "many": "people", "weekly": 1100, "joining": 1000, "base": 3, "seatsEach": 700 }
+  },
+  "contract": { "perTurn": 130, "perSeat": 1.5 },
+  "pay": [
+    { "id": "low", "name": "Low", "times": 0.9 },
+    { "id": "usual", "name": "Usual", "times": 1 },
+    { "id": "good", "name": "Good", "times": 1.1 },
+    { "id": "top", "name": "Top", "times": 1.25 }
+  ],
+  "startPay": "usual",
+  "mood": { "start": 50, "most": 100, "perPay": 250, "perShortage": 150, "aDay": 4, "sway": 0.05, "tellEvery": 10, "leaveBelow": 30, "leaveChance": 0.12, "leaveShare": 0.05, "looks": [{ "from": 70, "name": "Happy", "look": "is-good" }, { "from": 40, "name": "Settled", "look": "" }, { "from": 30, "name": "Unhappy", "look": "is-warn" }, { "from": 0, "name": "Leaving", "look": "is-bad" }] },
+  "noticeWeeks": 2,
+  "delay": { "most": 120, "perShortage": 240 },
+  "nights": { "gapHours": 6, "home": 260, "abroad": 340 },
+  "bases": { "weekly": 9000 },
+  "schools": [
+    { "name": "Outside School", "cost": 0, "weekly": 0, "price": 1, "days": 1, "places": 6 },
+    { "name": "Ground School", "cost": 800000, "weekly": 12000, "price": 0.85, "days": 0.85, "places": 12 },
+    { "name": "Simulator Centre", "cost": 4000000, "weekly": 45000, "price": 0.65, "days": 0.65, "places": 24 },
+    { "name": "Pilot Academy", "cost": 11000000, "weekly": 120000, "price": 0.45, "days": 0.5, "places": 60 }
+  ],
+  "why": { "pilots": "No Pilots", "crew": "No Cabin Crew", "ground": "Too Few Ground Staff" },
+  "mostAtOnce": 50
+}

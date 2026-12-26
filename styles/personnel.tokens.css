@@ -1,0 +1,5 @@
+/* Sizes for Personnel. The tabs, lists and steppers come from maintenance.css. */
+:root { --ps-group: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) auto 7rem; --ps-row: minmax(0, 1fr) 11rem 20rem; --ps-base: minmax(0, 1fr) 14rem 13rem 11rem; --ps-switch: 2.75rem; }
+:root[data-layout="laptop"], :root[data-size="tablet"] { --ps-row: minmax(0, 1fr) 9rem 16rem; --ps-base: minmax(0, 1fr) 11rem 10rem 10.5rem; }
+:root[data-size="tablet"] { --ps-group: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 7rem; }
+:root[data-layout="phone"] { --ps-group: minmax(0, 1fr) minmax(0, 1fr); --ps-row: minmax(0, 1fr) minmax(0, 1fr); --ps-base: minmax(0, 1fr) minmax(0, 1fr); }
