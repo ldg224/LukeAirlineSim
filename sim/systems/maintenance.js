@@ -95,8 +95,8 @@ export function waitingFor(world, save, plane, at) {
   const r = recordOf(save, plane), kind = r && !r.job ? nextCheck(world, save, plane, at) : null; if (!kind || search(world, save, plane, kind, at, null, true)) return null;
   const job = search(world, save, plane, kind, at, null, false); if (!job) return null; const limit = limitOf(world, save, plane, kind); return { kind, job, limit, why: limit !== null && job.cost > limit ? 'limit' : 'airport' };
 }
-function book(world, save, plane, at, out, only = null) {
-  const kind = nextCheck(world, save, plane, at); if (!kind) return null; const r = recordOf(save, plane), job = search(world, save, plane, kind, at, only, !only); if (!job) return null;
+function book(world, save, plane, at, out) {
+  const kind = nextCheck(world, save, plane, at); if (!kind) return null; const r = recordOf(save, plane), job = search(world, save, plane, kind, at, null, true); if (!job) return null;
   r.job = job; if (job.resumesAt > job.until || job.until - job.startsAt > DAY) out.tell('booked', { check: kind, registration: plane.registration, name: job.name, startsAt: job.startsAt, until: job.until }); return job;
 }
 function finish(world, save, plane, r, at, out) {
@@ -121,13 +121,6 @@ export function setLimit(world, mine, kind, most, family = null) {
 export function setAirportRule(world, mine, iata, key, value) {
   const list = { checks: world.maintenance.airportChecks, who: world.maintenance.airportWho }[key], own = { ...mine.airports[iata] }; if (!list?.some((x) => x.id === value)) return { problem: { kind: 'rule' } }; if (value === list[0].id) delete own[key]; else own[key] = value;
   const { [iata]: _, ...others } = mine.airports; mine.airports = Object.keys(own).length ? { ...others, [iata]: own } : others; return {};
-}
-// Books the next check now, or moves one that hasn't started to another place.
-export function moveCheck(world, save, out, planeId, place, now) {
-  const plane = save.fleet.find((a) => a.id === planeId), r = recordOf(save, plane), was = r.job; if (was && (was.startsAt <= now || was.kind === 'repair')) return { problem: { kind: 'started' } };
-  // Flights already left out for a long check can't be put back, so it can only change place while nothing has been held back.
-  if (was && was.resumesAt > was.until && was.startsAt < soldUntil(world, save, now)) return { problem: { kind: 'held' } };
-  r.job = null; const job = book(world, save, plane, now, { ...out, tell: () => {} }, place); if (!job) return { problem: { kind: 'full' } }; return { job };
 }
 export const hangarPrice = (world, kind, body, bays) => Math.round(world.maintenance.hangars[kind].bay * world.maintenance.hangars.sizes[body] * bays);
 export const hangarWeekly = (world, h) => Math.round(world.maintenance.hangars[h.kind].weekly * world.maintenance.hangars.sizes[h.body] * h.bays);
