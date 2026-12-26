@@ -46,7 +46,7 @@ export function craftOf(world, plane) {
   const { makes } = world.maintenance.engines, facts = listingOf(world, plane), base = plane.engines && makes[world.aircraftMarket.types.find((t) => t.id === typeOf(world, plane)).engines[0]], now = makes[plane.engines], times = (key) => (plane.engines ? (now?.[key] ?? 1) / (base?.[key] ?? 1) : 1);
   const craft = { ...world.aircraftRunning.aircraft.find((a) => a.id === plane.offer), ...facts, ...(plane.engines ? { engines: plane.engines } : {}), fuelKgPerKm: (world.aircraftRunning.aircraft.find((a) => a.id === plane.offer)?.fuelKgPerKm ?? facts.fuelKgPerKm) * times('fuel'), engineUpkeep: times('upkeep'), ...(cabin && !plane.freighter ? cabinFacts(world, cabin) : {}), plane: plane.id, registration: plane.registration };
   // A freighter has no seats, whatever cabin it had. Its upkeep still goes by how many its type usually has.
-  if (plane.freighter) Object.assign(craft, { freight: true, seats: 0, cabins: [], typicalSeats: world.aircraftTypes.types.find((t) => t.id === typeOf(world, plane)).typicalSeats });
+  if (plane.freighter) Object.assign(craft, { freight: true, name: `${craft.name} Freighter`, m3: world.freighters.types[typeOf(world, plane)].m3, seats: 0, cabins: [], typicalSeats: world.aircraftTypes.types.find((t) => t.id === typeOf(world, plane)).typicalSeats });
   return withEquipment(world, craft, typeOf(world, plane), plane);
 }
 // Two aircraft with the same key are flown, filled and turned round in the same way, so what is worked out for one is kept for the other. Put in anything craftOf reads.

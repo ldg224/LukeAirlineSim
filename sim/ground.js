@@ -14,7 +14,9 @@ function jobMinutes(rules, craft, { hoursLanded, hoursNext, fuelKg, abroad, food
   const n = Object.fromEntries(Object.entries(rules.numbers).map(([name, x]) => [name, x.value])), people = craft.seats, wide = craft.aisles > 1, queues = wide ? n.queuesOnTwoAisles : craft.passengerDoors;
   const bags = (people * n.bagsAPassenger) / craft.holdDoors, boxes = Math.ceil((people * n.bagsAPassenger) / n.bagsAContainer) / craft.holdDoors;
   const trolleys = people * along(hoursNext, [[n.shortHours, n.trolleysShort], [n.longHours, n.trolleysLong], [n.longestHours, n.trolleysLongest]]) * foodTimes;
-  return { open: n.open, off: people / n.offPerQueue / queues,
+  // A freighter has one loader for one aisle's width of deck and two for a wide one.
+  const pallets = n.bagSetUp + (Math.ceil((craft.m3 ?? 0) / n.m3APallet) * n.minutesAPallet) / craft.aisles;
+  return { freightOff: pallets, freightOn: pallets, shut: n.closeDoors, open: n.open, off: people / n.offPerQueue / queues,
     clean: people * along(hoursLanded, [[n.shortHours, n.cleanShort], [n.longHours, n.cleanLong]]),
     food: (trolleys * n.minutesATrolley) / (wide ? n.trucksOnTwoAisles : 1),
     fuel: fuelKg ? n.fuelSetUp + fuelKg / n.fuelKgALitre / (n.fuelPerAisle * craft.aisles) : 0,
@@ -27,12 +29,12 @@ function jobMinutes(rules, craft, { hoursLanded, hoursNext, fuelKg, abroad, food
 // When each job starts and how long it takes, in minutes. main marks the slowest chain, which sets the time.
 export function groundJobs(rules, craft, flight) {
   const takes = jobMinutes(rules, craft, flight), done = new Map();
-  for (const { id, name, after } of rules.jobs) {
+  const list = craft.freight ? rules.freightJobs : rules.jobs; for (const { id, name, after } of list) {
     const last = after.map((x) => done.get(x)).reduce((most, x) => (!most || x.ends > most.ends ? x : most), null), from = last?.ends ?? 0;
     done.set(id, { id, name, from, ends: from + takes[id], long: takes[id], last, main: false });
   }
-  for (let job = done.get(rules.jobs.at(-1).id); job; job = job.last) job.main = true;
-  return { exact: done.get(rules.jobs.at(-1).id).ends, jobs: [...done.values()].map(({ id, name, from, long, main }) => ({ id, name, from, long, main })) };
+  for (let job = done.get(list.at(-1).id); job; job = job.last) job.main = true;
+  return { exact: done.get(list.at(-1).id).ends, jobs: [...done.values()].map(({ id, name, from, long, main }) => ({ id, name, from, long, main })) };
 }
 
 // The same, for one aircraft between two flights of known length. Rounded up, so timetables keep to tidy times.
