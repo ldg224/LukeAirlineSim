@@ -4,9 +4,10 @@
   "a220-300": {"m3": 31.6, "payloadKg": 18700},
   "a321neo": {"m3": 51.7, "payloadKg": 25500},
   "atr72-600": {"m3": 10.6, "payloadKg": 7550},
-  "saab340b": {"m3": 8.2, "payloadKg": 3800}
+  "saab340b": {"m3": 8.2, "payloadKg": 3800}, "b787-8": {"m3": 136.7, "payloadKg": 41100}, "a330-800": {"m3": 136, "payloadKg": 45800},
+  "e175": {"m3": 17.1, "payloadKg": 10094}, "c909": {"m3": 20.1, "payloadKg": 10000}
  },
- "otherTypes": [{"upToSeats": 80, "m3PerSeat": 0.15, "kgPerSeat": 108}, {"upToSeats": 250, "m3PerSeat": 0.23, "kgPerSeat": 125}, {"upToSeats": 1000, "m3PerSeat": 0.42, "kgPerSeat": 160}],
+ "otherTypes": [{"upToSeats": 80, "m3PerSeat": 0.15, "kgPerSeat": 108}, {"upToSeats": 245, "m3PerSeat": 0.23, "kgPerSeat": 125}, {"upToSeats": 1000, "m3PerSeat": 0.42, "kgPerSeat": 160}],
  "personKg": 90,
  "bagsPerPerson": 0.8,
  "bagKg": 16,
@@ -22,8 +23,12 @@
  "months": [0.9, 0.95, 1, 0.98, 1, 0.98, 0.98, 1, 1.02, 1.08, 1.12, 0.99],
  "bookedBy": [[4, 1], [12, 0.93], [24, 0.8], [48, 0.55], [72, 0.33], [120, 0.12], [168, 0.03], [240, 0]],
  "closesHours": 4,
- "departuresShown": 12,
+ "aboutFlights": "flightLuck is how far a flight's freight can be from normal, either way. behind and ahead are where booked freight against the usual counts as slow or quick, once at least readFrom of it is usually booked. othersFull is how full of passengers other airlines' flights are taken to be. connect is hours between two flights for freight",
+ "flightLuck": 0.2, "behind": 0.9, "ahead": 1.1, "readFrom": 0.1, "othersFull": 0.8, "connect": {"least": 2, "most": 12},
+ "quickRates": [90, 95, 100, 105, 110, 120], "rowStep": 5, "rowsShown": 10, "connectionsShown": 6,
+ "distances": [[0, "Under 1,000 km"], [1000, "1,000 to 3,000 km"], [3000, "Over 3,000 km"]],
+ "competition": [[0, "Nobody"], [1, "1 or 2 Airlines"], [3, "3 or More"]],
  "nearlyFull": 0.9,
  "mostlyEmpty": 0.25,
- "estimate": ["holds", "otherTypes", "personKg", "bagsPerPerson", "bagKg", "bagM3", "kgPerM3", "fillsShare", "usualRate", "handlingPerKg", "kgPerPerson", "ratePower", "weekday", "months", "bookedBy"]
+ "estimate": ["holds", "otherTypes", "personKg", "bagsPerPerson", "bagKg", "bagM3", "kgPerM3", "fillsShare", "usualRate", "handlingPerKg", "kgPerPerson", "ratePower", "weekday", "months", "bookedBy", "flightLuck", "othersFull", "connect"]
 }
