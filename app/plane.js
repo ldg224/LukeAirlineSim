@@ -1,5 +1,5 @@
 // Draws an aircraft from the side in a livery. The only way the game does it, on every page. A page that uses it says needs: ['planes'] and styles: ['plane.tokens', 'plane'].
-// The white plane is the artist's picture (assets/planes). What the player painted goes under it, cut to its shape, and its shadows, doors and windows are laid over the top. data/planes.json says where each part is.
+// The white plane is the artist's picture (assets/planes). What the player painted is laid over it just as they painted it, cut to its shape. Designs made in the game, and the first paintings, go under its shadows, doors and windows instead (see whole in sim/systems/brand.js). data/planes.json says where each part is.
 import { esc } from './dom.js';
 import { freighterDrawing, liveryOf, plainLivery } from '../sim/systems/brand.js';
 import { typeOf } from '../sim/fleet.js';
