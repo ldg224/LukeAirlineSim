@@ -2,6 +2,7 @@
 import { esc, icon, pill, placeName, pageHead } from '../dom.js';
 import { createMap } from '../map.js';
 import { distanceKm, flightHours, isDaylight, sunAt } from '../../sim/geo.js';
+import { listingOf } from '../../sim/fleet.js';
 
 let satellite = false, chosenType = null;
 
@@ -9,7 +10,7 @@ export function show(root, ctx, focus = null) {
   const { world, save, fmt, home, isPhone } = ctx, { astronomy: astro, flying, settings, region, leases } = world;
   const country = (a) => region.countries[a.country], airport = (iata) => world.airports.find((a) => a.iata === iata);
   // Your own aircraft come first, then the ones you could lease.
-  const mine = save.fleet.map((a) => leases.offers.find((o) => o.id === a.offer)), types = [...new Set([...mine, ...leases.offers])];
+  const mine = save.fleet.map((a) => listingOf(world, a)), types = [...new Set([...mine, ...leases.offers])];
   let aircraft = types.find((t) => t.id === chosenType) ?? types[0], chosen = home, sun = sunAt(ctx.now(), astro);
 
   // Facts about one airport. null means nobody recorded it.

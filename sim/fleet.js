@@ -1,3 +1,4 @@
+import { find } from './cabin.js';
 import { cabinFacts, cabinKey, isUsableCabin } from './fitting.js';
 
 // Leasing aircraft. Each offer is one particular aircraft, so it leaves the market once it is yours.
@@ -24,14 +25,32 @@ export function leaseAircraft(save, offer, registration, now, leases) {
     fleet: [...save.fleet, { id: save.nextAircraftId, offer: offer.id, registration, leasedAt: now, deposit, weekly: offer.weekly, at: offer.at }] };
 }
 
+// What every aircraft of one type is like: the published facts, and what airports charge it by. Worked out once for each type.
+const known = new WeakMap();
+export function typeFacts(world, id) {
+  if (!known.has(world)) known.set(world, new Map());
+  const all = known.get(world); if (all.has(id)) return all.get(id);
+  const t = find(world.aircraftTypes.types, id), { name: _, many, ...body } = world.orders.bodies[t.body], [, fireCategory] = world.orders.fireCategories.filter(([from]) => t.lengthM >= from).at(-1) ?? world.orders.fireCategories[0];
+  const facts = { type: id, name: t.name, body: t.body, engines: t.engines, seats: t.typicalSeats, rangeKm: t.rangeKm, cruiseKmh: t.cruiseKmh, runwayM: t.runwayM, photo: world.photos[id] ? id : world.aircraft.find((a) => a.id === id)?.photo, fuelKgPerKm: t.fuelKgPerKm, maxTakeOffTonnes: t.maxTakeOffKg / 1000, fireCategory, aisles: t.aisles, ...body };
+  all.set(id, facts); return facts;
+}
+// The facts of one aircraft in the airline: its listing if it was one of the first four, and otherwise its type with its own age and place.
+export const listingOf = (world, plane) => world.leases.offers.find((o) => o.id === plane.offer) ?? { ...typeFacts(world, plane.type), id: plane.id, engines: plane.engines, hours: plane.hours, cycles: plane.cycles, built: new Date(plane.built).getUTCFullYear(), weekly: plane.weekly, at: plane.at };
+// The cabin a leased aircraft came with. It belongs to the company it is leased from.
+export const cameOf = (world, plane) => (plane.came ? find(world.cabin.starts, plane.came) : null);
+
 // Everything known about one aircraft: the listing it came from, what it costs to run, the cabin fitted to it and which one it is.
 export function craftOf(world, plane) {
-  const offer = world.leases.offers.find((o) => o.id === plane.offer);
-  return { ...world.aircraftRunning.aircraft.find((a) => a.id === plane.offer), ...offer, ...(plane.cabin ? cabinFacts(world, plane.cabin) : {}), plane: plane.id, registration: plane.registration };
+  const cabin = plane.cabin ?? cameOf(world, plane);
+  return { ...world.aircraftRunning.aircraft.find((a) => a.id === plane.offer), ...listingOf(world, plane), ...(cabin ? cabinFacts(world, cabin) : {}), plane: plane.id, registration: plane.registration };
 }
 // Two aircraft with the same key are flown, filled and turned round in the same way, so what is worked out for one is kept for the other. Put in anything craftOf reads.
-export const craftKey = (plane) => [plane.id, plane.registration, plane.offer, plane.cabin ? cabinKey(plane.cabin) : ''].join();
-// Is this an aircraft the game saved?
-export const isUsableAircraft = (world, a) => { const { airports, leases } = world; return Number.isInteger(a.id) && leases.offers.some((o) => o.id === a.offer) && typeof a.registration === 'string' && a.registration.trim() !== '' && airports.some((x) => x.iata === a.at) && [a.leasedAt, a.deposit, a.weekly].every(Number.isFinite)
-  && (a.readyAt === undefined || Number.isFinite(a.readyAt)) && (a.cabin == null || (a.cabin.aircraft === typeOf(world, a) && isUsableCabin(world, a.cabin))); };
-export const typeOf = (world, plane) => world.leases.offers.find((o) => o.id === plane.offer)?.type;
+export const craftKey = (plane) => [plane.id, plane.registration, plane.offer ?? plane.type, plane.came, plane.cabin ? cabinKey(plane.cabin) : ''].join();
+export const typeOf = (world, plane) => plane.type ?? world.leases.offers.find((o) => o.id === plane.offer)?.type;
+// Is this an aircraft the game saved? One of the first four has a listing, and any other has its own type, age and engines.
+export function isUsableAircraft(world, a) {
+  const { airports, leases, aircraftTypes, cabin } = world, real = (...list) => list.every(Number.isFinite), type = typeOf(world, a), or = (x, test) => x === undefined || test(x);
+  const own = a.offer ? leases.offers.some((o) => o.id === a.offer) : aircraftTypes.types.some((t) => t.id === a.type) && real(a.built, a.hours, a.cycles, a.checkedAt) && typeof a.engines === 'string' && (a.cabin != null || cabin.starts.some((s) => s.id === a.came && s.aircraft === a.type)) && Boolean(a.lease || a.bought);
+  return own && Number.isInteger(a.id) && typeof a.registration === 'string' && a.registration.trim() !== '' && airports.some((x) => x.iata === a.at) && real(a.leasedAt, a.deposit, a.weekly) && or(a.readyAt, real) && or(a.lease, (l) => real(l.until)) && or(a.bought, (b) => real(b.price))
+    && (a.cabin == null || (a.cabin.aircraft === type && isUsableCabin(world, a.cabin)));
+}

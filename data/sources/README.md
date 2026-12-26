@@ -5,7 +5,10 @@
 | map/outline.json | Natural Earth 1:50m land, country borders and Australian states (public domain), cut to our map and put in its projection | Published |
 | satellite image | Sentinel-2 cloudless 2016 by EOX, CC BY 4.0 | Web Mercator, edges in config/settings.json |
 | aircraft.json | Body and cabin length and width, wingspan. A320neo, A321neo and A220: Airbus. ATR 72-600: ATR's fact sheet, with 18 rows at 29 inches setting the scale. Saab 340B: airlines-inform.com. The neo shares the older A320's body | Fields named in "estimate" are not confirmed by the maker |
-| aircraft.json runwayM | Set to 1,700 m for a normal regional trip, because A320s are flown to Hamilton Island (1,704 m in our data) and Queenstown (1,891 m). A full, long flight needs more; that comes with the flying rules | Estimate |
+| aircraft.json, the other 43 types | Cabin length, width, doors and exits from makers' airport planning documents, Airliners.net, Wikipedia and airlines' own pages, collected 26 Dec 2026. Nine had no published length (L-410, ATR 42-600, ATR 72-500, E190-E2, E195-E2, A321XLR, 737 MAX 10, C919, 787-10), so theirs comes from the closest sister aircraft. Each type's "estimate" list names what was worked out | Mostly published, with named estimates |
+| aircraft-market.json | New and used prices for 50 types from published list prices and appraisals; each type lists its pages. Turned into Australian dollars at 0.6519. Types nobody prices are estimated from their size | Estimates |
+| orders.json | How value and rent fall with age, lease lengths, deposits, delivery times, discounts, wear, years between big checks, flying a year, and the cost of leaving early | Set for the game, estimates |
+| orders.json lessors | Invented companies | Made up |
 | cabin.json seats | 269 real seats and 158 airline versions of them, collected 26 Dec 2026. Each seat lists the pages its facts came from. Its "estimate" list names every figure nobody publishes: total width with armrests for all of them, cushion width for 107, usual row spacing for 137, bed length for 23. Whether a seat is still made is only stated where a source says so | Part published, part estimated |
 | cabin.json seatComfort | How width, spacing, recline and equipment turn into comfort, space, privacy, storage and sleep scores out of 10 | Set for the game, estimates |
 | cabin.json bodies | Cabin widths: [E190 2.74 m](https://qantas.com/nc/en/qantas-experience/onboard/seat-maps/embraer-190-100.html), [A330 5.26 m](https://aircraft.airbus.com/en/aircraft/a330/a330-300), [787 5.49 m](https://qantas.com/ar/en/qantas-experience/onboard/seat-maps/boeing-787-9.html). Clear aisle widths of 49 cm and 42 cm | Widths published, aisles estimated |
@@ -85,6 +88,8 @@
 | seasons.json, everything else | How much holidays, snow, sunshine and work move passengers | Estimates |
 | cabin-fares.json | Game design, checked so an aircraft earns what it did before cabins sold on their own. For scale, premium cabins were 5.5% of international passengers in 2025 (https://www.iata.org/en/pressroom/2026-releases/07-16-iata-releases-2025-world-air-transport-statistics-report/) | Estimates |
 | ratings.json | How facts about a flight become marks out of 5, and how much each thing counts | Game design |
+| marketing.json, places | People in each Australian urban area at 30 June 2025, from the Australian Bureau of Statistics, as listed by .id (https://www.id.com.au/insights/articles/top-50-largest-cities-and-towns-in-australia/) | Published |
+| marketing.json, everything else | Image, awareness, campaign prices, and people near places without a published figure | Estimate and game design |
 | pricing.json | When a cabin counts as mostly empty or sells out early, and the steps offered | Game design |
 | fares.json lowestPercent, highestPercent; chance.json | The fare slider's ends, and the fixed numbers that make luck repeatable | Game design |
 
