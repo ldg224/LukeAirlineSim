@@ -9,7 +9,7 @@ import { effectOn, usualTimes } from './service.js';
 import { swaysOf } from './systems.js';
 import { airportOf, landingAppeal, leavingAppeal, routeId } from './demand.js';
 import { airportWeekly, flightMoney } from './costs.js';
-import { advance, bookedBy, marketAt, marketOf, planFor } from './live.js';
+import { advance, bookedBy, carries, marketAt, marketOf, planFor } from './live.js';
 import { flownRoutes } from './routes.js';
 import { numbersTaken, flightsOn, partnerOf, refMonday } from './timetable.js';
 
@@ -63,7 +63,7 @@ function moneyWith(world, save, f, sold, sales, by) {
 
 // This flight's part of the weekly bills: rent by the hours the aircraft flies, and each airport's bill by the flights that use it.
 export function sharesOf(world, save, f) {
-  const plane = planeOf(save, f.aircraft); if (!plane || !f.seats) return { leases: 0, airports: 0 };
+  const plane = planeOf(save, f.aircraft); if (!plane || !carries(f)) return { leases: 0, airports: 0 };
   const plan = planFor(world, plane, save), legs = save.timetables.find((t) => t.aircraft === plane.id)?.legs ?? [], hours = add(legs, (x) => x.days.length * plan.trip(x.from, x.to).hours), all = save.timetables.flatMap((t) => t.legs);
   const using = (iata) => add(all.filter((x) => x.from === iata || x.to === iata), (x) => x.days.length), airport = (iata) => (using(iata) ? airportWeekly(world, airportOf(world, iata)) / using(iata) : 0);
   return { leases: hours ? Math.round((plane.weekly * plan.trip(f.from, f.to).hours) / hours) : 0, airports: Math.round(airport(f.from) + airport(f.to)) };
@@ -78,7 +78,7 @@ export function breakEven(world, save, f) {
 // What about a flight is worth a look, most serious first.
 export function flagsOf(world, save, f, now) {
   if (isCancelled(f)) return ['cancelled'];
-  const { emptyBelow, soldOutHours } = world.flying.attention, list = []; if (isLate(world, f)) list.push('late'); if (!f.seats) return list;
+  const { emptyBelow, soldOutHours } = world.flying.attention, list = []; if (isLate(world, f)) list.push('late'); if (f.freight && outlook(world, save, f).profit < 0) list.push('loss'); if (!f.seats) return list;
   const { sold, profit } = outlook(world, save, f), booked = bookedBy(world, f, now).sold;
   if (profit < 0) list.push('loss');
   if (sold / f.seats < emptyBelow) list.push('quiet');
@@ -149,7 +149,7 @@ export function appealOf(world, save, f) {
 }
 // What it carries, in kilograms, beside the most it can lift over that distance. waiting is the freight that wanted to come and doesn't fit.
 export function loadOf(world, save, f) {
-  const plane = planeOf(save, f.aircraft); if (!plane || !f.seats) return null; const { craft, ...plan } = planFor(world, plane, save), { km } = plan.trip(f.from, f.to), { personKg, bagsPerPerson, bagKg } = world.cargo, { sold } = outlook(world, save, f), freight = freightOn(world, save, { craft, from: f.from, to: f.to, km, day: f.day, number: f.number }, sold);
+  const plane = planeOf(save, f.aircraft); if (!plane || !carries(f)) return null; const { craft, ...plan } = planFor(world, plane, save), { km } = plan.trip(f.from, f.to), { personKg, bagsPerPerson, bagKg } = world.cargo, { sold } = outlook(world, save, f), freight = freightOn(world, save, { craft, from: f.from, to: f.to, km, day: f.day, number: f.number }, sold);
   return { people: sold * personKg, bags: sold * bagsPerPerson * bagKg, freight: freight.kg, waiting: Math.max(0, freight.asked - freight.kg), most: loadLimit(world, craft, km) };
 }
 // Who flies it, and the gate it uses at each end. A gate is null where the airport's gates aren't known or none was free.
