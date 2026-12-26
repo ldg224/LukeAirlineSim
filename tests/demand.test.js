@@ -55,3 +55,9 @@ test('luck is spread evenly and is the same every time it is asked', () => {
   const list = Array.from({ length: 4000 }, (_, i) => chance(`seed|${i}`, world.chance)), tenths = Array(10).fill(0); list.forEach((x) => { assert.ok(x >= 0 && x < 1); tenths[Math.floor(x * 10)]++; });
   assert.ok(tenths.every((n) => n > 300 && n < 500), tenths.join()); assert.equal(chance('seed|7', world.chance), list[7]);
 });
+test('routes flown without published figures carry the passengers their airports really have', () => {
+  const total = (c) => world.airportTraffic.airports.find((x) => x.iata === c).passengersAYear;
+  for (const [a, b] of world.flownToday.pairs) { const y = year(a, b); assert.ok(y.flown && y.people > 0 && Number.isFinite(y.people), `${a}-${b}`); assert.deepEqual(y, year(b, a)); }
+  for (const [small, city] of [['ALH', 'PER'], ['PBO', 'PER'], ['LEA', 'PER']]) assert.ok(year(small, city).people > total(small) / 2 && year(small, city).people <= total(small), `${small}-${city}`);
+  assert.ok(!year('PBO', 'SYD').flown, 'a pair nobody flies has no rivals');
+});

@@ -1,1 +1,2 @@
-{ "currency": "AUD", "startingCash": 30000000, "estimate": ["startingCash"] }
+{ "currency": "AUD", "startingCash": 30000000,
+  "costTimes": { "about": "Real airlines keep only a few cents of each dollar, which is no fun. The game charges this share of each real cost. Sensible flying should earn plenty, and only really poor choices, such as a big aircraft on a quiet route, should lose money", "fuel": 0.7, "airports": 0.5, "crew": 0.7, "upkeep": 0.7, "selling": 0.5 }, "estimate": ["startingCash", "costTimes"] }

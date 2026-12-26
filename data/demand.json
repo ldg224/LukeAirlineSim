@@ -7,6 +7,10 @@
  "roadPower": 3,
  "miningTimes": 3.6,
  "notFlownTodayTimes": 0.1,
+ "unlisted": {
+  "about": "For routes in flown-today.json. What an airport's own yearly total leaves after its published routes must be on these. It is shared out by the guesses, smallest airport first. seatsAFlight is the usual size of the other airlines' aircraft, which are bigger on longer routes",
+  "seatsAFlight": [{"upToKm": 700, "seats": 50}, {"upToKm": 1500, "seats": 100}, {"upToKm": 21000, "seats": 170}]
+ },
  "noRoadToRestOfCountry": [
   {"name": "Tasmania", "airports": ["HBA", "LST", "DPO", "BWT", "FLS", "KNS"], "joinedToEachOther": ["HBA", "LST", "DPO", "BWT"]},
   {"name": "Hamilton Island", "airports": ["HTI"], "joinedToEachOther": []}

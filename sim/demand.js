@@ -26,23 +26,43 @@ function hasRoad({ roadCountries, noRoadToRestOfCountry }, a, b) {
   return roadCountries.includes(a.country) && (!island || (island.joinedToEachOther.includes(a.iata) && island.joinedToEachOther.includes(b.iata)));
 }
 
-// Passengers a year, both ways together. flown says whether other airlines fly it today; a guess for a pair nobody flies is already cut down for that.
-export function yearlyPassengers(world, a, b) {
-  const rules = world.demand, km = distanceKm(a, b, world.astronomy), official = pairOf(world.routes, world.routes.routes, a, b) ?? pairOf(world.routesOverseas, world.routesOverseas.routes, a, b);
-  if (official) return { people: official.passengersAYear, source: 'official', flown: true, flights: official.flightsAYear, seats: official.seatsAYear };
-  const f = isAbroad(world, a, b) ? rules.overseas : rules, domestic = f === rules;
+// The guess for a pair of airports, before asking whether anyone flies it.
+function guessFor(world, a, b) {
+  const rules = world.demand, km = distanceKm(a, b, world.astronomy), f = isAbroad(world, a, b) ? rules.overseas : rules, domestic = f === rules;
   const mining = [a, b].some((x) => byCode(world.airportTraffic).get(x.iata)?.mining);
   const times = domestic ? (hasRoad(rules, a, b) ? 1 / (1 + (rules.roadHalfKm / km) ** rules.roadPower) : 1) * (mining ? rules.miningTimes : 1) : [a, b].every((x) => f.asia.includes(x.country)) ? 1 : f.outsideAsiaTimes;
-  const people = 1000 * f.scale * (traffic(world, a, domestic) * traffic(world, b, domestic)) ** f.airportPower * km ** f.distancePower * times;
-  // Every busy route inside the country with published figures is listed, so one that isn't has no other airline.
+  return 1000 * f.scale * (traffic(world, a, domestic) * traffic(world, b, domestic)) ** f.airportPower * km ** f.distancePower * times;
+}
+// Routes inside the country that airlines fly without published figures. What each airport's own total leaves after its published routes is shared out between them.
+const unlisted = new WeakMap();
+function unlistedRoutes(world) {
+  if (unlisted.has(world.demand)) return unlisted.get(world.demand);
+  const found = new Map(), links = new Map(), left = new Map(), pairs = world.flownToday.pairs.map((pair) => ({ pair, guess: guessFor(world, ...pair.map((x) => airportOf(world, x))) }));
+  for (const p of pairs) for (const iata of p.pair) { links.set(iata, [...(links.get(iata) ?? []), p]); left.set(iata, 1000 * traffic(world, airportOf(world, iata), true)); }
+  for (const r of world.routes.routes) for (const iata of r.between) if (left.has(iata)) left.set(iata, Math.max(0, left.get(iata) - r.passengersAYear));
+  // The smallest airports go first, because they have the fewest places their passengers could be flying.
+  for (const iata of [...left.keys()].sort((a, b) => left.get(a) - left.get(b) || (a < b ? -1 : 1))) {
+    const open = links.get(iata).filter((p) => !found.has(p)), all = add(open, (p) => p.guess), mine = left.get(iata);
+    for (const p of open) { const other = p.pair.find((x) => x !== iata), people = Math.min((mine * p.guess) / all, left.get(other)); found.set(p, people); left.set(iata, left.get(iata) - people); left.set(other, left.get(other) - people); }
+  }
+  const people = new Map(pairs.map((p) => [routeId(...p.pair), Math.max(found.get(p), p.guess * world.demand.notFlownTodayTimes)]));
+  unlisted.set(world.demand, people); return people;
+}
+
+// Passengers a year, both ways together. flown says whether other airlines fly it today; a guess for a pair nobody flies is already cut down for that.
+export function yearlyPassengers(world, a, b) {
+  const rules = world.demand, official = pairOf(world.routes, world.routes.routes, a, b) ?? pairOf(world.routesOverseas, world.routesOverseas.routes, a, b);
+  if (official) return { people: official.passengersAYear, source: 'official', flown: true, flights: official.flightsAYear, seats: official.seatsAYear };
+  const domestic = !isAbroad(world, a, b), quiet = domestic ? unlistedRoutes(world).get(routeId(a.iata, b.iata)) : 0, people = guessFor(world, a, b);
+  if (quiet) return { people: quiet, source: 'estimate', flown: true, aircraftSeats: rules.unlisted.seatsAFlight.find((x) => distanceKm(a, b, world.astronomy) <= x.upToKm).seats };
   const flown = domestic ? a.country !== world.airportTraffic.country && people > rules.assumedFlownAbove : Boolean(pairOf(world.overseasFlownToday, world.overseasFlownToday.pairs, a, b));
   return { people: people * (flown ? 1 : rules.notFlownTodayTimes), source: domestic ? 'estimate' : 'overseas', flown };
 }
 
 // Everything about the route that doesn't depend on the player: people, other airlines and the usual fare each way.
 export function marketFor(world, a, b) {
-  const { people, source, flown, flights, seats } = yearlyPassengers(world, a, b), rules = world.demand, km = distanceKm(a, b, world.astronomy), abroad = isAbroad(world, a, b);
-  const { loadFactor, seatsAFlight } = world.rightsEstimates, rivalFlights = flown ? flights ?? people / loadFactor / seatsAFlight : 0, size = seats ? seats / flights : seatsAFlight;
+  const { people, source, flown, flights, seats, aircraftSeats } = yearlyPassengers(world, a, b), rules = world.demand, km = distanceKm(a, b, world.astronomy), abroad = isAbroad(world, a, b);
+  const { loadFactor, seatsAFlight } = world.rightsEstimates, typical = aircraftSeats ?? seatsAFlight, rivalFlights = flown ? flights ?? people / loadFactor / typical : 0, size = seats ? seats / flights : typical;
   const weeks = rules.daysAYear / WEEK.length, fares = world.fares, rivalsAWeek = rivalFlights / weeks;
   const usual = (fares.base + fares.perKm * km) * (rivalsAWeek > fares.busyAboveRivalFlightsAWeek ? fares.busyRouteTimes : 1);
   return { km, abroad, source, flown, peopleAWeek: people / weeks, rivalFlightsAWeek: rivalsAWeek, seatsFilled: seats ? people / seats : null,
