@@ -26,7 +26,7 @@ Object.assign(marketing, {
   sway: (_, save, { at }) => ({ pay: at % 2 ? 1 : 3, times: save.marketing.pull }),
   market: (_, save, market, { day }) => ({ ...market, rivalFlightsAWeek: market.rivalFlightsAWeek * (day % 9 === 0 ? 0.5 : 1) }),
   fare: (_, save, route, from, day, fare) => (day % 10 === 0 ? fare + 25 : fare),
-  earns: (_, save, f, sold) => ({ freight: 5 * sold }), costs: (_, save, f) => ({ crew: 40 * f.hours, marketing: 3 }), replaces: ['freight', 'crew'],
+  earns: (_, save, f, sold) => ({ extras: 5 * sold }), costs: (_, save, f) => ({ crew: 40 * f.hours, marketing: 3 }), replaces: ['extras', 'crew'],
   holds: (_, save, plane, f) => { const x = roll(save, f.id), { shed } = save.marketing; return plane.id === 1 && shed?.until > f.leavesAt ? { until: shed.until, why: 'In the Hangar' } : x < 0.02 ? { cancel: 'No Pilots' } : x < 0.05 ? { until: f.leavesAt + 50 * 60000, why: 'Fault' } : null; },
   tells: { launch: (_, save, note, fmt) => ({ title: 'Launched', text: fmt(note.pull), page: 'marketing' }) },
 });
@@ -61,7 +61,7 @@ test('everything a part does shows up in the save, and the money adds up', () =>
   assert.deepEqual(once.ledger.filter((x) => x.bill === 'loans').map((x) => [x.kind, x.amount]), [['income', 9000]]); assert.ok(once.ledger.some((x) => x.bill === 'wages') && once.ledger.some((x) => x.bill === 'marketing' && x.amount === -1000));
   for (const f of once.flights.filter((x) => x.landed)) assert.equal(add(Object.values(f.money), (x) => x), f.profit, f.id);
   assert.equal(add(Object.values(once.books).flatMap((b) => Object.values(b)), (x) => x), add(once.ledger.filter((x) => x.kind === 'flight'), (x) => x.amount), 'the books hold every flight');
-  const flight = once.flights.find((f) => f.landed && f.sold); assert.equal(flight.money.freight, 5 * flight.sold, 'the estimate has gone'); assert.equal(flight.money.marketing, -3);
+  const flight = once.flights.find((f) => f.landed && f.sold); assert.equal(flight.money.extras, 5 * flight.sold, 'the estimate has gone'); assert.equal(flight.money.marketing, -3);
   const [note] = once.notes; assert.deepEqual(wordsFor(world, once, note, (x) => x.toFixed(2)), { title: 'Launched', text: note.pull.toFixed(2), page: 'marketing' });
 });
 test('bills to come are the bills that get paid', () => {
@@ -70,7 +70,7 @@ test('bills to come are the bills that get paid', () => {
 });
 test('forecasts use the same money and the same passengers as real flights', () => {
   const { save } = { save: once }, [t] = save.timetables, id = save.routes[0].id, f = forecast(world, save, { aircraft: 1, legs: t.legs, fares: { [id]: save.routes[0] } }, id, save.advancedTo);
-  assert.ok(Math.abs(f.made.freight - 5 * f.sold) < 1e-6); assert.ok(f.sums.marketing > 0 && Math.abs(f.sums.marketing - 3 * f.flights) < 1e-6); assert.ok(Math.abs(add(Object.values(f.made), (x) => x) - add(Object.values(f.sums), (x) => x) - f.profit) < 1e-6);
+  assert.ok(Math.abs(f.made.extras - 5 * f.sold) < 1e-6); assert.ok(f.sums.marketing > 0 && Math.abs(f.sums.marketing - 3 * f.flights) < 1e-6); assert.ok(Math.abs(add(Object.values(f.made), (x) => x) - add(Object.values(f.sums), (x) => x) - f.profit) < 1e-6);
 });
 test('a change that breaks something changes nothing', () => {
   assert.equal(act(once, once.advancedTo, world, 'marketing', () => ({ problem: 'no' })).save, once);
