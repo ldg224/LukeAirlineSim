@@ -9,7 +9,7 @@
 .mk-plan dl { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s6); } .mk-plan dt { color: var(--ink-dim); font-size: var(--text-s); } .mk-plan dd { color: var(--heading); font: var(--heavy) var(--text-l)/var(--leading-tight) var(--font-head); }
 .mk-after { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } .mk-after :is(th, td) { padding: var(--s2) 0 var(--s2) var(--s3); text-align: right; } .mk-after tr > :first-child { padding-left: 0; text-align: left; } .mk-after tbody th { color: var(--ink); } .mk-after thead th { color: var(--ink-dim); font-size: var(--text-s); font-weight: var(--medium); } .mk-after tbody tr { border-top: var(--line-w) solid var(--line); }
 
-.mk-known li { display: grid; grid-template-columns: var(--mk-known); align-items: center; gap: var(--s2) var(--s4); padding: var(--s3) var(--card-x); border-top: var(--line-w) solid var(--line); } .mk-score { display: grid; grid-template-columns: var(--mk-score); align-items: center; gap: var(--s3); font-variant-numeric: tabular-nums; } .mk-why { justify-self: end; font-size: var(--text-s); } .mk-more { padding: var(--s3) var(--card-x) var(--card-y); }
+ .mk-score { display: grid; grid-template-columns: var(--mk-score); align-items: center; gap: var(--s3); font-variant-numeric: tabular-nums; }
 
 [data-size="tablet"] .mk-strip { grid-template-columns: 1fr 1fr; }
 [data-size="tablet"] :is(.mk-page .pair, .mk-new) { grid-template-columns: minmax(0, 1fr); }

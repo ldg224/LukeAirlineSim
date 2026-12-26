@@ -1,5 +1,5 @@
 /* Sizes for Pricing. Colours are always in tokens.css. */
-:root { --pr-cabin: 12rem minmax(10rem, 1fr) 13rem 11rem; --pr-swatch: .55rem; --pr-swatch-h: 2.4rem; --pr-bar-name: 5.2rem; --pr-bar: 5.2rem minmax(4rem, 7rem) 2.8rem; --pr-row: 4.6rem; --pr-tick: 1.2rem; --pr-year: 9.5rem; --pr-year-gap: .3rem; --pr-form: minmax(0, 1fr) minmax(0, 1fr); --pr-month: 1.6rem; --pr-scope: 17rem; --pr-week-in: .25rem; }
+:root { --pr-cabin: 12rem minmax(10rem, 1fr) 13rem 11rem; --pr-swatch: .55rem; --pr-swatch-h: 2.4rem; --pr-bar: 5.2rem minmax(4rem, 7rem) 2.8rem; --pr-row: 4.6rem; --pr-tick: 1.2rem; --pr-year: 9.5rem; --pr-year-gap: .3rem; --pr-form: minmax(0, 1fr) minmax(0, 1fr); --pr-month: 1.6rem; --pr-scope: 17rem; --pr-week-in: .25rem; }
 :root[data-size="small"] { --pr-cabin: 10rem minmax(8rem, 1fr) 12rem 9rem; --pr-bar: 5.2rem minmax(3rem, 5rem) 2.8rem; }
 :root[data-size="tablet"] { --pr-cabin: 9.5rem minmax(8rem, 1fr) 10.5rem; --pr-bar: 4.8rem minmax(2.5rem, 1fr) 2.6rem; --pr-year-gap: .2rem; --pr-table: 3.2rem minmax(0, 1fr) 9rem 13rem; }
 :root[data-layout="phone"] { --pr-cabin: minmax(0, 1fr) auto; --pr-bar: 5.5rem 1fr 3rem; --pr-scope: 100%; --pr-year: 8.5rem; --pr-form: minmax(0, 1fr); }
