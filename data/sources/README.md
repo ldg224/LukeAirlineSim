@@ -84,6 +84,7 @@
 | ratings.json | How facts about a flight become marks out of 5, and how much each thing counts | Game design |
 | marketing.json, places | People in each Australian urban area at 30 June 2025, from the Australian Bureau of Statistics, as listed by .id (https://www.id.com.au/insights/articles/top-50-largest-cities-and-towns-in-australia/) | Published |
 | marketing.json, everything else | Image, awareness, campaign prices, and people near places without a published figure | Estimate and game design |
+| lounges.json | Building prices, rent, staff, food, wear, and what a lounge is worth to a passenger | Estimate and game design |
 | pricing.json | When a cabin counts as mostly empty or sells out early, and the steps offered | Game design |
 | fares.json lowestPercent, highestPercent; chance.json | The fare slider's ends, and the fixed numbers that make luck repeatable | Game design |
 
