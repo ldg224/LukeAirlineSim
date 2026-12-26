@@ -66,12 +66,15 @@ function withBooks(save, world) {
   return { ...save, flights, books };
 }
 
+// Gives a number to any note that took its auction's id instead.
+function numberNotes(save) { if (save.notes?.some((n) => !Number.isInteger(n.id))) save.notes = save.notes.map((n) => (Number.isInteger(n.id) ? n : { ...n, lot: n.id, id: (save.nextNoteId = (save.nextNoteId ?? 0) + 1) })); }
+
 // Older saves have no fleet, flights or list of payments. The payments can be worked out: the starting money, then each deposit.
 export function bringForward(save, world) {
   const fleet = save.fleet ?? [], paid = fleet.reduce((total, a) => total + a.deposit, 0);
   const ledger = [{ at: save.foundedAt, kind: 'founding', amount: save.cash + paid }, ...fleet.map((a) => ({ at: a.leasedAt, kind: 'deposit', amount: -a.deposit, aircraft: a.id }))];
   const { books, ...fresh } = freshPlans(save.foundedAt, save.airline.iata);
-  const now = withService(withBooks({ nextAircraftId: 1, fleet, flights: [], ledger, ...fresh, ...save }, world), world); return save.pricing?.flights ? now : markOwn(world, now);
+  const now = withService(withBooks({ nextAircraftId: 1, fleet, flights: [], ledger, ...fresh, ...save }, world), world); numberNotes(now); return save.pricing?.flights ? now : markOwn(world, now);
 }
 
 // Is this something we saved, with everything in it known to the game? Used for the save in this browser and for a backup file,
@@ -87,7 +90,8 @@ export function isUsableSave(save, version, world) {
     && [f.joined, f.had].every((x) => x === undefined || whole(x)) && (f.join === undefined || (Boolean(f.join) && [f.join.want, f.join.each].every(real))) && (!f.seats || (words(f.route) && [f.day, f.fare, f.each, f.held, f.heldSales, f.since, f.want].every(real))) && (f.money === undefined || isMoney(f.money))
     && (f.cabins === undefined || all(f.cabins, (c) => known(parts.classes, c.id) && [c.seats, c.fare, c.held, c.want].every(real))) && (f.by === undefined || (Boolean(f.by) && Object.entries(f.by).every(([kind, n]) => known(parts.classes, kind) && whole(n))));
   const isMoney = (x) => Boolean(x) && Object.entries(x).every(([kind, amount]) => known(bills, kind) && real(amount)), isBooks = (x) => Boolean(x) && Object.entries(x).every(([day, book]) => whole(Number(day)) && isMoney(book));
-  const isNote = (x) => whole(x.id) && real(x.at) && words(x.kind), isCancelled = (x) => words(x.id) && place(x.from) && place(x.to) && [x.at, x.sold, x.plannedLeavesAt].every(real) && words(x.why);
+  // An outbid note once took its auction's id. Those are let in, and numbered again in bringForward.
+  const isNote = (x) => (whole(x.id) || words(x.id)) && real(x.at) && words(x.kind), isCancelled = (x) => words(x.id) && place(x.from) && place(x.to) && [x.at, x.sold, x.plannedLeavesAt].every(real) && words(x.why);
   const isLeg = (x) => whole(x.n) && place(x.from) && place(x.to) && whole(x.at) && whole(x.shift) && whole(x.extra) && x.extra >= 0 && Array.isArray(x.days) && x.days.every((d) => WEEK.includes(d)) && (x.follows === null || whole(x.follows)) && (x.times === undefined || Object.entries(x.times).every(([d, m]) => WEEK.includes(d) && whole(m) && m >= 0 && m < 24 * 60));
   const ofMine = (id) => (save.fleet ?? []).some((a) => a.id === id), isWeek = (t) => ofMine(t.aircraft) && all(t.legs, isLeg), isFares = (x) => Array.isArray(x.fares) && x.fares.length === 2 && x.fares.every((v) => real(v) && v > 0) && Array.isArray(x.ends) && x.ends.length === 2 && x.ends.every(place) && (x.byDay === undefined || Object.entries(x.byDay).every(([d, v]) => WEEK.includes(d) && real(v) && v > -100));
   const isRoute = (r) => words(r.id) && isFares(r), isDraft = (d) => isWeek(d) && all(Object.values(d.fares ?? {}), isFares), isStation = (x) => place(x.iata) && real(x.openedAt);

@@ -53,3 +53,9 @@ test('a longer sale has more bidders and sells more often', () => {
   const save = owned(), at = save.advancedTo, sold = rules.sellDays.map((days) => { let n = 0; for (let i = 0; i < 200; i++) { const s = { ...save, seed: `long${i}` }, plane = s.fleet[0], worth = worthToOthers(world, s, plane, at), from = dayAt(world, s, at), sale = saleOf(world, s, { aircraft: plane.id, lowest: Math.round(worth * world.orders.sellingShare), worth, from, until: from + days + 1, at }); if (standing(sale, null, sale.closes).leader) n++; } return n / 200; });
   console.log('sold at about today\'s selling price', sold.join(' ')); assert.ok(sold[0] < sold.at(-1) && sold[0] > 0.1 && sold.at(-1) < 0.95);
 });
+test('being outbid leaves an airline that opens again, and one already stuck is mended', () => {
+  const save = start(), lot = openLots(world, save, now).find((x) => x.closes > now + 2 * DAY) ?? openLots(world, save, now)[0], low = bid(save, lot.id, standing(lot, null, now).next), later = after(low.save ?? low, 8);
+  const reload = (s) => JSON.parse(JSON.stringify(s)); assert.ok(notes(later, 'outbid').length || notes(later, 'lost').length || notes(later, 'won').length); assert.ok(later.notes.every((n) => Number.isInteger(n.id))); assert.ok(isUsableSave(reload(later), 1, world));
+  const stuck = reload(later); stuck.notes.push({ id: lot.id, at: now, system: 'auctions', kind: 'outbid', type: lot.type, price: 1, most: 1 }); assert.ok(isUsableSave(stuck, 1, world));
+  const mended = bringForward(stuck, world).notes; assert.ok(mended.every((n) => Number.isInteger(n.id))); assert.equal(new Set(mended.map((n) => n.id)).size, mended.length); assert.equal(mended.at(-1).lot, lot.id);
+});

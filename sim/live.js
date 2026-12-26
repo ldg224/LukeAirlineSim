@@ -218,7 +218,7 @@ const copy = (world, save) => {
 function handFor(world, save, at, system) {
   const asked = { routes: new Set(), all: false, flew: false }, pay = (kind, sign) => (bill, amount, more) => { const whole = Math.round(amount); if (whole) enter(save, { at, kind, bill, amount: sign * whole, ...more }); };
   return { asked, at, day: daysSince(world, save, at), pay: pay('spend', -1), receive: pay('income', 1), canPay: (amount) => save.cash >= amount, resell: (...routes) => { if (routes.length) routes.forEach((r) => asked.routes.add(r)); else asked.all = true; },
-    tell: (kind, details) => { save.nextNoteId = (save.nextNoteId ?? 0) + 1; save.notes.push({ id: save.nextNoteId, at, system, kind, ...details }); }, fly: (aircraft, to, earliest) => { const f = flyEmpty(world, save, aircraft, to, Math.max(at, earliest ?? at), at); asked.flew ||= Boolean(f); return f; } };
+    tell: (kind, details) => { save.nextNoteId = (save.nextNoteId ?? 0) + 1; save.notes.push({ ...details, id: save.nextNoteId, at, system, kind }); }, fly: (aircraft, to, earliest) => { const f = flyEmpty(world, save, aircraft, to, Math.max(at, earliest ?? at), at); asked.flew ||= Boolean(f); return f; } };
 }
 // Lets every part that has this hook have its turn, then puts flights back on sale if one of them asked.
 const turns = (hook, world, save, at, ...rest) => having(hook).map(([id, s]) => { const out = handFor(world, save, at, id); s[hook](world, save, ...rest, out); return out.asked; });
