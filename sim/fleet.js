@@ -13,8 +13,12 @@ export function checkLetters(letters, prefix, rules, fleet) {
 
 // The airline's radio code if it is free, then the next letters along.
 export function suggestLetters(start, prefix, rules, fleet) {
-  const all = rules.alphabet, stem = start.slice(0, -1), from = all.indexOf(start.slice(-1));
-  for (let i = 0; i < all.length; i++) { const letters = stem + all[(from + i) % all.length]; if (!checkLetters(letters, prefix, rules, fleet)) return letters; }
+  const all = rules.alphabet, size = all.length, stem = start.slice(0, -1), from = all.indexOf(start.slice(-1)), stems = size ** stem.length, place = [...stem].reduce((sum, x) => sum * size + all.indexOf(x), 0);
+  // Every last letter first. A big airline uses those up, so then the letter before it moves on.
+  for (let n = 0; n < stems; n++) {
+    const next = Array.from(stem, (_, i) => all[Math.floor(((place + n) % stems) / size ** (stem.length - 1 - i)) % size]).join('');
+    for (let i = 0; i < size; i++) { const letters = next + all[(from + i) % size]; if (!checkLetters(letters, prefix, rules, fleet)) return letters; }
+  }
   return '';
 }
 
