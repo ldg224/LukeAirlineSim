@@ -31,6 +31,7 @@
 // A page changes something with ctx.act('marketing', (mine, save, out) => { ... }). Return { problem } to change nothing.
 import { company } from './systems/company.js';
 import { orders } from './systems/orders.js';
+import { auctions } from './systems/auctions.js';
 import { subFleets } from './systems/sub-fleets.js';
 import { seats } from './systems/seats.js';
 import { maintenance } from './systems/maintenance.js';
@@ -52,7 +53,7 @@ import { history } from './systems/history.js';
 
 // In the order they are asked. The ones that only report what happened come last.
 let list; const asked = new Map();
-export const systems = () => (list ??= Object.entries({ company, orders, subFleets, seats, maintenance, personnel, gates, slots, loans, lounges, marketing, cargo, pricing, partnerships, alliance, ratings, rivals, news, inbox, history }));
+export const systems = () => (list ??= Object.entries({ company, orders, auctions, subFleets, seats, maintenance, personnel, gates, slots, loans, lounges, marketing, cargo, pricing, partnerships, alliance, ratings, rivals, news, inbox, history }));
 export function having(hook) { if (!asked.has(hook)) asked.set(hook, systems().filter(([, s]) => s[hook])); return asked.get(hook); }
 
 export const dataNames = () => having('data').flatMap(([, s]) => s.data);
@@ -71,6 +72,8 @@ export function swayOf(world, save, flight) {
   for (const [, s] of having('sway')) { const more = s.sway(world, save, flight); pay += more?.pay ?? 0; times *= more?.times ?? 1; }
   return { pay, times };
 }
+// The same, one part at a time: [{ id, pay, times }], for showing why people choose a flight.
+export const swaysOf = (world, save, flight) => having('sway').map(([id, s]) => ({ id, pay: 0, times: 1, ...s.sway(world, save, flight) }));
 export const marketWith = (world, save, market, flight) => having('market').reduce((m, [, s]) => s.market(world, save, m, flight) ?? m, market);
 export const fareWith = (world, save, route, from, day, fare) => having('fare').reduce((f, [, s]) => s.fare(world, save, route, from, day, f) ?? f, fare);
 export const isGrounded = (world, save, plane, flight) => having('grounded').some(([, s]) => s.grounded(world, save, plane, flight));

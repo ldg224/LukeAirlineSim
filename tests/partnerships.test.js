@@ -48,8 +48,8 @@ test('a small airline can fly a route for us, but not one we fly, and too many f
   const s = withDeal({ kind: 'regional', ...o, from: 'MEL', to: 'MQL', flights: 7 }), after = advance(s, now + 8 * DAY, world), plain = advance(save, now + 8 * DAY, world); assert.ok(Math.abs(after.cash - plain.cash - of(7).profit) < Math.abs(of(7).sales) * 0.1, `${after.cash - plain.cash} ${of(7).profit}`);
 });
 test('partner lounges open to our front cabins, through a deal or an alliance', () => {
-  const [front] = world.cabin.classes, last = world.cabin.classes.at(-1); assert.equal(loungeFor(world, save, 'MEL', front.id), null);
-  assert.ok(loungeFor(world, withDeal({ kind: 'lounge', airline: 'bluegum', at: 'MEL', cabins: [front.id] }), 'MEL', front.id).quality > 0); const s = { ...save, alliance: { ...save.alliance, joined: 'crosswind' } }; assert.ok(loungeFor(world, s, 'MEL', front.id)); assert.equal(loungeFor(world, s, 'MEL', last.id), null);
+  const [front] = world.cabin.classes, last = world.cabin.classes.at(-1), spot = (kind) => ({ at: 'MEL', role: 'departures', kind, ends: ['MEL', 'HBA'] }); assert.equal(loungeFor(world, save, spot(front.id)), null);
+  assert.ok(loungeFor(world, withDeal({ kind: 'lounge', airline: 'bluegum', at: 'MEL', cabins: [front.id] }), spot(front.id)).quality > 0); const s = { ...save, alliance: { ...save.alliance, joined: 'crosswind' } }; assert.ok(loungeFor(world, s, spot(front.id))); assert.equal(loungeFor(world, s, spot(last.id)), null);
 });
 test('joining an alliance needs a big enough airline, and dues are paid every week', () => {
   assert.ok(needsOf(world, save).some((n) => !n.ok)); assert.equal(change(save, 'alliance', (mine, s, out) => askToJoin(world, s, mine, out, 'crosswind', day)).problem.kind, 'needs');
