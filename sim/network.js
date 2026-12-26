@@ -1,8 +1,15 @@
 // The airline's network as a whole: the airports it serves, its flight numbers, every single flight, and what one is likely to make.
-import { MINUTE, HOUR, WEEK, localAt } from './clock.js';
-import { airportOf, routeId } from './demand.js';
+import { MINUTE, HOUR, DAY, WEEK, localAt, mondayOf, weekday } from './clock.js';
+import { freightOn } from './cargo.js';
+import { gatePlan } from './gates.js';
+import { loadLimit } from './payload.js';
+import { crewOn, pilotsOn } from './personnel.js';
+import { cabinsOn } from './seating.js';
+import { effectOn, usualTimes } from './service.js';
+import { swaysOf } from './systems.js';
+import { airportOf, landingAppeal, leavingAppeal, routeId } from './demand.js';
 import { airportWeekly, flightMoney } from './costs.js';
-import { advance, bookedBy, planFor } from './live.js';
+import { advance, bookedBy, marketAt, marketOf, planFor } from './live.js';
 import { flownRoutes } from './routes.js';
 import { numbersTaken, flightsOn, partnerOf, refMonday } from './timetable.js';
 
@@ -125,6 +132,29 @@ export function renumberAll(before, list, wanted, clock, world) {
   const save = { ...advance(before, Math.max(clock, before.advancedTo), world) }, now = (x) => names.get(x) ?? x, week = (t) => ({ ...t, legs: t.legs.map((x) => ({ ...x, n: now(x.n), follows: x.follows === null ? null : now(x.follows) })) });
   save.timetables = save.timetables.map(week); save.drafts = save.drafts.map(week); save.queued = (save.queued ?? []).map(week);
   if (save.pricing?.flights) save.pricing = { ...save.pricing, flights: Object.fromEntries(Object.entries(save.pricing.flights).map(([x, own]) => [now(Number(x)), own])) };
+  const chosen = (f) => f.why === world.flying.cancelled.chosen && f.plannedLeavesAt > save.advancedTo; save.cancelled = save.cancelled.map((f) => (chosen(f) && names.has(f.number) ? { ...f, number: now(f.number), id: idWith(f, names) } : f));
   save.flights = save.flights.map((f) => (f.landed || !names.has(f.number) ? f : { ...f, number: now(f.number), id: idWith(f, names) }));
   return { save, names };
+}
+
+// Why people choose one flight, each reason as how many times likelier it makes them: its times, its fare, its service, how fast it is, and what every other part of the airline adds. day is how many fly on that date beside a usual one.
+export function appealOf(world, save, f) {
+  const plane = planeOf(save, f.aircraft); if (!plane || !f.seats) return null; const { craft, ...plan } = planFor(world, plane, save), { appeal, demand } = world, market = marketOf(world, f.from, f.to), on = marketAt(world, save, f.from, f.to, f.plannedLeavesAt, f.day), a = airportOf(world, f.from), usual = market.fare(a, f.plannedLeavesAt), at = (ms, iata) => localAt(ms, airportOf(world, iata).zone).minutes;
+  const worth = (pay, power = appeal.farePower) => (f.fare / Math.max(f.fare - pay, f.fare * demand.leastFeltShare)) ** power, cost = (price, normal, power) => (normal / price) ** power, reasons = [
+    { id: 'leaves', times: leavingAppeal(world, at(f.plannedLeavesAt, f.from)) / demand.rivals.usualTimes }, { id: 'lands', times: landingAppeal(world, at(f.plannedLandsAt, f.to)) }, { id: 'fare', times: cost(f.fare, usual, appeal.farePower) }, { id: 'service', times: worth(effectOn(world, save, craft, f.from, f.to).fare) },
+    ...(market.rivalFlightsAWeek ? [{ id: 'speed', times: Math.min(1, market.rivalHours / plan.trip(f.from, f.to).hours) ** appeal.travelTimePower }] : []), ...swaysOf(world, save, { from: f.from, to: f.to, day: f.day, at: f.plannedLeavesAt, craft }).map((x) => ({ id: x.id, times: x.times * worth(x.pay) }))];
+  const last = world.cabin.classes.at(-1).id, sold = outlook(world, save, f), by = (f.left ? f.by : bookedBy(world, f, f.plannedLeavesAt).by) ?? { [last]: sold.sold }, now = (f.left ? f.by : bookedBy(world, f, save.advancedTo).by) ?? { [last]: f.left ? f.sold : bookedBy(world, f, save.advancedTo).sold };
+  const cabins = cabinsOn(world, save, craft, f.route, f.fare, 0, f.number).map((c) => { const normal = usual * usualTimes(world, c.id, f.from, f.to); return { id: c.id, seats: c.seats, fare: c.fare, usual: Math.round(normal), times: cost(c.fare, normal, world.cabinFares.classes[c.id].power), booked: now[c.id] ?? 0, likely: by[c.id] ?? 0 }; });
+  return { reasons, cabins, all: reasons.reduce((x, r) => x * r.times, 1), day: (on.peopleAWeek / market.peopleAWeek) * demand.weekdayTimes[weekday(f.day)] };
+}
+// What it carries, in kilograms, beside the most it can lift over that distance. waiting is the freight that wanted to come and doesn't fit.
+export function loadOf(world, save, f) {
+  const plane = planeOf(save, f.aircraft); if (!plane || !f.seats) return null; const { craft, ...plan } = planFor(world, plane, save), { km } = plan.trip(f.from, f.to), { personKg, bagsPerPerson, bagKg } = world.cargo, { sold } = outlook(world, save, f), freight = freightOn(world, save, { craft, from: f.from, to: f.to, km, day: f.day, number: f.number }, sold);
+  return { people: sold * personKg, bags: sold * bagsPerPerson * bagKg, freight: freight.kg, waiting: Math.max(0, freight.asked - freight.kg), most: loadLimit(world, craft, km) };
+}
+// Who flies it, and the gate it uses at each end. A gate is null where the airport's gates aren't known or none was free.
+export function crewAndGates(world, save, f) {
+  const plane = planeOf(save, f.aircraft); if (!plane) return null; const { craft, ...plan } = planFor(world, plane, save), monday = mondayOf(f.day) * DAY, dayAt = (ms, iata) => weekday(localAt(ms, airportOf(world, iata).zone).day), stops = (iata) => gatePlan(world, save, iata, monday);
+  const from = stops(f.from).find((t) => t.next === f.number && dayAt(t.leavesAt, f.from) === dayAt(f.plannedLeavesAt, f.from)), to = stops(f.to).find((t) => t.n === f.number && dayAt(t.landsAt, f.to) === dayAt(f.plannedLandsAt, f.to));
+  return { pilots: pilotsOn(world, plan.trip(f.from, f.to).hours), crew: f.seats ? crewOn(world, craft) : 0, from: from?.gate ?? null, to: to?.gate ?? null };
 }

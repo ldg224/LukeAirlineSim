@@ -70,6 +70,8 @@ export function swayOf(world, save, flight) {
   for (const [, s] of having('sway')) { const more = s.sway(world, save, flight); pay += more?.pay ?? 0; times *= more?.times ?? 1; }
   return { pay, times };
 }
+// The same, one part at a time: [{ id, pay, times }], for showing why people choose a flight.
+export const swaysOf = (world, save, flight) => having('sway').map(([id, s]) => ({ id, pay: 0, times: 1, ...s.sway(world, save, flight) }));
 export const marketWith = (world, save, market, flight) => having('market').reduce((m, [, s]) => s.market(world, save, m, flight) ?? m, market);
 export const fareWith = (world, save, route, from, day, fare) => having('fare').reduce((f, [, s]) => s.fare(world, save, route, from, day, f) ?? f, fare);
 export const isGrounded = (world, save, plane, flight) => having('grounded').some(([, s]) => s.grounded(world, save, plane, flight));
