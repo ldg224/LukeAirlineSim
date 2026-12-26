@@ -46,11 +46,21 @@ export const SORTS = {
   comfort: (a, b) => b.comfort - a.comfort || a.price - b.price,
   width: (a, b) => b.cushionWidthM - a.cushionWidthM || a.price - b.price,
   spacing: (a, b) => b.standardPitchM - a.standardPitchM || a.price - b.price,
+  dearest: (a, b) => b.price - a.price || b.comfort - a.comfort,
+  name: (a, b) => a.name.localeCompare(b.name) || a.price - b.price,
 };
 // What the player asked to see. Words match the seat, its maker and the airlines that fly it.
-export function seatsShown(seats, { classes = null, kind = null, words = '', fits = null, sort = 'simple' }) {
+export function seatsShown(seats, { classes = null, kind = null, words = '', fits = null, sort = 'simple', order = SORTS[sort] }) {
   const parts = words.toLowerCase().split(/\s+/).filter(Boolean), text = (s) => [s.name, s.maker, ...(s.usedBy ?? [])].join(' ').toLowerCase();
-  return seats.filter((s) => (!classes || classes.includes(s.id)) && (!kind || s.kind === kind) && parts.every((w) => text(s).includes(w)) && (!fits || fits(s))).sort(SORTS[sort]);
+  return seats.filter((s) => (!classes || classes.includes(s.id)) && (!kind || s.kind === kind) && parts.every((w) => text(s).includes(w)) && (!fits || fits(s))).sort(order);
+}
+
+// A few good seats to start from, each with why: the cheapest, the most comfortable of the cheaper ones, the most comfortable of all, and the best to sleep in. One seat can win for more than one reason.
+export function suggested(seats, rules, cheaperShare) {
+  if (!seats.length) return [];
+  const all = [...seats].sort(SORTS.simple), top = (list, value) => list.reduce((best, s) => (value(s) > value(best) ? s : best)), sleep = (s) => ratingsOf(s, rules).find((r) => r.id === 'sleep').value;
+  const picks = [['price', all[0]], ['value', top(all.slice(0, Math.ceil(all.length * cheaperShare)), (s) => s.comfort)], ['comfort', top(all, (s) => s.comfort)], ['sleep', top(all, sleep)]];
+  return [...Map.groupBy(picks, ([, seat]) => seat)].map(([seat, why]) => ({ seat, why: why.map(([id]) => id) }));
 }
 
 // Which of the seats being compared wins each line, going by the figures as shown: a hidden decimal never picks a winner. Nobody wins a line where they are all the same, and a figure nobody published can't win.

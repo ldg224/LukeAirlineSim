@@ -10,7 +10,7 @@ import { act, advance, startWeek, planFor, marketOf } from '../sim/live.js';
 import { fillWeek } from '../sim/timetable.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { DAY, HOUR } from '../sim/clock.js';
-import { seatParts, seatComfort, seatsShown, winners, ratingsOf, familyOf, versionsOf, placesFor } from '../sim/seats.js';
+import { seatParts, seatComfort, seatsShown, winners, ratingsOf, familyOf, versionsOf, placesFor, suggested, SORTS } from '../sim/seats.js';
 
 const begun = Date.UTC(2027, 1, 9, 21), offers = world.leases.offers, starts = world.cabin.starts, copy = (x) => structuredClone(x);
 function airline(offer = offers[0]) { const save = bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, begun, { economy: world.economy, version: 1 }), world); return leaseAircraft(save, offer, 'VH-TSA', begun, world.leases); }
@@ -74,4 +74,13 @@ test('a heart is kept in the save, comes off again, and a save from before heart
   let save = airline(); const [, seat] = world.cabin.seats, press = () => { save = act(save, begun, world, 'seats', (mine) => { favour(mine, seat.id); }).save; };
   press(); assert.deepEqual(save.seats.favourites, [seat.id]); assert.ok(isUsableSave(JSON.parse(JSON.stringify(save)), 1, world)); press(); assert.deepEqual(save.seats.favourites, []);
   const old = JSON.parse(JSON.stringify(save)); delete old.seats.favourites; assert.ok(isUsableSave(old, 1, world)); assert.deepEqual(bringForward(old, world).seats.favourites, []);
+});
+test('a few seats are suggested, each for a reason that is true', () => {
+  const { seatComfort: rules, seats, classes } = world.cabin, { cheaperShare, reasons, features, sorts } = world.seatExplorer, sleep = (s) => ratingsOf(s, rules).find((r) => r.id === 'sleep').value;
+  assert.deepEqual(suggested([], rules, cheaperShare), []);
+  for (const c of classes) {
+    const all = seats.filter((s) => !s.plain && !s.of && s.classes.includes(c.id)), some = suggested(all, rules, cheaperShare), by = Object.fromEntries(some.flatMap((x) => x.why.map((id) => [id, x.seat]))); assert.deepEqual(Object.keys(by).sort(), Object.keys(reasons).sort()); assert.equal(new Set(some.map((x) => x.seat)).size, some.length);
+    for (const s of all) { assert.ok(by.price.price <= s.price); assert.ok(by.comfort.comfort >= s.comfort); assert.ok(sleep(by.sleep) >= sleep(s)); if (s.price < by.value.price) assert.ok(by.value.comfort >= s.comfort); }
+  }
+  for (const key of features) assert.ok(rules.features[key] && seats.some((s) => s[key]), key); for (const [key] of sorts) assert.ok(SORTS[key] || rules.ratings.some((r) => r.id === key), key);
 });
