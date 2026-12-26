@@ -6,24 +6,30 @@ import { homeZone, marketOf } from '../../sim/live.js';
 import { networkOf } from '../../sim/network.js';
 import { routeResults } from '../../sim/routes.js';
 import { flyingNow } from '../../sim/summary.js';
+import { shareFlown } from '../../sim/sky.js';
+import { typeOf } from '../../sim/fleet.js';
 
-export const styles = ['network.tokens', 'network'];
+export const styles = ['network.tokens', 'network', 'flight-map.tokens', 'flight-map'], needs = ['flight-map'];
 
 export function show(root, ctx) {
-  const { world, save, fmt, home } = ctx, { settings } = world, net = networkOf(save), city = (iata) => esc(placeName(airportOf(world, iata)));
+  const { world, save, fmt, home } = ctx, { settings, flightMap: rules } = world, net = networkOf(save), city = (iata) => esc(placeName(airportOf(world, iata)));
   const count = [fmt.count(net.airports.length, 'airport', 'airports'), fmt.count(net.routes.length, 'route', 'routes'), fmt.count(net.flights, 'flight a week', 'flights a week')].join(', ');
   root.innerHTML = `<div class="page">${pageHead('Route Map', net.routes.length ? `${count}.` : 'The routes you fly will be drawn here.')}
-    <div class="net-map"><section class="card map-card"><div class="map"><div class="map-host"></div></div><p class="net-key"><span class="is-few">Few Flights</span><span class="is-many">Many Flights</span><span class="is-air">In the Air Now</span></p></section>
+    <div class="net-map"><section class="card map-card"><div class="map"><div class="map-host"></div></div><p class="net-key"><span class="is-few">Few Flights</span><span class="is-many">Many Flights</span><span class="is-air">In the Air Now. Choose One to See How Far It Has Come</span></p></section>
       <section class="card net-places" aria-label="Airports"></section></div></div>`;
   const $ = (s) => root.querySelector(s), side = $('.net-places');
   // The home base is always on the map, even before its first route.
   const codes = [...new Set([home.iata, ...net.airports.map((a) => a.iata)])], most = Math.max(1, ...net.routes.map((r) => r.flights));
-  const map = createMap($('.map-host'), { settings, outline: world.outline, astro: world.astronomy, airports: codes.map((c) => airportOf(world, c)), home, onSelect: (a) => choose(a.iata) });
-  let chosen = null;
+  const map = createMap($('.map-host'), { settings, outline: world.outline, astro: world.astronomy, airports: codes.map((c) => airportOf(world, c)), home, onSelect: (a) => choose(a.iata), planeSize: rules.size, onPlane: (id) => { followed = id === followed ? null : id; draw(); inAir(); } });
+  // followed is the flight whose line is drawn: solid as far as it has come, hollow from there.
+  let chosen = null, followed = null;
+  const shapeOf = (aircraft) => { const type = typeOf(world, save.fleet.find((a) => a.id === aircraft)); return rules.shapes[rules.fourEngines.includes(type) ? 'four' : rules.rearEngines.includes(type) ? 'rear' : world.aircraftTypes.types.find((t) => t.id === type).body]; };
+  const flyingHere = () => flyingNow(save, ctx.now()).filter((f) => codes.includes(f.from) && codes.includes(f.to));
   map.showAirports(); map.fit(codes, settings.network.mapMarginPx);
 
   function draw() {
-    map.setRoutes(net.routes.map(({ route, flights }) => ({ from: route.ends[0], to: route.ends[1], v: flights / most, cls: !chosen ? '' : route.ends.includes(chosen) ? 'is-chosen' : 'is-dim' })));
+    const line = flyingHere().find((f) => f.id === followed);
+    map.setRoutes(net.routes.filter(({ route }) => !line || !(route.ends.includes(line.from) && route.ends.includes(line.to))).map(({ route, flights }) => ({ from: route.ends[0], to: route.ends[1], v: flights / most, cls: !chosen ? '' : route.ends.includes(chosen) ? 'is-chosen' : 'is-dim' })));
     if (!net.routes.length) { side.innerHTML = '<p class="empty net-first"><b>No Routes Yet</b>Open one under Routes, plan its flights, and it will be drawn here.</p>'; return; }
     const now = ctx.now(), here = net.airports.find((a) => a.iata === chosen);
     side.innerHTML = here
@@ -32,7 +38,11 @@ export function show(root, ctx) {
       : `<header class="card-head"><div><h2>Airports</h2><p>Busiest first. Choose one to see its routes.</p></div></header>
         <ul class="net-side-list">${net.airports.map((a) => `<li><button type="button" data-airport="${a.iata}"><span class="chip">${a.iata}</span><span><b>${city(a.iata)}</b><small>${fmt.count(a.routes.length, 'Route', 'Routes')}</small></span><span><b>${fmt.whole(a.flights)}</b><small>a Week</small></span></button></li>`).join('')}</ul>`;
   }
-  const inAir = () => { const now = ctx.now(); map.setFlying(flyingNow(save, now).filter((f) => codes.includes(f.from) && codes.includes(f.to)).map((f) => ({ from: f.from, to: f.to, share: (now - f.leavesAt) / (f.landsAt - f.leavesAt) }))); };
+  const inAir = () => {
+    const now = ctx.now(), list = flyingHere(), line = list.find((f) => f.id === followed); if (followed && !line) { followed = null; draw(); }
+    map.setTrack(line ? { from: line.from, to: line.to, share: shareFlown(line, now), ...rules.track } : null);
+    map.setFlying(list.map((f) => ({ id: f.id, from: f.from, to: f.to, share: shareFlown(f, now), shape: shapeOf(f.aircraft), big: rules.size.standOut })));
+  };
   function choose(iata, back) { chosen = net.airports.some((a) => a.iata === iata) ? iata : null; map.select(iata ?? home.iata, { move: Boolean(iata) }); draw(); if (back) (side.querySelector(`[data-airport="${back}"]`) ?? side.querySelector('button'))?.focus({ preventScroll: true }); }
   side.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.airport) choose(b.dataset.airport, b.dataset.airport); else choose(null, chosen); };
   draw(); inAir(); const timer = setInterval(inAir, settings.ui.dashboardRefreshMs);
