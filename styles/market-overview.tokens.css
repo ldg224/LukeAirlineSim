@@ -1,0 +1,6 @@
+/* Sizes for Market Overview. Colours are always in tokens.css. */
+:root { --mk-from: 17rem; --mk-bar: 7rem; --mk-num: 4.4rem; --mk-est: 1.9rem; --mk-row: 3.9rem; --mk-days: 10.5rem; --mk-day-w: 8.5rem; }
+:root[data-layout="laptop"] { --mk-bar: 4.5rem; --mk-from: 14rem; }
+:root[data-size="small"] { --mk-bar: 3rem; }
+:root[data-size="tablet"] { --mk-bar: 0; --mk-num: 0; }
+:root[data-layout="phone"] { --mk-from: 100%; --mk-bar: 100%; --mk-days: 9rem; }
