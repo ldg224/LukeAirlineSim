@@ -18,10 +18,12 @@ export function curve(points, x) {
   return points[points.length - 1][1];
 }
 
+// True when nobody has to pass a neighbour: one seat at each window, and no more than two between aisles.
+const everyoneByAisle = ({ letters }) => letters.every((group, i) => group.length <= (i === 0 || i === letters.length - 1 ? 1 : 2));
 // Seats across that leave the aisle clear. A seat made only for bigger or smaller aircraft has none here.
 export function layoutsFor(seat, aircraft, catalog) {
   if (seat.forBody && !seat.forBody.includes(aircraft.body)) return [];
-  return catalog.layouts.filter((l) => l.letters.length === aircraft.aisles + 1
+  return catalog.layouts.filter((l) => l.letters.length === aircraft.aisles + 1 && (!seat.directAisle || everyoneByAisle(l))
     && seatsAcross(l) * seat.installedWidthM + aircraft.aisles * aircraft.minAisleM <= aircraft.cabinWidthM);
 }
 

@@ -3,9 +3,9 @@ import { layoutsFor } from './cabin.js';
 
 const add = (list) => list.reduce((total, n) => total + n, 0), clamp = (n, low, high) => Math.min(high, Math.max(low, n));
 
-// Comfort out of 10 from the seat's own facts, with every part that made it. rules is seatComfort in data/seats.json.
+// Comfort out of 10 from the seat's own facts, with every part that made it. rules is seatComfort in data/cabin.json.
 export function seatParts(seat, rules) {
-  const kind = rules.kinds[seat.kind], more = Object.entries(rules.extras).filter(([key]) => seat[key]).map(([key, x]) => ({ id: key, name: x.name, value: x.value }));
+  const kind = rules.kinds[seat.kind], more = Object.entries(rules.extras).filter(([key]) => seat[key]).map(([key, value]) => ({ id: key, name: rules.features[key].name, value }));
   return [
     { id: 'kind', name: kind.name, value: kind.start },
     { id: 'width', name: 'Width', value: (seat.cushionWidthM - kind.widthM) * rules.perWidthM },
@@ -15,6 +15,23 @@ export function seatParts(seat, rules) {
   ];
 }
 export const seatComfort = (seat, rules) => clamp(add(seatParts(seat, rules).map((p) => p.value)), rules.min, rules.max);
+
+// What a passenger would say about the seat, each out of 10. Comfort is the score that counts. The others explain it: where each starts for this kind of seat, what every extra metre adds, and what each feature adds. They are seatComfort.ratings in data/cabin.json.
+const rate = (seat, { start, per, extras }, rules) => clamp(start[seat.kind] + add(Object.entries(per).map(([size, x]) => (seat[size] ? (seat[size] - x.from[seat.kind]) * x.each : 0))) + add(Object.entries(extras).map(([key, more]) => (seat[key] ? more : 0))), rules.min, rules.max);
+export const ratingsOf = (seat, rules) => [{ id: 'comfort', name: 'Comfort', value: seat.comfort }, ...rules.ratings.map((r) => ({ id: r.id, name: r.name, value: rate(seat, r, rules) }))];
+
+// Airlines fit the same seat in different ways. Each way is a seat of its own that says which one it is a version of, so it can be fitted, stored and sold like any other.
+export const familyOf = (seat, catalog) => (seat.of ? catalog.seats.find((s) => s.id === seat.of) : seat);
+export const versionsOf = (seat, catalog) => { const first = familyOf(seat, catalog); return [first, ...catalog.seats.filter((s) => s.of === first.id)]; };
+
+// Where a seat goes, for each size of aircraft: the aircraft it can be leased in, or a usual one while there are none, with those that have the same seats across together.
+export function placesFor(seat, aircraft, catalog) {
+  return catalog.bodies.map((body) => {
+    const own = aircraft.filter((a) => a.body === body.id), craft = own.length ? own : body.usual.map((u) => ({ ...u, body: body.id })), found = new Map();
+    for (const a of craft) { const best = acrossFor(seat, a, catalog); if (best) found.set(best.id, { layout: best, names: [...(found.get(best.id)?.names ?? []), a.short] }); }
+    return { id: body.id, name: body.name, places: [...found.values()] };
+  });
+}
 
 // The most seats across that leave the aisles clear, or null when it doesn't fit this aircraft at all.
 export function acrossFor(seat, aircraft, catalog) {
