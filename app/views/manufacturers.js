@@ -1,2 +1,55 @@
-// Aircraft Manufacturers. Not made yet: its title and nothing else.
-export { blank as show } from '../blank.js';
+// Every aircraft maker, family and type in the game, and a page of facts for each type. #manufacturers/a320neo opens one.
+import { esc, icon, photo, pill, pageHead } from '../dom.js';
+import { named } from '../tail.js';
+import { airlinesIn, fleetOf } from '../../sim/airlines.js';
+import { localAt } from '../../sim/clock.js';
+
+export const styles = ['manufacturers.tokens', 'manufacturers'];
+const BODY = { turboprop: 'Turboprop', regional: 'Regional Jet', narrow: 'Single Aisle', wide: 'Twin Aisle' };
+const plain = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(), add = (list, value) => list.reduce((n, x) => n + value(x), 0);
+let made = false;
+
+// How many of each type fly in the region, and for whom. The player's own come first.
+function flyers(world, save, day) {
+  const all = new Map(), put = (type, row) => all.set(type, [...(all.get(type) ?? []), row]);
+  for (const plane of save.fleet) { const type = world.leases.offers.find((o) => o.id === plane.offer)?.type, known = all.get(type)?.find((x) => x.own); if (known) known.aircraft++; else put(type, { airline: save.airline, own: true, aircraft: 1 }); }
+  for (const airline of airlinesIn(world)) for (const { type, aircraft } of fleetOf(world, save, airline.id, day)) put(type, { airline, aircraft });
+  for (const list of all.values()) list.sort((a, b) => Boolean(b.own) - Boolean(a.own) || b.aircraft - a.aircraft);
+  return all;
+}
+
+export function show(root, ctx, id) {
+  const { world, save, home } = ctx, { types } = world.aircraftTypes, flown = flyers(world, save, localAt(ctx.now(), home.zone).day), one = types.find((t) => t.id === id);
+  return one ? showOne(root, ctx, one, flown.get(id) ?? []) : showAll(root, ctx, types, flown);
+}
+
+function showAll(root, { world, fmt }, types, flown) {
+  const makers = [...Map.groupBy(types, (t) => t.maker)].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])); let find = '';
+  root.innerHTML = `<div class="page">${pageHead('Aircraft Manufacturers', `${fmt.whole(types.length)} types from ${fmt.whole(makers.length)} makers. Seats is the most it can hold, and In Use is how many fly in the region.`)}
+    <section class="card"><div class="make-tools"><div class="picker search">${icon('search')}<input type="search" id="make-find" autocomplete="off" spellcheck="false" placeholder="Maker, Family or Type" aria-label="Find an aircraft"></div>
+      <label class="tick"><input type="checkbox" data-made ${made ? 'checked' : ''}><span>Only Ones Still Made</span></label></div></section><div class="makers" data-list></div></div>`;
+  const $ = (s) => root.querySelector(s);
+  function draw() {
+    const fits = (t) => (!made || !t.noLongerMade) && plain(find).split(/\s+/).filter(Boolean).every((w) => plain(`${t.maker} ${t.family} ${t.name} ${BODY[t.body]}`).includes(w));
+    const cards = makers.map(([maker, list]) => [maker, list.filter(fits)]).filter(([, list]) => list.length);
+    $('[data-list]').innerHTML = cards.map(([maker, list]) => `<section class="card maker"><header class="card-head"><div><h2>${esc(maker)}</h2><p>${esc(world.aircraftTypes.makers[maker])}</p></div><p>${fmt.count(list.length, 'type', 'types')}</p></header>
+      <table><thead><tr><th scope="col">Type</th><th scope="col" class="num">Seats</th><th scope="col" class="num">Range</th><th scope="col" class="num">In Use</th></tr></thead>
+      ${[...Map.groupBy(list, (t) => t.family)].map(([family, group]) => `<tbody><tr class="make-family"><th scope="rowgroup" colspan="4">${esc(family)}<span>${BODY[group[0].body]}</span></th></tr>${group.map((t) => `<tr><td><a class="row-button" href="#manufacturers/${t.id}">${esc(t.name.startsWith(`${maker} `) ? t.name.slice(maker.length + 1) : t.name)}</a>${t.noLongerMade ? `<small>Made Until ${t.noLongerMade}</small>` : ''}</td><td class="num">${fmt.whole(t.mostSeats)}</td><td class="num">${fmt.km(t.rangeKm)}</td><td class="num">${flown.has(t.id) ? fmt.whole(add(flown.get(t.id), (x) => x.aircraft)) : '<span class="dim">-</span>'}</td></tr>`).join('')}</tbody>`).join('')}</table></section>`).join('')
+      || '<section class="card"><p class="empty make-none"><b>No Aircraft Found</b>Try a maker, such as Airbus, or part of a name.</p></section>';
+  }
+  $('#make-find').addEventListener('input', (e) => { find = e.target.value; draw(); });
+  $('[data-made]').addEventListener('change', (e) => { made = e.target.checked; draw(); });
+  draw();
+}
+
+function showOne(root, { world, fmt }, t, flown) {
+  const guess = (key) => (t.estimate.includes(key) ? '<small>Estimate</small>' : ''), none = '<span class="dim">Not Recorded</span>', tonnes = (kg) => `${fmt.one(kg / 1000)} t`, metres = (m) => `${fmt.one(m)} m`;
+  const row = (name, key, text) => `<div><dt>${name}</dt><dd>${t[key] === null || t[key] === undefined ? none : text(t[key])}${guess(key)}</dd></div>`, fact = (name, value, note) => `<div><dt>${name}</dt><dd>${value}</dd><p>${note}</p></div>`;
+  const picture = world.photos[t.id], total = add(flown, (x) => x.aircraft), family = world.aircraftTypes.types.filter((x) => x.maker === t.maker && x.family === t.family && x !== t);
+  root.innerHTML = `<div class="page"><section class="card make-top">${picture ? photo(picture, 'make-photo') : ''}<header><div><p class="crumb"><a href="#manufacturers">${icon('arrow-left')}All Aircraft</a></p><h1>${esc(t.name)}</h1><p>${esc(t.maker)}, ${esc(world.aircraftTypes.makers[t.maker])}</p></div>${t.noLongerMade ? pill(`Made Until ${t.noLongerMade}`) : t.inService ? pill('Still Made', 'is-good', 'check') : pill('Not in Service Yet', 'is-warn', 'clock')}</header>
+      <dl class="make-facts">${fact('Seats', `${fmt.whole(t.typicalSeats)} to ${fmt.whole(t.mostSeats)}`, `Typical to most${t.estimate.includes('typicalSeats') || t.estimate.includes('mostSeats') ? ', estimate' : ''}`)}${fact('Range', fmt.km(t.rangeKm), t.estimate.includes('rangeKm') ? 'Estimate' : 'With passengers')}${fact('Cruise Speed', `${fmt.whole(t.cruiseKmh)} km/h`, t.estimate.includes('cruiseKmh') ? 'Estimate' : BODY[t.body])}${fact('Runway Needed', fmt.m(t.runwayM), t.estimate.includes('runwayM') ? 'Estimate' : 'Fully loaded')}</dl></section>
+    <div class="pair"><section class="card"><header class="card-head"><h2>Size and Weight</h2></header><dl class="make-rows">${row('Length', 'lengthM', metres)}${row('Wingspan', 'wingspanM', metres)}${row('Height', 'heightM', metres)}${row('Heaviest at Take-Off', 'maxTakeOffKg', tonnes)}${row('Aisles', 'aisles', fmt.whole)}${row('Pilots', 'crewPilots', fmt.whole)}</dl></section>
+    <section class="card"><header class="card-head"><h2>Engines and Fuel</h2></header><dl class="make-rows">${row('Engines', 'engines', esc)}${row('Fuel It Holds', 'fuelKg', tonnes)}${row('Fuel Used', 'fuelKgPerKm', (n) => `${fmt.one(n)} kg a km`)}${row('First Flight', 'firstFlew', String)}${row('First in Service', 'inService', String)}</dl></section></div>
+    <section class="card"><header class="card-head"><div><h2>Who Flies It</h2>${flown.length ? `<p>${fmt.count(total, 'aircraft', 'aircraft')} in the region, with ${fmt.count(flown.length, 'airline', 'airlines')}.</p>` : ''}</div></header>${flown.length ? `<ul class="make-flyers">${flown.map((x) => `<li class="${x.own ? 'is-own' : ''}"><b>${named(x.airline)}</b><span class="make-bar"><i style="--v:${x.aircraft / Math.max(...flown.map((y) => y.aircraft))}"></i></span><b>${fmt.whole(x.aircraft)}</b></li>`).join('')}</ul>` : '<p class="empty"><b>No Airline in the Region Flies It</b>You could be the first.</p>'}</section>
+    ${family.length ? `<section class="card"><header class="card-head"><h2>Same Family</h2></header><p class="make-family-links">${family.map((x) => `<a class="button" href="#manufacturers/${x.id}">${esc(x.name)}</a>`).join('')}</p></section>` : ''}</div>`;
+}

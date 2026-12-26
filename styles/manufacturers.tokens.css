@@ -1,0 +1,4 @@
+/* Sizes for Aircraft Manufacturers. Colours are always in tokens.css. */
+:root { --make-card: 29rem; --make-find: 20rem; --make-facts: 4; --make-photo-h: 24rem; --make-name: 14rem; --make-bar-h: .625rem; --make-num: 6rem; }
+:root[data-size="small"] { --make-card: 26rem; --make-photo-h: 20rem; }
+:root[data-layout="phone"] { --make-card: 100%; --make-find: 100%; --make-facts: 2; --make-photo-h: 13rem; --make-name: 10.5rem; --make-num: 5rem; }
