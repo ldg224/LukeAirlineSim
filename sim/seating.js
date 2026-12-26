@@ -9,8 +9,9 @@ export const cabinFare = (world, save, id, kind, fare) => Math.round((fare * usu
 // Of everyone who wants to fly between two airports, the share who would like each cabin at its usual fare, from the front of the aircraft.
 export function wantedShares(world, a, b) {
   const hours = routeHours(world, a, b), work = workShare(world, a, b); let left = 1;
-  return world.cabin.classes.map(({ id }, i, all) => {
-    const { share, byHours } = world.cabinFares.classes[id], some = i === all.length - 1 ? left : Math.min(left, (share.work * work + share.rest * (1 - work)) * curve(byHours, hours));
+  const { classes } = world.cabinFares, listed = world.cabin.classes, sized = ({ share, byHours }) => (share.work * work + share.rest * (1 - work)) * curve(byHours, hours);
+  return listed.map(({ id }, i) => {
+    const counted = listed.filter((c) => classes[c.id].outOf === id).reduce((sum, c) => sum + sized(classes[c.id]), 0), some = i === listed.length - 1 ? left : Math.min(left, Math.max(0, sized(classes[id]) - counted));
     left -= some; return { id, share: some };
   });
 }

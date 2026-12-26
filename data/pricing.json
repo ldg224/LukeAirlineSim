@@ -1,0 +1,11 @@
+{
+ "about": "The Pricing page. weeks is how far ahead the busy and quiet dates are shown. A cabin is called mostly empty under emptyBelow, and is said to sell out early when soldOutTimes as many people as seats want it. steps are the changes offered for an Economy fare, in percent",
+ "weeks": 26,
+ "phoneWeeks": 13,
+ "emptyBelow": 0.5,
+ "soldOutTimes": 1.1,
+ "steps": [-10, -5, 5, 10],
+ "special": {"lowest": -50, "highest": 80, "step": 5, "start": 0, "mostDays": 120},
+ "nextHolidays": 5,
+ "longestHoliday": 60
+}
