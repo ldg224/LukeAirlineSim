@@ -40,9 +40,9 @@ export function makeScreens(root, { world, fmt, rules, cloud, factsOf, download 
   }
   const form = (fields, button, busy, foot = '') => `<form class="on-form" novalidate data-busy="${busy}">${drawFields(fields)}<p class="problem" role="alert"></p><p class="actions"><button type="submit" class="button is-main">${button}</button>${foot}</p></form>`;
 
-  function signIn({ said = '', email = '' } = {}) {
+  async function signIn({ said = '', email = '' } = {}) {
+    const here = await factsOf();
     return new Promise((done) => {
-      const here = factsOf();
       const box = page({ title: 'Sign In', lead: said || 'Your airline is kept in your account, so you can run it from any computer or phone.', foot: 'Accounts are given out by the game’s owner. ',
         body: `${here ? `<p class="on-note"><b>${esc(here.name)} is still in this browser.</b> Sign in and you can move it to your account. <button type="button" class="text-button" data-copy>Download a Backup</button></p>` : ''}${form([FIELDS.email, FIELDS.password], 'Sign In', 'Signing In', '<button type="button" class="text-button" data-forgot>Forgot Password?</button>')}` });
       const typed = box.querySelector('#email'); typed.value = email; (email ? box.querySelector('#password') : typed).focus();

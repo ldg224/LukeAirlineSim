@@ -1,5 +1,5 @@
 // Talks to Firebase: signing in, and keeping one airline for each account. Plain web requests, so there is no library to load.
-import { squash, unsquash } from './squash.js';
+import { squash, unsquash } from '../squash.js';
 
 // kind says what the game should do about it: offline, busy, signed-out, changed (someone saved first), refused, wrong (the player can fix it) or broken.
 export class CloudError extends Error { constructor(kind, message, code = '') { super(message); this.kind = kind; this.code = code; } }
@@ -22,7 +22,9 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
   let account = null, token = null;
   async function ask(url, options, waitMs = rules.waitMs) {
     let reply, body;
-    try { reply = await fetch(url, { ...options, signal: AbortSignal.timeout(waitMs) }); body = await reply.json(); } catch { throw new CloudError(reply && !reply.ok ? 'busy' : 'offline', OFFLINE); }
+    try {
+      // A small save still gets there if the page is closed while it is being sent. Browsers only allow that for small ones.
+      reply = await fetch(url, { ...options, keepalive: String(options.body).length < rules.closingLetters, signal: AbortSignal.timeout(waitMs) }); body = await reply.json(); } catch { throw new CloudError(reply && !reply.ok ? 'busy' : 'offline', OFFLINE); }
     if (reply.ok) return body;
     const error = (Array.isArray(body) ? body[0] : body).error ?? {}, code = `${error.status ?? ''} ${error.message ?? ''}`, known = SAY.find(([words]) => words.test(code));
     if (known) throw new CloudError(known[1], known[2], code);
@@ -54,7 +56,7 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
     // A key can be cancelled before it runs out. One new key is worth trying before giving up.
     try { return await send(); } catch (error) { if (!/UNAUTHENTICATED/.test(error.code)) throw error; token = null; return send(); }
   }
-  const headOf = ({ fields: f, updateTime }) => ({ time: updateTime, name: f.name.stringValue, at: Number(f.at.integerValue), stamp: f.stamp.stringValue, parts: Number(f.parts.integerValue) });
+  const headOf = ({ fields: f, updateTime }) => ({ time: updateTime, name: f.name.stringValue, at: Number(f.at.integerValue), stamp: f.stamp.stringValue, root: f.root.stringValue, parts: Number(f.parts.integerValue) });
   const read = async (names, waitMs = rules.sendWaitMs) => new Map((await store('batchGet', { documents: names }, waitMs)).map((x) => [x.found?.name ?? x.missing, x.found ?? null]));
   // Every write says which copy it replaces, so a copy saved by another device in the meantime is never written over.
   const commit = async (writes) => {
@@ -89,12 +91,12 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
       if (pieces.some((p) => p?.stamp.stringValue !== head.stamp)) throw new CloudError('broken', 'Your online airline is missing a part, so it was left alone.');
       return { head, text: await unsquash(pieces.map((p) => p.data.bytesValue).join('')) };
     },
-    async save(uid, { text, name, at, stamp }, head) {
+    async save(uid, { text, name, at, stamp, root }, head) {
       const letters = await squash(text), count = Math.ceil(letters.length / rules.partLetters);
       if (count > rules.mostParts) throw new CloudError('refused', 'This airline is too big to save online. Download a backup in Settings.');
-      const piece = (i) => letters.slice(i * rules.partLetters, (i + 1) * rules.partLetters), fields = { name: { stringValue: name }, at: { integerValue: String(at) }, stamp: { stringValue: stamp }, parts: { integerValue: String(count) } };
+      const piece = (i) => letters.slice(i * rules.partLetters, (i + 1) * rules.partLetters), fields = { name: { stringValue: name }, at: { integerValue: String(at) }, stamp: { stringValue: stamp }, root: { stringValue: root }, parts: { integerValue: String(count) } };
       const done = await commit([{ update: { name: airline(uid), fields }, ...still(head) }, ...Array.from({ length: count }, (_, i) => ({ update: { name: part(uid, i), fields: { stamp: { stringValue: stamp }, data: { bytesValue: piece(i) } } } })), ...partsFrom(uid, count, head?.parts ?? 0)]);
-      return done.writeResults[0].updateTime ?? done.commitTime;
+      return { time: done.writeResults[0].updateTime ?? done.commitTime, parts: count };
     },
     async remove(uid, head) { if (head) await commit([{ delete: airline(uid), ...still(head) }, ...partsFrom(uid, 0, head.parts)]); return null; },
   };
