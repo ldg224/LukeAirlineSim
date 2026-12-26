@@ -60,6 +60,8 @@
 | fares.json, base and perKm | Raised when service profiles came in, because bags, seats and food now earn less than the flat extras they replaced | Estimate |
 | travellers.json | How many of each airport's passengers fly for work. From general knowledge of each city: government and mining towns high, holiday places low | Estimates |
 | aircraft-running.json, meals, screens, wifi | Room for two meals for every seat on the two jets and one on the propeller aircraft. Screens and Wi-Fi are typical of the type | Estimates |
+| loans.json | Rates, the credit limit, what paying off early costs, and the days before the bank steps in | Game design, estimated |
+| accounts.json | How money is grouped on the Finance pages. Aircraft are written down evenly over 20 years to a tenth of their price | Grouping is our own; years are estimates |
 | lateness.json | Target and cancellations: BITRE, Domestic Airline On-Time Performance 2025-26 (77.8% left on time, 2.2% cancelled). The delay shares are tuned to it | Target published, shares estimated |
 | flight-costs.json, fuelPerKg | IATA's 2027 forecast of US$162 a barrel, reported by The Astana Times, Dec 2026, at the Reserve Bank's US$0.6519 on 24 Dec 2026 and 0.8 kg a litre | Worked out from a forecast |
 | flight-costs.json, the rest | Game design | Estimates |

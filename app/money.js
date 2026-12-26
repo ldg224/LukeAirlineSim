@@ -12,7 +12,7 @@ export const segment = (key, names, now, label) => `<div class="segment" role="g
 export const routeName = (world, id, ends) => (ends ?? id.split('-')).map((x) => esc(placeName(airportOf(world, x)))).join(' - ');
 // A payment in words: what it was, and for which aircraft, airport or loan.
 export function paymentName({ world, save }, x) {
-  const plane = x.registration ?? save.fleet.find((a) => a.id === x.aircraft)?.registration, about = [plane ?? (x.aircraft ? 'An Aircraft You No Longer Have' : ''), x.airport ? placeName(airportOf(world, x.airport)) : '', x.loan ? `Loan ${x.loan}` : '', x.flight && x.kind === 'bill' ? `Flight ${x.flight.split('-')[0]}` : ''].filter(Boolean)[0] ?? '';
+  const plane = x.registration ?? save.fleet.find((a) => a.id === x.aircraft)?.registration, about = [plane ?? (x.aircraft ? 'An Aircraft You No Longer Have' : ''), x.airport ? placeName(airportOf(world, x.airport)) : '', x.loan ? `Loan ${x.loan}` : '', x.order ? 'New Aircraft' : '', x.flight && x.kind === 'bill' ? `Flight ${x.flight.split('-')[0]}` : ''].filter(Boolean)[0] ?? '';
   return [x.kind === 'founding' ? 'Starting Money' : esc(lineName(world, 'other', billOf(x))), esc(about)];
 }
 

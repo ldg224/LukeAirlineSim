@@ -85,7 +85,7 @@ export function worthOf(world, item, at) {
 export function statements(world, save, now, from = -Infinity, owned = ownedBy(world, save, now)) {
   const zone = homeZone(world, save), day = (ms) => localAt(ms, zone).day, list = moneyOf(world, save), sold = save.ledger.filter((x) => x.cost && x.boughtAt).map((x) => ({ bill: x.boughtAs ?? 'aircraft-bought', cost: x.cost, at: x.boughtAt, kind: x.writeDown ?? 'aircraft', soldAt: x.at, amount: x.amount, soldAs: x.bill })), items = [...owned, ...sold];
   const flow = (...bills) => add(list.filter((x) => x.side === 'other' && bills.includes(x.bill)), (x) => x.amount), started = add(save.ledger.filter((x) => x.kind === 'founding'), (x) => x.amount);
-  const debt = flow('loans', 'loan-payments'), deposits = -flow('deposits', 'deposits-back'), onOrder = -flow('aircraft-bought') - add(items.filter((x) => x.bill === 'aircraft-bought'), (x) => x.cost), kinds = new Map(); for (const x of owned) kinds.set(x.bill, (kinds.get(x.bill) ?? 0) + worthOf(world, x, now));
+  const debt = flow('loans', 'loan-payments'), keeps = save.ledger.filter((x) => x.deposit), lost = (x) => x.deposit - (x.bill === 'deposits-back' ? x.amount : 0), deposits = -flow('deposits', 'deposits-back') - add(keeps, lost), onOrder = -flow('aircraft-bought') - add(items.filter((x) => x.bill === 'aircraft-bought'), (x) => x.cost), kinds = new Map(); for (const x of owned) kinds.set(x.bill, (kinds.get(x.bill) ?? 0) + worthOf(world, x, now));
   const own = [{ id: 'cash', amount: save.cash }, { id: 'deposits', amount: deposits }, { id: 'on-order', amount: onOrder }, ...[...kinds].map(([id, amount]) => ({ id, amount }))].filter((x) => x.amount || x.id === 'cash'), assets = add(own, (x) => x.amount);
   // Money that only changed shape, such as cash into an aircraft, is not earned or spent.
   const swaps = ['deposits', 'deposits-back', 'loans', 'loan-payments', 'aircraft-bought'], lines = new Map(), put = (side, bill, amount) => { const key = `${side}|${bill}`; if (!lines.has(key)) lines.set(key, { side, bill, amount: 0 }); lines.get(key).amount += amount; };
@@ -93,6 +93,7 @@ export function statements(world, save, now, from = -Infinity, owned = ownedBy(w
   for (const x of items) if (day(x.at) >= from && !swaps.includes(x.bill)) put('other', x.bill, x.cost);
   const starts = Number.isFinite(from) ? now - (day(now) - from) * DAY : 0, value = (x, at) => (at <= x.at ? x.cost : worthOf(world, x, at)); let down = 0, gain = 0;
   for (const x of items) { const end = x.soldAt ?? now; if (day(end) < from) continue; down += value(x, starts) - value(x, end); if (x.soldAt) { gain += x.amount - value(x, end); put('other', x.soldAs, -x.amount); } }
-  const all = [...lines.values()].filter((x) => x.amount), income = all.filter((x) => x.amount > 0), costs = all.filter((x) => x.amount < 0), earned = add(all, (x) => x.amount) - down + gain, equity = assets - debt;
-  return { own, assets, debt, equity, started, kept: equity - started, revenue: income, costs, down, gain, earned };
+  // A deposit that didn't come back in full when an aircraft was handed back.
+  const kept = add(keeps.filter((x) => day(x.at) >= from), lost), all = [...lines.values()].filter((x) => x.amount), income = all.filter((x) => x.amount > 0), costs = all.filter((x) => x.amount < 0), earned = add(all, (x) => x.amount) - down + gain - kept, equity = assets - debt;
+  return { own, assets, debt, equity, started, kept: equity - started, revenue: income, costs, down, gain, deposits: kept, earned };
 }

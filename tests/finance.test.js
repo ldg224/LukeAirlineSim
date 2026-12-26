@@ -9,6 +9,8 @@ import { advance, startWeek, act, planFor, marketOf, daysSince } from '../sim/li
 import { airportOf, routeId } from '../sim/demand.js';
 import { DAY } from '../sim/clock.js';
 import { moneyOf, periodsOf, profitAndLoss, flightResults, byRoute, perSeat, comingUp, cashAhead, statements, worthOf, billOf } from '../sim/finance.js';
+import { takeUsed, giveUp } from '../sim/systems/orders.js';
+import { usedOn, usedTerms } from '../sim/aircraft-market.js';
 import { borrow, repay, creditOf, rateFor, weeklyFor, owed, payment, debtOf } from '../sim/systems/loans.js';
 
 const add = (list, of) => list.reduce((n, x) => n + of(x), 0), start = Date.parse('2026-12-07T00:00:00Z');
@@ -53,6 +55,13 @@ test('the accounts balance, whatever is owned, owed or sold', () => {
   // One aircraft bought and kept, one bought and sold again.
   const buy = (bill, amount, ms, more) => ({ at: ms, kind: amount < 0 ? 'spend' : 'income', bill, amount, ...more }), lines = [buy('aircraft-bought', -5e6, start + DAY), buy('aircraft-bought', -3e6, start + DAY), buy('aircraft-sold', 28e5, now, { cost: 3e6, boughtAt: start + DAY })], t = { ...save, cash: save.cash + add(lines, (x) => x.amount), ledger: [...save.ledger, ...lines] }, mine = [{ bill: 'aircraft-bought', cost: 5e6, at: start + DAY, kind: 'aircraft' }];
   const whole = statements(world, t, now, -Infinity, mine); assert.equal(whole.kept, Math.round(whole.earned)); assert.ok(whole.down > 0 && whole.gain < 0); assert.equal(worthOf(world, mine[0], start + 9e4 * DAY), 5e5); assert.ok(!whole.own.some((x) => x.id === 'on-order'));
+});
+test('a real used aircraft, bought and sold or leased and handed back, still balances', () => {
+  const pick = (s, own) => usedOn(world, s, now).filter((x) => x.value < 6e7 && !own.includes(x.id))[0], ask = (s, finance) => { const x = pick(s, []), years = usedTerms(world, x)[0].years; return act(s, now, world, 'orders', (mine, copy, out) => takeUsed(world, copy, out, { id: x.id, finance, years, letters: finance === 'buy' ? 'TBY' : 'TLS' }, now)); };
+  let s = save; for (const finance of ['buy', 'lease']) { const done = ask(s, finance); assert.ok(done.answer.plane, JSON.stringify(done)); s = done.save; }
+  const check = (x, at) => { const st = statements(world, x, at); assert.equal(st.kept, Math.round(st.earned)); assert.ok(!st.own.some((o) => o.id === 'on-order')); return st; }; assert.ok(check(s, now).own.some((o) => o.id === 'aircraft-bought'));
+  const at = now + 30 * DAY; s = advance(s, at, world); check(s, at); for (const id of s.fleet.slice(-2).map((a) => a.id)) s = act(s, at, world, 'orders', (mine, copy, out) => giveUp(world, copy, out, id, at)).save; const st = check(s, at); assert.ok(!st.own.some((o) => o.id === 'aircraft-bought'));
+  assert.equal(st.own.find((o) => o.id === 'deposits').amount, add(s.fleet, (a) => a.deposit));
 });
 test('running out of money takes aircraft first and closes last, the same however it is played', () => {
   const idle = fly(found(), 1, 'HBA', 1), poor = { ...idle, cash: -5e7, ledger: [...idle.ledger, { at: start, kind: 'spend', bill: 'marketing', amount: -5e7 - idle.cash }] }, day = (n) => advance(poor, start + n * DAY, world);
