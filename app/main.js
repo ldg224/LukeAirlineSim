@@ -21,6 +21,7 @@ import { takeOff } from './takeoff.js';
 import { loadFilm, playFilm } from './film.js';
 import { showFounding } from './views/found.js';
 import { openOnline } from './online/online.js';
+import { tapNotes } from './tap-notes.js';
 
 const app = document.getElementById('app'), root = document.documentElement, noticeBox = document.getElementById('notice');
 const now = () => Date.now();
@@ -158,6 +159,7 @@ try {
   online = await openOnline(app, { world, fmt, now, notice, newer: follow });
   save = await readSave();
   addEventListener('hashchange', visit);
+  tapNotes();
   // The same airline open in another tab: follow what was done there.
   addEventListener('storage', (e) => { if (e.key === world.settings.game.saveKey) follow(); });
   const tell = catchUpFrom(save && (Number(readText(world.settings.game.seenKey)) || save.lastOpenedAt));

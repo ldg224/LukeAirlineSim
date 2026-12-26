@@ -1,0 +1,2 @@
+/* Painted planes */
+:root { --plane-pad: .625rem; --plane-edge: drop-shadow(0 0 .75px var(--green-soft)) drop-shadow(0 0 .75px var(--green-soft)); }
