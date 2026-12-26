@@ -8,8 +8,8 @@ import { fillWeek, refMonday } from '../sim/timetable.js';
 import { advance, startWeek, act, planFor, marketOf } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { DAY, MINUTE } from '../sim/clock.js';
-import { gatesAt, holderOf, gatePlan, gateUse, rentOf, turnsToPay, othersGates, fits, turnsAt, ownShare } from '../sim/gates.js';
-import { rentGate, leaveGate } from '../sim/systems/gates.js';
+import { gatesAt, holderOf, gatePlan, gateUse, rentOf, turnsToPay, othersGates, fits, turnsAt, ownShare, everyoneAt, gatesFor, minimumUse } from '../sim/gates.js';
+import { rentGate, leaveGate, setGates, openStation, closeStation, inUseAt } from '../sim/systems/gates.js';
 
 const start = Date.parse('2026-12-07T00:00:00Z'), monday = refMonday(start) * DAY;
 const found = () => { let s = bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, start, { economy: { ...world.economy, startingCash: 1e8 }, version: 1 }), world); world.leases.offers.slice(0, 2).forEach((o, i) => { s = leaseAircraft(s, o, `VH-TS${'AB'[i]}`, start, world.leases); }); return s; };
@@ -44,4 +44,24 @@ test('a gate lent by another airline is used in its hours only, and one lent out
   const plan = gatePlan(world, deal({ gate: g.id }), 'MEL', monday).filter((t) => t.gate?.id === g.id); assert.ok(plan.length && plan.every((t) => t.own));
   const mine = offered[0].id, rented = rent(save, mine).save, lent = { ...rented, partnerships: { ...rented.partnerships, deals: [{ kind: 'gate', lent: true, airline: g.airline, airport: 'MEL', gate: mine, hours: { from: '00:00', until: '23:59' } }] } };
   assert.equal(gateUse(world, gatePlan(world, lent, 'MEL', monday), mine).turns, 0); assert.equal(hand(lent, (c, m, out) => leaveGate(world, c, m, out, 1)).problem.kind, 'lent');
+});
+const rented = hand(save, (c, m, out) => rentGate(world, c, m, out, { at: 'MEL', gate: offered.find((g) => fits(world, g, 'C')).id })).save, lease = () => rented.gates.list[0];
+test('a gate can be picked for one flight, and you choose who gets your own gates first', () => {
+  const turn = turnsAt(world, save, 'MEL', monday)[0], [, other] = gatesFor(world, rented, 'MEL', turn).filter((g) => !g.rented), picked = hand(rented, (c, m, out) => setGates(world, c, m, out, 'MEL', { n: turn.n, gate: other.id })).save;
+  for (const t of gatePlan(world, picked, 'MEL', monday).filter((x) => x.n === turn.n)) { assert.equal(t.gate.id, other.id); assert.ok(t.picked && !t.own); }
+  for (const order of ['people', 'quick']) { const s = hand(rented, (c, m, out) => setGates(world, c, m, out, 'MEL', { order })).save, plan = gatePlan(world, s, 'MEL', monday); assert.equal(plan.length, turnsAt(world, s, 'MEL', monday).length); assert.ok(plan.some((t) => t.own)); }
+  const near = hand(save, (c, m, out) => setGates(world, c, m, out, 'MEL', { near: 'T4' })).save, count = (s) => gatePlan(world, s, 'MEL', monday).filter((t) => t.gate.terminal === 'T4').length; assert.ok(count(near) >= count(save) && count(near) > 0);
+});
+test('everyone at an airport gets a gate that fits, and nobody shares one at the same time', () => {
+  const { stops, start: from, end } = everyoneAt(world, rented, 'MEL', refMonday(start) + 2, start), by = new Map(), spare = world.gates.spareMinutes * MINUTE; assert.ok(stops.some((t) => !t.airline) && stops.filter((t) => t.airline).length > 100); assert.ok(stops.filter((t) => t.gate).length > stops.length / 2);
+  for (const t of stops) if (t.gate) { assert.ok(fits(world, t.gate, t.size) && t.gate.abroad === t.abroad); by.set(t.gate.id, [...(by.get(t.gate.id) ?? []), ...t.times]); } for (const times of by.values()) { times.sort((a, b) => a[0] - b[0]); times.forEach(([a], i) => assert.ok(!i || a >= times[i - 1][1] + spare)); } assert.ok(end > from);
+});
+test('a gate used too little is lost after a warning, and one given up straight away is paid back', () => {
+  const idle = { ...rented, timetables: [], flights: [] }, { graceDays, warnDays } = world.gates; assert.ok(minimumUse(world, idle, 'MEL') > 0); const warned = advance(idle, start + (graceDays + 2) * DAY, world), gone = advance(idle, start + (graceDays + warnDays + 3) * DAY, world);
+  assert.equal(warned.gates.list.length, 1); assert.ok(warned.gates.list[0].short !== undefined); assert.equal(gone.gates.list.length, 0);
+  const off = (at) => { const s = advance(rented, at, world); return hand(s, (c, m, out) => leaveGate(world, c, m, out, lease().id), at).save.cash - s.cash; }; assert.equal(off(start + MINUTE), lease().weekly); assert.equal(off(start + DAY), 0);
+});
+test('a station can open ahead of time, and closes once nothing is left there', () => {
+  const early = hand(save, (c, m, out) => openStation(world, c, out, 'ADL')).save; assert.ok(early.stations.some((s) => s.iata === 'ADL')); assert.equal(early.cash, save.cash); assert.equal(advance(early, start + 9 * DAY, world).cash, advance(save, start + 9 * DAY, world).cash);
+  assert.ok(!hand(early, (c, m, out) => closeStation(world, c, out, 'ADL')).save.stations.some((s) => s.iata === 'ADL')); assert.equal(hand(save, (c, m, out) => closeStation(world, c, out, 'HBA')).problem.kind, 'used'); assert.ok(inUseAt(world, save, 'MEL').some((x) => x.what === 'home'));
 });
