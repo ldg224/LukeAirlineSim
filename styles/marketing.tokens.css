@@ -1,3 +1,3 @@
 /* Sizes for Marketing. Colours are always in tokens.css. */
-:root { --mk-places: 9rem; --mk-cols: 4; --mk-cabin: 9rem minmax(0, 1fr) 2.5rem; --mk-running: minmax(0, 1fr) 9rem auto; --mk-known: minmax(0, 1.2fr) minmax(0, 1fr) 10rem 11rem; --mk-form: minmax(0, 1fr) minmax(0, 1.1fr); --mk-score: 2.2rem minmax(0, 1fr); --mk-chart: 12rem; --mk-bar: 78%; }
-:root[data-layout="phone"] { --mk-running: minmax(0, 1fr) auto; --mk-known: minmax(0, 1fr) 7.5rem; }
+:root { --mk-places: 9rem; --mk-cols: 4; --mk-cabin: 9rem minmax(0, 1fr) 2.5rem; --mk-running: minmax(0, 1fr) 9rem auto; --mk-form: minmax(0, 1fr) minmax(0, 1.1fr); --mk-score: 2.2rem minmax(0, 1fr); --mk-chart: 12rem; --mk-bar: 78%; }
+:root[data-layout="phone"] { --mk-running: minmax(0, 1fr) auto; }

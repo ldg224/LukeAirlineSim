@@ -1,2 +1,4 @@
-/* Brand & Liveries */
-:root { --br-side: 13.5rem; --br-tile: color-mix(in srgb, currentColor 8%, transparent); --br-panel: 17rem; --br-side-small: 11.5rem; --br-panel-small: 14.5rem; --br-stage-y: 2rem; --br-dot: 2rem; --br-chip: 1.125rem; --br-swatch-line: inset 0 0 0 var(--line-w) var(--edge); --br-type-min: 9rem; --br-card-min: 17rem; --br-shape-h: 2.75rem; --br-shape-min: 5rem; --br-symbol: 3.25rem; --br-badge: 7rem; --br-set-min: 8.5rem; --br-letter-min: 13rem; --br-letter-h: 4.5rem; --br-brand-max: 62rem; --br-name-w: 18rem; --br-under: 22rem; --br-dash: 7 5; --br-parts-h: 39rem; }
+/* Sizes only the Liveries page uses */
+:root { --br-plane: 1000 / 380; --br-plane-w: 60rem; --br-close: 260%; --br-step: 2.75rem; --br-tile: 13rem; --br-steps: 3; --br-badge: 6rem; --br-swatch: 2rem; --br-chip: 5.5rem; --br-count: 1.75rem; }
+:root[data-size="small"] { --br-plane-w: 50rem; --br-tile: 11.5rem; }
+:root[data-layout="phone"] { --br-close: 320%; --br-tile: 9.5rem; }
