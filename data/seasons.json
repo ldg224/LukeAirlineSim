@@ -12,9 +12,9 @@
  ],
  "kinds": {
   "school": {"rest": 1.2, "work": 0.92},
-  "easter": {"rest": 1.35, "work": 0.6},
-  "christmas": {"rest": 1.35, "work": 0.45},
-  "newyear": {"rest": 1.35, "work": 0.6}
+  "easter": {"rest": 1.55, "work": 0.7},
+  "christmas": {"rest": 1.45, "work": 0.5},
+  "newyear": {"rest": 1.5, "work": 0.65}
  },
  "kindsAbout": "How many times as many people fly on these days, for work and for everything else, when both airports have the holiday. It only moves people within a month",
  "places": {
