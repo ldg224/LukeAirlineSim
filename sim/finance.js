@@ -69,7 +69,7 @@ export function comingUp(world, save, now, days) {
 export function cashAhead(world, save, now, back, ahead) {
   const today = dayOf(world, save, now), first = Math.max(dayOf(world, save, save.foundedAt), today - back), moved = new Map(), put = (map, day, amount) => map.set(day, (map.get(day) ?? 0) + amount);
   for (const x of save.ledger) put(moved, Math.max(first, dayOf(world, save, x.at)), x.amount);
-  let cash = 0; const was = Array.from({ length: today - first + 1 }, (_, i) => ({ day: first + i, cash: (cash += moved.get(first + i) ?? 0) }));
+  let cash = 0; const was = Array.from({ length: today - first + 1 }, (_, i) => ({ day: first + i, cash: (cash += moved.get(first + i) ?? 0) })); was.at(-1).cash = cash = save.cash;
   const earned = new Map(), bills = new Map(), last = dayOf(world, save, save.onSaleUntil ?? now) - 1; for (const f of save.flights) if (!f.landed) put(earned, dayOf(world, save, f.landsAt), outlook(world, save, f).profit);
   for (const b of comingUp(world, save, now, ahead)) put(bills, dayOf(world, save, b.at), b.amount);
   const flying = (day) => (day > last && day - WEEK > today ? flying(day - WEEK) : earned.get(day) ?? 0);

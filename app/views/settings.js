@@ -3,7 +3,6 @@ import { esc, icon, pageHead, placeName } from '../dom.js';
 import { backupOf, openBackup } from '../sisters.js';
 import { segment } from '../money.js';
 import { bindPicker, searchAirports } from '../picker.js';
-import { remakeLogo } from '../plane.js';
 import { checkFounding, checkTaken } from '../../sim/airline.js';
 import { airportOf } from '../../sim/demand.js';
 import { hotelsWeekly, needOf } from '../../sim/personnel.js';
@@ -32,7 +31,7 @@ export function show(root, ctx) {
     e.preventDefault(); const next = { ...a, name: $('#name').value, iata: $('#iata').value.toUpperCase(), icao: $('#icao').value.toUpperCase() }, about = $('#about').value.trim();
     const [first] = Object.entries({ ...checkFounding(next, rules, world.airports), ...checkTaken(world, next, a) });
     if (first) { $('.problem').textContent = `${root.querySelector(`label[for="${first[0]}"]`).textContent}: ${first[1]}`; $(`#${first[0]}`).focus(); return; }
-    Object.assign(a, next, { name: next.name.trim() }); mineNow.about = about; await remakeLogo(world, save); keep(); redraw(); notice('Changes saved.');
+    Object.assign(a, next, { name: next.name.trim() }); mineNow.about = about; keep(); redraw(); notice('Changes saved.');
   };
   const set = (change, said) => { const { problem } = ctx.act('company', change); if (problem) return problem; const { scrollY: top } = window, { id } = document.activeElement; redraw(); scrollTo(0, top); if (id) document.getElementById(id)?.focus({ preventScroll: true }); if (said) notice(said); return null; };
   root.querySelectorAll('[data-agents]').forEach((b) => { b.onclick = () => set((mine) => { mine.noAgents = b.dataset.agents === 'no'; }, b.dataset.agents === 'no' ? 'You sell your own tickets now.' : 'Travel agents sell your tickets now.'); });
