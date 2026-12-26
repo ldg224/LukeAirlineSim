@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { world } from './load.js';
+import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
+import { leaseAircraft, craftOf, craftKey, typeOf } from '../sim/fleet.js';
+import { fittingFor, fitCabin, sellSeats } from '../sim/systems/seats.js';
+import { act, advance, startWeek, planFor, marketOf } from '../sim/live.js';
+import { fillWeek } from '../sim/timetable.js';
+import { airportOf, routeId } from '../sim/demand.js';
+import { DAY, HOUR } from '../sim/clock.js';
+import { seatParts, seatComfort, seatsShown, winners } from '../sim/seats.js';
+
+const begun = Date.UTC(2027, 1, 9, 21), offers = world.leases.offers, starts = world.cabin.starts, copy = (x) => structuredClone(x);
+function airline(offer = offers[0]) { const save = bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, begun, { economy: world.economy, version: 1 }), world); return leaseAircraft(save, offer, 'VH-TSA', begun, world.leases); }
+const designs = (offer) => starts.filter((s) => s.aircraft === offer.type), fit = (save, design, now) => act(save, now, world, 'seats', (_, s, out) => fitCabin(world, s, out, s.fleet[0].id, design, now));
+
+test('every aircraft that can be leased has a cabin to fit', () => { for (const o of offers) { assert.ok(world.aircraft.some((a) => a.id === o.type), o.id); assert.ok(designs(o).length, o.id); } });
+test('an aircraft nobody has refitted is exactly as it was', () => { const save = airline(), [plane] = save.fleet, craft = craftOf(world, plane); assert.equal(craft.seats, offers[0].seats); assert.deepEqual(craft.cabins, world.aircraftRunning.aircraft[0].cabins); assert.deepEqual(save.seats, { store: [] }); });
+test('fitting pays once, changes the seats and keeps a copy of the design', () => {
+  for (const offer of offers) {
+    const save = airline(offer), [design] = designs(offer).map(copy), quote = fittingFor(world, save, save.fleet[0], design, begun); assert.equal(quote.why, null); const { save: next, problem } = fit(save, design, begun); assert.equal(problem, undefined);
+    assert.equal(save.cash - next.cash, quote.total); assert.equal(next.ledger.at(-1).amount, -quote.total); const [plane] = next.fleet; assert.equal(craftOf(world, plane).seats, quote.plan.seats); assert.notEqual(craftKey(plane), craftKey(save.fleet[0])); assert.equal(plane.readyAt, begun + quote.ms);
+    design.cabins[0].rows = 1; assert.notEqual(plane.cabin.cabins[0].rows, 1); assert.ok(isUsableSave(JSON.parse(JSON.stringify(next)), 1, world)); assert.equal(typeOf(world, plane), offer.type);
+  }
+});
+test('a cabin for another aircraft, one that does not fit, or one it already has is refused', () => {
+  const save = airline(), [one] = designs(offers[0]), other = starts.find((s) => s.aircraft !== offers[0].type), long = copy(one); long.cabins[0].rows = world.cabin.maxRows;
+  for (const [design, kind] of [[other, 'type'], [long, 'fits']]) { const got = fit(save, design, begun); assert.equal(got.problem.kind, kind); assert.equal(got.save, save); }
+  const done = fit(save, one, begun).save; assert.equal(fit(done, one, begun + 30 * DAY).problem.kind, 'same'); assert.equal(fit(done, designs(offers[0])[1], begun + HOUR).problem.kind, 'busy'); assert.equal(fit({ ...save, cash: 5 }, one, begun).problem.kind, 'cash');
+});
+test('nothing flies while the cabin is being fitted, and afterwards it sells the new seats', () => {
+  let save = airline(offers.find((o) => o.id === 'a220-asp')); const [plane] = save.fleet, id = routeId('MEL', 'HBA'), ends = id.split('-'), legs = fillWeek(planFor(world, plane, save), 'MEL', 'HBA', new Set(), begun);
+  save = startWeek(save, { aircraft: plane.id, legs, fares: { [id]: { ends, fares: ends.map((c) => marketOf(world, ...ends).fare(airportOf(world, c), begun)) } } }, begun, world).save;
+  let now = begun + 10 * DAY; save = advance(save, now, world); while (save.flights.some((f) => f.known && !f.landed)) save = advance(save, now += HOUR / 2, world);
+  const design = designs(offers[0]).at(-1), done = fit(save, design, now); assert.equal(done.problem, undefined); const { readyAt } = done.save.fleet[0], after = advance(done.save, readyAt + 7 * DAY, world), mine = after.flights.filter((f) => f.seats && f.leavesAt > now && f.left);
+  assert.ok(mine.length > 20); assert.ok(mine.every((f) => f.leavesAt >= readyAt)); assert.ok(mine.every((f) => f.seats === craftOf(world, after.fleet[0]).seats)); assert.ok(mine.some((f) => f.sold > 0));
+});
+test('stored seats can be sold, but never more than there are', () => {
+  const save = airline(), seat = starts[0].cabins[0].seat; save.seats.store = [{ seat, count: 12 }]; const sell = (s, n) => act(s, begun, world, 'seats', (_, x, out) => sellSeats(world, x, out, seat, n));
+  assert.equal(sell(save, 13).problem.kind, 'count'); const { save: next, answer } = sell(save, 12); assert.equal(next.cash - save.cash, answer.amount); assert.deepEqual(next.seats.store, []);
+});
+test('comfort scores are the sum of their parts, and every size has a source', () => {
+  const real = world.cabin.seats.filter((s) => !s.plain), rules = world.cabin.seatComfort; assert.ok(real.length > 20);
+  for (const s of real) { assert.ok(Math.abs(seatComfort(s, rules) - s.comfort) < 0.01, s.id); assert.ok(s.sources.length && s.sources.every((x) => x.url.startsWith('https://')), s.id); assert.ok(s.minPitchM <= s.standardPitchM && s.standardPitchM <= s.maxPitchM, s.id); assert.ok(seatParts(s, rules).every((p) => Number.isFinite(p.value)), s.id); assert.ok(existsSync(s.picture), s.picture); }
+  assert.equal(new Set(real.map((s) => s.id)).size, real.length); assert.equal(seatsShown(real, { words: 'zzz' }).length, 0); assert.ok(seatsShown(real, { sort: 'comfort' }).every((s, i, all) => !i || all[i - 1].comfort >= s.comfort));
+  assert.deepEqual(winners([{ id: 'a' }, { id: 'b' }], [{ id: 'x', value: () => 3 }]).get('x'), []); assert.deepEqual(winners([{ id: 'a', v: NaN }, { id: 'b', v: 2 }, { id: 'c', v: 1 }], [{ id: 'x', value: (s) => s.v }]).get('x'), ['b']);
+});
