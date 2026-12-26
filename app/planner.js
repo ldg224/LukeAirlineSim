@@ -3,6 +3,7 @@ import { meetRows } from './meets.js';
 import { droppedLine } from './week.js';
 import { meetings } from '../sim/routes.js';
 import { esc, icon, placeName } from './dom.js';
+import { pictureOfPlane } from './aircraft-picture.js';
 import { MINUTE, DAY, WEEK, weekday, localAt, minutesOf } from '../sim/clock.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { bookedBy, cancelQueued, homeZone, planFor, startDates, upsetBy } from '../sim/live.js';
@@ -128,10 +129,10 @@ export function waitingWeek(ctx, { plane, redraw }) {
   };
 }
 
-// One aircraft as a photo card. look is is-free, is-some or is-out, and state says why in a few words.
+// One aircraft as a card with its picture. look is is-free, is-some or is-out, and state says why in a few words.
 export function craftCard({ world, save, fmt }, plane, { look, state, hours, pressed, hook }) {
-  const { craft } = planFor(world, plane, save), pic = world.photos[craft.photo], sum = hours.reduce((x, y) => x + y, 0);
-  return `<button type="button" class="craft ${look}" ${hook}="${plane.id}" aria-pressed="${pressed}">${pic ? `<img src="${esc(pic.file)}" alt="" title="Photo: ${esc(pic.by)}, ${esc(pic.licence)}" style="--focus:${esc(pic.focus ?? 'center')}">` : ''}<span class="craft-text"><b>${esc(plane.registration)}</b><span class="craft-bars" aria-hidden="true">${hours.map((h) => `<i style="--v:${Math.min(1, h / world.settings.ui.fullDayHours)}"></i>`).join('')}</span><span class="craft-type">${esc(craft.name)}</span><small class="craft-hours">${sum ? `${fmt.whole(Math.round(sum))} h a Week` : 'Empty Week'}</small><small class="craft-state">${state}</small></span></button>`;
+  const { craft } = planFor(world, plane, save), sum = hours.reduce((x, y) => x + y, 0);
+  return `<button type="button" class="craft ${look}" ${hook}="${plane.id}" aria-pressed="${pressed}">${pictureOfPlane(world, save, plane)}<span class="craft-text"><b>${esc(plane.registration)}</b><span class="craft-bars" aria-hidden="true">${hours.map((h) => `<i style="--v:${Math.min(1, h / world.settings.ui.fullDayHours)}"></i>`).join('')}</span><span class="craft-type">${esc(craft.name)}</span><small class="craft-hours">${sum ? `${fmt.whole(Math.round(sum))} h a Week` : 'Empty Week'}</small><small class="craft-state">${state}</small></span></button>`;
 }
 // The crew one week needs by itself: { pilots, crew, nights, hotels }, with hotels in dollars a week.
 export function crewOf({ world, save }, aircraft, legs) {

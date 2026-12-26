@@ -7,7 +7,7 @@ import { airportOf } from '../../sim/demand.js';
 import { DAY, WEEK } from '../../sim/clock.js';
 import { storiesIn, weeksOfNews } from '../../sim/newsroom.js';
 import { news } from '../../sim/story.js';
-import { postProblem, postsLeft, publish, takeDown } from '../../sim/systems/news.js';
+import { photoOf, postProblem, postsLeft, publish, takeDown } from '../../sim/systems/news.js';
 import { eventWords } from '../events.js';
 
 export const styles = ['story.tokens', 'story', 'news.tokens', 'news'];
@@ -22,7 +22,7 @@ export function show(root, ctx, part = '', id = '') {
 }
 
 // Your own announcements, as stories.
-const posted = (save) => save.news.posts.map((p) => ({ id: `post:${p.id}`, post: p, at: p.at, airline: null, own: true, near: false, headline: p.headline, text: p.body.split(/\n\s*\n/), routes: [], picture: p.photo ? { photo: p.photo } : null }));
+const posted = (world, save) => save.news.posts.map((p) => ({ id: `post:${p.id}`, post: p, at: p.at, airline: null, own: true, near: false, headline: p.headline, text: p.body.split(/\n\s*\n/), routes: [], picture: photoOf(world, p) ? { photo: p.photo } : null }));
 
 function feed(box, ctx, yours) {
   const { world, save, fmt, home } = ctx, rules = world.news, now = ctx.now(), last = weeksOfNews(world, save, now), seen = save.news.seen, open = new Set(), city = (c) => esc(placeName(airportOf(world, c))), found = []; let back = 0, maps = [];
@@ -43,7 +43,7 @@ function feed(box, ctx, yours) {
   function draw() {
     for (const m of maps) m.destroy(); maps = [];
     // Your announcements sit among the stories of the weeks on show.
-    const from = back < last ? Math.min(...found.map((s) => s.at)) : -Infinity, list = [...(yours ? [] : found), ...posted(save).filter((s) => yours || s.at >= from)].sort((a, b) => b.at - a.at);
+    const from = back < last ? Math.min(...found.map((s) => s.at)) : -Infinity, list = [...(yours ? [] : found), ...posted(world, save).filter((s) => yours || s.at >= from)].sort((a, b) => b.at - a.at);
     box.innerHTML = list.length ? `<div class="news-feed">${list.map((s, i) => card(s, !i && !yours)).join('')}</div>${!yours && back < last ? '<p class="news-more"><button type="button" class="button" data-older>Load Older News</button></p>' : ''}` : `<section class="card">${yours ? '<p class="empty"><b>No Announcements Yet</b>Tell the region about a new route, a new aircraft or anything else.</p>' : `<p class="empty"><b>No News Yet</b>Stories appear here through the week, as airlines change what they fly.</p>${back < last ? '<p class="news-more"><button type="button" class="button" data-older>Load Older News</button></p>' : ''}`}</section>`;
     for (const el of box.querySelectorAll('[data-map]')) { const s = list.find((x) => x.id === el.dataset.map), routes = s.picture.map.map((r) => r.split('-').map((c) => airportOf(world, c))), map = createLiveMap(el, world); map.draw({ places: [...new Set(routes.flat())], routes, flying: [], label: `Map: ${s.headline}` }); maps.push(map); }
   }
@@ -59,7 +59,7 @@ function feed(box, ctx, yours) {
 
 // What has been typed is kept while the page is open, so a mistake loses nothing.
 function write(root, ctx, old) {
-  const { world, save, fmt, home } = ctx, rules = world.news.post, left = postsLeft(world, save.news, ctx.now(), home.zone), draft = { headline: old?.headline ?? '', body: old?.body ?? '', photo: old?.photo ?? null }, back = '#news/yours', count = (key) => `${fmt.whole(draft[key].trim().length)} of ${fmt.whole(rules[key][1])}`;
+  const { world, save, fmt, home } = ctx, rules = world.news.post, left = postsLeft(world, save.news, ctx.now(), home.zone), draft = { headline: old?.headline ?? '', body: old?.body ?? '', photo: photoOf(world, old) }, back = '#news/yours', count = (key) => `${fmt.whole(draft[key].trim().length)} of ${fmt.whole(rules[key][1])}`;
   root.innerHTML = `<div class="page"><p class="crumb"><a href="${back}">${icon('arrow-left')}Your Announcements</a></p>${pageHead(old ? 'Edit Your Announcement' : 'Write an Announcement', `From ${esc(save.airline.name)}. It appears in News and nowhere else.`)}
     <form class="card news-form"><div class="field"><label for="news-headline">Headline</label><input id="news-headline" name="headline" maxlength="${rules.headline[1]}" value="${esc(draft.headline)}" autocomplete="off"><span class="hint" data-length="headline"></span></div>
       <div class="field"><label for="news-body">Announcement</label><textarea id="news-body" name="body" rows="8" maxlength="${rules.body[1]}">${esc(draft.body)}</textarea><span class="hint" data-length="body"></span></div>
