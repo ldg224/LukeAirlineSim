@@ -3,6 +3,7 @@ import { MINUTE, HOUR, DAY, WEEK, weekday, localAt, momentOf } from './clock.js'
 import { airportOf, routeId, shareOut, leavingAppeal, likelySold } from './demand.js';
 import { flightMoney, airportWeekly, total } from './costs.js';
 import { effectOn, usualTimes } from './service.js';
+import { planned, pullOf } from './systems/sisters.js';
 import { cabinFare, cabinsOn } from './seating.js';
 import { airlinesOn, airlineOf } from './airlines.js';
 import { cabinOf } from './rival-planes.js';
@@ -68,8 +69,8 @@ function layOut(world, save, weeks, now) {
   const zone = homeZone(world, save), monday = refMonday(now), start = momentOf(monday, 0, zone), end = momentOf(monday + WEEK.length, 0, zone);
   return weeks.map(({ plane, legs }) => { const plan = planFor(world, plane, save); return { plane, plan, flights: flightsBetween(plan, legs, start, end) }; });
 }
-// A normal week on one route, with this plan for one aircraft beside the other aircraft's running weeks. Luck is averaged out.
-export const forecast = (world, save, { aircraft, legs, fares }, id, now) => forecastOn(world, save, layOut(world, save, weeksWith(save, aircraft, legs), now), fares[id], id, now, false, fares);
+// A normal week on one route, with this plan for one aircraft beside the other aircraft's running weeks. Luck is averaged out. The player's other airlines are compared with the plan, not with the week it replaces (sim/systems/sisters.js).
+export const forecast = (world, save, plan, id, now) => { const { aircraft, legs, fares } = plan, next = planned(save, plan); return forecastOn(world, next, layOut(world, next, weeksWith(next, aircraft, legs), now), fares[id], id, now, false, fares); };
 // One way on one route on one weekday of the week in all: its flights, what they cost and how many people want each.
 // Kept for as long as that week is, because the forecast of each route and the people who change planes both need it.
 const dayKept = new WeakMap();
@@ -190,7 +191,11 @@ export function whoCarries(world, save, id, week, fares, now) {
   const others = airlinesOn(world, save, id, localAt(now, homeZone(world, save)).day).map((r) => {
     const airline = airlineOf(world, r.airline), kinds = cabinOf(world, airline, r.type)?.design.cabins.map((c) => c.class) ?? [last];
     return { airline, own: false, flights: 2 * r.flights, seats: 2 * r.flights * r.seats, passengers: (1 - share) * r.share, cabins: Object.fromEntries([...new Set(kinds)].map((kind) => [kind, Math.round(usual * r.fareTimes * usualTimes(world, kind, ...ends))])) };
-  }).sort((x, y) => y.passengers - x.passengers), all = [...mine, ...others], seats = add(all, (x) => x.seats);
+  });
+  // The player's other airlines, and what is left for the computer airlines, by how strongly each pulls people.
+  const there = save.sisters?.others.filter((s) => s.routes[id]) ?? [], pulls = there.map((s) => pullOf(world, s.routes[id], a, usual)), alone = marketOf(world, ...ends).rivalFlightsAWeek, every = alone + add(pulls, (v) => v);
+  const yours = there.map(({ routes: { [id]: x }, ...airline }, i) => ({ airline, own: false, yours: true, flights: x.flights, seats: x.seats, passengers: ((1 - share) * pulls[i]) / every, cabins: x.cabins ?? { [last]: x.fares[a] } }));
+  for (const x of there.length ? others : []) x.passengers *= alone / every; const all = [...mine, ...[...yours, ...others].sort((x, y) => y.passengers - x.passengers)], seats = add(all, (x) => x.seats);
   return all.map((x) => ({ ...x, room: seats ? x.seats / seats : 0 }));
 }
 

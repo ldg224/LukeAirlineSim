@@ -7,19 +7,21 @@ import { airportOf, routeId } from '../demand.js';
 import { availabilityOf } from '../fleet-work.js';
 import { craftOf } from '../fleet.js';
 import { limitFor } from '../rights.js';
+import { cabinFare } from '../seating.js';
 import { foundAirline } from '../airline.js';
 import { nextLetters } from './orders.js';
 
 export const idOf = (save) => String(save.foundedAt);
 const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0), clamp = (n, min, max) => Math.min(max, Math.max(min, n));
-// What an airline flies in a week, by route: { flights, seats, front, fares }. flights and seats are both ways together, front is the share of seats in front of Economy, and fares has the usual one from each end.
+// What an airline flies in a week, by route: { flights, seats, front, fares, cabins }. flights and seats are both ways together, front is the share of seats in front of Economy, fares has the usual one from each end, and cabins what each cabin it has costs.
 function routesOf(world, save) {
   const out = {}, economy = world.cabin.classes.at(-1).id;
   for (const t of save.timetables) {
     const plane = save.fleet.find((a) => a.id === t.aircraft); if (!plane) continue; const craft = craftOf(world, plane); if (!craft.seats) continue; const front = add((craft.cabins ?? []).filter((c) => (c.id ?? c.class) !== economy), (c) => c.seats) / craft.seats;
     for (const leg of t.legs) {
       const id = routeId(leg.from, leg.to), route = save.routes.find((r) => r.id === id); if (!route || !leg.days.length) continue;
-      const x = (out[id] ??= { flights: 0, seats: 0, front: 0, fares: Object.fromEntries(route.ends.map((end, i) => [end, route.fares[i]])) }), seats = leg.days.length * craft.seats; x.front = (x.front * x.seats + front * seats) / (x.seats + seats || 1); x.flights += leg.days.length; x.seats += seats;
+      const x = (out[id] ??= { flights: 0, seats: 0, front: 0, fares: Object.fromEntries(route.ends.map((end, i) => [end, route.fares[i]])), cabins: {} }), seats = leg.days.length * craft.seats; x.front = (x.front * x.seats + front * seats) / (x.seats + seats || 1); x.flights += leg.days.length; x.seats += seats;
+      for (const kind of (craft.cabins ?? []).filter((c) => c.seats).map((c) => c.id ?? c.class)) x.cabins[kind] = cabinFare(world, save, id, kind, route.fares[0]);
     }
   }
   for (const x of Object.values(out)) x.front = Math.round(x.front * 100) / 100; return out;
@@ -32,17 +34,21 @@ export function summaryOf(world, save) {
 export function overlapOf({ sisters: rules }, mine, theirs, from) {
   const [a, b] = [mine, theirs].map((x) => x.fares[from]), apart = Math.abs(a - b) / Math.max(a, b) / rules.fareApart + Math.abs(mine.front - theirs.front) / rules.frontApart; return clamp(1 - (1 - rules.leastOverlap) * apart, rules.leastOverlap, 1);
 }
-const own = new WeakMap(), mineOf = (world, save) => { const key = save.timetables; if (own.get(key)?.routes !== save.routes) own.set(key, { routes: save.routes, week: routesOf(world, save) }); return own.get(key).week; };
+// How strongly another airline pulls people on a route, in flights a week at the usual fare.
+export const pullOf = (world, theirs, from, usual) => theirs.flights * (usual / theirs.fares[from]) ** world.sisters.farePower;
+// The airline as if a week that is only planned were already flown, so it is compared with the others as it would be. With one airline it is the save itself.
+export const planned = (save, { aircraft, legs, fares = {} }) => (save.sisters?.others.length ? { ...save, timetables: [...save.timetables.filter((t) => t.aircraft !== aircraft), { aircraft, legs }], routes: [...save.routes.filter((r) => !fares[r.id]), ...Object.entries(fares).map(([id, x]) => ({ ...save.routes.find((r) => r.id === id), id, ...x }))] } : save);
+const own = new WeakMap(); export const mineOf = (world, save) => { const key = save.timetables; if (own.get(key)?.routes !== save.routes) own.set(key, { routes: save.routes, week: routesOf(world, save) }); return own.get(key).week; };
 
 export const sisters = {
   data: ['sisters'],
   fill: (world, save, mine) => ({ others: [], sent: [], got: {}, next: 1, ...mine }),
   usable: (world, { others = [], sent = [], got = {}, next = 1 }) => Number.isInteger(next) && Object.values(got).every(Number.isInteger) && Array.isArray(sent) && sent.every((x) => Number.isInteger(x.n) && typeof x.to === 'string' && (Number.isFinite(x.amount) || Boolean(x.moved?.plane))) && Array.isArray(others) && others.length < world.sisters.most
-    && others.every((x) => ['id', 'name', 'iata', 'icao', 'home'].every((key) => typeof x[key] === 'string') && Array.isArray(x.taken) && Array.isArray(x.bids) && x.routes && Object.values(x.routes).every((y) => [y.flights, y.seats, y.front, ...Object.values(y.fares)].every(Number.isFinite))),
+    && others.every((x) => ['id', 'name', 'iata', 'icao', 'home'].every((key) => typeof x[key] === 'string') && Array.isArray(x.taken) && Array.isArray(x.bids) && x.routes && Object.values(x.routes).every((y) => [y.flights, y.seats, y.front, ...Object.values(y.fares), ...Object.values(y.cabins ?? {})].every(Number.isFinite))),
   // On a route another of the player's airlines flies, its flights are rivals too, as far as they are after the same people.
   market(world, save, market, { from, to, at }) {
     if (!save.sisters?.others.length) return market; const id = routeId(from, to), there = save.sisters.others.filter((s) => s.routes[id]); if (!there.length) return market;
-    const mine = mineOf(world, save)[id], usual = market.fare(airportOf(world, from), at); return { ...market, rivalFlightsAWeek: market.rivalFlightsAWeek + add(there, ({ routes: { [id]: theirs } }) => theirs.flights * (usual / theirs.fares[from]) ** world.sisters.farePower * (mine ? overlapOf(world, mine, theirs, from) : 1)) };
+    const mine = mineOf(world, save)[id], usual = market.fare(airportOf(world, from), at); return { ...market, flown: true, rivalFlightsAWeek: market.rivalFlightsAWeek + add(there, ({ routes: { [id]: theirs } }) => pullOf(world, theirs, from, usual) * (mine ? overlapOf(world, mine, theirs, from) : 1)) };
   },
 };
 
@@ -53,7 +59,7 @@ export function mayLiveIn(world, home, iata) { const [a, b] = [home, iata].map((
 
 // What the airline knows about the others, brought up to date. Routes that change go back on sale. What one of them has taken from the Used Market is gone for all of them.
 export function learn(save, out, others) {
-  const old = save.sisters.others, same = (a, b) => JSON.stringify(a) === JSON.stringify(b), ids = new Set([...old, ...others].flatMap((x) => Object.keys(x.routes))), flown = (list, id) => list.map((x) => x.routes[id] ?? null).filter(Boolean);
+  const old = save.sisters.others, same = (a, b) => JSON.stringify(a) === JSON.stringify(b), ids = new Set([...old, ...others].flatMap((x) => Object.keys(x.routes))), flown = (list, id) => list.map((x) => x.routes[id]).filter(Boolean).map(({ cabins: _, ...x }) => x);
   const touched = [...ids].filter((id) => !same(flown(old, id), flown(others, id)) && save.routes.some((r) => r.id === id)); save.sisters.others = others; save.orders.taken = [...new Set([...save.orders.taken, ...others.flatMap((x) => x.taken)])]; if (touched.length) out.resell(...touched); return {};
 }
 // The three steps of a move, each for ctx.act or act in sim/live.js. what is { amount } or { aircraft }, and found is what a new airline is made from, if the money starts one.
