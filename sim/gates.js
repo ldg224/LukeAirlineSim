@@ -3,6 +3,7 @@
 import { MINUTE, HOUR, DAY, WEEK, localAt, isWithin, minutesOf, momentOf, weekday } from './clock.js';
 import { chance } from './chance.js';
 import { timetableAt } from './boards.js';
+import { idOf } from './systems/sisters.js';
 import { airportOf, airportPeople } from './demand.js';
 import { craftOf, typeOf } from './fleet.js';
 import { planFor } from './live.js';
@@ -98,9 +99,10 @@ export const pickKey = (iata, n) => `${iata} ${n}`;
 export function gatesFor(world, save, iata, turn) { return [...gatesToUse(world, save, iata), ...gatesAt(world, iata).filter((g) => !holderOf(world, iata, g, save))].filter((g) => serves(g, turn.abroad) && fits(world, g, turn.size)); }
 
 // Everyone's stops on one day: yours, then every other airline's. Theirs aren't published by gate, so each one gets a gate its airline rents, or a shared one that is free.
-export function everyoneAt(world, save, iata, day, now) {
+// others are the saves of the player's other airlines, with idOf as airline. They keep the gates of their own plan, unless this airline is there.
+export function everyoneAt(world, save, iata, day, now, others = []) {
   const { zone, country } = airportOf(world, iata), start = momentOf(day, 0, zone), end = momentOf(day + 1, 0, zone), week = WEEK.length * DAY, monday = refMonday(now), base = momentOf(monday, 0, zone), shift = Math.round((start - base) / week) * week, { readyMinutes, stayMinutes, aroundMinutes, spareMinutes } = world.gates;
-  const ours = gatePlan(world, save, iata, monday * DAY).flatMap((t) => [-week, 0, week].map((w) => ({ ...t, airline: null, number: `${save.airline.iata}${t.n}`, onward: `${save.airline.iata}${t.next}`, times: t.times.map((p) => p.map((ms) => ms + w + shift)) }))).filter((t) => t.gate && t.times.some(([a, b]) => b > start && a < end));
+  const planOf = (s, airline) => gatePlan(world, s, iata, monday * DAY).flatMap((t) => [-week, 0, week].map((w) => ({ ...t, airline, number: `${s.airline.iata}${t.n}`, onward: `${s.airline.iata}${t.next}`, times: t.times.map((p) => p.map((ms) => ms + w + shift)) }))).filter((t) => t.times.some(([a, b]) => b > start && a < end)), ours = planOf(save, null).filter((t) => t.gate), sisters = others.flatMap((s) => planOf(s, idOf(s)));
   const all = timetableAt(world, save, iata, day).filter((f) => f.airline), full = 24 * 60, wing = (type) => sizeFor(world, world.aircraftTypes.types.find((x) => x.id === type).wingspanM), abroad = (f) => airportOf(world, f.from).country !== airportOf(world, f.to).country, busy = new Map(), gates = allGatesAt(world, iata), who = new Map(gates.map((g) => [g.id, holderOf(world, iata, g, save)])), used = new Set((save.gates?.list ?? []).filter((x) => x.at === iata).map((x) => x.gate));
   const lands = all.filter((f) => f.to === iata && f.days.includes(weekday(day - Math.floor(f.lands / full)))).map((f) => ({ ...f, at: ((f.lands % full) + full) % full })).sort((a, b) => a.at - b.at), leaves = all.filter((f) => f.from === iata && f.days.includes(weekday(day))).map((f) => ({ ...f, at: f.leaves })), gone = new Set(), stops = [];
   for (const x of lands) { const y = leaves.find((f) => !gone.has(f) && f.airline === x.airline && f.type === x.type && f.at >= x.at + readyMinutes); if (y) gone.add(y); stops.push({ x, y }); } for (const y of leaves) if (!gone.has(y)) stops.push({ y });
@@ -113,13 +115,13 @@ export function everyoneAt(world, save, iata, day, now) {
     if (!t.gate && t.times.length === 1 && b - a > 2 * around) { const parts = [[a, a + around], [b - around, b]]; t.gate = sorted.find((g) => free(g, parts)) ?? null; if (t.gate) t.times = parts; }
     if (t.gate) keep(t); };
   // First as if you weren't there, then only the ones you are in the way of move. So changing your week never shuffles everyone else.
-  theirs.forEach(give); const spare = spareMinutes * MINUTE, over = theirs.filter((t) => t.gate && ours.some((o) => o.gate.id === t.gate.id && t.times.some(([a, b]) => o.times.some(([c, d]) => a < d + spare && c < b + spare))));
-  busy.clear(); for (const t of [...ours, ...theirs.filter((x) => x.gate && !over.includes(x))]) keep(t); over.forEach(give);
-  return { stops: [...ours, ...theirs], start, end, free: (minutes, stay, size, away) => { const a = start + minutes * MINUTE, times = [[a, a + stay * MINUTE]]; return gates.filter((g) => !g.held && serves(g, away) && fits(world, g, size) && free(g, times)).map((g) => ({ ...g, who: used.has(g.id) ? 'you' : who.get(g.id) })); } };
+  theirs.forEach(give); const spare = spareMinutes * MINUTE, first = [...ours], moved = [], inWay = (t) => first.some((o) => o.gate.id === t.gate.id && t.times.some(([a, b]) => o.times.some(([c, d]) => a < d + spare && c < b + spare))); for (const t of sisters) (!t.gate || inWay(t) ? moved : first).push(t); const over = theirs.filter((t) => t.gate && inWay(t));
+  busy.clear(); for (const t of [...first, ...theirs.filter((x) => x.gate && !over.includes(x))]) keep(t); [...moved, ...over].forEach(give);
+  return { stops: [...ours, ...sisters, ...theirs], start, end, free: (minutes, stay, size, away) => { const a = start + minutes * MINUTE, times = [[a, a + stay * MINUTE]]; return gates.filter((g) => !g.held && serves(g, away) && fits(world, g, size) && free(g, times)).map((g) => ({ ...g, who: used.has(g.id) ? 'you' : who.get(g.id) })); } };
 }
 // Which gate each flight on an airport's board uses, as the station's Gates tab has it: (flight, arriving) => the gate, or null. Each day is worked out once.
-export function boardGates(world, save, iata, now) {
-  const { zone } = airportOf(world, iata), days = new Map(), stopsOn = (day) => { if (!days.has(day)) { const by = new Map(), put = (key, t) => by.set(key, [...(by.get(key) ?? []), t]); for (const t of everyoneAt(world, save, iata, day, now).stops) { if (t.number) put(`in ${t.number}`, t); if (t.onward) put(`out ${t.onward}`, t); } days.set(day, by); } return days.get(day); };
+export function boardGates(world, save, iata, now, others = []) {
+  const { zone } = airportOf(world, iata), days = new Map(), stopsOn = (day) => { if (!days.has(day)) { const by = new Map(), put = (key, t) => by.set(key, [...(by.get(key) ?? []), t]); for (const t of everyoneAt(world, save, iata, day, now, others).stops) { if (t.number) put(`in ${t.number}`, t); if (t.onward) put(`out ${t.onward}`, t); } days.set(day, by); } return days.get(day); };
   return (f, arriving) => { const off = (t) => Math.abs((arriving ? t.times[0][0] : t.times.at(-1)[1]) - f.at), found = (stopsOn(localAt(f.at, zone).day).get(`${arriving ? 'in' : 'out'} ${f.number}`) ?? []).filter((t) => t.airline === (f.airline ?? null)); return found.sort((a, b) => off(a) - off(b))[0]?.gate ?? null; };
 }
 // How much of an airport's domestic flying uses your own gates, from 0 to 1, by seats.

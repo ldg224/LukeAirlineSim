@@ -1,6 +1,6 @@
 // Every airline in the region, and a page for each: where it flies, with what, and how it compares. #airlines/<id> opens one.
 import { esc, icon, placeName, pageHead } from '../dom.js';
-import { withOthers } from '../sister-note.js';
+import { ALSO, withOthers } from '../sister-note.js';
 import { tail } from '../tail.js';
 import { showAirline } from './airline-page.js';
 import { airlineOf, airlinesIn } from '../../sim/airlines.js';
@@ -15,7 +15,7 @@ let sort = { by: 'passengers', down: true }, land = '', find = '';
 export function show(root, ctx, id, part, only) { return id && airlineOf(ctx.world, id) ? showAirline(root, ctx, airlineOf(ctx.world, id), part, only) : showAll(root, ctx); }
 
 function showAll(root, ctx) {
-  const { world, save, fmt, isPhone } = ctx, more = ctx.sisters?.count() > 1, whose = (x) => (x.own ? 'You' : x.yours ? 'Also Yours' : ''); let all = everyAirline(world, save, ctx.now()); const kinds = world.airlines.kinds, base = (x) => airportOf(world, x.airline.home), whole = (n) => (n === null ? none : fmt.whole(n)), share = (n) => (n === null ? none : fmt.percent(n));
+  const { world, save, fmt, isPhone } = ctx, more = ctx.sisters?.count() > 1, whose = (x) => (x.own ? 'You' : x.yours ? ALSO : ''); let all = everyAirline(world, save, ctx.now()); const kinds = world.airlines.kinds, base = (x) => airportOf(world, x.airline.home), whole = (n) => (n === null ? none : fmt.whole(n)), share = (n) => (n === null ? none : fmt.percent(n));
   const columns = [['name', 'Airline'], ['home', 'Home'], ['aircraft', 'Aircraft', whole], ['routes', 'Routes', whole], ['flights', 'Flights a Week', whole], ['passengers', 'Passengers a Week', whole], ['filled', 'Seats Filled', share]], words = { name: (x) => x.airline.name, home: (x) => placeName(base(x)) };
   const lands = [...new Set(airlinesIn(world).map((x) => airportOf(world, x.home).country))].sort((a, b) => world.region.countries[a].localeCompare(world.region.countries[b]));
   root.innerHTML = `<div class="page">${pageHead('Airlines', `${fmt.whole(all.length - 1 + (ctx.sisters?.count() || 1))} airlines fly in the region, yours included.`)}

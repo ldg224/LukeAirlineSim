@@ -47,3 +47,7 @@ test('a damaged save is turned away, whatever part of it is damaged', () => {
   // A flight with any detail missing would stop the game after it had replaced the player's airline.
   for (const part of Object.keys(good.flights[0])) if (part !== 'abroad') assert.equal(usable((s) => { delete s.flights[0][part]; }), false, `a flight without ${part} got through`);
 });
+test('a big airline never runs out of registrations, or gets one twice', () => {
+  const rules = world.registrations, fleet = []; for (let i = 0; i < 80; i++) fleet.push({ registration: `VH-${suggestLetters('ZZY', 'VH-', rules, fleet)}` });
+  assert.equal(new Set(fleet.map((a) => a.registration)).size, 80); assert.ok(fleet.every((a) => new RegExp(rules.pattern).test(a.registration.slice(3)))); assert.deepEqual([fleet[0], fleet[1], fleet[2], fleet[26]].map((a) => a.registration), ['VH-ZZY', 'VH-ZZZ', 'VH-ZZA', 'VH-AAY']);
+});

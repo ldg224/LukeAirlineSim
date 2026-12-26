@@ -193,12 +193,16 @@ function liveries(root, ctx, asked) {
     else if (d.delete) { ctx.act('brand', (mine) => dropLivery(mine, Number(d.delete))); desk.open.delete(d.delete); answer = ''; if (now === d.delete) go(save.brand.fleet ? String(save.brand.fleet) : 'new'); else drawSaved(); }
   };
   // Moving and resizing on the plane itself. The sliders do the same for a keyboard.
-  const stage = $('[data-main]'); let hold = null;
+  const stage = $('[data-main]'); let hold = null, mine = false;
+  // A finger can't land exactly on a corner, so one close by counts, unless it is on the piece itself.
+  const corner = (e, on) => e.target.closest('[data-dot]') ?? (e.pointerType !== 'touch' || on === String(state.pick) ? null : [...stage.querySelectorAll('[data-dot]')].map((dot) => { const b = dot.getBoundingClientRect(); return { dot, far: Math.hypot(b.x + b.width / 2 - e.clientX, b.y + b.height / 2 - e.clientY) }; }).filter((x) => x.far <= rules.finger).sort((a, b) => a.far - b.far)[0]?.dot);
   stage.onpointerdown = (e) => {
-    const dot = e.target.closest('[data-dot]'), on = e.target.closest('[data-pick]')?.dataset.pick; if (!dot && on === undefined) return; if (!dot && String(state.pick) !== on) pick(on); else if (!dot && state.panel) pick(on); const p = piece(); if (!p) return;
+    const on = e.target.closest('[data-pick]')?.dataset.pick, dot = corner(e, on); mine = Boolean(piece()) && (Boolean(dot) || on === String(state.pick)); if (!dot && on === undefined) return; if (!dot && String(state.pick) !== on) pick(on); else if (!dot && state.panel) pick(on); const p = piece(); if (!p) return;
     const into = stage.firstElementChild.getScreenCTM().inverse(), at = (x) => new DOMPoint(x.clientX, x.clientY).matrixTransform(into), place = placeOf(planeOf(world, state.type), p), start = at(e); e.preventDefault(); stage.setPointerCapture(e.pointerId);
     hold = { at, start, was: { ...p }, place, dot: Boolean(dot), far: Math.hypot(start.x - place.x, start.y - place.y) || 1 };
   };
+  // Without this a phone takes the finger for a scroll and stops the move. A piece that isn't picked still lets the page scroll.
+  const still = (e) => { if (mine && e.cancelable) e.preventDefault(); }; stage.addEventListener('touchstart', still, { passive: false });
   const round = (v) => Math.round(v * 2) / 2, inside = (v, [least, most]) => Math.min(most, Math.max(least, round(v)));
   stage.onpointermove = (e) => {
     if (!hold) return; const q = hold.at(e), { was, place, start } = hold, { limits } = rules, step = was.on === 'tail' ? place.unit : 1000 / 100; if (!moving && Math.hypot(q.x - start.x, q.y - start.y) < 2) return;

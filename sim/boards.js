@@ -5,34 +5,37 @@ import { airportOf } from './demand.js';
 import { flightsOn as legsOn } from './timetable.js';
 import { planFor } from './live.js';
 import { chance } from './chance.js';
+import { idOf } from './systems/sisters.js';
 
 const planeOf = (save, id) => save.fleet.find((a) => a.id === id);
+// others are the saves of the player's other airlines, wherever they are asked for here. Their flights have idOf as airline.
+const everyOne = (save, others) => [[save, null], ...others.map((s) => [s, idOf(s)])];
 // Every airport's flights and airlines in one week, counted once. flights are the ones that leave.
-export function busyness(world, save, day) {
+export function busyness(world, save, day, others = []) {
   const all = new Map(), at = (iata) => { if (!all.has(iata)) all.set(iata, { flights: 0, seats: 0, places: new Map(), airlines: new Map() }); return all.get(iata); };
   const count = (from, to, airline, flights, seats) => { const x = at(from), own = x.airlines.get(airline) ?? { airline, flights: 0, seats: 0, places: new Set() }; x.flights += flights; x.seats += seats; x.places.set(to, (x.places.get(to) ?? 0) + flights); own.flights += flights; own.seats += seats; own.places.add(to); x.airlines.set(airline, own); };
   for (const [id, list] of weekOf(world, save, day).routes) { const [a, b] = id.split('-'); for (const x of list) { count(a, b, x.airline, x.flights, x.flights * x.seats); count(b, a, x.airline, x.flights, x.flights * x.seats); } }
-  for (const t of save.timetables) { const plane = planeOf(save, t.aircraft); if (plane) for (const x of t.legs) count(x.from, x.to, null, x.days.length, x.days.length * planFor(world, plane, save).craft.seats); }
+  for (const [s, airline] of everyOne(save, others)) for (const t of s.timetables) { const plane = planeOf(s, t.aircraft); if (plane) for (const x of t.legs) count(x.from, x.to, airline, x.days.length, x.days.length * planFor(world, plane, s).craft.seats); }
   return all;
 }
 
 // The player's own week, in the same shape as the other airlines'. airline is null for the player.
-function mine(world, save, iata, day) {
+function mine(world, save, iata, day, airline = null) {
   const monday = mondayOf(day);
   return save.timetables.filter((t) => planeOf(save, t.aircraft)).flatMap((t) => {
     const plan = planFor(world, planeOf(save, t.aircraft), save), legs = t.legs.filter((x) => x.from === iata || x.to === iata);
     return legsOn(plan, t.legs, monday, monday + WEEK.length - 1).filter((f) => legs.some((x) => x.n === f.n)).reduce((rows, f) => {
       const known = rows.find((x) => x.n === f.n), leaves = localAt(f.leavesAt, f.zones[0]), lands = localAt(f.landsAt, f.zones[1]);
-      if (known) known.days.push(weekday(leaves.day)); else rows.push({ airline: null, n: f.n, number: `${save.airline.iata}${f.n}`, from: f.from, to: f.to, leaves: leaves.minutes, lands: lands.minutes + (lands.day - leaves.day) * (DAY / MINUTE), minutes: (f.landsAt - f.leavesAt) / MINUTE, name: plan.craft.name, seats: plan.craft.seats, days: [weekday(leaves.day)] });
+      if (known) known.days.push(weekday(leaves.day)); else rows.push({ airline, n: f.n, number: `${save.airline.iata}${f.n}`, from: f.from, to: f.to, leaves: leaves.minutes, lands: lands.minutes + (lands.day - leaves.day) * (DAY / MINUTE), minutes: (f.landsAt - f.leavesAt) / MINUTE, name: plan.craft.name, seats: plan.craft.seats, days: [weekday(leaves.day)] });
       return rows;
     }, []);
   });
 }
 
 // Every flight at an airport in the week a day falls in, there and back.
-export function timetableAt(world, save, iata, day) {
+export function timetableAt(world, save, iata, day, others = []) {
   const theirs = [...weekOf(world, save, day).routes.keys()].filter((id) => id.split('-').includes(iata)).flatMap((id) => flightsOn(world, save, id, day));
-  return [...mine(world, save, iata, day), ...theirs].sort((a, b) => a.leaves - b.leaves || (a.number < b.number ? -1 : 1));
+  return [...everyOne(save, others).flatMap(([s, airline]) => mine(world, s, iata, day, airline)), ...theirs].sort((a, b) => a.leaves - b.leaves || (a.number < b.number ? -1 : 1));
 }
 
 // How one of the other airlines' flights goes on one day: minutes late, or null if it is cancelled. Always the same for the same flight and day.
@@ -43,14 +46,14 @@ export function howItGoes(world, save, flight, day) {
 }
 
 // The flights that leave (or land) here from one moment until another, in time order. state is what the board says.
-export function boardAt(world, save, iata, now, arriving, hours) {
+export function boardAt(world, save, iata, now, arriving, hours, others = []) {
   const here = airportOf(world, iata), from = now - hours.before * HOUR, until = now + hours.after * HOUR, first = localAt(from, here.zone).day - 1, last = localAt(until, here.zone).day + 1, list = [];
   for (let day = first; day <= last; day++) for (const f of timetableAt(world, save, iata, day)) {
     if (!f.airline || (arriving ? f.to : f.from) !== iata || !f.days.includes(weekday(day))) continue;
     const leavesAt = momentOf(day, f.leaves, airportOf(world, f.from).zone), late = howItGoes(world, save, f, day); list.push({ ...f, leavesAt, landsAt: leavesAt + f.minutes * MINUTE, late });
   }
-  const own = (f, late) => { const plane = planeOf(save, f.aircraft); return { airline: null, number: `${save.airline.iata}${f.number}`, from: f.from, to: f.to, leavesAt: f.plannedLeavesAt, landsAt: f.plannedLandsAt, late, name: plane ? planFor(world, plane, save).craft.name : null }; };
-  for (const [flights, late] of [[save.flights, (f) => f.lateMinutes], [save.cancelled ?? [], () => null]]) for (const f of flights) if ((arriving ? f.to : f.from) === iata) list.push(own(f, late(f)));
+  const own = (s, airline, f, late) => { const plane = planeOf(s, f.aircraft); return { airline, number: `${s.airline.iata}${f.number}`, from: f.from, to: f.to, leavesAt: f.plannedLeavesAt, landsAt: f.plannedLandsAt, late, name: plane ? planFor(world, plane, s).craft.name : null }; };
+  for (const [s, airline] of everyOne(save, others)) for (const [flights, late] of [[s.flights, (f) => f.lateMinutes], [s.cancelled ?? [], () => null]]) for (const f of flights) if ((arriving ? f.to : f.from) === iata) list.push(own(s, airline, f, late(f)));
   return list.map((f) => {
     const at = arriving ? f.landsAt : f.leavesAt, really = at + (f.late ?? 0) * MINUTE;
     return { ...f, at, really, state: stateOf(world, f.late, really, now, arriving) };
