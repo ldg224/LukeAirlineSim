@@ -1,0 +1,93 @@
+{
+ "about": "What airlines can give passengers. Money is Australian dollars for each passenger. cost is what one passenger's share really costs at middle quality, before GST. price is a fair price on board, GST included. takers is the share who buy at that price. worth is what an average Economy passenger would pay extra to have it free at middle quality, by hours of flight. posh is added in the best cabins. load is trolleys for each passenger",
+ "hours": [0, 1, 1.5, 2.5, 3.5, 4.5, 5.5, 7, 8.5],
+ "endHours": 10,
+ "usualKmh": 828,
+ "bands": [
+  {"id": "short", "name": "Short", "untilHours": 1.5},
+  {"id": "medium", "name": "Medium", "untilHours": 3.5},
+  {"id": "long", "name": "Long", "untilHours": 5.5},
+  {"id": "extra", "name": "Extra Long"}
+ ],
+ "gstPercent": 10,
+ "spareLoadShare": 0.15,
+ "quality": {"middle": 2, "worthTimes": [0.62, 0.82, 1, 1.12, 1.2], "costTimes": [0.5, 0.75, 1, 1.4, 1.9]},
+ "sale": {"worthTimes": 0.42, "priceFrom": 1, "priceTo": 99, "demandAtNothing": 1.7, "spareTimes": 1.3},
+ "meal": {"start": {"style": 1, "hot": true, "plate": 2, "fork": 1, "mains": 1, "ahead": false}, "styles": [{"name": "Box", "long": "Meal Box", "worthTimes": 0.8, "costTimes": 0.75, "loadTimes": 0.65}, {"name": "Tray", "long": "Tray Meal", "worthTimes": 1, "costTimes": 1, "loadTimes": 1}, {"name": "Courses", "long": "Restaurant Courses", "worthTimes": 1.12, "costTimes": 1.4, "loadTimes": 1.7}, {"name": "Any Time", "long": "Meals Any Time", "worthTimes": 1.18, "costTimes": 1.55, "loadTimes": 1.9}], "hot": {"worthTimes": 1.04, "costTimes": 1.1}, "cold": {"worthTimes": 0.88, "costTimes": 0.9}, "plates": [{"name": "No Plate", "worth": 0, "cost": 0}, {"name": "Foil Tray", "worth": 0.01, "cost": 0.1}, {"name": "Plastic", "worth": 0.02, "cost": 0.2}, {"name": "Ceramic", "worth": 0.04, "cost": 0.5}, {"name": "China", "worth": 0.055, "cost": 0.8}], "forks": [{"name": "No Cutlery", "worth": -0.03, "cost": 0}, {"name": "Wooden", "worth": 0, "cost": 0.1}, {"name": "Steel", "worth": 0.02, "cost": 0.3}, {"name": "Silver", "worth": 0.035, "cost": 0.6}], "mostMains": 6, "mainWorth": 0.025, "mainCost": 0.05, "ahead": {"worthTimes": 1.01, "costTimes": 0.94}},
+ "items": [
+  {"id": "main", "name": "Main Meal", "part": "meals", "cost": 8, "worth": [[0.5, 0], [1, 1], [1.5, 3], [2.5, 7], [4, 12], [6, 16], [10, 18]], "note": "Served after take-off", "meal": true, "quality": ["Basic", "Simple", "Good", "Fine", "Chef-Made"], "price": 15, "takers": 0.22, "unitCost": 6, "load": 0.045},
+  {"id": "second", "name": "Second Meal", "part": "meals", "cost": 6, "worth": [[4, 0], [5.5, 3], [7, 8], [8.5, 11], [10, 12]], "note": "Mid-flight or before landing", "meal": true, "quality": ["Basic", "Simple", "Good", "Fine", "Chef-Made"], "price": 14, "takers": 0.16, "unitCost": 6, "load": 0.045},
+  {"id": "third", "name": "Third Meal", "part": "meals", "cost": 5, "worth": [[8, 0], [9, 1], [10, 4]], "note": "Only for the longest flights", "meal": true, "quality": ["Basic", "Simple", "Good", "Fine", "Chef-Made"], "price": 14, "takers": 0.1, "unitCost": 6, "load": 0.045},
+  {"id": "snack", "name": "Snack", "part": "meals", "cost": 2, "worth": [[0.5, 1.2], [1, 1.8], [2, 2.5], [4, 2.5]], "note": "Handed out with drinks", "quality": ["Biscuit", "Muesli Bar", "Snack Box", "Fresh Snack", "Cheese Plate"], "price": 6, "takers": 0.25, "unitCost": 2, "load": 0.008},
+  {"id": "help", "name": "Snack Bar", "part": "meals", "cost": 1.4, "worth": [[3, 0], [5, 1.5], [8, 4]], "note": "Passengers help themselves", "load": 0.008},
+  {"id": "welcome", "name": "Welcome Drink", "part": "bar", "cost": 1.6, "worth": [[0, 0.3]], "posh": [[0, 2]], "note": "Poured before the doors close", "quality": ["Water", "Juice", "Sparkling Wine", "Local Sparkling", "Champagne"], "price": 12, "takers": 0.05, "unitCost": 3, "load": 0.002},
+  {"id": "soft", "name": "Soft Drinks and Juice", "part": "bar", "cost": 0.7, "worth": [[0.5, 1], [1, 1.6], [3, 2.6], [6, 3.6]], "quality": ["Home Brand", "Big Brands", "Good Juice", "Fresh Juice", "Cold-Pressed"], "price": 5, "takers": 0.22, "unitCost": 1, "load": 0.012},
+  {"id": "tea", "name": "Tea and Coffee", "part": "bar", "cost": 0.5, "worth": [[0.5, 1], [1, 1.6], [3, 2.4], [6, 3.2]], "quality": ["Instant", "Tea Bags", "Fresh Filter", "Espresso", "Barista-Made"], "price": 5, "takers": 0.25, "unitCost": 0.6, "load": 0.004},
+  {"id": "beer", "name": "Beer", "part": "bar", "cost": 1.5, "worth": [[1, 0.4], [3, 1.4], [6, 2.6]], "alcohol": true, "quality": ["One Lager", "Big Brands", "Local Beers", "Craft Beers", "Small Brewers"], "price": 12, "takers": 0.09, "unitCost": 2.5, "load": 0.002},
+  {"id": "wine", "name": "Wine", "part": "bar", "cost": 1.9, "worth": [[1, 0.4], [3, 1.6], [6, 3]], "alcohol": true, "quality": ["House", "Everyday", "Regional", "Cellar Picks", "Prized Vintages"], "price": 13, "takers": 0.09, "unitCost": 3, "load": 0.002},
+  {"id": "fizz", "name": "Champagne", "part": "bar", "cost": 3.2, "worth": [[1, 0.2], [6, 0.6]], "posh": [[0, 3]], "alcohol": true, "quality": ["House Fizz", "Prosecco", "Tasmanian", "Champagne", "Grand Champagne"], "price": 22, "takers": 0.03, "unitCost": 9, "load": 0.001},
+  {"id": "mixed", "name": "Cocktails", "part": "bar", "cost": 2, "worth": [[2, 0], [5, 0.5], [8, 0.8]], "posh": [[0, 1.4]], "alcohol": true, "quality": ["Canned", "Classic", "House Mix", "Mixed Fresh", "Made for You"], "price": 18, "takers": 0.04, "unitCost": 5, "load": 0.001},
+  {"id": "spirits", "name": "Spirits", "part": "bar", "cost": 1.6, "worth": [[1, 0.2], [4, 0.9], [8, 1.6]], "posh": [[0, 1.1]], "alcohol": true, "quality": ["Standard", "Big Brands", "Better Brands", "Local Distillers", "Rare Bottles"], "price": 15, "takers": 0.05, "unitCost": 3, "load": 0.001},
+  {"id": "blanket", "name": "Blanket", "part": "comfort", "cost": 0.9, "worth": [[2, 0], [4, 1.4], [6, 3], [9, 4.5]], "quality": ["Thin Fleece", "Fleece", "Soft Blanket", "Quilt", "Duvet"], "load": 0.001},
+  {"id": "pillow", "name": "Pillow", "part": "comfort", "cost": 0.7, "worth": [[2, 0], [4, 1], [6, 2.4], [9, 3.6]], "quality": ["Paper-Covered", "Small", "Soft", "Large", "Full Size"], "load": 0.001},
+  {"id": "phones", "name": "Headphones", "part": "comfort", "cost": 0.8, "worth": [[1, 0.2], [3, 0.9], [6, 1.8]], "quality": ["Earbuds", "Basic", "Padded", "Rich Sound", "Noise-Cancelling"], "load": 0},
+  {"id": "kit", "name": "Toiletries Bag", "part": "comfort", "cost": 3, "worth": [[4, 0], [6, 0.8], [9, 2]], "posh": [[4, 0], [6, 4], [9, 7]], "quality": ["Mask and Socks", "Small Pouch", "Full Pouch", "Known Brand", "Designer"], "load": 0},
+  {"id": "slippers", "name": "Slippers", "part": "comfort", "cost": 1.2, "worth": [[5, 0], [9, 0.6]], "posh": [[5, 0], [9, 2]], "quality": ["Paper", "Thin", "Soft", "Padded", "Plush"], "load": 0},
+  {"id": "pyjamas", "name": "Pyjamas", "part": "comfort", "cost": 9, "worth": [[6, 0], [10, 1]], "posh": [[6, 0], [8, 6], [10, 10]], "quality": ["T-Shirt", "Cotton Set", "Soft Set", "Known Brand", "Designer"], "load": 0}
+ ],
+ "parts": [
+  {"id": "meals", "name": "Meals", "line": "How it is served matters as much as what it is."},
+  {"id": "bar", "name": "Bar", "line": "Most people who want a drink will buy one at a fair price."},
+  {"id": "comfort", "name": "Comfort", "line": "Worth more the longer the flight."}
+ ],
+ "board": [
+  {"item": "welcome", "name": "Welcome Drink"},
+  {"item": "soft", "name": "Drinks"},
+  {"item": "snack", "name": "Snack"},
+  {"item": "main", "name": "Main Meal"},
+  {"item": "second", "name": "Second Meal"},
+  {"item": "third", "name": "Third Meal"},
+  {"item": "help", "name": "Snack Bar"}
+ ],
+ "bars": [
+  {"id": "dry", "name": "No Alcohol", "free": ["soft", "tea"], "sale": []},
+  {"id": "buy", "name": "Buy on Board", "free": [], "sale": ["soft", "tea", "beer", "wine", "spirits"]},
+  {"id": "some", "name": "Beer and Wine", "free": ["soft", "tea", "beer", "wine"], "sale": ["spirits"]},
+  {"id": "full", "name": "Full Bar", "free": ["soft", "tea", "beer", "wine", "fizz", "mixed", "spirits"], "sale": []}
+ ],
+ "library": {"levels": [{"name": "Nothing", "worthTimes": 0, "cost": 0}, {"name": "A Few Dozen Titles", "worthTimes": 0.5, "cost": 0.4}, {"name": "New Films and Shows", "worthTimes": 0.8, "cost": 0.8}, {"name": "Hundreds, with Games", "worthTimes": 1, "cost": 1.3}, {"name": "Thousands, with Live Sport", "worthTimes": 1.15, "cost": 2}], "worth": [[1, 0.6], [3, 3], [6, 7], [10, 9]], "needsScreens": ["small", "large"]},
+ "stream": {"name": "Watch on Your Own Phone", "note": "Works without seat screens", "cost": 0.1, "worthTimes": 0.45, "withScreensTimes": 0.05},
+ "wifi": {"cost": 2.4, "worth": [[0.5, 1], [2, 2.5], [6, 5]], "price": 10, "takers": 0.09, "unitCost": 1.5, "priceTo": 40},
+ "airport": [
+  {"id": "desk", "name": "Priority Check-In", "note": "A shorter line at the desk", "cost": 1.2, "worth": 0.3, "posh": 1},
+  {"id": "lane", "name": "Fast Security Lane", "note": "Where the airport has one", "cost": 2.1, "worth": 0.4, "posh": 1.5},
+  {"id": "board", "name": "Priority Boarding", "note": "On first, with room for a bag", "cost": 0.4, "worth": 0.25, "posh": 0.6}
+ ],
+ "bags": {"most": 3, "cost": 3.4, "weightKg": 23, "feeTo": 150, "takers": [[0.5, 0.5], [1.5, 0.6], [4, 0.8], [7, 0.95]], "takersLostPerDollar": 0.0038, "includedWorth": 1.5, "secondWorth": [[1, 0.8], [4, 2], [8, 5]], "thirdWorth": 0.3, "secondTakers": 0.3, "thirdTakers": 0.15},
+ "seatFee": {"feeTo": 99, "takers": 0.42, "takersLostPerDollar": 0.00625},
+ "feeNotice": {"about": "How much of a fee people count when they choose an airline. Most overlook some of it on a short trip, and compare the whole price on a long one", "byHours": [[1, 0.72], [3, 0.86], [6, 1.1]], "lostShare": 0.5, "scoreShare": 0.4},
+ "travellers": {"business": {"careTimes": 1.95, "bagTimes": 0.75, "noticeTimes": 1}, "holiday": {"careTimes": 0.5, "bagTimes": 1.1, "noticeTimes": 1}},
+ "cabins": {"business": {"careTimes": 3, "posh": true, "seatFee": false, "fullShare": 1.25}, "premium": {"careTimes": 1.7, "posh": true, "seatFee": false, "fullShare": 1.12}, "plus": {"careTimes": 1.15, "posh": false, "seatFee": true, "fullShare": 1.1}, "economy": {"careTimes": 1, "posh": false, "seatFee": true, "fullShare": 1.1}},
+ "marks": 5,
+ "marksPower": 0.45,
+ "levels": [
+  {"items": {"soft": {"q": 1, "sale": true}, "tea": {"q": 1, "sale": true}, "snack": {"q": 1, "sale": true}, "beer": {"q": 1, "sale": true}, "wine": {"q": 1, "sale": true}, "spirits": {"q": 1, "sale": true}, "main": {"sale": true, "q": 1, "from": 2, "style": 0, "hot": true, "plate": 0, "fork": 1, "mains": 1}}, "library": 0, "stream": false, "wifi": "sale", "desk": false, "lane": false, "board": false, "bags": 0},
+  {"items": {"soft": {"q": 0}, "tea": {"q": 0}, "snack": {"q": 0}, "beer": {"q": 1, "sale": true}, "wine": {"q": 1, "sale": true}, "spirits": {"q": 1, "sale": true}, "main": {"sale": true, "q": 1, "from": 2, "style": 0, "hot": true, "plate": 0, "fork": 1, "mains": 1}}, "library": 1, "stream": true, "wifi": "sale", "desk": false, "lane": false, "board": false, "bags": 0},
+  {"items": {"soft": {"q": 1}, "tea": {"q": 1}, "snack": {"q": 1}, "beer": {"q": 1, "sale": true}, "wine": {"q": 1, "sale": true}, "spirits": {"q": 1, "sale": true}, "main": {"q": 1, "from": 2, "style": 1, "hot": true, "plate": 2, "fork": 1, "mains": 1}, "second": {"q": 0, "from": 6, "style": 1, "hot": true, "plate": 2, "fork": 1, "mains": 1}, "blanket": {"q": 0, "from": 4}, "pillow": {"q": 0, "from": 4}, "phones": {"q": 0, "from": 4}}, "library": 2, "stream": true, "wifi": "sale", "desk": false, "lane": false, "board": false, "bags": 0},
+  {"items": {"soft": {"q": 2}, "tea": {"q": 2}, "snack": {"q": 2}, "beer": {"q": 1}, "wine": {"q": 1}, "spirits": {"q": 1, "sale": true}, "main": {"q": 2, "from": 2, "style": 1, "hot": true, "plate": 2, "fork": 1, "mains": 2}, "second": {"q": 1, "from": 6, "style": 1, "hot": true, "plate": 2, "fork": 1, "mains": 1}, "help": {"q": 2, "from": 6}, "blanket": {"q": 1, "from": 4}, "pillow": {"q": 1, "from": 4}, "phones": {"q": 1, "from": 3}}, "library": 3, "stream": true, "wifi": "sale", "desk": false, "lane": false, "board": true, "bags": 1},
+  {"items": {"soft": {"q": 3}, "tea": {"q": 3}, "snack": {"q": 3}, "beer": {"q": 2}, "wine": {"q": 2}, "spirits": {"q": 2}, "mixed": {"q": 2}, "main": {"q": 3, "from": 1, "style": 1, "hot": true, "plate": 3, "fork": 2, "mains": 2}, "second": {"q": 2, "from": 6, "style": 1, "hot": true, "plate": 3, "fork": 2, "mains": 1}, "help": {"q": 2, "from": 6}, "blanket": {"q": 2, "from": 3}, "pillow": {"q": 2, "from": 3}, "phones": {"q": 2, "from": 2}, "kit": {"q": 1, "from": 7}}, "library": 4, "stream": true, "wifi": "sale", "desk": true, "lane": false, "board": true, "bags": 1},
+  {"items": {"welcome": {"q": 2}, "soft": {"q": 3}, "tea": {"q": 3}, "snack": {"q": 3}, "beer": {"q": 3}, "wine": {"q": 3}, "fizz": {"q": 2}, "spirits": {"q": 3}, "mixed": {"q": 2}, "main": {"q": 3, "from": 1, "style": 2, "hot": true, "plate": 4, "fork": 3, "mains": 3}, "second": {"q": 3, "from": 6, "style": 1, "hot": true, "plate": 4, "fork": 3, "mains": 1}, "help": {"q": 2, "from": 6}, "blanket": {"q": 3, "from": 3}, "pillow": {"q": 3, "from": 3}, "phones": {"q": 3, "from": 2}, "kit": {"q": 2, "from": 6}, "slippers": {"q": 2, "from": 7}}, "library": 4, "stream": true, "wifi": "free", "desk": true, "lane": true, "board": true, "bags": 2},
+  {"items": {"welcome": {"q": 4}, "soft": {"q": 4}, "tea": {"q": 4}, "snack": {"q": 4}, "beer": {"q": 4}, "wine": {"q": 4}, "fizz": {"q": 4}, "spirits": {"q": 4}, "mixed": {"q": 4}, "main": {"q": 4, "from": 0, "style": 3, "hot": true, "plate": 4, "fork": 3, "mains": 4}, "second": {"q": 4, "from": 6, "style": 2, "hot": true, "plate": 4, "fork": 3, "mains": 2}, "help": {"q": 2, "from": 5}, "blanket": {"q": 4, "from": 2}, "pillow": {"q": 4, "from": 2}, "phones": {"q": 4, "from": 1}, "kit": {"q": 4, "from": 6}, "slippers": {"q": 4, "from": 6}, "pyjamas": {"q": 3, "from": 7}}, "library": 4, "stream": true, "wifi": "free", "desk": true, "lane": true, "board": true, "bags": 2}
+ ],
+ "usual": "everyday",
+ "styles": [
+  {"id": "bare", "name": "Bare Fares", "line": "Everything is an extra.", "levels": {"business": 2, "premium": 1, "plus": 0, "economy": 0}, "bagFee": 45, "seatFee": 14},
+  {"id": "low", "name": "Low Cost", "line": "A drink and a snack are free. The rest is for sale.", "levels": {"business": 3, "premium": 2, "plus": 1, "economy": 1}, "bagFee": 45, "seatFee": 12},
+  {"id": "everyday", "name": "Everyday", "line": "Free snacks and drinks, and a meal on longer flights.", "levels": {"business": 5, "premium": 3, "plus": 2, "economy": 2}, "bagFee": 45, "seatFee": 12},
+  {"id": "full", "name": "Full Service", "line": "Meals, a bar and a bag in every fare.", "levels": {"business": 5, "premium": 4, "plus": 3, "economy": 3}, "bagFee": 55, "seatFee": 12},
+  {"id": "best", "name": "Nothing but the Best", "line": "Better than anyone, whatever it costs.", "levels": {"business": 6, "premium": 5, "plus": 4, "economy": 4}, "bagFee": 60, "seatFee": 0}
+ ],
+ "name": {"max": 28, "first": "Everyday"},
+ "mostProfiles": 20,
+ "estimate": "Everything here except the prices, which follow what Australian airlines charge (sources in data/sources/README.md)"
+}

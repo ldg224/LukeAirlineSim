@@ -16,8 +16,8 @@ export function craftOf(world, plane) {
   return { ...world.aircraftRunning.aircraft.find((a) => a.id === plane.offer), ...offer, plane: plane.id, registration: plane.registration };
 }
 
-// Works out trips and turnarounds for one aircraft once and remembers them.
-export function plannerFor(world, craft) {
+// Works out trips and turnarounds for one aircraft once and remembers them. foodTimes says how much food a flight loads compared with usual.
+export function plannerFor(world, craft, foodTimes = () => 1) {
   const trips = new Map(), grounds = new Map(), step = world.flying.stepMinutes;
   const trip = (from, to) => {
     const key = `${from}-${to}`;
@@ -29,7 +29,7 @@ export function plannerFor(world, craft) {
   };
   const ground = (landed, next) => {
     const key = `${landed.from}-${landed.to}-${next.to}`;
-    if (!grounds.has(key)) grounds.set(key, groundTime(world, craft, trip(landed.from, landed.to), trip(next.from, next.to)));
+    if (!grounds.has(key)) grounds.set(key, groundTime(world, craft, trip(landed.from, landed.to), trip(next.from, next.to), foodTimes(next.from, next.to)));
     return grounds.get(key);
   };
   return { world, craft, trip, ground };

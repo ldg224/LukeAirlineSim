@@ -146,7 +146,7 @@ test('airlines saved by every earlier version still open, and can fly', () => {
   const now = seasons[0][1], full = airline('MEL', ['a220-asp'], now), first = ['version', 'foundedAt', 'lastOpenedAt', 'airline', 'cash', 'currency', 'nextCabinId', 'cabins'];
   for (const [kept, fleet] of [[first, false], [[...first, 'nextAircraftId', 'fleet'], true], [[...first, 'nextAircraftId', 'fleet', 'flights', 'ledger'], true]]) {
     const old = reload(Object.fromEntries(kept.map((k) => [k, full[k]]))); assert.ok(isUsableSave(old, 1, world));
-    const save = bringForward(old); assert.equal(save.seed, full.seed, 'the same luck as if it had always been there'); assert.ok(isUsableSave(reload(save), 1, world));
+    const save = bringForward(old, world); assert.equal(save.seed, full.seed, 'the same luck as if it had always been there'); assert.ok(isUsableSave(reload(save), 1, world));
     const later = advance(save, now + 100 * DAY, world); assert.equal(later.cash, full.cash); if (!fleet) { assert.deepEqual(later.fleet, []); continue; }
     const flown = advance(start(later, week(later, 1, 'MEL', 'HBA', later.advancedTo), later.advancedTo), later.advancedTo + 40 * DAY, world);
     assert.ok(flown.milestones.landed && flown.days.length); assert.equal(add(flown.ledger, (x) => x.amount), flown.cash); assert.ok(isUsableSave(reload(flown), 1, world), 'and opens again after flying');

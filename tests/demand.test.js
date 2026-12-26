@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { world, json } from './load.js';
 import { yearlyPassengers, marketFor, shareOut, rivalsOn, airportOf, routeId } from '../sim/demand.js';
 import { groundJobs } from '../sim/ground.js';
-import { flightCosts, total, salesPerPassenger, extrasPerPassenger } from '../sim/costs.js';
+import { flightCosts, total, salesPerPassenger } from '../sim/costs.js';
 import { chance } from '../sim/chance.js';
 const at = (iata) => airportOf(world, iata), year = (a, b) => yearlyPassengers(world, at(a), at(b)), now = Date.UTC(2026, 11, 26);
 
@@ -49,7 +49,7 @@ test('the solid jobs in a turnaround follow each other and add up to the time', 
 });
 test('a flight costs more when it is longer or fuller, and every part of the bill is a real amount', () => {
   const offer = world.leases.offers[0], craft = { ...world.aircraftRunning.aircraft.find((a) => a.id === offer.id), ...offer }, trip = { from: at('MEL'), to: at('SYD'), km: 706, abroad: false, hours: 1.4, leavesAt: now }, cost = (more, sold) => flightCosts(world, craft, { ...trip, ...more }, sold);
-  assert.ok(Object.values(cost({}, 100)).every((x) => x > 0 && Number.isFinite(x))); assert.ok(total(cost({}, 100)) > total(cost({}, 0))); assert.ok(total(cost({ km: 2000, hours: 3 }, 100)) > total(cost({}, 100))); assert.ok(salesPerPassenger(world, craft, 200) > 200); assert.ok(extrasPerPassenger(world, 2000) > extrasPerPassenger(world, 700));
+  assert.ok(Object.values(cost({}, 100)).every((x) => x > 0 && Number.isFinite(x))); assert.ok(total(cost({}, 100)) > total(cost({}, 0))); assert.ok(total(cost({ km: 2000, hours: 3 }, 100)) > total(cost({}, 100))); assert.ok(salesPerPassenger(world, craft, 200) > 200);
 });
 test('luck is spread evenly and is the same every time it is asked', () => {
   const list = Array.from({ length: 4000 }, (_, i) => chance(`seed|${i}`, world.chance)), tenths = Array(10).fill(0); list.forEach((x) => { assert.ok(x >= 0 && x < 1); tenths[Math.floor(x * 10)]++; });

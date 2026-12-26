@@ -3,9 +3,9 @@
  "fuelExtraKm": 100,
  "estimate": ["fuelExtraKm"],
  "aircraft": [
-  {"id": "a220-asp", "fuelKgPerKm": 2.85, "maxTakeOffTonnes": 70.9, "fireCategory": 6, "b747Equivalents": 0.45, "aisles": 1, "passengerDoors": 1, "holdDoors": 2, "businessSeats": 10, "estimate": ["maxTakeOffTonnes", "fireCategory", "b747Equivalents", "passengerDoors"]},
-  {"id": "a321neo-sin", "fuelKgPerKm": 3.3, "maxTakeOffTonnes": 97, "fireCategory": 7, "b747Equivalents": 0.45, "aisles": 1, "passengerDoors": 1, "holdDoors": 2, "businessSeats": 0, "estimate": ["maxTakeOffTonnes", "fireCategory", "passengerDoors"]},
-  {"id": "atr72-chc", "fuelKgPerKm": 1.41, "maxTakeOffTonnes": 23, "fireCategory": 6, "b747Equivalents": 0.45, "aisles": 1, "passengerDoors": 1, "holdDoors": 1, "businessSeats": 0, "estimate": ["maxTakeOffTonnes", "fireCategory", "b747Equivalents", "passengerDoors"]},
-  {"id": "saab340-wga", "fuelKgPerKm": 0.95, "maxTakeOffTonnes": 13.155, "fireCategory": 6, "b747Equivalents": 0.45, "aisles": 1, "passengerDoors": 1, "holdDoors": 1, "businessSeats": 0, "estimate": ["fireCategory", "b747Equivalents", "passengerDoors"]}
+  {"id": "a220-asp", "fuelKgPerKm": 2.85, "maxTakeOffTonnes": 70.9, "fireCategory": 6, "b747Equivalents": 0.45, "aisles": 1, "passengerDoors": 1, "holdDoors": 2, "businessSeats": 10, "cabins": [{"class": "business", "seats": 10}, {"class": "economy", "seats": 127}], "meals": 220, "screens": "holder", "wifi": "standard", "estimate": ["meals", "screens", "wifi", "maxTakeOffTonnes", "fireCategory", "b747Equivalents", "passengerDoors"]},
+  {"id": "a321neo-sin", "fuelKgPerKm": 3.3, "maxTakeOffTonnes": 97, "fireCategory": 7, "b747Equivalents": 0.45, "aisles": 1, "passengerDoors": 1, "holdDoors": 2, "businessSeats": 0, "cabins": [{"class": "economy", "seats": 232}], "meals": 420, "screens": "small", "wifi": "none", "estimate": ["meals", "screens", "wifi", "maxTakeOffTonnes", "fireCategory", "passengerDoors"]},
+  {"id": "atr72-chc", "fuelKgPerKm": 1.41, "maxTakeOffTonnes": 23, "fireCategory": 6, "b747Equivalents": 0.45, "aisles": 1, "passengerDoors": 1, "holdDoors": 1, "businessSeats": 0, "cabins": [{"class": "economy", "seats": 68}], "meals": 80, "screens": "none", "wifi": "none", "estimate": ["meals", "screens", "wifi", "maxTakeOffTonnes", "fireCategory", "b747Equivalents", "passengerDoors"]},
+  {"id": "saab340-wga", "fuelKgPerKm": 0.95, "maxTakeOffTonnes": 13.155, "fireCategory": 6, "b747Equivalents": 0.45, "aisles": 1, "passengerDoors": 1, "holdDoors": 1, "businessSeats": 0, "cabins": [{"class": "economy", "seats": 34}], "meals": 40, "screens": "none", "wifi": "none", "estimate": ["meals", "screens", "wifi", "fireCategory", "b747Equivalents", "passengerDoors"]}
  ]
 }

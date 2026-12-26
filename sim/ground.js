@@ -9,11 +9,11 @@ function along(x, points) {
   return p + ((q - p) * (x - a)) / (b - a);
 }
 
-// craft: { seats, aisles, passengerDoors, holdDoors }. flight: { hoursLanded, hoursNext, fuelKg, abroad }.
-function jobMinutes(rules, craft, { hoursLanded, hoursNext, fuelKg, abroad }) {
+// craft: { seats, aisles, passengerDoors, holdDoors }. flight: { hoursLanded, hoursNext, fuelKg, abroad, foodTimes }. foodTimes is how much is loaded compared with usual.
+function jobMinutes(rules, craft, { hoursLanded, hoursNext, fuelKg, abroad, foodTimes = 1 }) {
   const n = Object.fromEntries(Object.entries(rules.numbers).map(([name, x]) => [name, x.value])), people = craft.seats, wide = craft.aisles > 1, queues = wide ? n.queuesOnTwoAisles : craft.passengerDoors;
   const bags = (people * n.bagsAPassenger) / craft.holdDoors, boxes = Math.ceil((people * n.bagsAPassenger) / n.bagsAContainer) / craft.holdDoors;
-  const trolleys = people * along(hoursNext, [[n.shortHours, n.trolleysShort], [n.longHours, n.trolleysLong], [n.longestHours, n.trolleysLongest]]);
+  const trolleys = people * along(hoursNext, [[n.shortHours, n.trolleysShort], [n.longHours, n.trolleysLong], [n.longestHours, n.trolleysLongest]]) * foodTimes;
   return { open: n.open, off: people / n.offPerQueue / queues,
     clean: people * along(hoursLanded, [[n.shortHours, n.cleanShort], [n.longHours, n.cleanLong]]),
     food: (trolleys * n.minutesATrolley) / (wide ? n.trucksOnTwoAisles : 1),
@@ -36,8 +36,8 @@ export function groundJobs(rules, craft, flight) {
 }
 
 // The same, for one aircraft between two flights of known length. Rounded up, so timetables keep to tidy times.
-export function groundTime(world, craft, landed, next) {
-  const { exact, jobs } = groundJobs(world.turnaround, craft, { hoursLanded: landed.ms / HOUR, hoursNext: next.ms / HOUR, fuelKg: fuelFor(world, craft, next.km), abroad: landed.abroad || next.abroad }), step = world.flying.stepMinutes;
+export function groundTime(world, craft, landed, next, foodTimes) {
+  const { exact, jobs } = groundJobs(world.turnaround, craft, { hoursLanded: landed.ms / HOUR, hoursNext: next.ms / HOUR, fuelKg: fuelFor(world, craft, next.km), abroad: landed.abroad || next.abroad, foodTimes }), step = world.flying.stepMinutes;
   return { minutes: Math.ceil(exact / step) * step, jobs };
 }
 export const fuelFor = (world, craft, km) => craft.fuelKgPerKm * (km + world.aircraftRunning.fuelExtraKm);

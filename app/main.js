@@ -53,7 +53,7 @@ function catchUp() {
 function readSave() {
   const text = readText(world.settings.game.saveKey);
   if (!text) return null;
-  try { const found = JSON.parse(text); if (isUsableSave(found, world.settings.game.saveVersion, world)) return bringForward(found); } catch { /* handled below */ }
+  try { const found = JSON.parse(text); if (isUsableSave(found, world.settings.game.saveVersion, world)) return bringForward(found, world); } catch { /* handled below */ }
   // Never throw away a save we can't read: keep a copy beside it.
   writeText(`${world.settings.game.saveKey}.unreadable`, text);
   notice('Your saved airline could not be read. A copy has been kept in this browser.');
@@ -86,7 +86,7 @@ function shell(home) {
 const homeLine = (at) => `${save.airline.iata} · ${placeName(at)} (${at.iata})`;
 // Swaps in another airline, or none at all.
 function take(next) {
-  save = next && bringForward(next);
+  save = next && bringForward(next, world);
   if (save) { keep(); markSeen(); } else for (const key of ['saveKey', 'seenKey', 'foldKey']) writeText(world.settings.game[key], null);
 }
 const goToDashboard = () => { history.replaceState(null, '', '#dashboard'); draw(true); };

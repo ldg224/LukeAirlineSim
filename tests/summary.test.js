@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { json } from './load.js';
+import { json, world } from './load.js';
 import { foundAirline, bringForward } from '../sim/airline.js';
 import { leaseAircraft } from '../sim/fleet.js';
 import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, whileAway, stepsDone, balanceAt, problemsToFix } from '../sim/summary.js';
@@ -14,7 +14,7 @@ test('a new airline shows no figures it has not earned', () => {
 });
 test('the list of payments always adds up to the cash, in new and older saves', () => {
   const s = leaseAircraft(start(), leases.offers[2], 'VH-TST', noon - H, leases); assert.equal(balanceAt(s, noon), s.cash);
-  const { ledger, flights, ...old } = s; assert.equal(balanceAt(bringForward(old), noon), s.cash); assert.deepEqual(bringForward(old).ledger, ledger); assert.deepEqual(bringForward(old).flights, []);
+  const { ledger, flights, ...old } = s; assert.equal(balanceAt(bringForward(old, world), noon), s.cash); assert.deepEqual(bringForward(old, world).ledger, ledger); assert.deepEqual(bringForward(old, world).flights, []);
   const lately = cashLately(s, noon, 7, 9); assert.equal(lately.change, s.cash - economy.startingCash); assert.equal(lately.line.at(-1), s.cash);
 });
 test('punctuality and load factor count only flights that have left, and long flights count for more', () => {

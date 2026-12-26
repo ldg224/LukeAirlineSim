@@ -1,15 +1,16 @@
 {
  "currency": "AUD",
  "includesGst": false,
- "base": 160,
- "perKm": 0.08,
+ "base": 184,
+ "perKm": 0.105,
  "busyRouteTimes": 0.8,
  "busyAboveRivalFlightsAWeek": 150,
  "lowestPercent": 50,
  "highestPercent": 180,
  "businessTimes": 2.2,
  "internationalAddsCharges": true,
- "extras": {"about": "Bags, seat choice, food and freight, before GST", "perPassenger": 45, "perKm": 0.02},
+ "freight": {"about": "Freight and mail carried under the floor, for each passenger, before GST", "perPassenger": 8},
+ "before": {"about": "The usual fare in airlines saved before service profiles. Their fares are moved by the same share when they open", "base": 160, "perKm": 0.08},
  "publishedCheck": {"what": "Average discounted return fare, short regional routes", "returnFare": 392},
- "estimate": ["includesGst", "base", "perKm", "busyRouteTimes", "busyAboveRivalFlightsAWeek", "businessTimes", "internationalAddsCharges", "lowestPercent", "highestPercent", "extras"]
+ "estimate": ["includesGst", "base", "perKm", "busyRouteTimes", "busyAboveRivalFlightsAWeek", "businessTimes", "internationalAddsCharges", "lowestPercent", "highestPercent", "freight"]
 }

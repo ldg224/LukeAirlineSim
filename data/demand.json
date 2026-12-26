@@ -36,5 +36,6 @@
   "usualTimes": 1.06,
   "speeds": [{"upToSeats": 90, "cruiseKmh": 500}, {"upToSeats": 1000, "cruiseKmh": 830}]
  },
+ "leastFeltShare": 0.4,
  "forecastSwing": 0.06
 }

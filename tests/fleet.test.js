@@ -21,7 +21,7 @@ test('registrations must be three letters and unique', () => {
 });
 test('an airline saved before leasing existed still opens', () => {
   const { fleet, nextAircraftId, ...old } = start();
-  assert.ok(isUsableSave(old, 1, world)); assert.deepEqual(bringForward(old).fleet, []); assert.equal(bringForward(old).nextAircraftId, 1);
+  assert.ok(isUsableSave(old, 1, world)); assert.deepEqual(bringForward(old, world).fleet, []); assert.equal(bringForward(old, world).nextAircraftId, 1);
 });
 test('every offer is parked at a real airport and has a photo, and every country has a prefix', () => {
   for (const o of leases.offers) { assert.ok(airports.some((a) => a.iata === o.at), o.id); assert.ok(photos[o.photo]?.shows, o.id); }

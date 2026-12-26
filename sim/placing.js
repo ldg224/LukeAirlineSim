@@ -10,7 +10,7 @@ import { weekProblems, forecast } from './routes.js';
 // Gives null over a flight.
 // Otherwise { trip: { first, second, legs, days, leavesAt, homeAt } }, or { why } with the reason nothing fits there.
 function fitAt(world, save, draft, ends, used, spot, now) {
-  const plan = planFor(world, save.fleet.find((a) => a.id === draft.aircraft)), { stepMinutes, joinMinutes, fill } = world.flying, monday = refMonday(now), step = stepMinutes * MINUTE;
+  const plan = planFor(world, save.fleet.find((a) => a.id === draft.aircraft), save), { stepMinutes, joinMinutes, fill } = world.flying, monday = refMonday(now), step = stepMinutes * MINUTE;
   const point = momentOf(monday + spot.row, spot.minutes, homeZone(world, save)), wanted = point - (spot.lead ?? 0) * MINUTE, near = flightsBetween(plan, draft.legs, point - WEEK.length * DAY, point + WEEK.length * DAY);
   const before = near.filter((f) => f.leavesAt <= point).at(-1), next = near.find((f) => f.leavesAt > point), start = before?.to ?? ends[0];
   if (before?.landsAt > point) return null;
@@ -45,7 +45,7 @@ export function tripAt(world, save, draft, ends, id, used, spot, now) {
 // Where an aircraft that already has flights could still fit this route: { by: 'day', days, minutes }, the first good time on the airline's own clock,
 // { by: 'night' } when only the hours outside the usual flying day are left, or null when there is no room at all.
 export function roomFor(world, save, draft, ends, used, now) {
-  const plan = planFor(world, save.fleet.find((a) => a.id === draft.aircraft)), zone = homeZone(world, save), monday = refMonday(now), start = momentOf(monday, 0, zone), clock = (ms) => localAt(ms, zone).minutes, from = minutesOf(world.flying.fill.from), until = minutesOf(world.flying.fill.until);
+  const plan = planFor(world, save.fleet.find((a) => a.id === draft.aircraft), save), zone = homeZone(world, save), monday = refMonday(now), start = momentOf(monday, 0, zone), clock = (ms) => localAt(ms, zone).minutes, from = minutesOf(world.flying.fill.from), until = minutesOf(world.flying.fill.until);
   const landings = flightsBetween(plan, draft.legs, start, start + WEEK.length * DAY).map((f) => localAt(f.landsAt, zone)); let best = null, night = false;
   for (const row of WEEK.keys()) for (const minutes of [from, ...landings.filter((x) => x.day === monday + row).map((x) => x.minutes)].sort((a, b) => a - b)) {
     const { trip } = fitAt(world, save, draft, ends, used, { row, minutes }, now) ?? {}; if (!trip) continue;
