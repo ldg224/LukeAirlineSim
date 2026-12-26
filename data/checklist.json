@@ -3,4 +3,4 @@
   {"id": "route", "name": "Open Your First Route", "text": "Pick two airports, then set the times and fares. Look in the menu under Network, in Routes."},
   {"id": "landed", "name": "Land Your First Flight", "text": "You get paid when the flight lands."},
   {"id": "abroad", "name": "Fly to Another Country", "text": "Longer flights, and passengers who want more comfort."},
-  {"id": "base", "name": "Open a Second Base", "text": "Keep aircraft and crew at another airport, so more flights can start there.", "notBuilt": true} ]
+  {"id": "base", "name": "Open a Second Base", "text": "Crews who live at another airport don't need a hotel there. Look in the menu under Operations: Personnel has Crew Bases."} ]

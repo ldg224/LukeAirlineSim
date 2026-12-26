@@ -6,8 +6,10 @@ import { airportWeekly } from '../../sim/costs.js';
 import { billsDue } from '../../sim/live.js';
 import { noticesFrom } from '../../sim/systems.js';
 import { DAY } from '../../sim/clock.js';
-import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, problemsToFix, stepsDone, dayOf } from '../../sim/summary.js';
+import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, problemsToFix, stepsDone, dayOf, firstLanded, bookedAhead } from '../../sim/summary.js';
 
+export const styles = ['dashboard'];
+const BOARD = [['number', 'Flight'], ['route', 'Route'], ['when', 'Local Time'], ['late', 'Status']];
 const setHtml = (el, html) => { if (el.dataset.was !== html) { el.innerHTML = html; el.dataset.was = html; } };
 
 export function show(root, ctx) {
@@ -18,7 +20,7 @@ export function show(root, ctx) {
 
   const block = (title, side, body, note = '') => `<section class="card"><header class="card-head"><div><h2>${title}</h2>${note && `<p>${note}</p>`}</div>${side}</header>${body}</section>`;
   const problems = block('Problems to Fix', '', '<div data-problems></div>'), profit = block(`Flight Profit, Last ${fmt.whole(ui.lookBackDays)} Days`, '<span data-week></span>', '<div data-profit></div>', 'Before Rent and Airport Bills');
-  const flights = block('Flights', '', '<div class="board"></div>'), live = block('Live Map', '', '<div class="live-map"></div>'), bills = block(`Bills, Next ${fmt.whole(ui.lookAheadDays)} Days`, '<span data-owed></span>', '<div data-bills></div>');
+  const flights = block('Flights', '<span class="booked" data-booked></span>', '<div class="board"></div>'), live = block('Live Map', '', '<div class="live-map"></div>'), bills = block(`Bills, Next ${fmt.whole(ui.lookAheadDays)} Days`, '<span data-owed></span>', '<div data-bills></div>');
   // Before the first flight four of the blocks have little to say, so they sit together beside the map.
   root.innerHTML = `<div class="page"><h1 class="only-read">Dashboard</h1>${checklist}<dl class="card strip"></dl>${save.flights.length
     ? `<div class="split">${problems}${profit}</div><div class="split live">${flights}${live}</div>${bills}`
@@ -27,6 +29,7 @@ export function show(root, ctx) {
   const map = createLiveMap($('.live-map'), world);
 
   const fold = $('.fold'), setFold = (open) => { fold.setAttribute('aria-expanded', String(open)); $('#steps').hidden = !open; };
+  let sort = null; // the heading the flights are sorted by: { by, down }, or null for the ones in the air first
   let told = null; // the step the player chose to read about, if any
   setFold(readText(game.foldKey) !== 'folded');
   fold.onclick = () => { const open = fold.getAttribute('aria-expanded') !== 'true'; setFold(open); writeText(game.foldKey, open ? 'open' : 'folded'); };
@@ -41,8 +44,10 @@ export function show(root, ctx) {
     setHtml(fold, `Grow Your Airline<span>${count} of ${steps.length} Done</span>${next ? `<span class="fold-next">Next: <b>${esc(next.name)}</b></span>` : ''}<span class="mini" aria-hidden="true">${steps.map((s) => `<i class="${look(s)}"></i>`).join('')}</span>${icon('chevron-right')}`);
     setHtml($('.steps'), steps.map((s) => `<li><button type="button" class="${look(s)}" data-step="${esc(s.id)}">${esc(s.name)}<small>${state(s)}</small></button></li>`).join(''));
     root.querySelectorAll('[data-step]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.step === shown.id)));
-    setHtml($('.step-text'), `<h3>${esc(shown.name)}</h3><p>${esc(shown.text)}</p>`);
+    setHtml($('.step-text'), `<h3>${esc(shown.name)}</h3><p>${esc(shown.text)}${shown.id === 'landed' && done.landed ? firstResult() : ''}</p>`);
   }
+
+  function firstResult() { const f = firstLanded(save); return f ? ` Your first was <a href="#operating-flights/${esc(f.id)}">${esc(save.airline.iata)} ${f.number}</a> from ${esc(city(f.from))} to ${esc(city(f.to))}. It carried ${fmt.count(f.sold, 'passenger', 'passengers')} and ${f.profit < 0 ? 'lost' : 'made'} ${fmt.money(Math.abs(f.profit))}, before rent and airport bills.` : ''; }
 
   function drawFigures(now) {
     const cash = cashLately(save, now, ui.lookBackDays, ui.cashPoints), day = today(save, now, home.zone, rules.lateAfterMinutes), up = new Set(flyingNow(save, now).map((f) => f.aircraft)).size, fleet = save.fleet.length;
@@ -76,11 +81,15 @@ export function show(root, ctx) {
     const status = (f) => (f.lateMinutes >= rules.lateAfterMinutes ? pill(`${fmt.whole(f.lateMinutes)} Min Late`, 'is-bad') : f.leavesAt > now && f.leavesAt - now < rules.boardingMinutes * 60 * 1000 ? pill('Boarding') : pill('On Time', 'is-good'));
     const row = (f) => {
       const air = f.leavesAt <= now, at = air ? f.landsAt : f.leavesAt, there = airport(air ? f.to : f.from);
-      return `<tr title="${esc(city(f.from))} to ${esc(city(f.to))}"><td>${esc(save.airline.iata)} ${esc(f.number)}</td><td><span class="track">${esc(f.from)}<i>${air ? `<u style="--v:${(now - f.leavesAt) / (f.landsAt - f.leavesAt)}"></u>` : ''}</i>${esc(f.to)}</span></td><td class="when">${air ? 'Lands' : 'Leaves'} <b>${fmt.time(at, there.zone)}</b> <span>in ${fmt.lasts(at - now)}</span></td><td>${status(f)}</td></tr>`;
+      return `<tr title="${esc(city(f.from))} to ${esc(city(f.to))}"><td><a href="#operating-flights/${esc(f.id)}">${esc(save.airline.iata)} ${esc(f.number)}</a></td><td><span class="track"><a href="#airports/${esc(f.from)}">${esc(f.from)}</a><i>${air ? `<u style="--v:${(now - f.leavesAt) / (f.landsAt - f.leavesAt)}"></u>` : ''}</i><a href="#airports/${esc(f.to)}">${esc(f.to)}</a></span></td><td class="when">${air ? 'Lands' : 'Leaves'} <b>${fmt.time(at, there.zone)}</b> <span>in ${fmt.lasts(at - now)}</span></td><td>${status(f)}</td></tr>`;
     };
-    const list = flightBoard(save, now, ui.boardRows);
-    setHtml($('.board'), list.length ? `<table><thead><tr><th scope="col">Flight</th><th scope="col">Route</th><th scope="col">Local Time</th><th scope="col">Status</th></tr></thead><tbody>${list.map(row).join('')}</tbody></table>`
+    const next = flightBoard(save, now, ui.boardRows), value = { number: (f) => f.number, route: (f) => `${f.from}${f.to}`, when: (f) => (f.leavesAt <= now ? f.landsAt : f.leavesAt), late: (f) => f.lateMinutes }, list = sort ? [...next].sort((a, b) => { const p = value[sort.by](a), q = value[sort.by](b); return (typeof p === 'string' ? p.localeCompare(q) : p - q) * (sort.down ? -1 : 1); }) : next;
+    const ahead = bookedAhead(world, save, now, ui.bookedHours), board = $('.board'), held = board.contains(document.activeElement) && (document.activeElement.dataset.order ? `[data-order="${document.activeElement.dataset.order}"]` : `[href="${document.activeElement.getAttribute('href')}"]`);
+    setHtml($('[data-booked]'), ahead ? `<b>${fmt.percent(ahead.sold / ahead.seats)}</b> Booked, Next ${fmt.whole(ui.bookedHours)} Hours<small>${fmt.whole(ahead.sold)} of ${fmt.whole(ahead.seats)} Seats</small>` : '');
+    setHtml(board, list.length ? `<table><thead><tr>${BOARD.map(([key, name]) => `<th scope="col" aria-sort="${sort?.by !== key ? 'none' : sort.down ? 'descending' : 'ascending'}"><button type="button" data-order="${key}">${name}</button></th>`).join('')}</tr></thead><tbody>${list.map(row).join('')}</tbody></table>`
       : empty('No Flights Right Now', 'Flights in the air and the next to leave will be listed here.'));
+    // The list is drawn again every minute, so whoever is using the keyboard stays where they were.
+    if (held && !board.contains(document.activeElement)) board.querySelector(held)?.focus({ preventScroll: true });
   }
 
   function drawMap(now) {
@@ -99,6 +108,8 @@ export function show(root, ctx) {
       : empty('No Bills Due', 'Rent on an aircraft starts with its first flight.'));
   }
 
+  // Up, then down, then back to the ones in the air first.
+  $('.board').onclick = (e) => { const by = e.target.closest('[data-order]')?.dataset.order; if (!by) return; sort = sort?.by !== by ? { by, down: false } : sort.down ? null : { by, down: true }; drawFlights(ctx.now()); };
   const draw = () => { const now = ctx.now(); drawSteps(now); drawFigures(now); drawProblems(now); drawProfit(now); drawFlights(now); drawMap(now); drawBills(now); };
   draw();
   const timer = setInterval(draw, ui.dashboardRefreshMs);
