@@ -1,0 +1,79 @@
+// Keeps more than one airline for one player: where each is saved, which is open, and moving money and aircraft between them. What the airlines know about each other is in sim/systems/sisters.js.
+// The first airline is under saveKey, as it always was. The others are beside it, under sistersKey and a number, and sistersKey with OPEN says which one is being played. With one airline, none of those exist.
+import { pack, unpack } from './pack.js';
+import { openText, put, putRaw } from './shelf.js';
+import { readText } from './store.js';
+import { isUsableSave, bringForward } from '../sim/airline.js';
+import { act, advance } from '../sim/live.js';
+import { cantClose, crossOff, idOf, learn, newSister, receive, send, summaryOf } from '../sim/systems/sisters.js';
+
+const OPEN = 'list', FIRST = 1;
+// Every airline in a backup, the first one first. A backup of one airline is that airline by itself, and one downloaded with an account has them by the name they are saved under.
+export function openBackup(world, text) {
+  const { game } = world.settings, found = unpack(text), parts = found.parts && Object.entries(found.parts).filter(([key]) => key === game.saveKey || Number(key.slice(game.sistersKey.length))).sort(([a], [b]) => (b === game.saveKey) - (a === game.saveKey) || (a < b ? -1 : 1)).map(([, value]) => unpack(value));
+  const all = found.airlines ?? parts ?? [found]; if (!all.length || all.length > world.sisters.most || new Set(all.map(idOf)).size < all.length || !all.every((s) => isUsableSave(s, game.saveVersion, world))) throw new Error('Not a backup'); return all;
+}
+export const backupOf = (all) => JSON.stringify(all.length > 1 ? { airlines: all } : all[0], null, 2);
+
+// current() is the airline being played, and swap(next) puts a changed one in its place on the screen.
+export function makeSisters({ world, now, current, swap, changed, unread }) {
+  const { game } = world.settings, places = Array.from({ length: world.sisters.most }, (_, i) => FIRST + i), keyOf = (place) => (place === FIRST ? game.saveKey : `${game.sistersKey}${place}`), used = () => places.filter((p) => readText(keyOf(p)));
+  const chosen = () => { const place = Number(readText(`${game.sistersKey}${OPEN}`)); return used().includes(place) ? place : (used()[0] ?? FIRST); };
+  let place = chosen();
+  const write = (at, save) => new Promise((done) => { put(keyOf(at), pack(save, game.packFromLetters), game.squashFromLetters, done); });
+  async function read(at) {
+    const text = readText(keyOf(at)); if (!text) return null;
+    try { const found = unpack(await openText(text)); if (isUsableSave(found, game.saveVersion, world)) return bringForward(found, world); } catch { /* handled below */ }
+    // Never throw away a save we can't read: keep a copy beside it.
+    putRaw(`${game.saveKey}.unreadable${at === FIRST ? '' : `.${at}`}`, text); unread(); return null;
+  }
+  // There is always one under saveKey: if that one goes, the next takes its place.
+  const tidy = () => { const [next] = used(); if (next && next !== FIRST) { putRaw(keyOf(FIRST), readText(keyOf(next))); putRaw(keyOf(next), null); if (place === next) place = FIRST; } };
+  const mark = () => putRaw(`${game.sistersKey}${OPEN}`, used().length > 1 || place !== FIRST ? String(place) : null);
+  // Every airline as it is now. The open one is the one on the screen, and another is only read.
+  const all = async () => (await Promise.all(used().map(async (at) => (at === place ? { at, open: true, get save() { return current(); } } : { at, open: false, save: await read(at) })))).filter((x) => x.save);
+  async function keep(x, save) { if (x.open) swap(save); else x.save = save; if (!(await write(x.at, save))) throw new Error('This browser has no room left.'); changed(); }
+  const change = async (x, job) => { const done = act(x.save, Math.max(now(), x.save.advancedTo), world, 'sisters', (_, copy, out) => job(copy, out)); if (!done.problem) await keep(x, done.save); return done; };
+
+  // Hands over what one airline has sent. A new airline that hasn't been made yet is made from its note.
+  async function deliver(list, from) {
+    for (const note of [...from.save.sisters.sent]) {
+      let to = list.find((x) => idOf(x.save) === note.to);
+      if (!to && note.found) { const at = places.find((p) => !readText(keyOf(p))), save = bringForward(newSister(world, from.save, note, game.saveVersion), world); to = { at, open: false, save }; list.push(to); await keep(to, save); }
+      if (to) await change(to, (copy, out) => receive(world, copy, out, idOf(from.save), note)); await change(from, (copy) => crossOff(copy, note));
+    }
+  }
+  // Only one thing at a time may read and write several airlines.
+  let last = Promise.resolve(); const inTurn = (job) => { const next = last.then(job); last = next.catch(() => {}); return next; };
+  // Finishes anything a closed page left half done, then tells the open airline what the others fly.
+  const settle = () => inTurn(async () => {
+    if (used().length < FIRST + 1 && !current()?.sisters.sent.length) return; const list = await all(); for (const x of [...list]) await deliver(list, x);
+    const open = list.find((x) => x.open), others = list.filter((x) => !x.open).map((x) => summaryOf(world, x.save)); if (open && JSON.stringify(open.save.sisters.others) !== JSON.stringify(others)) await change(open, (copy, out) => learn(copy, out, others));
+  });
+  return {
+    key: () => keyOf(place), count: () => used().length, settle,
+    // Everything the player has, flown up to now to look at. Nothing is saved by looking.
+    all: async () => (await all()).map((x) => (x.open ? x : { ...x, save: advance(x.save, Math.max(now(), x.save.advancedTo), world) })), read: () => read(place), write: (save) => write(place, save),
+    // Looks again at which airline is open, after the saves were changed from outside.
+    again(anew) { if (anew || !readText(keyOf(place))) place = chosen(); },
+    choose(at) { place = at; mark(); },
+    // Moves money or an aircraft, by the airlines' ids: what is { amount } or { aircraft }.
+    move: (from, to, what) => inTurn(async () => { const list = await all(), [a, b] = [from, to].map((id) => list.find((x) => idOf(x.save) === id)); if (!a || !b || a === b) return { problem: { kind: 'gone' } }; const done = await change(a, (copy, out) => send(world, copy, out, to, what, Math.max(now(), a.save.advancedTo))); if (!done.problem) await deliver(list, a); return done; }),
+    // Starts another airline with money from the open one, and gives back where it is kept.
+    start: (input, amount) => inTurn(async () => { const list = await all(), a = list.find((x) => x.open), at = now(); if (list.length >= world.sisters.most) return { problem: { kind: 'most' } }; const done = await change(a, (copy, out) => send(world, copy, out, String(at), { amount, found: { ...input, at } }, at)); if (done.problem) return done; await deliver(list, a); return { at: list.find((x) => idOf(x.save) === String(at)).at }; }),
+    // Closes an airline that isn't open. What cash it has left comes to the open one.
+    close: (id) => inTurn(async () => {
+      const list = await all(), x = list.find((y) => idOf(y.save) === id), open = list.find((y) => y.open); if (!x || x.open) return { problem: { kind: 'gone' } }; const no = cantClose(x.save); if (no) return { problem: no };
+      if (x.save.cash > 0) { const done = await change(x, (copy, out) => send(world, copy, out, idOf(open.save), { amount: copy.cash }, now())); if (done.problem) return done; await deliver(list, x); }
+      putRaw(keyOf(x.at), null); tidy(); open.at = place; await change(open, (copy, out) => learn(copy, out, list.filter((y) => y !== x && !y.open).map((y) => summaryOf(world, y.save)))); mark(); changed(); return {};
+    }),
+    // Takes the open airline away and opens another, or takes them all away.
+    drop() { putRaw(keyOf(place), null); tidy(); place = chosen(); mark(); changed(); },
+    clear() { for (const p of places) putRaw(keyOf(p), null); place = FIRST; mark(); },
+    // Puts a whole backup in place of everything there is, or leaves everything as it was.
+    async replace(list) {
+      const before = places.map((p) => [keyOf(p), readText(keyOf(p))]), was = place;
+      try { for (const p of places) putRaw(keyOf(p), null); for (const [i, save] of list.entries()) if (!(await write(FIRST + i, save))) throw new Error('This browser has no room left.'); place = FIRST; mark(); } catch (error) { for (const [key] of before) putRaw(key, null); for (const [key, text] of before) if (text) putRaw(key, text); place = was; mark(); throw error; }
+    },
+  };
+}

@@ -1,7 +1,8 @@
 // Starts the game, draws the menu and top bar, and chooses which page to show.
 import { loadWorld, readText, writeText } from './store.js';
+import { makeSisters } from './sisters.js';
 import { openText, put, putRaw } from './shelf.js';
-import { pack, unpack } from './pack.js';
+import { pack } from './pack.js';
 import { formats, esc, icon, logo, placeName } from './dom.js';
 import { drawFigures } from './figures.js';
 import { drawBar, refreshBar, shapeBar } from './topbar.js';
@@ -9,13 +10,14 @@ import { pagesIn, pageReady, loadPage } from './pages.js';
 import { drawMenu } from './menu.js';
 import { drawPlan } from './plan.js';
 import { planCabin, find } from '../sim/cabin.js';
-import { isUsableSave, bringForward } from '../sim/airline.js';
+import { bringForward } from '../sim/airline.js';
 import { countriesIn } from '../sim/geo.js';
 import { problemsToFix, goForward } from '../sim/summary.js';
 import { advance, act } from '../sim/live.js';
 import { showAway } from './views/away.js';
 import { unread } from '../sim/story.js';
 import { noticesFrom } from '../sim/systems.js';
+import { cantStart } from '../sim/systems/sisters.js';
 import { showClosed } from './views/closed.js';
 import { takeOff } from './takeoff.js';
 import { loadFilm, playFilm } from './film.js';
@@ -24,8 +26,8 @@ import { openOnline } from './online/online.js';
 import { tapNotes } from './tap-notes.js';
 
 const app = document.getElementById('app'), root = document.documentElement, noticeBox = document.getElementById('notice');
-const now = () => Date.now();
-let world, save, online, following = false, fmt, fig, clock, film, shown = '#', screen = {}, leave = () => {}, noticeTimer;
+const now = () => Date.now(), START = 'start';
+let world, save, online, sisters, following = false, fmt, fig, clock, film, shown = '#', screen = {}, leave = () => {}, noticeTimer;
 
 function notice(message) {
   clearTimeout(noticeTimer);
@@ -41,8 +43,8 @@ const planOf = (design) => planCabin(design, find(world.aircraft, design.aircraf
 // flown is true when only the clock has moved the airline on, not the player. A big airline goes in a moment later, but nothing has to wait for it.
 function keep(flown) {
   if (following) return;
-  const { saveKey, packFromLetters, squashFromLetters } = world.settings.game; save.lastOpenedAt = now();
-  put(saveKey, pack(save, packFromLetters), squashFromLetters, (kept) => { if (kept) online?.changed(flown === true); else notice('This browser refused to save. Download a backup in Settings before closing.'); });
+  const { packFromLetters, squashFromLetters } = world.settings.game; save.lastOpenedAt = now();
+  put(sisters.key(), pack(save, packFromLetters), squashFromLetters, (kept) => { if (kept) online?.changed(flown === true); else notice('This browser refused to save. Download a backup in Settings before closing.'); });
 }
 
 // Flies everything that was due since last time. Saved only when something happened, because it can always be worked out again.
@@ -53,21 +55,14 @@ function catchUp() {
   if (mark() !== was) { keep(true); showCount(); }
 }
 
-async function readSave() {
-  const text = readText(world.settings.game.saveKey);
-  if (!text) return null;
-  try { const found = unpack(await openText(text)); if (isUsableSave(found, world.settings.game.saveVersion, world)) return bringForward(found, world); } catch { /* handled below */ }
-  // Never throw away a save we can't read: keep a copy beside it.
-  writeText(`${world.settings.game.saveKey}.unreadable`, text);
-  notice('Your saved airline could not be read. A copy has been kept in this browser.');
-  return null;
-}
+// The open airline. One that can't be read is kept beside it (app/sisters.js).
+const readSave = () => sisters.read();
 
 // The saved airline was changed by another tab or another device: show that one. Until it is open, the old one must not be saved over it.
-async function follow() { const at = scrollY; following = true; try { save = await readSave(); } finally { following = false; } draw(); scrollTo(0, at); }
+async function follow() { const at = scrollY; following = true; try { sisters.again(); save = await readSave(); } finally { following = false; } draw(); scrollTo(0, at); }
 
 function showCount() {
-  refreshBar(app.querySelector('.bar'), { save, fmt });
+  if (!save || !app.querySelector('.bar')) return; refreshBar(app.querySelector('.bar'), { save, fmt });
   const counts = { problems: [problemsToFix(save, planOf, noticesFrom(world, save, now())).length, 'problem to fix', 'problems to fix'], messages: [unread(world, save), 'message not read', 'messages not read'] };
   for (const box of app.querySelectorAll('[data-count]')) { if (!counts[box.dataset.count]) continue; const [count, one, many] = counts[box.dataset.count]; box.hidden = !count; box.textContent = fmt.whole(count); box.setAttribute('aria-label', fmt.count(count, one, many)); }
 }
@@ -91,13 +86,26 @@ const homeLine = (at) => `${save.airline.iata} · ${placeName(at)} (${at.iata})`
 // Swaps in another airline, or none at all.
 function take(next) {
   save = next && bringForward(next, world);
-  if (save) { keep(); markSeen(); } else { for (const key of ['saveKey', 'seenKey', 'foldKey']) putRaw(world.settings.game[key], null); online?.changed(); }
+  if (save) { keep(); markSeen(); } else { sisters.clear(); for (const key of ['seenKey', 'foldKey']) putRaw(world.settings.game[key], null); online?.changed(); }
 }
 // Flies the time the airline was shut, and says what happened, if it was shut for long enough to matter.
 function catchUpFrom(since) {
   const at = now(); if (!save || at - since < world.settings.ui.awayMinMinutes * 60 * 1000) return () => {};
   const away = goForward(save, since, at, world); save = away.save;
   return () => { if (away.report) showAway(context(), away.report, since, at); };
+}
+const homeNow = () => world.airports.find((a) => a.iata === save.airline.home);
+const arrive = (shown) => takeOff(app, { name: save.airline.name, note: homeLine(homeNow()), rules: world.settings.takeOff, open: () => { shown?.remove(); goToDashboard(); }, money: { value: save.cash, draw: (value) => fig(fmt.money(value)) } });
+// Finishes any move between the player's airlines that was cut short, and tells the open one what the others fly.
+const settle = async () => { try { await sisters.settle(); } catch (error) { console.error(error); notice(error.message); } };
+// Shows whichever airline is chosen, flown up to now. Nothing is saved until it is there, so one can't be written over another.
+async function showOpen(show = goToDashboard) {
+  following = true; try { save = await readSave(); } finally { following = false; }
+  const tell = catchUpFrom(save?.lastOpenedAt); if (save) { catchUp(); keep(true); markSeen(); await settle(); } await show(); tell();
+}
+async function openAirline(at, show) {
+  catchUp(); if (!(await sisters.write(save))) { notice('This browser refused to save, so the other airline can’t be opened now.'); return; }
+  following = true; sisters.choose(at); await showOpen(show);
 }
 const goToDashboard = () => { history.replaceState(null, '', '#dashboard'); draw(true); };
 
@@ -106,17 +114,20 @@ function context() {
     go: (hash) => { location.hash = hash; },
     // The one way a page changes a part of the airline: brings it up to date, makes the change, and saves. Gives back { problem } if it couldn't be done.
     act: (system, change) => { const done = act(save, now(), world, system, change); if (!done.problem) { Object.assign(save, done.save); keep(); showCount(); } return done; },
-    // If the new airline can't be shown, the old one comes back, untouched.
-    replaceSave: (next) => {
-      const before = save, kept = readText(world.settings.game.saveKey);
-      try { take(next); const tell = next ? catchUpFrom(next.lastOpenedAt) : () => {}; if (next) keep(); goToDashboard(); tell(); } catch (error) { save = before; putRaw(world.settings.game.saveKey, kept); draw(true); throw error; }
+    // Swaps in every airline of a backup, or none at all. If they can't be shown, the old ones come back, untouched.
+    replaceSave: async (next) => {
+      if (!next) { take(null); goToDashboard(); return; } const before = save, list = [next].flat(); following = true;
+      try { await sisters.replace(list); following = false; save = null; take(list[0]); const tell = catchUpFrom(list[0].lastOpenedAt); keep(); goToDashboard(); tell(); } catch (error) { following = false; save = before; draw(true); throw error; } await settle();
     },
+    // The player's other airlines: see app/sisters.js. open shows another one, leave removes the open one and shows the next, and start founds one and shows it.
+    sisters: { count: sisters.count, all: sisters.all, move: sisters.move, close: sisters.close, open: openAirline, leave: () => { following = true; sisters.drop(); return showOpen(); },
+      start: async (input, amount) => { const done = await sisters.start(input, amount); if (!done.problem) await openAirline(done.at, () => arrive()); return done; } },
     // A new airline gets a moment of its own on the way to its dashboard.
     startAirline: async (next) => {
-      take(next); const at = world.airports.find((a) => a.iata === save.airline.home);
+      take(next); const at = homeNow();
       const words = { home: placeName(at), airports: fmt.whole(world.airports.length), countries: fmt.whole(countriesIn(world.airports)), cash: fmt.money(save.cash) };
       const shown = await playFilm(app, { world, loading: film, words, mostWaitMs: world.settings.film.mostWaitMs });
-      return takeOff(app, { name: save.airline.name, note: homeLine(at), rules: world.settings.takeOff, open: () => { shown?.remove(); goToDashboard(); }, money: { value: save.cash, draw: (value) => fig(fmt.money(value)) } });
+      return arrive(shown);
     },
     cabinPlan: (design, options = {}) => { const aircraft = find(world.aircraft, design.aircraft); return drawPlan(planOf(design), design, aircraft, world.cabin, world.settings.drawing, { detail: false, label: `Seat plan: ${design.name}`, ...options }); } };
 }
@@ -135,6 +146,8 @@ function draw(moved = false) {
   const [page, ...rest] = address(); if (save && !pageReady(page.page)) { visit(); return; }
   leave(); leave = () => {}; clearInterval(clock); catchUp();
   const ctx = { ...context(), page }; screen = ctx;
+  // Another airline is founded on the same page as the first, with the open one as its parent.
+  if (save && rest[0] === START && page.founds && !cantStart(world, save, sisters.count())) { document.title = world.settings.game.name; leave = showFounding(app, { ...ctx, parent: save }) ?? leave; scrollTo(0, 0); return; }
   if (!save) { document.title = world.settings.game.name; film = loadFilm(world); leave = showFounding(app, ctx) ?? leave; online?.foot(app.querySelector('.found-form')); scrollTo(0, 0); return; }
   shell(ctx.home);
   const main = document.getElementById('main'); leave = (save.loans?.closedAt && !world.loans.openWhenClosed.includes(page.page) ? showClosed : pageReady(page.page).show)(main, ctx, ...rest) ?? leave;
@@ -156,14 +169,15 @@ try {
   root.dataset.theme = readText(world.settings.game.themeKey) === 'dark' ? 'dark' : 'light';
   watchSize();
   // Signs in first, when accounts are on, and puts the right airline in the browser.
+  sisters = makeSisters({ world, now, current: () => save, swap: (next) => Object.assign(save, next), changed: () => online?.changed(), unread: () => notice('Your saved airline could not be read. A copy has been kept in this browser.') });
   online = await openOnline(app, { world, fmt, now, notice, newer: follow });
-  save = await readSave();
+  sisters.again(true); save = await readSave();
   addEventListener('hashchange', visit);
   tapNotes();
   // The same airline open in another tab: follow what was done there.
-  addEventListener('storage', (e) => { if (e.key === world.settings.game.saveKey) follow(); });
+  addEventListener('storage', (e) => { if (e.key === sisters.key()) follow(); });
   const tell = catchUpFrom(save && (Number(readText(world.settings.game.seenKey)) || save.lastOpenedAt));
-  if (save) { catchUp(); keep(true); markSeen(); }
+  if (save) { catchUp(); keep(true); markSeen(); await settle(); }
   await Promise.all([pagesIn(world.menu)[0], address()[0]].map((p) => loadPage(world, p.page)));
   draw();
   tell();
@@ -171,7 +185,7 @@ try {
   addEventListener('pagehide', markSeen);
 } catch (error) {
   console.error(error); clearInterval(clock);
-  const kept = world && await openText(readText(world.settings.game.saveKey));
+  const kept = world && await openText(readText(sisters?.key() ?? world.settings.game.saveKey));
   app.innerHTML = `<div class="failed"><h1>The Game Could Not Start</h1><p>${kept ? 'Something went wrong while opening your airline. It is still saved in this browser, and you can download a copy.' : 'A file did not load. Check your connection, then reload the page. Your airline is safe in this browser.'}</p><p class="actions"><button type="button" class="button">Reload the Page</button>${kept ? `<a class="button" download="${world.settings.game.backupName}.json">Download Backup</a>` : ''}</p></div>`;
   if (kept) app.querySelector('a').href = URL.createObjectURL(new Blob([kept], { type: 'application/json' }));
   app.querySelector('button').onclick = () => location.reload();

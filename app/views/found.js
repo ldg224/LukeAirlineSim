@@ -1,33 +1,38 @@
 // The first screen: name the airline, give it codes and choose its home airport.
 import { esc, photo, icon, logo, placeName } from '../dom.js';
 import { bindPicker, searchAirports } from '../picker.js';
-import { unpack } from '../pack.js';
-import { checkFounding, checkTaken, foundAirline, isUsableSave } from '../../sim/airline.js';
+import { openBackup } from '../sisters.js';
+import { mayLiveIn } from '../../sim/systems/sisters.js';
+import { checkFounding, checkTaken, foundAirline } from '../../sim/airline.js';
 import { countriesIn } from '../../sim/geo.js';
 import { codesFor, homesFor } from '../../sim/starting.js';
 
-export function showFounding(root, { world, now, replaceSave, startAirline, notice, fmt }) {
+export function showFounding(root, { world, now, replaceSave, startAirline, notice, fmt, parent, sisters }) {
+  // With a parent, it founds another airline of the player's, with money from that one and a home where it may fly.
+  const { leastMove } = world.sisters, mayLive = (a) => !parent || mayLiveIn(world, parent.airline.home, a.iata), family = parent ? [parent.airline, ...parent.sisters.others] : [], same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const ours = (input) => Object.fromEntries(['name', 'iata', 'icao'].flatMap((key) => (input[key] && family.some((x) => same(x[key], input[key])) ? [[key, 'One of your airlines has this already.']] : [])));
+  const amountNow = () => Math.round(Number(root.querySelector('#amount')?.value)), amountWrong = () => { if (!parent) return ''; const n = amountNow(); return !(n >= leastMove) ? `Move ${fmt.money(leastMove)} or more.` : n > parent.cash ? `${parent.airline.name} has ${fmt.money(parent.cash)}.` : ''; };
   const rules = world.founding, input = { name: '', iata: '', icao: '', home: '', colour: rules.colour }, ids = ['name', 'iata', 'icao', 'home'];
   const field = (id, label, hint, extra) => `<div class="field"><label for="${id}">${label}</label>${extra}<p class="hint" id="${id}-hint">${hint}</p><p class="problem" id="${id}-problem"></p></div>`;
-  const free = (id) => `<span class="found-codes" data-free="${id}"></span>`, { areas } = rules.homes, [near] = world.leases.offers; let area = areas[0].name;
+  const free = (id) => `<span class="found-codes" data-free="${id}"></span>`, areas = rules.homes.areas.filter((x) => homesFor(world, x.name).some((y) => mayLive(y.airport))), [near] = world.leases.offers; let area = areas[0].name;
   root.innerHTML = `<main class="found">${photo(world.photos[rules.photo], 'found-photo')}
-  <form class="found-form" novalidate>${logo(world.settings.game.name)}<h1>Start Your Airline</h1>
-    <p class="lead">Pick a home anywhere in ${esc(world.region.name)}: ${fmt.whole(world.airports.length)} airports in ${fmt.whole(countriesIn(world.airports))} countries and territories.</p>
+  <form class="found-form" novalidate>${logo(world.settings.game.name)}<h1>${parent ? 'Start Another Airline' : 'Start Your Airline'}</h1>
+    <p class="lead">${parent ? `It gets its own aircraft, staff and accounts. Its home can be anywhere ${esc(parent.airline.name)} flies without crossing a border it needs rights for.` : `Pick a home anywhere in ${esc(world.region.name)}: ${fmt.whole(world.airports.length)} airports in ${fmt.whole(countriesIn(world.airports))} countries and territories.`}</p>
     ${field('name', 'Airline Name', 'You can change this later.', `<input id="name" autocomplete="off" maxlength="${rules.name.max}" aria-describedby="name-hint name-problem">`)}
     <div class="field-row">${field('iata', 'Flight Code', `${fmt.whole(rules.iataLength)} characters, used in flight numbers<span data-example></span>.${free('iata')}`, `<input id="iata" class="code-input" autocomplete="off" maxlength="${rules.iataLength}" aria-describedby="iata-hint iata-problem">`)}
     ${field('icao', 'Radio Code', `${fmt.whole(rules.icaoLength)} letters, used by air traffic control.${free('icao')}`, `<input id="icao" class="code-input" autocomplete="off" maxlength="${rules.icaoLength}" aria-describedby="icao-hint icao-problem">`)}</div>
     ${field('home', 'Home Airport', 'Search by city, airport, country or code.', `<div class="picker search">${icon('search')}<input id="home" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="home-list" aria-describedby="home-hint home-problem"><ul id="home-list" role="listbox" aria-label="Matching airports" hidden></ul></div>`)}
     <section class="found-homes"><h2>Good Places to Start</h2><div class="segment" role="group" aria-label="Part of the region">${areas.map((x) => `<button type="button" data-area="${esc(x.name)}">${esc(x.name)}</button>`).join('')}</div><div class="found-cards" data-homes></div><p class="hint">Routes one ${esc(near.name)} could fill with a flight a day each way, beside the airlines there now. Estimates.</p></section>
-    <button class="button is-main" type="submit">Start with ${fmt.money(world.economy.startingCash)}</button>
-    <p class="hint">Already have an airline? <label class="link-label">Bring Back a Backup<input type="file" id="restore" accept="application/json,.json" class="only-read"></label></p>
+    ${parent ? field('amount', 'Money to Move Across', `It comes from ${esc(parent.airline.name)}, which has ${fmt.money(parent.cash)}. You can move more later.`, `<input id="amount" type="number" inputmode="numeric" min="${leastMove}" value="${leastMove}" aria-describedby="amount-hint amount-problem">`) : ''}<button class="button is-main" type="submit">${parent ? 'Start This Airline' : `Start with ${fmt.money(world.economy.startingCash)}`}</button>
+    ${parent ? '<p class="hint"><a href="#your-airlines">Go Back Without Starting One</a></p>' : `<p class="hint">Already have an airline? <label class="link-label">Bring Back a Backup<input type="file" id="restore" accept="application/json,.json" class="only-read"></label></p>`}
   </form></main>`;
   const $ = (s) => root.querySelector(s), homeBox = $('#home');
   let tried = false;
   const check = () => {
     // Something another airline has is said at once. The rest waits until the player tries to start.
-    const taken = checkTaken(world, input), problems = { ...checkFounding(input, rules, world.airports), ...taken }, shown = tried ? problems : taken;
+    const taken = { ...checkTaken(world, input), ...ours(input) }, problems = { ...checkFounding(input, rules, world.airports), ...taken }, shown = tried ? problems : taken;
     for (const id of ids) { $(`#${id}-problem`).textContent = shown[id] ?? ''; $(`#${id}`).setAttribute('aria-invalid', Boolean(shown[id])); }
-    $('[data-example]').textContent = input.iata.length === rules.iataLength ? `, such as ${input.iata} ${world.flying.firstNumber}` : ''; return problems;
+    $('[data-example]').textContent = input.iata.length === rules.iataLength ? `, such as ${input.iata} ${world.flying.firstNumber}` : ''; if (parent) { const wrong = amountWrong(); $('#amount-problem').textContent = wrong; $('#amount').setAttribute('aria-invalid', Boolean(wrong)); } return problems;
   };
   // Codes follow the name until the player writes their own. More shows the next few.
   const own = { iata: false, icao: false }, from = { iata: 0, icao: 0 };
@@ -37,7 +42,7 @@ export function showFounding(root, { world, now, replaceSave, startAirline, noti
   };
   const drawHomes = () => {
     root.querySelectorAll('[data-area]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.area === area)));
-    $('[data-homes]').innerHTML = homesFor(world, area).map((x) => `<button type="button" data-home="${x.airport.iata}" aria-pressed="${x.airport.iata === input.home}"><b>${esc(placeName(x.airport))}</b><span>${x.routes ? `${fmt.count(x.routes, 'route', 'routes')} to fill` : 'Quiet, for small aircraft'}</span><small>${fmt.short(x.people).replace(/^\D+/, '')} passengers a year${x.domestic ? ' inside the country' : ''}. ${x.based ? `${fmt.count(x.based, 'airline', 'airlines')} based here` : 'No airline based here'}${x.slots ? '. Needs slots' : ''}${x.gates ? `. ${fmt.count(x.gates, 'gate', 'gates')} to rent` : ''}. ${fmt.money(x.weekly)} a week to be here</small></button>`).join('');
+    $('[data-homes]').innerHTML = homesFor(world, area).filter((x) => mayLive(x.airport)).map((x) => `<button type="button" data-home="${x.airport.iata}" aria-pressed="${x.airport.iata === input.home}"><b>${esc(placeName(x.airport))}</b><span>${x.routes ? `${fmt.count(x.routes, 'route', 'routes')} to fill` : 'Quiet, for small aircraft'}</span><small>${fmt.short(x.people).replace(/^\D+/, '')} passengers a year${x.domestic ? ' inside the country' : ''}. ${x.based ? `${fmt.count(x.based, 'airline', 'airlines')} based here` : 'No airline based here'}${x.slots ? '. Needs slots' : ''}${x.gates ? `. ${fmt.count(x.gates, 'gate', 'gates')} to rent` : ''}. ${fmt.money(x.weekly)} a week to be here</small></button>`).join('');
   };
   const setHome = (a) => { input.home = a.iata; homeBox.value = `${placeName(a)} (${a.iata})`; check(); drawHomes(); };
   $('form').onclick = (e) => {
@@ -47,14 +52,15 @@ export function showFounding(root, { world, now, replaceSave, startAirline, noti
   };
   $('#name').oninput = (e) => { input.name = e.target.value; from.iata = from.icao = 0; offer('iata'); offer('icao'); check(); }; drawHomes();
   for (const id of ['iata', 'icao']) $(`#${id}`).oninput = (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); input[id] = e.target.value; own[id] = Boolean(input[id]); check(); };
-  bindPicker(homeBox, $('#home-list'), { find: (text) => searchAirports(world, text), nothing: 'No airport matches. Try a city or a 3-letter code.', onType: () => { input.home = ''; check(); drawHomes(); },
+  bindPicker(homeBox, $('#home-list'), { find: (text) => searchAirports(world, text).filter(({ value }) => mayLive(value)), nothing: 'No airport matches. Try a city or a 3-letter code.', onType: () => { input.home = ''; check(); drawHomes(); },
     onPick: ({ value: a }) => setHome(a) });
-  $('#restore').onchange = async (e) => {
-    try { const s = unpack(await e.target.files[0].text()); if (!isUsableSave(s, world.settings.game.saveVersion, world)) throw new Error(); replaceSave(s); } catch { notice(`That file is not a ${world.settings.game.name} backup.`); e.target.value = ''; }
+  if (parent) $('#amount').oninput = check; else $('#restore').onchange = async (e) => {
+    try { await replaceSave(openBackup(world, await e.target.files[0].text())); } catch { notice(`That file is not a ${world.settings.game.name} backup.`); e.target.value = ''; }
   };
   $('form').onsubmit = (e) => {
     e.preventDefault(); tried = true; const problems = check(), first = ids.find((id) => problems[id]);
     if (first) { $(`#${first}`).focus(); return; }
+    if (parent) { if (amountWrong()) { $('#amount').focus(); return; } const go = $('[type="submit"]'); go.disabled = true; sisters.start(input, amountNow()).then((done) => { if (done.problem) { go.disabled = false; notice('That airline couldn’t be started. Check the money and try again.'); } }, (error) => { console.error(error); go.disabled = false; notice(error.message); }); return; }
     startAirline(foundAirline(input, now(), { economy: world.economy, version: world.settings.game.saveVersion }));
   };
 }

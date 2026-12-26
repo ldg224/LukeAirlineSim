@@ -7,8 +7,9 @@ import { leaseAircraft } from '../sim/fleet.js';
 import { fillWeek, refMonday } from '../sim/timetable.js';
 import { advance, startWeek, act, planFor, marketOf } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
-import { DAY, MINUTE } from '../sim/clock.js';
-import { allGatesAt, gatesAt, holderOf, gatePlan, gateUse, rentOf, turnsToPay, othersGates, fits, turnsAt, ownShare, everyoneAt, gatesFor, minimumUse } from '../sim/gates.js';
+import { DAY, MINUTE, localAt } from '../sim/clock.js';
+import { boardAt } from '../sim/boards.js';
+import { allGatesAt, boardGates, gatesAt, holderOf, gatePlan, gateUse, rentOf, turnsToPay, othersGates, fits, turnsAt, ownShare, everyoneAt, gatesFor, minimumUse } from '../sim/gates.js';
 import { rentGate, leaveGate, setGates, openStation, closeStation, inUseAt } from '../sim/systems/gates.js';
 
 const start = Date.parse('2026-12-07T00:00:00Z'), monday = refMonday(start) * DAY;
@@ -66,7 +67,17 @@ test('a station can open ahead of time, and closes once nothing is left there', 
   assert.ok(!hand(early, (c, m, out) => closeStation(world, c, out, 'ADL')).save.stations.some((s) => s.iata === 'ADL')); assert.equal(hand(save, (c, m, out) => closeStation(world, c, out, 'HBA')).problem.kind, 'used'); assert.ok(inUseAt(world, save, 'MEL').some((x) => x.what === 'home'));
 });
 test('every airport has gates, real or marked as our estimate, and a terminal one airline keeps to itself is never offered', () => {
-  for (const a of world.airports) { const list = allGatesAt(world, a.iata), real = world.gates.airports.some((x) => x.iata === a.iata); assert.ok(list.length, a.iata); assert.ok(list.every((g) => Boolean(g.guessed) !== real && world.gates.sizes[g.size]), a.iata); assert.equal(new Set(list.map((g) => g.id)).size, list.length, a.iata); }
+  for (const a of world.airports) { const list = allGatesAt(world, a.iata), known = world.gates.airports.find((x) => x.iata === a.iata); assert.ok(list.length, a.iata); assert.ok(list.every((g) => world.gates.sizes[g.size]), a.iata); assert.equal(list.filter((g) => !g.guessed).length, known?.gates.length ?? 0, a.iata); if (known) assert.equal(list.filter((g) => g.guessed).length, known.more ?? 0, a.iata); assert.equal(new Set(list.map((g) => g.id)).size, list.length, a.iata); }
   const kept = allGatesAt(world, 'MEL').filter((g) => g.held); assert.ok(kept.length > 9 && kept.every((g) => holderOf(world, 'MEL', g) === g.held && world.airlines.airlines.some((x) => x.id === g.held))); assert.ok(!gatesAt(world, 'MEL').some((g) => g.held));
   for (const p of world.gatePlans.airports) for (const id of Object.keys(p.gates)) assert.ok(allGatesAt(world, p.iata).some((g) => g.id === id && !g.guessed), `${p.iata} ${id}`);
 });
+test('every flight on an airport board has the gate the Gates tab gives it, and changing your week moves nobody it is not in the way of', () => {
+  const now = save.advancedTo + 6 * 60 * MINUTE, hours = world.airportPages.board;
+  for (const [iata, arriving] of [['MEL', false], ['MEL', true], ['SIN', false]]) {
+    const gate = boardGates(world, save, iata, now), list = boardAt(world, save, iata, now, arriving, hours).filter((f) => f.state !== 'cancelled'), found = list.filter((f) => gate(f, arriving)); assert.ok(found.length > list.length * 0.9, `${iata} ${found.length} of ${list.length}`);
+    if (iata === 'MEL') { const own = list.filter((f) => !f.airline && save.timetables.some((t) => t.legs.some((x) => `T7${x.n}` === f.number))), plan = gatePlan(world, save, iata, monday); assert.ok(own.length); for (const f of own) assert.ok(plan.some((t) => t.gate?.id === gate(f, arriving)?.id && `T7${arriving ? t.n : t.next}` === f.number)); }
+  }
+  const without = { ...save, timetables: save.timetables.slice(0, 1) }, day = localAt(now, airportOf(world, 'MEL').zone).day, name = (t) => `${t.number} ${t.onward}`, a = everyoneAt(world, save, 'MEL', day, now).stops, b = everyoneAt(world, without, 'MEL', day, now).stops, theirs = b.filter((t) => t.airline && t.gate), moved = theirs.filter((t) => a.find((x) => x.airline && name(x) === name(t))?.gate?.id !== t.gate.id);
+  assert.ok(theirs.length > 99 && moved.length <= a.filter((t) => !t.airline).length * 2, `${moved.length} moved`);
+});
+
