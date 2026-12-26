@@ -48,10 +48,13 @@ export function problemText({ world, save, fmt }, plane, problems, elsewhere = (
   return say[p.kind]();
 }
 
+// What a change does to everyone who had booked and loses their seat, before the player says yes. dropped comes from upsetBy, or with what is given back when the change is made. safe is a later start that is free, or null.
+export const droppedLine = ({ fmt }, { lost, moved, left, cost }) => (!lost ? { bad: false, text: 'Nobody loses their booking.' } : !left ? { bad: false, text: `${fmt.count(moved, 'person who booked gets', 'people who booked get')} a free seat on your other flights that day.` }
+  : { bad: true, text: `${moved ? `${fmt.count(moved, 'person gets', 'people get')} a free seat on your other flights that day. ` : ''}${fmt.count(left, 'person', 'people')} ${moved ? 'can\'t, and looking' : 'would lose their seat. Looking'} after them costs ${fmt.money(cost)}${cost ? ' and lowers your ratings' : ''}.` });
 // Starts a planned week, or changes the one being flown. Gives back false when it can't.
 export function beginWeek(ctx, plane, draft, from = 0) {
   const { world, save } = ctx, starting = !save.timetables.some((t) => t.aircraft === plane.id), done = startWeek(save, { ...draft, from }, ctx.now(), world); if (done.problem) return false;
-  Object.assign(save, done.save); save.drafts = save.drafts.filter((d) => d.aircraft !== plane.id); ctx.keep();
+  Object.assign(save, done.save); save.drafts = save.drafts.filter((d) => d.aircraft !== plane.id); ctx.keep(); ctx.refreshMenu();
   const waits = save.queued.find((q) => q.aircraft === plane.id); if (waits) { ctx.notice(`${plane.registration} ${draft.legs.length ? 'starts its new week' : 'stops flying'} on ${ctx.fmt.day(waits.cut, homeZone(world, save))}.`); return true; }
   ctx.notice(!draft.legs.length ? `${plane.registration} stops after today's flights.` : starting ? `${plane.registration} is on sale. Its first flight leaves ${ctx.fmt.weekday(done.start.at, homeZone(world, save))}.` : 'Your changes are saved.'); return true;
 }
