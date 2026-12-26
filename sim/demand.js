@@ -3,7 +3,7 @@ import { distanceKm } from './geo.js';
 import { isWithin, WEEK } from './clock.js';
 
 const add = (list, value) => list.reduce((total, x) => total + value(x), 0);
-export const routeId = (a, b) => [a, b].sort().join('-');
+export const routeId = (a, b) => (b < a ? `${b}-${a}` : `${a}-${b}`);
 
 // Quick lookups by airport or pair, made once for each data file.
 const made = new WeakMap();

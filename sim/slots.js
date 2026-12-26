@@ -18,9 +18,15 @@ export function slotsUsedBy(world, flights) {
   return out;
 }
 const touches = (world, legs) => legs.some((x) => x.days.length && (slotAirport(world, x.from) || slotAirport(world, x.to)));
+// One aircraft's, kept until its week or the aircraft changes: every check of one week needs the slots of all the others.
+const weekKept = new WeakMap();
+function slotsOf(world, plan, legs, from) {
+  const week = JSON.stringify([from, legs]), old = weekKept.get(plan)?.get(legs[0].n); if (old?.week === week) return old.slots; if (!weekKept.has(plan)) weekKept.set(plan, new Map());
+  const slots = slotsUsedBy(world, flightsBetween(plan, legs, from, from + WEEK.length * DAY)); weekKept.get(plan).set(legs[0].n, { week, slots }); return slots;
+}
 // The slots every aircraft's week uses in the seven days from a moment.
 export function slotsNeeded(world, save, weeks, from) {
-  return weeks.flatMap(({ aircraft, legs }) => { const plane = save.fleet.find((a) => a.id === aircraft); return plane && touches(world, legs) ? slotsUsedBy(world, flightsBetween(planFor(world, plane, save), legs, from, from + WEEK.length * DAY)) : []; });
+  return weeks.flatMap(({ aircraft, legs }) => { const plane = save.fleet.find((a) => a.id === aircraft); return plane && touches(world, legs) ? slotsOf(world, planFor(world, plane, save), legs, from) : []; });
 }
 // Which slot each flight uses, which flights have none, and which slots nobody uses.
 export function matchSlots(held, needs) {
