@@ -1,0 +1,5 @@
+/* Sizes for Maintenance and Engine Storage. */
+:root { --mt-plane: 9.5rem 8rem minmax(0, 1fr) 19rem; --mt-plane-engines: 14rem minmax(0, 1fr); --mt-list: minmax(0, 1fr) 7.5rem 13rem; --mt-shop: minmax(0, 1fr) 8rem 7rem 11rem; --mt-day: 3rem; --mt-strip: 1fr 1fr 1fr 1fr; --mt-place: 12rem; --mt-choice: 15rem; --mt-dim: .6; --mt-line: .1875rem; }
+:root[data-layout="laptop"], :root[data-size="tablet"] { --mt-plane: 8.5rem 6.5rem minmax(0, 1fr) 14rem; --mt-shop: minmax(0, 1fr) 7.5rem 6rem 9.5rem; }
+:root[data-size="tablet"] { --mt-strip: 1fr 1fr; --mt-plane: minmax(0, 1fr) 8rem; }
+:root[data-layout="phone"] { --mt-strip: 1fr 1fr; --mt-plane: minmax(0, 1fr) 7rem; --mt-plane-engines: minmax(0, 1fr); --mt-list: minmax(0, 1fr) auto; --mt-shop: minmax(0, 1fr) minmax(0, 1fr); --mt-place: 8rem; }

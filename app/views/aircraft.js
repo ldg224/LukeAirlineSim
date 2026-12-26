@@ -2,6 +2,7 @@
 import { esc, icon, photo, placeName } from '../dom.js';
 import { listingOf } from '../../sim/fleet.js';
 import { leavingOf, stateOf } from '../../sim/aircraft-market.js';
+import { healthOf } from '../../sim/maintenance.js';
 import { giveUp } from '../../sim/systems/orders.js';
 import { distanceKm } from '../../sim/geo.js';
 import { showCabin } from './aircraft-cabin.js';
@@ -11,7 +12,7 @@ export const styles = ['cabins', 'aircraft-cabin.tokens', 'aircraft-cabin', 'air
 export function show(root, ctx, id) {
   const { world, save, fmt, home } = ctx, airport = (iata) => world.airports.find((a) => a.iata === iata), plane = save.fleet.find((a) => String(a.id) === id) ?? save.fleet[0];
   if (!plane) { root.innerHTML = `<div class="page"><section class="card am-step"><h1>No Aircraft Yet</h1><p class="dim">Your aircraft will be listed here. In the menu under Fleet, Used Market has aircraft you can fly today, and Order New has them straight from the maker.</p></section></div>`; return; }
-  const about = listingOf(world, plane), state = stateOf(world, plane, ctx.now()), where = airport(plane.at), stranded = distanceKm(where, home, world.astronomy) > about.rangeKm, shot = world.photos[about.photo];
+  const about = listingOf(world, plane), state = { ...stateOf(world, plane, ctx.now()), condition: healthOf(world, save, plane, ctx.now()) }, where = airport(plane.at), stranded = distanceKm(where, home, world.astronomy) > about.rangeKm, shot = world.photos[about.photo];
   const reach = world.airports.filter((a) => a !== home && distanceKm(home, a, world.astronomy) <= about.rangeKm && a.runways.some((r) => r.lengthM >= about.runwayM)).length;
   // An aircraft in the air is on its way somewhere, not parked where it last landed.
   const flying = (a) => save.flights.find((f) => f.aircraft === a.id && f.left && !f.landed), trip = flying(plane), spot = trip ? airport(trip.to) : where, whereIs = (a) => { const f = flying(a); return `${f ? 'flying to' : 'at'} ${esc(placeName(airport(f ? f.to : a.at)))}`; };
