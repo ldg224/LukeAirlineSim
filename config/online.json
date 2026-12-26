@@ -14,7 +14,7 @@
   "startWaitMs": 5000,
   "waitMs": 10000,
   "sendWaitMs": 60000,
-  "saveAfterMs": 1500,
+  "saveAfterMs": 400,
   "retryMs": 60000,
   "checkEveryMs": 45000,
   "lookAgainMs": 15000,
