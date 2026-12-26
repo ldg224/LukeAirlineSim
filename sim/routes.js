@@ -1,5 +1,5 @@
 // May this aircraft fly this route, what is wrong with a planned week, and what the week is likely to earn.
-import { MINUTE, DAY, WEEK, weekday, localAt, momentOf } from './clock.js';
+import { MINUTE, HOUR, DAY, WEEK, weekday, localAt, momentOf } from './clock.js';
 import { airportOf, routeId, shareOut, leavingAppeal, likelySold } from './demand.js';
 import { flightMoney, airportWeekly, total } from './costs.js';
 import { effectOn, usualTimes } from './service.js';
@@ -7,7 +7,7 @@ import { cabinFare, cabinsOn } from './seating.js';
 import { airlinesOn, airlineOf } from './airlines.js';
 import { cabinOf } from './rival-planes.js';
 import { check, flightsBetween, refMonday } from './timetable.js';
-import { canChange, joinUp } from './connections.js';
+import { canChange, changeMs, joinUp } from './connections.js';
 import { limitFor, usedBy } from './rights.js';
 import { swayOf, problemsWith } from './systems.js';
 import { dayOf, daysBefore } from './summary.js';
@@ -86,9 +86,22 @@ export function weekJoins(world, save, all, fares, now, real = false) {
   return joinUp(world, airportOf(world, save.airline.home).country, { flights: [...base, ...next], firsts: base, room: (f) => left.get(f.id), straight: (a, b, first) => { const i = weekday(first.day), d = of(a, b, WEEK.indexOf(i)); if (d) return d; const market = marketAt(world, save, a, b, first.leavesAt, first.day, !real); return { mine: [], market, usual: market.fare(airportOf(world, a), first.leavesAt) }; } });
 }
 const joined = new WeakMap(), joinsIn = (world, save, all, fares, now, real) => { if (!joined.has(all)) joined.set(all, weekJoins(world, save, all, fares, now, real)); return joined.get(all); };
-// The trips with a change that go through one aircraft's planned week, busiest first: [{ way, people }], with people a week.
-export function tripsInWeek(world, save, { aircraft, legs, fares }, now) { const mine = new Set(legs.map((x) => x.n)); return weekJoins(world, save, layOut(world, save, weeksWith(save, aircraft, legs), now), fares, now).trips.filter((t) => t.people > 0 && t.way.some((f) => mine.has(numberOn(f)))).map(({ way, people }) => ({ way, people })).sort((x, y) => y.people - x.people); }
-const numberOn = (f) => Number(f.id.split('-')[0]);
+// The airline's flights that one flight number meets in a normal week: { before, after }, for those people come from and those they go on to, busiest first.
+// Each is { n, from, to, days, people, wait, short }: the weekdays our flight meets it, people a week who change, the shortest wait in minutes, and how many minutes too short it is when nobody can change. planned is a week that hasn't started yet, and day asks for one weekday only.
+export function meetings(world, save, n, now, { planned = null, day = null } = {}) {
+  const weeks = planned ? weeksWith(save, planned.aircraft, planned.legs) : save.timetables.map((t) => ({ plane: placed(save, t.aircraft), legs: t.legs })), all = layOut(world, save, weeks, now), { trips } = weekJoins(world, save, all, planned?.fares ?? {}, now), { nearMissMinutes, longestHours } = world.connections, week = WEEK.length * DAY;
+  const flights = all.flatMap((x) => x.flights), mine = flights.filter((f) => f.n === n && (day === null || weekday(f.day) === day)), id = (f) => `${f.n}-${weekday(f.day)}`, people = new Map(), out = { before: new Map(), after: new Map() };
+  for (const t of trips) t.way.slice(1).forEach((f, i) => { const key = `${t.way[i].id} ${f.id}`; people.set(key, (people.get(key) ?? 0) + t.people); });
+  for (const f of mine) for (const x of flights) for (const [side, one, two] of [['before', x, f], ['after', f, x]]) {
+    if (one.to !== two.from || one.from === two.to) continue;
+    // The one that leaves next after ours lands, or lands last before ours leaves, whichever week it is in.
+    const gap = two.leavesAt - one.landsAt, need = changeMs(world, one, two), wait = gap - Math.floor((gap - need + nearMissMinutes * MINUTE) / week) * week, short = wait < need ? Math.ceil((need - wait) / MINUTE) : 0; if (wait > longestHours * HOUR) continue;
+    const some = short ? 0 : people.get(`${id(one)} ${id(two)}`) ?? 0; if (!short && !some) continue;
+    const key = `${x.n}${short ? ' short' : ''}`, row = out[side].get(key) ?? { n: x.n, from: x.from, to: x.to, days: [], people: 0, wait: Infinity, short: 0 }; row.days.push(weekday(f.day)); row.people += some; row.wait = Math.min(row.wait, wait / MINUTE); row.short = Math.max(row.short, short); out[side].set(key, row);
+  }
+  // A flight that is too close on some days and fine on others is only listed once, for the days that work.
+  const list = (rows) => [...rows.values()].filter((r) => !r.short || !rows.has(String(r.n))).sort((a, b) => b.people - a.people || a.short - b.short || a.n - b.n); return { before: list(out.before), after: list(out.after) };
+}
 // real is for the dates themselves, with their holidays, their time of year and any special fares, instead of a normal week.
 function forecastOn(world, save, all, route, id, now, real = false, planned = {}) {
   const [a, b] = id.split('-'), monday = refMonday(now), start = momentOf(monday, 0, homeZone(world, save)), market = marketAt(world, save, a, b, start, monday, !real);
@@ -146,10 +159,10 @@ export function routeResults(save, id, now, days, zone) {
   return { flights: list.length, profit: add(list, (f) => f.profit), sold: add(list, (f) => f.sold), load: seats ? add(list, (f) => f.sold) / seats : null };
 }
 
-// What one route did in each of the last weeks, oldest first. A week is seven whole days, and the last one ends today. Older flights are kept as one line a day, so this reaches back as far as the airline does. spent is null where an older save didn't keep what a day cost.
+// What one route did in each of the last weeks, oldest first. A week is seven whole days, and the last one ends today. Older flights are kept as one line a day, so this reaches back as far as the airline does. spent is null where an older save didn't keep what a day cost, and joined is how many of those sold were only changing planes.
 export function routeWeeks(save, id, now, weeks) {
-  const today = Math.floor(now / DAY), list = Array.from({ length: weeks }, (_, i) => ({ from: today + 1 - (weeks - i) * WEEK.length, flights: 0, seats: 0, sold: 0, late: 0, sales: 0, profit: 0, spent: 0 }));
-  const put = (day, x) => { const w = list[weeks - 1 - Math.floor((today - day) / WEEK.length)]; if (w && day <= today) for (const key of ['flights', 'seats', 'sold', 'late', 'sales', 'profit']) w[key] += x[key] ?? 0; if (w && day <= today) w.spent = w.spent === null || x.spent === undefined ? null : w.spent + x.spent; };
+  const today = Math.floor(now / DAY), list = Array.from({ length: weeks }, (_, i) => ({ from: today + 1 - (weeks - i) * WEEK.length, flights: 0, seats: 0, sold: 0, joined: 0, late: 0, sales: 0, profit: 0, spent: 0 }));
+  const put = (day, x) => { const w = list[weeks - 1 - Math.floor((today - day) / WEEK.length)]; if (w && day <= today) for (const key of ['flights', 'seats', 'sold', 'joined', 'late', 'sales', 'profit']) w[key] += x[key] ?? 0; if (w && day <= today) w.spent = w.spent === null || x.spent === undefined ? null : w.spent + x.spent; };
   for (const d of save.days) if (d.route === id) put(Math.floor(d.at / DAY), d); for (const f of save.flights) if (f.landed && f.route === id) put(Math.floor(f.landsAt / DAY), { ...f, flights: 1, late: 0, spent: spentOn(f) });
   return list;
 }

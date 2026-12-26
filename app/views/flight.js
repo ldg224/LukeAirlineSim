@@ -1,14 +1,15 @@
 // One flight: how full it is, what it makes, how it sold, and what its aircraft does before and after.
+import { tripRows } from '../meets.js';
 import { esc, icon, pill, placeName } from '../dom.js';
 import { STATES, FLAGS } from './operating-flights.js';
 import { MINUTE } from '../../sim/clock.js';
 import { airportOf } from '../../sim/demand.js';
-import { bookedBy, callOff, goesWith, marketOf } from '../../sim/live.js';
+import { bookedBy, callOff, goesWith, marketOf, tripsWith } from '../../sim/live.js';
 import { appealOf, besideOf, breakEven, crewAndGates, flagsOf, flightById, isCancelled, isLate, loadOf, outlook, sellingOf, sharesOf, stateOf } from '../../sim/network.js';
 import { profileOn, workShare } from '../../sim/service.js';
 
 // What can make people choose a flight, by the part of the airline it comes from.
-const WHY = { leaves: 'Leaving Time', lands: 'Landing Time', fare: 'Fare', service: 'Service', speed: 'Time in the Air', personnel: 'Mood of Your Staff', gates: 'Your Own Gates', marketing: 'Your Name and Rewards', partnerships: 'Partner Airlines', rivals: "Other Airlines' Sales" };
+const WHY = { leaves: 'Leaving Time', lands: 'Landing Time', fare: 'Fare', service: 'Service', speed: 'Time in the Air', personnel: 'Mood of Your Staff', company: 'Travel Agents', gates: 'Your Own Gates', marketing: 'Your Name and Rewards', partnerships: 'Partner Airlines', rivals: "Other Airlines' Sales" };
 
 export function showFlight(root, ctx, { id }) {
   let asking = false;
@@ -37,7 +38,7 @@ export function showFlight(root, ctx, { id }) {
       ${gone ? '' : `<div class="pair"><section class="card"><header class="card-head"><h2>Money</h2><span>${sure ? 'What It Made' : 'Estimate if Bookings Go On as Usual'}</span></header>
         <table class="sums">${f.seats && out.sold ? '<thead><tr><td></td><th scope="col" class="num net-each">Each Passenger</th><th scope="col" class="num net-each">Everyone</th></tr></thead>' : ''}<tbody>${made.map(row).join('')}${line('Money In', sum(made), 'is-sum')}${spent.map(row).join('')}${line('Costs', -sum(spent), 'is-sum')}${line('Flight Profit', out.profit, 'is-sum is-end')}${f.seats ? `${row(['leases', shares.leases])}${row(['airports-weekly', shares.airports]).replace('airports-weekly', 'Weekly Airport Bills')}${line('After Weekly Bills', left, 'is-sum is-end')}` : ''}</tbody></table>
         ${f.seats ? '<p class="net-small">This flight\'s part of the aircraft\'s rent goes by its hours in the air, and of each airport\'s weekly bill by how many of your flights use it.</p>' : ''}</section>
-        <div class="net-side">${f.seats ? `<section class="card"><header class="card-head"><h2>How It ${f.left ? 'Sold' : 'Is Selling'}</h2><span>One Way Fare ${fmt.money(f.fare)}</span></header>${chart(f, now)}</section>` : ''}${turns(save, f)}</div></div>${f.seats && plane ? `<div class="pair"><div class="net-side">${why(save, f)}</div><div class="net-side">${load(save, f)}${hands(save, f)}${f.left ? '' : off(save, f, now)}</div></div>` : ''}`}</div>`;
+        <div class="net-side">${f.seats ? `<section class="card"><header class="card-head"><h2>How It ${f.left ? 'Sold' : 'Is Selling'}</h2><span>One Way Fare ${fmt.money(f.fare)}</span></header>${chart(f, now)}</section>` : ''}${turns(save, f)}</div></div>${f.seats && plane ? `<div class="pair"><div class="net-side">${why(save, f)}</div><div class="net-side">${load(save, f)}${changing(save, f)}${hands(save, f)}${f.left ? '' : off(save, f, now)}</div></div>` : ''}`}</div>`;
   }
 
   // Why people choose it, reason by reason, then each cabin on its own.
@@ -53,6 +54,11 @@ export function showFlight(root, ctx, { id }) {
     return `<section class="card"><header class="card-head"><h2>What It Carries</h2><span>${f.left ? 'Estimate' : 'Likely, Estimate'}</span></header><div class="net-weigh" role="img" aria-label="${fmt.percent(all / most)} of the ${kg(most)} it can lift">${parts.map(([, x, c]) => `<i style="--v:${x / most};--c:${c}"></i>`).join('')}</div>
       <dl class="net-parts">${parts.map(([label, x, c]) => `<div style="--c:${c}"><dt>${label}</dt><dd>${kg(x)}</dd></div>`).join('')}<div class="is-all"><dt>The Most It Can Lift This Far</dt><dd>${kg(most)}</dd></div></dl>
       <p class="net-small">${waiting >= 1 ? `Another ${kg(waiting)} of freight wants to come and doesn't fit. ` : ''}People and their bags always go first, and freight fills what is left.</p></section>`;
+  }
+  // Who changes planes on the way. Once it has left, only how many is kept.
+  function changing(save, f) {
+    const trips = f.left ? [] : tripsWith(world, save, f), people = f.left ? f.joined ?? 0 : trips.reduce((sum, t) => sum + t.people, 0); if (!people) return '';
+    return `<section class="card"><header class="card-head"><h2>Changing Planes</h2><span>${f.left ? '' : 'Likely, Estimate'}</span></header>${f.left ? `<p class="net-small">${fmt.count(people, 'passenger', 'passengers')} changed to or from another of your flights.</p>` : tripRows(ctx, trips, world.settings.network.tripsShown)}</section>`;
   }
   function hands(save, f) {
     const { pilots, crew, from, to } = crewAndGates(world, save, f), gate = (g) => (g ? `${esc(g.name)}<small>${esc(g.terminal)}</small>` : 'Not Known'), clock = (ms) => fmt.time(ms, airport(f.from).zone);
