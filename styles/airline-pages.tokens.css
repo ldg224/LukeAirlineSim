@@ -1,0 +1,6 @@
+/* Sizes for Airlines, an airline's page, Your Airlines and Airline History. Colours are always in tokens.css. */
+:root { --al-tail: 3.75rem; --al-figures: 4; --al-find: 19rem; --al-pick: 14rem; --al-map: 26rem; --al-name: 10rem; --al-name-least: 13rem; --al-date: 4.5rem; --al-list: minmax(0, 5fr) minmax(0, 6fr); --al-side: calc(100dvh - 2 * var(--gap)); --al-side-most: 44rem; --al-type: 10.5rem; --al-type-h: 4rem; --al-plan: 74rem; --al-class: .5rem; --al-hero-h: 15rem; --al-about: 46rem; --al-goal-h: 2.75rem; --al-goal: 11rem minmax(0, 1fr) 9rem;
+  --al-row: 12rem minmax(0, 1fr) auto auto; --al-row-pic: 4.5rem; --al-facts: 8rem 10.5rem 4rem; --al-do: 13rem; --al-move: minmax(0, 5fr) minmax(0, 7fr); --al-craft: 15rem; --al-craft-pic: 5rem; --al-craft-h: 3.25rem; --al-crafts: 24rem; }
+:root[data-layout="laptop"] { --al-hero-h: 13rem; --al-row: 9rem minmax(0, 1fr) auto auto; --al-facts: 7rem 9.5rem 3.5rem; --al-do: 12rem; }
+:root[data-size="tablet"] { --al-list: minmax(0, 1fr); --al-move: minmax(0, 1fr); --al-map: 20rem; --al-row: 9rem minmax(0, 1fr); }
+:root[data-layout="phone"] { --al-tail: 2.75rem; --al-map: 17rem; --al-name: 8.5rem; --al-date: 3.75rem; --al-type: 8rem; --al-type-h: 3rem; --al-hero-h: 7.5rem; --al-row: 6rem minmax(0, 1fr); --al-row-pic: 3rem; --al-goal: minmax(0, 1fr) auto; --al-pick: 9.5rem; }
