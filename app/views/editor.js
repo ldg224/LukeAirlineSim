@@ -29,11 +29,12 @@ export function showEditor(root, ctx, design) {
   const stepper = (key, i, value, min, max, less, more) => `<span class="stepper"><button type="button" data-step="${key}" data-by="-1" data-i="${i}" aria-label="${less}" ${value > min ? '' : 'disabled'}>${icon('minus')}</button><input id="${key}-${i}" type="number" inputmode="numeric" min="${min}" max="${max}" value="${value}" data-set="${key}" data-i="${i}"><button type="button" data-step="${key}" data-by="1" data-i="${i}" aria-label="${more}" ${value < max ? '' : 'disabled'}>${icon('add')}</button></span>`;
   const pick = (key, i, label, html, wide = '') => `<p class="field ${wide}"><label for="${key}-${i}">${label}</label><select id="${key}-${i}" data-set="${key}" data-i="${i}">${html}</select></p>`;
 
-  // One line for each seat, the ones with a heart first, and then how airlines fit the one chosen.
+  // One line for each seat: the ones with a heart first, then each maker's, lowest price first.
   const offered = (c, keep = null) => seatsFor(c.class, aircraft, cat, keep);
   function seatList(c) {
-    const now = familyOf(find(cat.seats, c.seat), cat), list = [...new Set(offered(c, c.seat).map((s) => familyOf(s, cat)))], name = (s) => `${s.maker ? `${s.maker} ` : ''}${s.name}, ${fmt.money(s.price)} each`, [loved, rest] = [true, false].map((want) => list.filter((s) => ctx.save.seats.favourites.includes(s.id) === want));
-    return loved.length ? `<optgroup label="Favourites">${options(loved, now.id, name)}</optgroup><optgroup label="All Seats">${options(rest, now.id, name)}</optgroup>` : options(list, now.id, name);
+    const now = familyOf(find(cat.seats, c.seat), cat), list = [...new Set(offered(c, c.seat).map((s) => familyOf(s, cat)))], isLoved = (s) => ctx.save.seats.favourites.includes(s.id), makers = [...new Set(list.map((s) => s.maker ?? 'Other'))].sort();
+    const group = (label, seats) => (seats.length ? `<optgroup label="${esc(label)}">${options(seats, now.id, (s) => `${s.maker ? `${s.maker} ` : ''}${s.name}, ${fmt.money(s.price)} each`)}</optgroup>` : '');
+    return group('Favourites', list.filter(isLoved)) + makers.map((maker) => group(maker, list.filter((s) => (s.maker ?? 'Other') === maker && !isLoved(s)))).join('');
   }
   const waysOf = (c) => versionsOf(find(cat.seats, c.seat), cat).filter((s) => s.id === c.seat || offered(c).includes(s));
   const cabinCard = (c, i, rating) => {

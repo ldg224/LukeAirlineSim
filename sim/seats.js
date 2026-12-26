@@ -8,7 +8,7 @@ export function seatParts(seat, rules) {
   const kind = rules.kinds[seat.kind], more = Object.entries(rules.extras).filter(([key]) => seat[key]).map(([key, value]) => ({ id: key, name: rules.features[key].name, value }));
   return [
     { id: 'kind', name: kind.name, value: kind.start },
-    { id: 'width', name: 'Width', value: (seat.cushionWidthM - kind.widthM) * rules.perWidthM },
+    { id: 'width', name: 'Width', value: Math.min(seat.cushionWidthM - kind.widthM, rules.mostWidthM) * rules.perWidthM },
     { id: 'recline', name: 'Recline', value: seat.reclineM ? Math.min(seat.reclineM, rules.mostReclineM) * rules.perReclineM : 0 },
     ...(seat.bedLengthM ? [{ id: 'bed', name: 'Bed Length', value: (seat.bedLengthM - rules.bedM) * rules.perBedM }] : []),
     ...more,
