@@ -51,7 +51,9 @@ function feed(box, ctx, yours) {
     const d = e.target.closest('button')?.dataset; if (!d) return;
     if ('older' in d) { older(rules.weeksMore); draw(); } else if (d.fold) { if (!open.delete(d.fold)) open.add(d.fold); draw(); box.querySelector(`[data-fold="${CSS.escape(d.fold)}"]`)?.focus(); } else if (d.drop) { ctx.act('news', (mine) => takeDown(mine, Number(d.drop))); draw(); ctx.notice('Your announcement has been taken down.'); }
   };
-  draw(); if (!yours) { save.news.seen = now; ctx.keep(); }
+  draw();
+  // true: only looking, so another device needn't be told.
+  if (!yours) { save.news.seen = now; ctx.keep(true); }
   return () => { for (const m of maps) m.destroy(); };
 }
 
