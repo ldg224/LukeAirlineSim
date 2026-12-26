@@ -33,6 +33,8 @@ test('the order, cabin and seats asked for are kept', () => {
   assert.ok(tripsFor(world, save, { ...ask, cabin: 'business' }, now).list.every((x) => x.fares.business > x.fares.economy));
   const many = tripsFor(world, save, { ...ask, people: 9, full: true }, now); assert.equal(many.list.filter((x) => x.full).length, many.soldOut); assert.ok(many.list.every((x) => x.leavesAt > now));
   assert.equal(tripsFor(world, save, { ...ask, to: 'SYD' }, now).list.length, 0);
+  const any = tripsFor(world, save, { ...ask, cabin: 'any' }, now).list, only = tripsFor(world, save, ask, now).list; assert.ok(any.length >= only.length);
+  for (const x of any) { assert.equal(x.fare, x.fares[x.kind]); assert.ok(!(x.leftIn[x.kind] < ask.people)); for (const [k, f] of Object.entries(x.fares)) assert.ok(f >= x.fare || x.leftIn[k] < ask.people, x.number); }
 });
 
 test('every type has a shape seen from above', () => {
