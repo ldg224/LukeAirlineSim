@@ -1,0 +1,11 @@
+{
+  "about": "Running a fleet: what counts as free soon, fleet numbers, and how far ahead a lease can go. Game design, not facts",
+  "soonDays": 7,
+  "arrivingDays": 30,
+  "numberMax": 10,
+  "numberDigits": 2,
+  "mostYearsAhead": 15,
+  "nextFlights": 6,
+  "flightsShown": 20,
+  "keepLog": 60
+}

@@ -1,0 +1,4 @@
+/* Sizes for Fleet Overview and an aircraft's page. */
+:root { --fo-tiles: 5; --fo-pic-w: 4rem; --fo-pic-h: 2.5rem; --fo-facts: 5; --fo-check: 17rem; --fo-field: 13rem; --fo-reg: 7rem; --fo-date: 9rem; --fo-tick: 1.25rem; }
+:root[data-size="tablet"], :root[data-layout="laptop"] { --fo-pic-w: 3.25rem; --fo-pic-h: 2rem; }
+:root[data-layout="phone"] { --fo-tiles: 2; --fo-facts: 2; --fo-field: 100%; --fo-date: 100%; }
