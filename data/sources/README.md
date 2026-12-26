@@ -10,7 +10,7 @@
 | cabin.json seatsPerCrew | EASA ORO.CC.100 uses 1 per 50 seats. The Australian rule (CASR 121.635) still has to be read by a person: CASA's site refuses automated reading | Estimate |
 | economy.json, flying.json | Game estimates, apart from the row below | Estimates |
 | flying.json lateAfterMinutes | 15 minutes, the measure Australia's Bureau of Infrastructure and Transport Research Economics (BITRE) uses for on-time performance. Entered from general knowledge; the site refuses automated reading | To be checked |
-| bills.json, checklist.json, leases.json rentEveryDays | Game wording and rules | Game design |
+| bills.json, checklist.json, intro.json, leases.json rentEveryDays | Game wording and rules | Game design |
 | assets/logo.svg, figures.json, icon.svg | The wordmark, numerals and tab icon, drawn for this game | Our own |
 | assets/fonts | Outfit and Onest, latin letters only, from Google Fonts. SIL Open Font License, in OFL.txt. Letters they lack fall back to the computer's own font | Published |
 | astronomy.json | US Naval Observatory, Approximate Solar Coordinates | Published |

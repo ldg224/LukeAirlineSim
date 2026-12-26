@@ -6,7 +6,7 @@ const read = async (path) => {
 };
 
 export async function loadWorld() {
-  const names = ['airports', 'region', 'aircraft', 'cabin', 'economy', 'founding', 'flying', 'astronomy', 'photos', 'credits', 'leases', 'registrations', 'checklist', 'bills'];
+  const names = ['airports', 'region', 'aircraft', 'cabin', 'economy', 'founding', 'flying', 'astronomy', 'photos', 'credits', 'leases', 'registrations', 'checklist', 'bills', 'intro'];
   const [settings, ...parts] = await Promise.all([read('config/settings.json'), ...names.map((n) => read(`data/${n}.json`))]);
   const [outline, figures] = await Promise.all([read(settings.map.outline), read(settings.figures)]);
   return { settings, outline, figures, ...Object.fromEntries(names.map((n, i) => [n, parts[i]])) };

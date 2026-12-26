@@ -2,13 +2,14 @@
 import { esc, photo, icon, logo, placeName } from '../dom.js';
 import { bindPicker, searchAirports } from '../picker.js';
 import { checkFounding, foundAirline, isUsableSave } from '../../sim/airline.js';
+import { countriesIn } from '../../sim/geo.js';
 
 export function showFounding(root, { world, now, replaceSave, startAirline, notice, fmt }) {
   const rules = world.founding, input = { name: '', iata: '', icao: '', home: '', colour: rules.colour }, ids = ['name', 'iata', 'icao', 'home'];
   const field = (id, label, hint, extra) => `<div class="field"><label for="${id}">${label}</label>${extra}<p class="hint" id="${id}-hint">${hint}</p><p class="problem" id="${id}-problem"></p></div>`;
   root.innerHTML = `<main class="found">${photo(world.photos[rules.photo], 'found-photo')}
   <form class="found-form" novalidate>${logo(world.settings.game.name)}<h1>Start Your Airline</h1>
-    <p class="lead">Pick a home anywhere in ${esc(world.region.name)}: ${fmt.whole(world.airports.length)} airports in ${fmt.whole(new Set(world.airports.map((a) => a.country)).size)} countries and territories.</p>
+    <p class="lead">Pick a home anywhere in ${esc(world.region.name)}: ${fmt.whole(world.airports.length)} airports in ${fmt.whole(countriesIn(world.airports))} countries and territories.</p>
     ${field('name', 'Airline Name', 'You can change this later.', `<input id="name" autocomplete="off" maxlength="${rules.name.max}" aria-describedby="name-hint name-problem">`)}
     <div class="field-row">${field('iata', 'Flight Code', `${fmt.whole(rules.iataLength)} characters, used in flight numbers.`, `<input id="iata" class="code-input" autocomplete="off" maxlength="${rules.iataLength}" aria-describedby="iata-hint iata-problem">`)}
     ${field('icao', 'Radio Code', `${fmt.whole(rules.icaoLength)} letters, used by air traffic control.`, `<input id="icao" class="code-input" autocomplete="off" maxlength="${rules.icaoLength}" aria-describedby="icao-hint icao-problem">`)}</div>

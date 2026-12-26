@@ -4,6 +4,8 @@ const deg = (r) => (r * 180) / Math.PI;
 const wrap = (value, size) => ((value % size) + size) % size;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
+export const countriesIn = (airports) => new Set(airports.map((a) => a.country)).size;
+
 export function distanceKm(a, b, astro) {
   const dLat = rad(b.lat - a.lat), dLon = rad(b.lon - a.lon);
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;

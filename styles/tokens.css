@@ -17,8 +17,10 @@
   --map-h: 36rem; --map-h-phone: 20rem; --photo-h-phone: 13rem; --plan-h-phone: 32rem; --tile-min: 11rem; --card-min: 26rem; --field-cols: 6; --list-h: 22rem; --thumb-w: 6.5rem; --thumb-h: 4rem; --facts-label: 9.5rem; --reg-w: 6rem; --lease-photo-h: 30rem;
   --found-w: 36rem; --found-logo-w: 15rem; --touch: 2.75rem; --faded: .4; --rest: .82; --press: .96; --tint: 9%;
   --quick: 150ms; --slow: 420ms;
+  --film-shot: 2600ms; --film-wipe: 700ms; --film-line: 800ms; --film-line-wait: 450ms;
   --takeoff-in: 520ms; --takeoff-write: 900ms; --takeoff-hold: 320ms; --takeoff-out: 760ms; --takeoff-clear: 200ms; --takeoff-count: 1100ms; --takeoff-count-wait: 640ms;
   --ease-both: cubic-bezier(.65, 0, .35, 1); --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --film-text: clamp(1.875rem, 4.6vw, 4.75rem); --film-measure: 17em; --film-x: 4vw; --film-y: 4.5vw; --film-end: 4vw; --film-credit: 24rem; --film-from: 1.02; --film-to: 1.12; --film-logo-w: 13rem; --film-bar: .3rem;
   --takeoff-text: clamp(2.125rem, 6.2vw, 5.75rem); --takeoff-w: 82vw; --takeoff-line: .4rem; --takeoff-dot: .75rem; --takeoff-run: 19.5dvh; --takeoff-shift: calc(var(--takeoff-text) * .2); --takeoff-full: 100vw;
   --green: #07402f; --green-ink: #ffffff; --green-dim: #c4d8cf; --green-soft: #a9c6b9; --green-line: rgb(255 255 255 / .12); --green-hover: rgb(255 255 255 / .07);
   --orange: #ff4f17; --orange-ink: #1d0700; --late: #b93306; --late-soft: #ffe9e0; --go: #0f7a57; --go-ink: #0a5a3f; --go-soft: #e2f2ea; --chart: #cfe3d9; --wait: #eef2f0; --wait-ink: #3d4c45;
@@ -29,7 +31,7 @@
   --class-business: #0b5a43; --class-premium: #3f9676; --class-plus: #d9983a; --class-economy: #8ba89b; --class-business-ink: #ffffff; --class-premium-ink: #07130e; --class-plus-ink: #1f1303; --class-economy-ink: #07130e;
   --toilet: #4f7d92; --galley: #56665f; --wardrobe: #9a6a35; --hull: #ffffff; --hull-line: #a7b5ae; --aisle: #f4f7f5; --divider: #4a5a53; --door: #b93306; --exit: #f0997a;
   --sea: #e8ecea; --land: #ffffff; --border: #c3cbc7; --state: #dfe4e1; --route: #a7b2ac; --map-dot: #6f7f77; --map-dot-out: #b7c1bc; --map-halo: #ffffff; --map-label: #26352e; --map-label-out: #5f6e67; --map-night: rgb(7 64 47 / .07);
-  --headrest: rgb(255 255 255 / .38); --shade: rgb(10 24 18 / .62); --on-photo: #ffffff; --veil: rgb(14 28 23 / .5);
+  --headrest: rgb(255 255 255 / .38); --shade: rgb(10 24 18 / .62); --on-photo: #ffffff; --film-veil: linear-gradient(to top, rgb(4 16 11 / .82), rgb(4 16 11 / .38) 32%, transparent 62%), linear-gradient(to bottom, rgb(4 16 11 / .5), transparent 24%); --veil: rgb(14 28 23 / .5);
   --shadow: 0 1px 2px rgb(14 28 23 / .06); --shadow-l: 0 18px 50px rgb(14 28 23 / .25);
 }
 :root[data-layout="laptop"] {
@@ -40,7 +42,7 @@
 :root[data-size="small"] { --strip-pad: 1rem; --strip-gap: .25rem; --text-beside: .75rem; --track-line: 3.5rem; --figure-h: 1.5rem; --figure-cash-h: 1.875rem; --text-l: 1rem; }
 :root[data-layout="phone"] {
   --page-x: .875rem; --page-top: .875rem; --page-end: 1.5rem; --gap: .875rem; --card-x: 1.125rem; --card-y: 1.125rem; --text-xl: 1.25rem; --text-xxl: 1.625rem; --text-hero: 1.875rem; --logo-w: 8.75rem;
-  --figure-h: 1.625rem; --figure-cash-h: 2.25rem; --text-beside: .9375rem; --cash-line-w: 34%; --cash-line-h: 1.375rem; --text-bar: .72rem; --live-h: 20rem; --track-line: 1fr; --chart-gap: .4rem; --chart-h: 13rem; --next-h: 0; --away-label: 5.5rem; --thumb-w: 5rem; --thumb-h: 3.25rem; --lease-photo-h: 15rem;
+  --figure-h: 1.625rem; --figure-cash-h: 2.25rem; --text-beside: .9375rem; --cash-line-w: 34%; --cash-line-h: 1.375rem; --text-bar: .72rem; --live-h: 20rem; --track-line: 1fr; --chart-gap: .4rem; --chart-h: 13rem; --next-h: 0; --away-label: 5.5rem; --thumb-w: 5rem; --thumb-h: 3.25rem; --lease-photo-h: 15rem; --film-x: 1.25rem; --film-y: 1.25rem; --film-end: 5rem; --film-credit: none; --film-logo-w: 9.5rem;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;

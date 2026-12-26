@@ -1,0 +1,7 @@
+{ "note": "The film that plays when an airline is started: one day of flying, from a night landing to sunset. Words in {} are filled in from the player's airline and the map.",
+  "shots": [
+    { "photo": "night-landing", "line": "Every airline has a first day." },
+    { "photo": "bass-strait", "line": "Yours starts in {home}." },
+    { "photo": "murray-river", "line": "{airports} airports.\n{countries} countries and territories." },
+    { "photo": "reef", "line": "Where you fly is up to you." },
+    { "photo": "jet-sunset", "line": "{cash} in the bank.\nNo aircraft yet." } ] }

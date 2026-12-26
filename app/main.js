@@ -6,10 +6,12 @@ import { bindPicker, searchAll } from './picker.js';
 import { drawPlan } from './plan.js';
 import { planCabin, find } from '../sim/cabin.js';
 import { isUsableSave, bringForward } from '../sim/airline.js';
+import { countriesIn } from '../sim/geo.js';
 import { problemsToFix, whileAway } from '../sim/summary.js';
 import { showDashboard } from './views/dashboard.js';
 import { showAway } from './views/away.js';
 import { takeOff } from './takeoff.js';
+import { loadFilm, playFilm } from './film.js';
 import { showMap } from './views/map.js';
 import { showFounding } from './views/found.js';
 import { showCabins } from './views/cabins.js';
@@ -19,7 +21,7 @@ import { showSettings } from './views/settings.js';
 
 const app = document.getElementById('app'), root = document.documentElement, noticeBox = document.getElementById('notice');
 const now = () => Date.now();
-let world, save, fmt, fig, clock, screen = {}, leave = () => {}, noticeTimer;
+let world, save, fmt, fig, clock, film, screen = {}, leave = () => {}, noticeTimer;
 
 function notice(message) {
   clearTimeout(noticeTimer);
@@ -83,9 +85,11 @@ function context() {
     go: (hash) => { location.hash = hash; },
     replaceSave: (next) => { take(next); goToDashboard(); },
     // A new airline gets a moment of its own on the way to its dashboard.
-    startAirline: (next) => {
+    startAirline: async (next) => {
       take(next); const at = world.airports.find((a) => a.iata === save.airline.home);
-      return takeOff(app, { name: save.airline.name, note: homeLine(at), rules: world.settings.takeOff, open: goToDashboard, money: { value: save.cash, draw: (value) => fig(fmt.money(value)) } });
+      const words = { home: placeName(at), airports: fmt.whole(world.airports.length), countries: fmt.whole(countriesIn(world.airports)), cash: fmt.money(save.cash) };
+      const shown = await playFilm(app, { world, loading: film, words, mostWaitMs: world.settings.film.mostWaitMs });
+      return takeOff(app, { name: save.airline.name, note: homeLine(at), rules: world.settings.takeOff, open: () => { shown?.remove(); goToDashboard(); }, money: { value: save.cash, draw: (value) => fig(fmt.money(value)) } });
     },
     cabinPlan: (design, options = {}) => { const aircraft = find(world.aircraft, design.aircraft); return drawPlan(planOf(design), design, aircraft, world.cabin, world.settings.drawing, { detail: false, label: `Seat plan: ${design.name}`, ...options }); } };
 }
@@ -94,7 +98,7 @@ function context() {
 function draw(moved = false) {
   leave(); leave = () => {}; clearInterval(clock);
   const ctx = context(); screen = ctx;
-  if (!save) { document.title = world.settings.game.name; leave = showFounding(app, ctx) ?? leave; scrollTo(0, 0); return; }
+  if (!save) { document.title = world.settings.game.name; film = loadFilm(world); leave = showFounding(app, ctx) ?? leave; scrollTo(0, 0); return; }
   shell(ctx.home);
   const main = document.getElementById('main'), [page, id] = location.hash.slice(1).split('/'), design = save.cabins.find((c) => String(c.id) === id);
   const screens = { map: () => showMap(main, ctx, id), aircraft: () => showAircraft(main, ctx, id), cabins: () => (design ? showEditor(main, ctx, design) : showCabins(main, ctx)), settings: () => showSettings(main, ctx) };
