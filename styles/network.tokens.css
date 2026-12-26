@@ -1,0 +1,9 @@
+/* Sizes only the Network pages use */
+:root {
+  --net-side: 24rem; --net-map-h: 42rem; --net-line: 1.75px; --net-line-more: 6px; --net-dim: .25; --net-key-w: 1.75rem;
+  --net-day-h: 6rem; --net-find: 17rem; --net-load-w: 5.5rem; --net-row-h: 3.75rem; --net-time: 3.75rem; --net-dot: 1.25rem; --net-dot-gap: 2px;
+  --net-clock: clamp(1.625rem, 2.2vw, 2.25rem); --net-track-h: .4375rem; --net-chart-h: 11rem; --net-chart-line: 2.5px; --net-chart-dash: 5 5; --net-area: 16%;
+  --net-bars-h: 6.5rem; --net-bar-most: 1.5rem; --net-bars-end: 2.75rem; --net-even-w: 3px; --net-even-out: -.25rem; --net-number-w: 6rem; --net-fact-gap: 2.75rem; --net-label: 7.5rem; --net-next-min: 7.5rem;
+}
+:root[data-layout="laptop"] { --net-side: 20rem; --net-map-h: 36rem; --net-find: 13.5rem; --net-load-w: 4.25rem; --net-fact-gap: 2rem; --net-chart-h: 9.5rem; }
+:root[data-layout="phone"] { --net-map-h: 24rem; --net-fact-gap: 1.25rem; }

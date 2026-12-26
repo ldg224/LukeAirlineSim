@@ -1,0 +1,69 @@
+// The Network pages: what they add up to has to match the engine, and a new flight number must not change what was sold.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { world } from './load.js';
+import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
+import { leaseAircraft } from '../sim/fleet.js';
+import { fillWeek, partnerOf } from '../sim/timetable.js';
+import { advance, startWeek, planFor, marketOf, bookedBy, homeZone } from '../sim/live.js';
+import { airportOf, routeId } from '../sim/demand.js';
+import { airportWeekly } from '../sim/costs.js';
+import { DAY, localAt, weekday } from '../sim/clock.js';
+import { networkOf, numbersOf, flightsOnDay, flightById, outlook, sharesOf, breakEven, flagsOf, sellingOf, besideOf, resultsOf, numberProblem, renumber, stateOf } from '../sim/network.js';
+
+const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0), start = Date.parse('2026-12-07T00:00:00Z');
+function fly(save, aircraft, from, to, now, trips) {
+  const plan = planFor(world, save.fleet.find((a) => a.id === aircraft), save), used = new Set(save.timetables.flatMap((t) => t.legs.map((x) => x.n))), legs = fillWeek(plan, from, to, used, now).slice(0, trips), id = routeId(from, to), market = marketOf(world, from, to);
+  const next = startWeek(save, { aircraft, legs, fares: { [id]: { ends: [from, to], fares: [from, to].map((c) => Math.round(market.fare(airportOf(world, c), now))) } } }, now, world); assert.equal(next.problem, undefined); return next.save;
+}
+let save = bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, start, { economy: { ...world.economy, startingCash: 1e8 }, version: 1 }), world);
+world.leases.offers.slice(0, 2).forEach((o, i) => { save = leaseAircraft(save, o, `VH-TS${'AB'[i]}`, start, world.leases); });
+save = fly(save, 1, 'MEL', 'HBA', start, 4); save = fly(save, 2, 'MEL', 'SYD', start);
+const now = start + 12 * DAY, running = advance(save, now, world), zone = homeZone(world, running);
+
+test('the network counts every flight a week once for each end', () => {
+  const net = networkOf(running), week = add(running.timetables, (t) => add(t.legs, (x) => x.days.length));
+  assert.equal(net.flights, week); assert.equal(add(net.airports, (a) => a.flights), 2 * week); assert.equal(net.airports[0].iata, 'MEL'); assert.equal(net.airports[0].routes.length, 2);
+});
+test('every flight number is listed with the local times it really flies', () => {
+  const list = numbersOf(world, running, now); assert.equal(list.length, add(running.timetables, (t) => t.legs.length));
+  for (const x of list) { const f = running.flights.find((y) => y.number === x.n && !y.known); assert.equal(localAt(f.plannedLeavesAt, airportOf(world, x.from).zone).minutes, x.leaves); assert.equal(localAt(f.plannedLandsAt, airportOf(world, x.to).zone).minutes, x.lands); }
+});
+test('each flight is on exactly one day', () => {
+  const today = localAt(now, zone).day, days = Array.from({ length: 60 }, (_, i) => today - 30 + i); assert.equal(add(days, (d) => flightsOnDay(running, d, zone).length), running.flights.length + running.cancelled.length);
+});
+test('what a flight is likely to make is what it makes, and a landed one is what it made', () => {
+  const later = advance(running, now + 9 * DAY, world); let same = 0;
+  for (const f of running.flights.filter((x) => !x.left && x.plannedLeavesAt < now + 8 * DAY)) { const real = flightById(later, f.id), guess = outlook(world, running, f); assert.equal(guess.sure, false); assert.equal(guess.sold, real.sold); assert.ok(Math.abs(guess.profit - real.profit) <= Math.abs(real.profit) * 0.02 + 50, `${f.id} ${guess.profit} ${real.profit}`); same += 1; }
+  assert.ok(same > 50); const done = running.flights.find((f) => f.landed); assert.deepEqual(outlook(world, running, done), { sold: done.sold, sales: done.sales, money: done.money, profit: done.profit, sure: true });
+});
+test('the parts of the weekly bills add up to the bills', () => {
+  const week = running.flights.filter((f) => f.seats && f.day >= localAt(now, zone).day + 1 && f.day <= localAt(now, zone).day + 7), sums = week.map((f) => sharesOf(world, running, f));
+  assert.ok(Math.abs(add(sums, (x) => x.leases) - add(running.fleet, (a) => a.weekly)) < week.length); assert.ok(Math.abs(add(sums, (x) => x.airports) - add(['MEL', 'HBA', 'SYD'], (c) => airportWeekly(world, airportOf(world, c)))) < 2 * week.length);
+});
+test('at break even the flight pays for itself and its part of the bills', () => {
+  const f = running.flights.find((x) => !x.left && breakEven(world, running, x) !== null), even = breakEven(world, running, f), { sold, profit } = outlook(world, running, f), shares = sharesOf(world, running, f);
+  assert.ok(even > 0 && even < 1); assert.equal(sold / f.seats > even, profit - shares.leases - shares.airports > 0);
+});
+test('selling starts at nothing and never goes down', () => {
+  for (const f of running.flights.filter((x) => x.landed && x.seats).slice(0, 20)) { const line = sellingOf(world, f, 40).map(([, share]) => share); assert.equal(line.at(-1), f.sold / f.seats); line.forEach((x, i) => assert.ok(!i || x >= line[i - 1])); }
+});
+test('the flights before and after are the same aircraft, one after the other', () => {
+  const f = running.flights.find((x) => x.aircraft === 2 && !x.left), { before, after, groundBefore, groundAfter } = besideOf(world, running, f); assert.equal(before.to, f.from); assert.equal(after.from, f.to); assert.ok(groundBefore.planned >= groundBefore.needs); assert.ok(groundAfter.planned >= groundAfter.needs);
+});
+test('results by flight number add up to every flight', () => {
+  const all = resultsOf(world, running.flights.filter((f) => f.seats)), by = numbersOf(world, running, now).map((x) => resultsOf(world, running.flights.filter((f) => f.number === x.n)));
+  assert.equal(add(by, (x) => x.profit), all.profit); assert.equal(add(by, (x) => x.flights), all.flights); assert.ok(all.onTime > 0 && all.onTime <= 1);
+});
+test('a flight that is late, losing or nearly empty is pointed out', () => {
+  const f = { ...running.flights.find((x) => x.landed && x.seats), lateMinutes: 45, profit: -10, sold: 1 }; assert.deepEqual(flagsOf(world, running, f, now), ['late', 'loss', 'quiet']); assert.equal(stateOf(world, f, now), 'landed');
+});
+test('a new number moves the pair, keeps what was sold, and the airline carries on', () => {
+  const [leg] = running.timetables[0].legs, other = partnerOf(running.timetables[0].legs, leg), booked = running.flights.filter((f) => !f.landed && [leg.n, other.n].includes(f.number));
+  assert.equal(numberProblem(world, running, leg.n, 0), 'range'); assert.equal(numberProblem(world, running, leg.n, running.timetables[1].legs[0].n), 'used'); assert.equal(numberProblem(world, running, leg.n, world.flying.emptyNumber), 'empty'); assert.equal(renumber(running, leg.n, 10000, now, world).problem, 'range');
+  const was = JSON.stringify(running), { save: next, names } = renumber(running, other.n, 742, now, world); assert.equal(JSON.stringify(running), was); assert.deepEqual([names.get(leg.n), names.get(other.n)], [741, 742]);
+  for (const f of booked) { const id = f.id.replace(String(f.number), String(names.get(f.number))), g = flightById(next, id); assert.equal(g.number, names.get(f.number)); assert.deepEqual(bookedBy(world, g, now), bookedBy(world, f, now)); }
+  assert.ok(isUsableSave(JSON.parse(JSON.stringify(next)), 1, world)); assert.equal(next.flights.filter((f) => f.landed && f.number === leg.n).length, running.flights.filter((f) => f.landed && f.number === leg.n).length);
+  const later = advance(next, now + 14 * DAY, world), once = new Set(later.flights.map((f) => f.id)); assert.equal(once.size, later.flights.length); assert.ok(later.flights.some((f) => f.number === 741 && f.landed)); assert.ok(!later.flights.some((f) => f.number === leg.n && f.plannedLeavesAt > now));
+  for (const f of later.flights.filter((x) => x.number === 741)) assert.ok(leg.days.includes(weekday(f.day)));
+});

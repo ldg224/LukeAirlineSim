@@ -20,7 +20,8 @@ export function planFor(world, plane, save) {
 }
 export const marketOf = (world, from, to) => remember(markets, world, routeId(from, to), () => marketFor(world, ...routeId(from, to).split('-').map((c) => airportOf(world, c))));
 // The market on a route as this airline finds it: today's figures, and whatever the other airlines have done since.
-export const marketAt = (world, save, from, to, at, day) => marketWith(world, save, marketOf(world, from, to), { from, to, at, day });
+// normal asks for a usual week, without anything that only happens on some dates.
+export const marketAt = (world, save, from, to, at, day, normal = false) => marketWith(world, save, marketOf(world, from, to), { from, to, at, day, normal });
 // The fare one way. byDay holds how many percent more or less a weekday costs than the others.
 export const fareOn = (route, from, day) => { const fare = route.fares[route.ends[0] === from ? 0 : 1], more = route.byDay?.[day]; return more ? Math.round(fare * (1 + more / 100)) : fare; };
 // The same for one date. day counts whole days, and is the date the flight leaves.
@@ -266,12 +267,13 @@ export function advance(before, until, world) {
 
 // When a new week can begin: today's flights stay as they are, and the new times start from the first flight that leaves from where the aircraft will be.
 // empty is a flight without passengers to get it there, if none of its new flights leave from where it is.
-export function startOf(world, save, plane, legs, clock) {
+// from holds everything back until a moment, for weeks that have to change hands at the same time.
+export function startOf(world, save, plane, legs, clock, from = 0) {
   // A clock that has been put back can't undo flights that have already left.
   const now = Math.max(clock, save.advancedTo);
   const plan = planFor(world, plane, save), { craft } = plan, zone = homeZone(world, save), mine = save.flights.filter((f) => f.aircraft === plane.id && !f.landed).sort(inOrder), midnight = momentOf(localAt(now, zone).day + 1, 0, zone);
   const stay = mine.filter((f) => f.left || f.plannedLeavesAt < midnight), last = stay.at(-1), cut = stay.length ? midnight : now, place = last?.to ?? plane.at;
-  const soonest = Math.max(now + world.flying.noticeMinutes * MINUTE, stay.length ? midnight : 0, plane.readyAt ?? 0), after = (from, landed, next) => landed + plan.ground(from, next).minutes * MINUTE;
+  const soonest = Math.max(now + world.flying.noticeMinutes * MINUTE, stay.length ? midnight : 0, plane.readyAt ?? 0, from), after = (from, landed, next) => landed + plan.ground(from, next).minutes * MINUTE;
   const soon = flightsBetween(plan, legs, soonest, soonest + 2 * WEEK.length * DAY), here = soon.find((o) => o.from === place && (!last || o.leavesAt >= after(last, last.plannedLandsAt, o)));
   if (here) return { at: here.leavesAt, first: here, cut, place, empty: null };
   let problem = { problem: 'none' };
@@ -298,11 +300,11 @@ export function startWeek(before, week, clock, world) {
   const start = layWeek(world, save, week, now); if (start.problem) return { save: before, problem: start.problem };
   tellChanges(world, save, now, was); return { save, start };
 }
-function layWeek(world, save, { aircraft, legs, fares }, now) {
-  const plane = planeOf(save, aircraft), start = legs.length ? startOf(world, save, plane, legs, now) : { cut: startOf(world, save, plane, legs, now).cut };
+function layWeek(world, save, { aircraft, legs, fares, from }, now, kept = new Map()) {
+  const plane = planeOf(save, aircraft), start = legs.length ? startOf(world, save, plane, legs, now, from) : { cut: startOf(world, save, plane, legs, now).cut };
   if (start.problem) return start;
   const going = save.flights.filter((f) => f.aircraft === aircraft && !f.left && f.plannedLeavesAt >= start.cut), held = new Map(going.map((f) => [f.id, { ...bookedBy(world, f, now), onSaleAt: f.onSaleAt }]));
-  save.flights = save.flights.filter((f) => !going.includes(f));
+  save.flights = save.flights.filter((f) => !going.includes(f)); for (const [id, x] of kept) if (!held.has(id)) held.set(id, x);
   const priced = ({ byDay, ...r }, { byDay: days, ...x }) => ({ ...r, fares: r.ends.map((iata) => fareOn(x, iata)), ...(days && Object.keys(days).length ? { byDay: { ...days } } : {}) });
   save.routes = save.routes.map((r) => (fares[r.id] ? priced(r, fares[r.id]) : r));
   for (const x of legs) {
@@ -318,6 +320,16 @@ function layWeek(world, save, { aircraft, legs, fares }, now) {
   others.forEach((f) => sellAgain(world, save, f, now)); save.flights = [...save.flights, ...made].sort(inOrder); setWants(world, save, [...others, ...made]);
   if (made.length) save.milestones.route = true;
   return start;
+}
+
+// Gives several aircraft new weeks at once, such as two that swap. Whoever has booked keeps their seat on the same flight number, whichever aircraft flies it.
+// lost is how many had booked and have no seat any more.
+export function layWeeks(before, weeks, clock, world) {
+  const now = Math.max(clock, before.advancedTo), save = copy(world, advance(before, now, world)), was = outline(save), mine = new Set(weeks.map((w) => w.aircraft)), starts = new Map(), booked = () => save.flights.filter((f) => mine.has(f.aircraft) && f.seats && waiting(f)).reduce((sum, f) => sum + bookedBy(world, f, now).sold, 0), had = booked();
+  const kept = new Map(save.flights.filter((f) => mine.has(f.aircraft) && f.seats && waiting(f)).map((f) => [f.id, { ...bookedBy(world, f, now), onSaleAt: f.onSaleAt }]));
+  for (const { aircraft } of weeks) layWeek(world, save, { aircraft, legs: [], fares: {} }, now);
+  for (const week of weeks) { const start = layWeek(world, save, week, now, kept); if (start.problem) return { save: before, problem: start.problem, aircraft: week.aircraft }; if (week.legs.length) starts.set(week.aircraft, start.at); }
+  tellChanges(world, save, now, was); return { save, starts, lost: Math.max(0, had - booked()) };
 }
 
 // Every aircraft's week in next, a changed copy of the airline. Turnarounds can get longer or shorter, so flights that wait for the aircraft move to their new times.

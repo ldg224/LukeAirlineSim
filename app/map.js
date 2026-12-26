@@ -32,16 +32,16 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
   const spotOf = (iata) => spots.find((s) => s.airport.iata === iata);
   const homeSpot = spotOf(home.iata);
   const view = { x: homeSpot.x, y: homeSpot.y, k: 0 };
-  let width = 0, height = 0, selected = homeSpot, hovered = null, glide = 0, frame = 0;
+  let width = 0, height = 0, selected = homeSpot, hovered = null, glide = 0, frame = 0, flying = [], fitTo = null;
 
   host.innerHTML = `<svg class="map-svg" tabindex="0" role="application" aria-label="Map of airports. Arrow keys move it, plus and minus zoom, Home returns to your home airport. Use the airport search to choose an airport.">
       <g class="map-world">
         <g class="map-drawn"><path class="map-land" d="${outline.land}"/><path class="map-state" d="${outline.states}"/><path class="map-border" d="${outline.countries}"/></g>
         <image class="map-photo" width="${map.widthPx}" height="${map.heightPx}" preserveAspectRatio="none"/>
-        <path class="map-night"/><path class="map-reach"/>
+        <path class="map-night"/><path class="map-reach"/><g class="map-routes"></g>
         ${DOT_GROUPS.map((g) => `<path class="map-dot edge ${g}"/><path class="map-dot ${g}"/>`).join('')}
         <path class="map-pick edge"/><path class="map-pick"/><path class="map-home edge"/><path class="map-home"/><path class="map-home core"/>
-      </g><g class="map-labels" aria-hidden="true"></g></svg>
+      </g><g class="map-planes"></g><g class="map-labels" aria-hidden="true"></g></svg>
     <div class="map-buttons"><button type="button" data-do="in" aria-label="Zoom in" title="Zoom in">${icon('add')}</button><button type="button" data-do="out" aria-label="Zoom out" title="Zoom out">${icon('minus')}</button><button type="button" data-do="home" aria-label="Go to home airport" title="Go to home airport">${icon('locate-fixed')}</button></div>`;
   const svg = host.querySelector('svg'), world = host.querySelector('.map-world'), labels = host.querySelector('.map-labels');
   const put = (selector, d) => host.querySelectorAll(selector).forEach((path) => path.setAttribute('d', d));
@@ -59,6 +59,7 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
 
   function drawLabels() {
     const phone = document.documentElement.dataset.layout === 'phone';
+    const buttons = host.querySelector('.map-buttons'), underButtons = (b, w) => b.left + w > buttons.offsetLeft && b.top < buttons.offsetTop + buttons.offsetHeight;
     const most = phone ? map.phoneLabels : map.maxLabels, taken = [], names = new Set(), out = [];
     for (const s of new Set([homeSpot, selected, hovered, ...spots])) {
       if (!s) continue;
@@ -70,8 +71,8 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
       const w = text.length * map.labelCharPx, h = map.labelPx;
       // The home and chosen markers are bigger, so their labels stand further off.
       const gap = map.labelPaddingPx * (s === homeSpot || s === selected ? 1 + 1 / 2 : 1);
-      const box = [1, -1].map((side) => ({ side, left: side > 0 ? p.x + gap : p.x - gap - w, top: p.y - h / 2 }))
-        .find((b) => b.left >= 0 && b.left + w <= width && !taken.some((t) => b.left < t.left + t.w && t.left < b.left + w && b.top < t.top + h && t.top < b.top + h));
+      const box = [s.side ?? 1, -(s.side ?? 1)].map((side) => ({ side, left: side > 0 ? p.x + gap : p.x - gap - w, top: p.y - h / 2 }))
+        .find((b) => b.left >= 0 && b.left + w <= width && !underButtons(b, w) && !taken.some((t) => b.left < t.left + t.w && t.left < b.left + w && b.top < t.top + h && t.top < b.top + h));
       if (!box) continue;
       taken.push({ ...box, w });
       names.add(s.name);
@@ -85,9 +86,21 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
     if (!width) return;
     settle();
     world.setAttribute('transform', `translate(${width / 2 - view.x * view.k} ${height / 2 - view.y * view.k}) scale(${view.k})`);
-    drawLabels();
+    drawLabels(); drawPlanes();
     host.querySelector('[data-do="in"]').disabled = view.k >= largest();
     host.querySelector('[data-do="out"]').disabled = view.k <= smallest();
+  }
+  // Routes bend the same way as on the dashboard's live map. A plane is part of the way along its bend, pointing where it is going.
+  const { bow, craft, aheadShare } = settings.liveMap, bendOf = (a, b) => Math.hypot(b.x - a.x, b.y - a.y) * bow;
+  const bent = (a, b) => `M${a.x} ${a.y}Q${(a.x + b.x) / 2} ${(a.y + b.y) / 2 - bendOf(a, b) / 2} ${b.x} ${b.y}`, along = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t - bendOf(a, b) * t * (1 - t) });
+  function drawPlanes() {
+    host.querySelector('.map-planes').innerHTML = flying.map(({ from, to: end, share }) => { const [a, b] = [spotOf(from), spotOf(end)], p = screen(along(a, b, share)), q = screen(along(a, b, Math.min(1, share + aheadShare))); return `<path transform="translate(${p.x} ${p.y}) rotate(${(Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI})" d="${craft}"/>`; }).join('');
+  }
+  // Moves and zooms so these places fill the map.
+  function fit(codes, marginPx = settings.liveMap.marginPx) {
+    fitTo = [codes, marginPx]; if (!width) return;
+    const list = codes.map(spotOf), xs = list.map((s) => s.x), ys = list.map((s) => s.y), [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], room = 2 * marginPx;
+    Object.assign(view, { x: (left + right) / 2, y: (top + bottom) / 2, k: Math.min(largest(), (width - room) / Math.max(1, right - left), (height - room) / Math.max(1, bottom - top)) }); redraw();
   }
   const redraw = () => { frame ||= requestAnimationFrame(draw); };
   const stopGlide = () => { cancelAnimationFrame(glide); glide = 0; };
@@ -204,8 +217,18 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
     if (!width) return;
     if (first) view.k = width / (map.startSpanDeg * to.perDeg);
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    if (first && fitTo) fit(...fitTo);
     draw();
   });
+  function drawDots(canReach) {
+    for (const s of spots) s.inReach = canReach(s.airport);
+    spots.sort(byImportance);
+    for (const group of DOT_GROUPS) {
+      const [size, where] = group.split(' ');
+      put(`.map-dot.${size}.${where}`, spots.filter((s) => s !== homeSpot && s.airport.size === size && s.inReach === (where === 'in')).map(dot).join(''));
+    }
+    redraw();
+  }
   labels.style.fontSize = `${map.labelPx}px`;
   put('.map-home', dot(homeSpot));
   watcher.observe(host);
@@ -234,14 +257,19 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
       }
       const d = [-360, 0, 360].map((shift) => `M${line.map((p) => `${to.x(p.lon + shift)} ${to.y(p.lat)}`).join('L')}`).join('');
       put('.map-reach', d);
-      for (const s of spots) s.inReach = canReach(s.airport);
-      spots.sort(byImportance);
-      for (const group of DOT_GROUPS) {
-        const [size, where] = group.split(' ');
-        put(`.map-dot.${size}.${where}`, spots.filter((s) => s !== homeSpot && s.airport.size === size && s.inReach === (where === 'in')).map(dot).join(''));
-      }
-      redraw();
+      drawDots(canReach);
     },
+    // Draws the airports without a line for how far an aircraft reaches.
+    showAirports: () => drawDots(() => true),
+    // Lines between airports: { from, to, v, cls }. v is how thick, from 0 to 1.
+    setRoutes(list) {
+      // A label goes on the side its routes don't leave from, so the lines don't run through it.
+      for (const s of spots) s.side = list.reduce((sum, r) => sum + (r.from === s.airport.iata ? spotOf(r.to).x - s.x : r.to === s.airport.iata ? spotOf(r.from).x - s.x : 0), 0) > 0 ? -1 : 1;
+      redraw(); host.querySelector('.map-routes').innerHTML = list.map(({ from, to: end, v, cls = '' }) => `<path class="map-route ${cls}" style="--v:${v}" d="${bent(spotOf(from), spotOf(end))}"/>`).join('');
+    },
+    // Aircraft in the air: { from, to, share } with how far along each one is.
+    setFlying(list) { flying = list; drawPlanes(); },
+    fit,
     destroy() { watcher.disconnect(); stopGlide(); cancelAnimationFrame(frame); },
   };
 }
