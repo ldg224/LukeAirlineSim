@@ -42,10 +42,11 @@ export const cameOf = (world, plane) => (plane.came ? find(world.cabin.starts, p
 // Everything known about one aircraft: the listing it came from, what it costs to run, the cabin fitted to it and which one it is.
 export function craftOf(world, plane) {
   const cabin = plane.cabin ?? cameOf(world, plane);
-  return { ...world.aircraftRunning.aircraft.find((a) => a.id === plane.offer), ...listingOf(world, plane), ...(cabin ? cabinFacts(world, cabin) : {}), plane: plane.id, registration: plane.registration };
+  const { makes } = world.maintenance.engines, facts = listingOf(world, plane), base = plane.engines && makes[world.aircraftMarket.types.find((t) => t.id === typeOf(world, plane)).engines[0]], now = makes[plane.engines], times = (key) => (plane.engines ? (now?.[key] ?? 1) / (base?.[key] ?? 1) : 1);
+  return { ...world.aircraftRunning.aircraft.find((a) => a.id === plane.offer), ...facts, ...(plane.engines ? { engines: plane.engines } : {}), fuelKgPerKm: (world.aircraftRunning.aircraft.find((a) => a.id === plane.offer)?.fuelKgPerKm ?? facts.fuelKgPerKm) * times('fuel'), engineUpkeep: times('upkeep'), ...(cabin ? cabinFacts(world, cabin) : {}), plane: plane.id, registration: plane.registration };
 }
 // Two aircraft with the same key are flown, filled and turned round in the same way, so what is worked out for one is kept for the other. Put in anything craftOf reads.
-export const craftKey = (plane) => [plane.id, plane.registration, plane.offer ?? plane.type, plane.came, plane.cabin ? cabinKey(plane.cabin) : ''].join();
+export const craftKey = (plane) => [plane.id, plane.registration, plane.offer ?? plane.type, plane.engines, plane.came, plane.cabin ? cabinKey(plane.cabin) : ''].join();
 export const typeOf = (world, plane) => plane.type ?? world.leases.offers.find((o) => o.id === plane.offer)?.type;
 // Is this an aircraft the game saved? One of the first four has a listing, and any other has its own type, age and engines.
 export function isUsableAircraft(world, a) {

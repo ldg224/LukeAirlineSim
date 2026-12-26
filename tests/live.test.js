@@ -56,7 +56,7 @@ function play(from, stops, reloadEvery = 1) {
   let save = airline('MEL', ['a220-asp', 'saab340-wga', 'atr72-chc'], from); const flights = new Map(), paid = new Map(), bills = new Map(); let count = 0;
   const look = () => {
     for (const f of save.flights) flights.set(f.id, f);
-    for (const x of save.ledger) if (x.flight) paid.set(x.flight, [...new Set([...(paid.get(x.flight) ?? []), `${x.at} ${x.amount}`])]); else if (x.kind === 'bill') bills.set(`${x.bill} ${x.aircraft ?? x.airport} ${x.at}`, x);
+    for (const x of save.ledger) if (x.flight && x.kind !== 'bill') paid.set(x.flight, [...new Set([...(paid.get(x.flight) ?? []), `${x.at} ${x.amount}`])]); else if (x.kind === 'bill') bills.set(`${x.bill} ${x.aircraft ?? x.airport ?? x.flight} ${x.at}`, x);
     const ids = save.ledger.filter((x) => x.flight).map((x) => x.flight); assert.equal(new Set(ids).size, ids.length, 'no flight is paid twice');
     assert.equal(add(save.ledger, (x) => x.amount), save.cash, 'the ledger adds up to the cash');
   };
@@ -93,7 +93,7 @@ for (const [name, from] of seasons) test(`every flight is paid once and bills co
   assert.equal(save.cash, 1e8 - add(save.fleet, (a) => a.deposit) + add(landed, (f) => f.profit) + add(rows, (x) => x.amount));
   const weekly = (first) => { const list = []; for (let at = first + rentEvery; at <= save.advancedTo; at += rentEvery) list.push(at); return list; };
   for (const a of save.fleet) {
-    const first = flights.find((f) => f.aircraft === a.id && f.left).leavesAt, mine = rows.filter((x) => x.aircraft === a.id);
+    const first = flights.find((f) => f.aircraft === a.id && f.left).leavesAt, mine = rows.filter((x) => x.aircraft === a.id && x.bill === 'leases');
     assert.equal(a.firstFlightAt, first); assert.deepEqual(mine.map((x) => x.at), weekly(first), 'rent goes on when the aircraft stops flying'); assert.ok(mine.every((x) => x.amount === -a.weekly));
   }
   for (const place of save.stations) {
