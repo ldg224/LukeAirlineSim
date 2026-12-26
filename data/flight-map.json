@@ -1,0 +1,1 @@
+{ "about": "Flight Map: how many flights are listed beside it, how often they move, and how often the game looks for flights that have left or landed", "rows": 8, "moveMs": 5000, "lookMs": 30000 }

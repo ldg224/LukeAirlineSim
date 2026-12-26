@@ -1,0 +1,27 @@
+// Every aircraft in the air at one moment: the player's and everyone else's.
+import { DAY, HOUR, MINUTE, momentOf, offsetAt, weekday } from './clock.js';
+import { flightsOn, weekOf } from './airlines.js';
+import { howItGoes } from './boards.js';
+import { airportOf } from './demand.js';
+import { planFor } from './live.js';
+import { flyingNow } from './summary.js';
+
+export function inTheAir(world, save, now) {
+  const { late } = world.airlines.rules, today = Math.floor(now / DAY), list = [];
+  // It may still be yesterday, or already tomorrow, where a flight left.
+  for (const day of [today - 1, today, today + 1]) {
+    const name = weekday(day), ahead = new Map(), zoneOf = (iata) => airportOf(world, iata).zone, noon = (day + 1 / 2) * DAY;
+    const offset = (iata) => { if (!ahead.has(iata)) ahead.set(iata, offsetAt(noon, zoneOf(iata))); return ahead.get(iata); };
+    for (const id of weekOf(world, save, day).routes.keys()) for (const f of flightsOn(world, save, id, day)) {
+      if (!f.days.includes(name)) continue;
+      // Most flights are nowhere near now, so they are ruled out before the exact time, which is slow. An hour either way allows for clocks changing.
+      const about = day * DAY + f.leaves * MINUTE - offset(f.from); if (about - HOUR > now || about + (f.minutes + late.until) * MINUTE + HOUR < now) continue;
+      const lateMinutes = howItGoes(world, save, f, day); if (lateMinutes === null) continue;
+      const leavesAt = momentOf(day, f.leaves, zoneOf(f.from)) + lateMinutes * MINUTE, landsAt = leavesAt + f.minutes * MINUTE;
+      if (leavesAt <= now && landsAt > now) list.push({ id: `${f.number}-${day}`, airline: f.airline, number: f.number, from: f.from, to: f.to, leavesAt, landsAt, lateMinutes, type: f.type, seats: f.seats });
+    }
+  }
+  const mine = flyingNow(save, now).map((f) => { const { craft } = planFor(world, save.fleet.find((a) => a.id === f.aircraft), save); return { id: f.id, airline: null, number: `${save.airline.iata}${f.number}`, from: f.from, to: f.to, leavesAt: f.leavesAt, landsAt: f.landsAt, lateMinutes: f.lateMinutes, type: craft.type, seats: f.seats, registration: craft.registration }; });
+  return [...mine, ...list.sort((a, b) => a.landsAt - b.landsAt || (a.id < b.id ? -1 : 1))];
+}
+export const shareFlown = (f, now) => Math.min(1, Math.max(0, (now - f.leavesAt) / (f.landsAt - f.leavesAt)));
