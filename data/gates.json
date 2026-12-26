@@ -13,6 +13,10 @@
  "taken": 0.35,
  "offeredAbout": "The share of an airport's domestic gates it will rent out, and the share other airlines already rent. The rest are shared. Estimates",
  "othersUse": {"from": 0.35, "to": 0.85, "hoursADay": 18, "about": "How much of the day another airline uses its own gate. An estimate"},
+ "minimumUse": [[0.5, 0], [0.25, 0.1], [0.1, 0.2], [0, 0.3]],
+ "minimumAbout": "Use it or lose it: the share of a gate's day that has to be used, by the share of the airport's domestic gates still for rent. Below it for warnDays, after graceDays with the gate, the airport takes it back. Set for the game",
+ "graceDays": 7, "warnDays": 14, "refundMinutes": 30, "refundAbout": "A gate given up within refundMinutes of renting it costs nothing",
+ "order": {"time": "In Time Order", "people": "The Fullest Aircraft", "quick": "The Shortest Stops"}, "planEdge": 45, "readyMinutes": 30, "findMinutes": [30, 45, 60, 90, 120],
  "worth": 4,
  "worthAbout": "What a passenger would pay extra to use your own gate, at each end: no waiting for a gate and no late change. An estimate",
  "airports": [

@@ -53,7 +53,7 @@ export function byRoute(rows) {
 // What one seat earns and costs for each kilometre it flies, and how full flights must be to pay for everything.
 export function perSeat(rows) {
   const seatKm = add(rows, ({ f }) => f.seats * f.km), filledKm = add(rows, ({ f }) => f.sold * f.km), revenue = add(rows, (x) => x.revenue), cost = add(rows, (x) => x.cost + x.shared); if (!seatKm || !filledKm || !revenue) return null;
-  const load = filledKm / seatKm; return { earns: revenue / seatKm, costs: cost / seatKm, ticket: add(rows, ({ f }) => f.sales ?? 0) / filledKm, load, needs: (load * cost) / revenue };
+  const load = filledKm / seatKm; return { earns: revenue / seatKm, costs: cost / seatKm, ticket: add(rows, ({ f }) => f.sales ?? 0) / filledKm, load, flying: add(rows, (x) => x.cost) / seatKm, needs: (load * cost) / revenue };
 }
 
 // Every bill that is known already, in date order.
