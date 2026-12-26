@@ -17,7 +17,7 @@ function airline(pair = ['MEL', 'SYD'], spare = 5, cash = 1e8) {
   const legs = fillWeek(planFor(world, save.fleet[0], save), ...pair, new Set(), start), id = routeId(...pair), ends = id.split('-'), next = startWeek(save, { aircraft: 1, legs, fares: { [id]: { ends, fares: ends.map((c) => Math.round(marketOf(world, ...ends).fare(airportOf(world, c), start))) } } }, start, world); assert.equal(next.problem, undefined); return next.save;
 }
 // The game as main.js runs it: one airline on the screen, and the rest in the browser.
-function open(save, at) { let screen = save, time = at; const s = makeSisters({ world, now: () => time, current: () => screen, swap: (next) => { screen = Object.assign(screen, next); }, changed: () => {}, unread: () => assert.fail('unreadable') }); return { s, get save() { return screen; }, tick: (ms) => { time += ms; }, async load() { s.again(true); screen = await s.read(); } }; }
+function open(save, at) { let screen = save, time = at; const told = [], s = makeSisters({ world, now: () => time, current: () => screen, swap: (next) => { screen = Object.assign(screen, next); }, changed: (flown) => told.push(flown === true), unread: () => assert.fail('unreadable') }); return { s, told, get save() { return screen; }, tick: (ms) => { time += ms; }, async load() { s.again(true); screen = await s.read(); } }; }
 const fresh = (save) => { kept.clear(); room = Infinity; stopAfter = Infinity; writes = 0; kept.set(game.saveKey, pack(save, game.packFromLetters)); return open(copy(save), start + DAY); };
 const every = async (g) => (await g.s.all()).map((x) => x.save), total = (all) => all.reduce((n, s) => n + s.cash, 0), planes = (all) => all.flatMap((s) => s.fleet.map((a) => a.registration)).sort(), saved = async () => { const g = open(null, start + DAY); await g.load(); return g; };
 
@@ -98,4 +98,10 @@ test('who flies a route lists the player’s other airline, even where nobody el
   assert.equal(list.length, plain.length + 1); assert.equal(theirs.airline.name, 'Second Air'); assert.equal(theirs.flights, list[0].flights); assert.deepEqual(theirs.cabins, list[0].cabins); assert.ok(theirs.passengers > 0); for (const key of ['passengers', 'room']) assert.ok(Math.abs(total(list.map((x) => ({ cash: x[key] }))) - 1) < 1e-9, key);
   const quiet = ['PBO', 'SYD'], there = { ...mine.sisters.others[0], routes: { [routeId(...quiet)]: Object.values(mine.sisters.others[0].routes)[0] } }, x = { ...mine.sisters.others[0].routes[id], fares: { PBO: 400, SYD: 400 } }; there.routes[routeId(...quiet)] = x; const known = { ...one, sisters: { ...one.sisters, others: [there] } };
   assert.deepEqual(whoCarries(world, one, routeId(...quiet), null, null, start), []); assert.deepEqual(whoCarries(world, known, routeId(...quiet), null, null, start).map((y) => [y.airline.name, y.passengers, y.room]), [['Second Air', 1, 1]]); assert.ok(marketAt(world, known, ...quiet, start, Math.floor(start / DAY)).flown);
+});
+test('only what the player does counts as a change, not what opening the game finishes by itself', async () => {
+  const g = fresh(airline()); await g.s.start(input, 7e6); assert.ok(g.told.length && !g.told.includes(true)); const [a, b] = await every(g);
+  g.told.length = 0; await g.s.move(idOf(a), idOf(b), { amount: 1e6 }); assert.deepEqual(g.told, [false, false, false]);
+  // Closed after the first step: the player's own change is counted by then, and the next opening does the rest.
+  g.told.length = 0; writes = 0; stopAfter = 1; await g.s.move(idOf(a), idOf(b), { amount: 1e6 }).catch(() => {}); stopAfter = Infinity; assert.deepEqual(g.told, [false]); const next = await saved(); await next.s.settle(); assert.ok(next.told.length > 1 && !next.told.includes(false)); assert.equal((await every(next))[1].cash, b.cash + 2e6);
 });

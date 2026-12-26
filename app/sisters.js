@@ -32,23 +32,24 @@ export function makeSisters({ world, now, current, swap, changed, unread }) {
   const mark = () => putRaw(`${game.sistersKey}${OPEN}`, used().length > 1 || place !== FIRST ? String(place) : null);
   // Every airline as it is now. The open one is the one on the screen, and another is only read.
   const all = async () => (await Promise.all(used().map(async (at) => (at === place ? { at, open: true, get save() { return current(); } } : { at, open: false, save: await read(at) })))).filter((x) => x.save);
-  async function keep(x, save) { if (x.open) swap(save); else x.save = save; if (!(await write(x.at, save))) throw new Error('This browser has no room left.'); changed(); }
-  const change = async (x, job) => { const done = act(x.save, Math.max(now(), x.save.advancedTo), world, 'sisters', (_, copy, out) => job(copy, out)); if (!done.problem) await keep(x, done.save); return done; };
+  async function keep(x, save, flown) { if (x.open) swap(save); else x.save = save; if (!(await write(x.at, save))) throw new Error('This browser has no room left.'); changed(flown); }
+  const change = async (x, job, flown) => { const done = act(x.save, Math.max(now(), x.save.advancedTo), world, 'sisters', (_, copy, out) => job(copy, out)); if (!done.problem) await keep(x, done.save, flown); return done; };
 
   // Hands over what one airline has sent. A new airline that hasn't been made yet is made from its note.
-  async function deliver(list, from) {
+  // flown is true when the game does it by itself, so it isn't a change the player made.
+  async function deliver(list, from, flown) {
     for (const note of [...from.save.sisters.sent]) {
       let to = list.find((x) => idOf(x.save) === note.to);
-      if (!to && note.found) { const at = places.find((p) => !readText(keyOf(p))), save = bringForward(newSister(world, from.save, note, game.saveVersion), world); to = { at, open: false, save }; list.push(to); await keep(to, save); }
-      if (to) await change(to, (copy, out) => receive(world, copy, out, idOf(from.save), note)); await change(from, (copy) => crossOff(copy, note));
+      if (!to && note.found) { const at = places.find((p) => !readText(keyOf(p))), save = bringForward(newSister(world, from.save, note, game.saveVersion), world); to = { at, open: false, save }; list.push(to); await keep(to, save, flown); }
+      if (to) await change(to, (copy, out) => receive(world, copy, out, idOf(from.save), note), flown); await change(from, (copy) => crossOff(copy, note), flown);
     }
   }
   // Only one thing at a time may read and write several airlines.
   let last = Promise.resolve(); const inTurn = (job) => { const next = last.then(job); last = next.catch(() => {}); return next; };
   // Finishes anything a closed page left half done, then tells the open airline what the others fly.
   const settle = () => inTurn(async () => {
-    if (used().length < FIRST + 1 && !current()?.sisters.sent.length) return; const list = await all(); for (const x of [...list]) await deliver(list, x);
-    const open = list.find((x) => x.open), others = list.filter((x) => !x.open).map((x) => summaryOf(world, x.save)); if (open && JSON.stringify(open.save.sisters.others) !== JSON.stringify(others)) await change(open, (copy, out) => learn(copy, out, others));
+    if (used().length < FIRST + 1 && !current()?.sisters.sent.length) return; const list = await all(); for (const x of [...list]) await deliver(list, x, true);
+    const open = list.find((x) => x.open), others = list.filter((x) => !x.open).map((x) => summaryOf(world, x.save)); if (open && JSON.stringify(open.save.sisters.others) !== JSON.stringify(others)) await change(open, (copy, out) => learn(copy, out, others), true);
   });
   return {
     key: () => keyOf(place), count: () => used().length, settle,
