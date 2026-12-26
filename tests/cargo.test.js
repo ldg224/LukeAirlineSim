@@ -10,6 +10,7 @@ import { airportOf, routeId } from '../sim/demand.js';
 import { weekByRoute } from '../sim/routes.js';
 import { freightByRoute, freightShare, roomFor, bookedShare, flightKey, rateShare, paceOf, spaceOn, shippersAt } from '../sim/cargo.js';
 import { DAY, HOUR } from '../sim/clock.js';
+import { flightMoney } from '../sim/costs.js';
 
 const now = Date.UTC(2027, 4, 12, 21), reload = (s) => JSON.parse(JSON.stringify(s)), id = routeId('MEL', 'HBA');
 function flying() {
@@ -45,4 +46,8 @@ test('rates pass down from the airline to a route to one flight, and a flight ke
 test('pace says which flights are behind, and freight space lists direct flights and one stop', () => {
   const soon = save.flights.filter((f) => f.leavesAt < now + DAY), pace = (s) => soon.map((f) => paceOf(world, s, f, now)); assert.ok(pace(save).every((x) => x > 0.75 && x < 1.25)); assert.ok(pace(at(150))[0] < pace(save)[0]); assert.equal(paceOf(world, save, { ...soon[0], leavesAt: now + 20 * DAY }, now), null);
   const day = soon[0].day, x = spaceOn(world, save, 'MEL', 'HBA', day, now); assert.ok(x.direct.some((y) => y.flight) && x.direct.some((y) => y.airline)); assert.ok(Math.abs(x.direct.reduce((n, y) => n + y.share, 0) - 1) < 1e-9); assert.ok(spaceOn(world, save, 'HBA', 'DRW', day, now).links.every((y) => y.via && y.room > 0));
+});
+test('a flight sent empty, only to move the aircraft, earns and pays nothing for freight', () => {
+  const [f] = save.flights, plane = save.fleet.find((a) => a.id === f.aircraft), craft = craftOf(world, plane), money = (more) => flightMoney(world, save, { plane, craft, number: f.number, from: f.from, to: f.to, km: f.km, abroad: f.abroad, hours: 1, leavesAt: f.leavesAt, day: f.day, by: {}, ...more }, 0, 0);
+  assert.ok(money().made.freight > 0); assert.equal(money({ empty: true }).made.freight, 0); assert.ok(money({ empty: true }).spent.ground < money().spent.ground);
 });

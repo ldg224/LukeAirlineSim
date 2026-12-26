@@ -12,6 +12,7 @@ export const cargo = {
   left(world, save, f) { const mine = save.cargo; if (mine?.flights) mine.flights[flightKey(f.number, f.day)] = rateShare(save, routeId(f.from, f.to), f.number, f.day) * 100; },
   daily(world, save, at) { const mine = save.cargo; if (mine?.flights) for (const key of Object.keys(mine.flights)) if (Number(key.split(' ')[1]) < at / DAY - WEEK.length) delete mine.flights[key]; },
   replaces: ['freight'],
-  earns: (world, save, f, sold) => ({ freight: freightOn(world, save, f, sold).sales }),
-  costs: (world, save, f, sold) => ({ ground: freightOn(world, save, f, sold).handling }),
+  // An empty flight, sent only to move the aircraft, takes no freight either.
+  earns: (world, save, f, sold) => ({ freight: f.empty ? 0 : freightOn(world, save, f, sold).sales }),
+  costs: (world, save, f, sold) => ({ ground: f.empty ? 0 : freightOn(world, save, f, sold).handling }),
 };

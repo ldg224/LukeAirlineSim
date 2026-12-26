@@ -4,6 +4,6 @@
  "least": 100000, "roundTo": 10000, "firstAmount": 1000000, "terms": [{"weeks": 26, "name": "6 Months"}, {"weeks": 52, "name": "1 Year"}, {"weeks": 104, "name": "2 Years"}, {"weeks": 260, "name": "5 Years"}, {"weeks": 520, "name": "10 Years"}], "weeksLeast": 4, "weeksMost": 520, "firstTerm": 104, "paymentsShown": 8, "shares": [0.25, 0.5, 0.75, 1],
  "limit": {"cashShare": 0.8, "profitWeeks": 13, "profitOverWeeks": 4, "ownedShare": 0.7, "most": 500000000},
  "short": {"about": "Days below $0 before the bank takes back one aircraft a night, and before the airline closes", "takeBackDays": 14, "closeDays": 28, "saleShare": 0.7},
- "openWhenClosed": ["finance", "profit-and-loss", "flight-results", "ledger", "statements", "settings"],
+ "openWhenClosed": ["finance", "profit-and-loss", "flight-results", "ledger", "statements", "your-airlines", "settings"],
  "estimate": ["lowestRate", "highestRate", "limit", "short", "payOffWeeks"]
 }

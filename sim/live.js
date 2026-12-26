@@ -4,7 +4,7 @@ import { MINUTE, HOUR, DAY, WEEK, weekday, localAt, momentOf } from './clock.js'
 import { chance } from './chance.js';
 import { canChange, joinUp } from './connections.js';
 import { airportOf, marketFor, routeId, shareOut } from './demand.js';
-import { flightCosts, flightMoney, airportWeekly, total } from './costs.js';
+import { flightMoney, airportWeekly, total } from './costs.js';
 import { craftOf, craftKey } from './fleet.js';
 import { plannerFor, flightsBetween, flightsOn, openFrom, settle, check, numbersTaken, refMonday } from './timetable.js';
 import { serviceOf, effectOn } from './service.js';
@@ -171,7 +171,7 @@ const enter = (save, line) => { save.ledger.push(line); save.cash += line.amount
 
 function leave(world, save, f) {
   const plane = planeOf(save, f.aircraft), { craft, ...plan } = planFor(world, plane, save), { km, abroad, hours } = plan.trip(f.from, f.to), { sold, sales, by, joined } = bookedBy(world, f, f.plannedLeavesAt);
-  const { made, spent } = flightMoney(world, save, { plane, craft, number: f.number, from: f.from, to: f.to, km, abroad, hours, leavesAt: f.leavesAt, fuelAt: f.leavesAt, day: f.day, by }, sold, sales);
+  const { made, spent } = flightMoney(world, save, { plane, craft, number: f.number, from: f.from, to: f.to, km, abroad, hours, leavesAt: f.leavesAt, fuelAt: f.leavesAt, day: f.day, by, empty: !carries(f) }, sold, sales);
   // What it made and cost, by name, in whole dollars. It adds up to the profit.
   const money = Object.fromEntries([...Object.entries(made), ...Object.entries(spent).map(([kind, cost]) => [kind, -cost])].map(([kind, x]) => [kind, Math.round(x)]).filter(([, x]) => x));
   Object.assign(f, { sold, sales, money, profit: Object.values(money).reduce((sum, x) => sum + x, 0), left: true }); if (f.cabins) { f.by = by; delete f.cabins; } if (joined) f.joined = joined; delete f.join; delete f.had;
@@ -232,13 +232,15 @@ function sellChanged(world, save, at, asked) {
   const all = asked.some((x) => x.all), again = save.flights.filter((f) => f.seats && waiting(f) && (all || asked.some((x) => x.routes.has(f.route))));
   again.forEach((f) => sellAgain(world, save, f, at)); setWants(world, save, again, at, true);
 }
+// What one empty flight will take from the cash, worked out as it is when it leaves.
+function emptyCost(world, save, plane, craft, { from, to, km, abroad, hours }, leavesAt, fuelAt) { const { made, spent } = flightMoney(world, save, { plane, craft, number: world.flying.emptyNumber + plane.id - 1, from: from.iata, to: to.iata, km, abroad, hours, leavesAt, fuelAt, by: {}, empty: true }, 0, 0); return total(spent) - total(made); }
 // How an aircraft gets to another airport with nobody on board, landing for fuel where it has to: { from, to, stops, legs, leavesAt, landsAt, km, cost }, or null when there is no way. legs are its flights in order, and cost is all of them together.
 // from is where it is, unless something else is asked. earliest is the soonest it can leave.
 export function emptyWay(world, save, plane, to, { from = plane.at, earliest = save.advancedTo, fuelAt = save.advancedTo } = {}) {
   const plan = planFor(world, plane, save), way = wayThere(world, plan, from, to, longEnough); if (!way) return null; const legs = [];
   for (const [i, next] of way.slice(1).entries()) {
     const trip = plan.trip(way[i], next), before = legs.at(-1), leavesAt = openFrom(world, trip, before ? before.landsAt + plan.ground(before, { from: way[i], to: next }).minutes * MINUTE : earliest);
-    legs.push({ from: way[i], to: next, km: trip.km, leavesAt, landsAt: leavesAt + trip.ms, cost: total(flightCosts(world, plan.craft, { ...trip, leavesAt, fuelAt }, 0)) });
+    legs.push({ from: way[i], to: next, km: trip.km, leavesAt, landsAt: leavesAt + trip.ms, cost: emptyCost(world, save, plane, plan.craft, trip, leavesAt, fuelAt) });
   }
   const sum = (key) => legs.reduce((all, x) => all + x[key], 0); return { from, to, stops: way.slice(1, -1), legs, leavesAt: legs[0].leavesAt, landsAt: legs.at(-1).landsAt, km: sum('km'), cost: Math.round(sum('cost')) };
 }

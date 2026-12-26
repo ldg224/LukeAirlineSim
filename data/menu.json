@@ -3,6 +3,7 @@
   { "page": "inbox", "count": "messages", "name": "Inbox", "icon": "mail" },
   { "page": "news", "name": "News", "icon": "newspaper" },
   { "page": "airlines", "name": "Airlines", "icon": "building" },
+  { "page": "your-airlines", "name": "Your Airlines", "icon": "plane-takeoff", "founds": true },
   { "page": "airline-history", "name": "Airline History", "icon": "history" },
   { "page": "guide", "name": "Guide", "icon": "book" },
   { "folder": "fleet", "name": "Fleet", "icon": "plane", "tab": true, "holds": [
