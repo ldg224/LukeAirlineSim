@@ -6,7 +6,7 @@ import { MINUTE, DAY, WEEK, weekday, localAt, momentOf, minutesOf } from '../../
 import { airportOf, routeId, rivalsOn } from '../../sim/demand.js';
 import { settle, canFollow, flightsBetween, refMonday, partnerOf, fillWeek, setDays, hoursByDay } from '../../sim/timetable.js';
 import { tripAt, roomFor } from '../../sim/placing.js';
-import { planFor, marketOf, startWeek, startOf, bookedBy, fareOn, hoursLeftAt, homeZone } from '../../sim/live.js';
+import { planFor, marketAt, startWeek, startOf, bookedBy, fareOn, hoursLeftAt, homeZone } from '../../sim/live.js';
 import { workShare, profileOn } from '../../sim/service.js';
 import { wayForward } from '../../sim/rights.js';
 import { routeChecks, canReach, rightsLeft, isFull, weekProblems, forecast, groundAfter } from '../../sim/routes.js';
@@ -15,7 +15,7 @@ const allDay = 24 * 60, calm = () => matchMedia('(prefers-reduced-motion: reduce
 
 export function showRoute(root, ctx, id) {
   const { world, save, fmt, fig, home } = ctx, { ui, routeMap } = world.settings, now = ctx.now(), airport = (iata) => airportOf(world, iata), city = (iata) => placeName(airport(iata)), code = save.airline.iata, zone = homeZone(world, save);
-  const known = save.routes.find((r) => r.id === routeId(...id.split('-'))), typed = id.split('-'), ends = known?.ends ?? (typed[1] === home.iata ? [typed[1], typed[0]] : typed), key = routeId(...ends), [A, B] = ends.map(airport), market = marketOf(world, ...ends);
+  const known = save.routes.find((r) => r.id === routeId(...id.split('-'))), typed = id.split('-'), ends = known?.ends ?? (typed[1] === home.iata ? [typed[1], typed[0]] : typed), key = routeId(...ends), [A, B] = ends.map(airport), market = marketAt(world, save, ...ends, now, refMonday(now));
   const usual = [A, B].map((a) => market.fare(a, now)), rules = world.flying, fullDay = (d) => fmt.weekday((refMonday(now) + WEEK.indexOf(d)) * DAY, 'UTC'), clock = (m) => fmt.time(m * MINUTE, 'UTC');
 
   // The aircraft: one already on this route, then one with a draft for it, then one with nothing to do, then the first.
@@ -150,7 +150,7 @@ export function showRoute(root, ctx, id) {
   }
   const effect = (trip) => (Math.abs(trip.adds) < 1000 / 2 ? 'Changes Little' : `${trip.adds > 0 ? 'Adds' : 'Loses'} About ${money(Math.abs(trip.adds))} a Week${draft.legs.length ? '' : ', Rent Included'}`), daysOf = ({ days }) => (days.length === WEEK.length ? 'Every Day' : 2 * days.length > WEEK.length ? `Not ${WEEK.filter((d) => !days.includes(d)).map(fullDay).join(' or ')}` : days.map(fullDay).join(', '));
   function reason({ why, problem: p, where }) {
-    const say = { away: () => `The Aircraft Is in ${city(where)} Then`, room: () => 'No Room for Both Ways Here', closed: () => `${city(p.where)} Is Closed ${p.hours.from} to ${p.hours.until}`, full: () => 'Too Full to Catch Up After a Delay', limit: () => 'No More Flights Allowed on This Route', range: () => 'Too Far for This Aircraft', runway: () => 'Runway Too Short for This Aircraft', rights: () => 'Not Allowed to Fly Here', start: () => `Can't Get Here From ${city(plane.at)}`, soon: () => 'No Room for Both Ways Here', stuck: () => 'No Room for Both Ways Here' };
+    const say = { away: () => `The Aircraft Is in ${city(where)} Then`, room: () => 'No Room for Both Ways Here', closed: () => `${city(p.where)} Is Closed ${p.hours.from} to ${p.hours.until}`, full: () => 'Too Full to Catch Up After a Delay', limit: () => 'No More Flights Allowed on This Route', range: () => 'Too Far for This Aircraft', runway: () => 'Runway Too Short for This Aircraft', rights: () => 'Not Allowed to Fly Here', start: () => `Can't Get Here From ${city(plane.at)}`, money: () => 'Nothing New Can Start While You Owe Money', other: () => p.title, soon: () => 'No Room for Both Ways Here', stuck: () => 'No Room for Both Ways Here' };
     return say[why]();
   }
   function drawGhost() {
@@ -191,6 +191,7 @@ export function showRoute(root, ctx, id) {
     const name = p.f && `${esc(code)} ${p.f.n}`, when = p.date ? `on ${fmt.date(p.date, zone)}, when clocks change` : p.day ? onDays([...new Set(problems.filter((x) => x.kind === p.kind && x.f.n === p.f.n).map((x) => x.day))]) : '', craft = esc(plan().craft.name);
     const say = { away: () => `${name} leaves ${esc(city(p.where))} ${when}, but the aircraft isn't there. Add a flight back first.`, stuck: () => `After ${name} the aircraft is in ${esc(city(p.where))}, but its next flight starts in ${esc(city(p.start))}. Add a flight back ${when}.`,
       soon: () => (p.has < 0 ? `${name} leaves before the aircraft has landed ${when}.` : `${name} leaves too soon ${when}. It has ${fmt.whole(p.has)} minutes on the ground in ${esc(city(p.where))}, and this aircraft needs ${fmt.whole(p.need)}.`),
+      money: () => 'Your airline owes money, so it cannot open a new route. The routes it already flies can still be changed.', other: () => `<b>${esc(p.title)}.</b> ${esc(p.text)}`,
       closed: () => `${name} ${p.landing ? 'lands in' : 'leaves'} ${esc(city(p.where))} at ${fmt.time(p.at, airport(p.where).zone)} ${when}, but the airport is closed from ${p.hours.from} to ${p.hours.until}.`,
       full: () => `This week is too full. After one long delay, for example to ${name} ${when}, the aircraft would still be late ${fmt.count(rules.catchUpDays, 'day', 'days')} later. Take away a flight.`,
       range: () => `${esc(p.route)} is ${fmt.km(p.over)} too far for the ${craft}.`, runway: () => (p.known ? `The runway in ${esc(city(p.at))} is too short for the ${craft}, which needs ${fmt.m(plan().craft.runwayM)}.` : `Nobody has recorded how long the runway in ${esc(city(p.at))} is, so it can't be used yet.`),
@@ -230,7 +231,8 @@ export function showRoute(root, ctx, id) {
     roll(flying ? [f.low, f.high] : null);
     all('.filled').forEach((e) => { e.hidden = !flying; e.innerHTML = `<p><span>Seats Filled <b>${fmt.percent(f.load)}</b></span><span>${f.even === null || f.even > 1 ? 'No Break Even at This Fare' : `Break Even at ${fmt.percent(f.even)}`}</span></p><div class="gauge-line"><span class="meter ${f.load > (f.even ?? 1) ? '' : 'is-bad'}"><i style="--v:${f.load}"></i></span><u style="left:${Math.min(1, f.even ?? 1) * 100}%"></u></div>`; });
     const { sums } = f, row = (n, v) => `<tr><th scope="row">${n}</th><td>${money(v)}</td></tr>`; $('.sums').hidden = !flying;
-    $('.sums tbody').innerHTML = row('Ticket Sales', f.sales) + row('Sold on Board and Fees', f.extras) + row('Freight', f.freight) + row('Fuel', -sums.fuel) + row('Airports and Air Traffic Control', -sums.airports) + row('Crew', -sums.crew) + row('Upkeep', -sums.upkeep) + row('Food and Service', -sums.service) + row('Selling and Handling', -sums.selling) + row('Aircraft Rent', -sums.rent) + row('Middle of the Range', f.profit);
+    const named = (sign) => ([kind, v]) => { const b = world.bills.find((x) => x.id === kind); return row(esc(b.long ?? b.name), sign * v); };
+    $('.sums tbody').innerHTML = [...Object.entries(f.made).map(named(1)), ...Object.entries(sums).map(named(-1))].join('') + row('Middle of the Range', f.profit);
     const running = runs(plane), dirty = changed(), empty = !draft.legs.some((x) => x.days.length), ready = !problems.length && dirty && (!empty || running), next = running && save.flights.filter((x) => x.aircraft === plane.id && !x.left).sort((a, b) => a.leavesAt - b.leavesAt)[0], date = (ms, at) => `${fmt.weekday(ms, at)} at ${fmt.time(ms, at)}`;
     const begins = ready && !empty ? startOf(world, save, plane, draft.legs, ctx.now()) : null;
     const hint = problems.length ? 'Fix the problem in your week of flights first.' : begins ? `First ${running ? 'changed ' : ''}flight ${date(begins.at, begins.first.zones[0])}.${begins.empty ? ` It flies there empty from ${city(begins.empty.from)} first, for ${fmt.money(begins.empty.cost)}.` : running ? " Today's flights stay as they are." : ' Nothing to pay today.'}` : empty && !running ? (cannot(plane) ? '' : 'Your week needs at least one flight each way.') : empty ? "It stops after today's flights." : running && !dirty && !flies(draft.legs) ? `${plane.registration} flies other routes. Add a flight here, or choose another aircraft.` : next ? `Next flight ${date(next.leavesAt, airport(next.from).zone)}.` : '';

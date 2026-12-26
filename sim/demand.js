@@ -97,10 +97,10 @@ export const leavingAppeal = ({ appeal }, minutes) => appeal.departures.find((p)
 const landingAppeal = ({ appeal }, minutes) => appeal.arrivals.find((p) => isWithin(minutes, p))?.times ?? appeal.otherTimes;
 
 // One day, one direction: shares the people out between the player's flights and the other airlines.
-// mine: { leaves, lands, fare, pay, seats, hours } with local times in minutes. pay is how much more than usual its service is worth to people, so the fare feels that much lower. Gives back how many want each flight, never more than its seats.
+// mine: { leaves, lands, fare, pay, seats, hours } with local times in minutes. pay is how much more than usual its service is worth to people, so the fare feels that much lower. times is how many times likelier they are to choose it for other reasons. Gives back how many want each flight, never more than its seats.
 export function shareOut(world, market, usualFare, day, mine) {
   const { appeal, demand } = world, people = (market.peopleAWeek / 2 / WEEK.length) * demand.weekdayTimes[day], them = (market.rivalFlightsAWeek / 2 / WEEK.length) * demand.rivals.usualTimes;
-  const feels = (f) => Math.max(f.fare - (f.pay ?? 0), f.fare * demand.leastFeltShare), weights = mine.map((f) => appeal.baselineTimes * leavingAppeal(world, f.leaves) * landingAppeal(world, f.lands) * (usualFare / feels(f)) ** appeal.farePower * (them ? Math.min(1, market.rivalHours / f.hours) ** appeal.travelTimePower : 1));
+  const feels = (f) => Math.max(f.fare - (f.pay ?? 0), f.fare * demand.leastFeltShare), weights = mine.map((f) => (f.times ?? 1) * appeal.baselineTimes * leavingAppeal(world, f.leaves) * landingAppeal(world, f.lands) * (usualFare / feels(f)) ** appeal.farePower * (them ? Math.min(1, market.rivalHours / f.hours) ** appeal.travelTimePower : 1));
   const us = add(weights, (w) => w); if (!us) return { want: [], asked: [], us, them };
   // Fares also change how many people travel at all, as far as this airline carries them.
   const mood = add(mine.map((f, i) => weights[i] * (usualFare / feels(f)) ** demand.totalDemandFarePower), (x) => x) / us, all = people * (1 + (us / (us + them)) * (mood - 1));

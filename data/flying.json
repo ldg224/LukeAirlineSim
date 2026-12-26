@@ -2,7 +2,7 @@
  "groundAndClimbHours": 0.5,
  "boardingMinutes": 40,
  "lateAfterMinutes": 15,
- "estimate": ["groundAndClimbHours", "boardingMinutes", "noticeMinutes", "quiet"],
+ "estimate": ["groundAndClimbHours", "boardingMinutes", "noticeMinutes", "quiet", "cancelled"],
  "stepMinutes": 5, "placeMinutes": 15, "joinMinutes": 30,
  "firstNumber": 101,
  "emptyNumber": 901,
@@ -12,5 +12,7 @@
  "quiet": {"about": "A place is quiet for an aircraft when fewer passengers a week want to fly there than this many times the seats of one trip there and back every day. Tried on 384 suggestions, 100 of the 111 quiet ones lost money, and 9 of the other 273", "seatsTimes": 1},
  "checkWeeks": 52,
  "catchUpDays": 2,
+ "keepNotes": 300,
+ "cancelled": {"about": "A flight that would leave this much later than planned, because the aircraft isn't free, is cancelled. Each passenger who had booked costs this much to look after and move to another flight", "afterMinutes": 360, "perPassenger": 90, "away": "Aircraft Not There"},
  "fill": {"about": "Fill the Week adds return trips from the first time until the last landing", "from": "06:30", "until": "22:30", "extraMinutes": 20, "extraAbout": "Spare minutes after each landing, so one late flight does not make the rest late. The lateness figures are tuned for this many"}
 }

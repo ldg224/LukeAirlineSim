@@ -1,4 +1,6 @@
 // Reads the data files, and keeps the player's airline in this browser.
+import { dataNames } from '../sim/systems.js';
+
 export const read = async (path) => {
   const reply = await fetch(path);
   if (!reply.ok) throw new Error(`Could not load ${path}`);
@@ -10,7 +12,7 @@ export const camel = (name) => name.replace(/-(.)/g, (_, letter) => letter.toUpp
 
 export async function loadWorld() {
   const names = ['menu', 'airports', 'region', 'aircraft', 'cabin', 'economy', 'founding', 'flying', 'astronomy', 'photos', 'credits', 'leases', 'registrations', 'checklist', 'bills', 'intro',
-    'routes', 'routes-overseas', 'overseas-flown-today', 'flown-today', 'airport-traffic', 'airport-traffic-world', 'demand', 'rivals', 'appeal', 'bookings', 'fares', 'service', 'travellers', 'flight-costs', 'charges', 'curfews', 'lateness', 'aircraft-running', 'turnaround', 'chance', 'rights', 'rights-estimates', 'international-airports'];
+    'routes', 'routes-overseas', 'overseas-flown-today', 'flown-today', 'airport-traffic', 'airport-traffic-world', 'demand', 'rivals', 'appeal', 'bookings', 'fares', 'service', 'travellers', 'flight-costs', 'charges', 'curfews', 'lateness', 'aircraft-running', 'turnaround', 'chance', 'rights', 'rights-estimates', 'international-airports', ...dataNames()];
   const [settings, ...parts] = await Promise.all([read('config/settings.json'), ...names.map((n) => read(`data/${n}.json`))]);
   const [outline, figures] = await Promise.all([read(settings.map.outline), read(settings.figures)]);
   return { settings, outline, figures, ...Object.fromEntries(names.map((n, i) => [camel(n), parts[i]])) };

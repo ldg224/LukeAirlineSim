@@ -64,5 +64,5 @@ test('the week is refused when the route is not allowed, too far, or full', () =
 test('the forecast answers to fares, times and more flights', () => {
   const s = airline('MEL', 'a220'), id = routeId('MEL', 'HBA'), legs = fillWeek(planFor(world, s.fleet[0]), 'MEL', 'HBA', new Set(), now), f = (l, times) => forecast(world, s, { aircraft: 1, legs: l, fares: usual('MEL', 'HBA', times) }, id, now), normal = f(legs, 1), two = f(legs.slice(0, 2), 1);
   assert.equal(normal.flights, legs.length * WEEK.length); assert.ok(normal.low < normal.profit && normal.profit <= normal.high && normal.load > 0 && normal.load <= 1); assert.ok(f(legs, 1.4).load < normal.load); assert.ok(f(legs, 0.8).load > normal.load); assert.ok(two.sold < normal.sold && two.share < normal.share);
-  assert.ok(Math.abs(normal.sales + normal.extras + normal.freight - Object.values(normal.sums).reduce((n, x) => n + x, 0) - normal.profit) < 1e-6); assert.equal(f([], 1).flights, 0); assert.equal(f([], 1).profit, 0);
+  assert.ok(Math.abs(Object.values(normal.made).reduce((n, x) => n + x, 0) - Object.values(normal.sums).reduce((n, x) => n + x, 0) - normal.profit) < 1e-6); assert.equal(f([], 1).flights, 0); assert.equal(f([], 1).profit, 0);
 });

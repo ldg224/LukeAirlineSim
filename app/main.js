@@ -1,5 +1,6 @@
 // Starts the game, draws the menu and top bar, and chooses which page to show.
 import { loadWorld, readText, writeText } from './store.js';
+import { pack, unpack } from './pack.js';
 import { formats, esc, icon, logo, placeName } from './dom.js';
 import { drawFigures } from './figures.js';
 import { bindPicker, searchAll } from './picker.js';
@@ -10,7 +11,7 @@ import { planCabin, find } from '../sim/cabin.js';
 import { isUsableSave, bringForward } from '../sim/airline.js';
 import { countriesIn } from '../sim/geo.js';
 import { problemsToFix, whileAway } from '../sim/summary.js';
-import { advance } from '../sim/live.js';
+import { advance, act } from '../sim/live.js';
 import { showAway } from './views/away.js';
 import { takeOff } from './takeoff.js';
 import { loadFilm, playFilm } from './film.js';
@@ -33,13 +34,13 @@ const planOf = (design) => planCabin(design, find(world.aircraft, design.aircraf
 
 function keep() {
   save.lastOpenedAt = now();
-  if (!writeText(world.settings.game.saveKey, JSON.stringify(save))) notice('This browser refused to save. Download a backup in Settings before closing.');
+  if (!writeText(world.settings.game.saveKey, pack(save, world.settings.game.packFromLetters))) notice('This browser refused to save. Download a backup in Settings before closing.');
 }
 
 // Flies everything that was due since last time. Saved only when something happened, because it can always be worked out again.
 function catchUp() {
   if (!save) return;
-  const mark = () => [save.ledger, save.flights, save.flights.filter((f) => f.known), save.flights.filter((f) => f.left)].map((x) => x.length).join(), was = mark();
+  const mark = () => [save.ledger, save.flights, save.flights.filter((f) => f.known), save.flights.filter((f) => f.left), save.notes, save.cancelled].map((x) => x.length).join(), was = mark();
   Object.assign(save, advance(save, now(), world));
   if (mark() !== was) { keep(); showCount(); }
 }
@@ -47,7 +48,7 @@ function catchUp() {
 function readSave() {
   const text = readText(world.settings.game.saveKey);
   if (!text) return null;
-  try { const found = JSON.parse(text); if (isUsableSave(found, world.settings.game.saveVersion, world)) return bringForward(found, world); } catch { /* handled below */ }
+  try { const found = unpack(text); if (isUsableSave(found, world.settings.game.saveVersion, world)) return bringForward(found, world); } catch { /* handled below */ }
   // Never throw away a save we can't read: keep a copy beside it.
   writeText(`${world.settings.game.saveKey}.unreadable`, text);
   notice('Your saved airline could not be read. A copy has been kept in this browser.');
@@ -89,7 +90,13 @@ const goToDashboard = () => { history.replaceState(null, '', '#dashboard'); draw
 function context() {
   return { world, save, fmt, fig, now, notice, keep, planOf, setTheme, theme: () => root.dataset.theme, home: save && world.airports.find((a) => a.iata === save.airline.home), isPhone, redraw: () => draw(true), refreshMenu: showCount,
     go: (hash) => { location.hash = hash; },
-    replaceSave: (next) => { take(next); goToDashboard(); },
+    // The one way a page changes a part of the airline: brings it up to date, makes the change, and saves. Gives back { problem } if it couldn't be done.
+    act: (system, change) => { const done = act(save, now(), world, system, change); if (!done.problem) { Object.assign(save, done.save); keep(); showCount(); } return done; },
+    // If the new airline can't be shown, the old one comes back, untouched.
+    replaceSave: (next) => {
+      const before = save, kept = readText(world.settings.game.saveKey);
+      try { take(next); goToDashboard(); } catch (error) { save = before; writeText(world.settings.game.saveKey, kept); draw(true); throw error; }
+    },
     // A new airline gets a moment of its own on the way to its dashboard.
     startAirline: async (next) => {
       take(next); const at = world.airports.find((a) => a.iata === save.airline.home);
