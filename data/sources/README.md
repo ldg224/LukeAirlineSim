@@ -4,9 +4,13 @@
 | airports.json | OurAirports (public domain), airports with scheduled service in the 36 countries and territories in region.json. Time zones from tz-lookup by position. About 90 city names were rewritten by hand to the names travellers use, such as Bali (Denpasar) and Kuala Lumpur, because OurAirports gives the town the airport stands in | 674 airports; 56 have no runway length recorded and say so on screen |
 | map/outline.json | Natural Earth 1:50m land, country borders and Australian states (public domain), cut to our map and put in its projection | Published |
 | satellite image | Sentinel-2 cloudless 2016 by EOX, CC BY 4.0 | Web Mercator, edges in config/settings.json |
-| aircraft.json | Body and cabin length and width, wingspan: Airbus A320 family page. The neo shares the older A320's body | Fields named in "estimate" are not yet confirmed from Airbus |
+| aircraft.json | Body and cabin length and width, wingspan. A320neo, A321neo and A220: Airbus. ATR 72-600: ATR's fact sheet, with 18 rows at 29 inches setting the scale. Saab 340B: airlines-inform.com. The neo shares the older A320's body | Fields named in "estimate" are not confirmed by the maker |
 | aircraft.json runwayM | Set to 1,700 m for a normal regional trip, because A320s are flown to Hamilton Island (1,704 m in our data) and Queenstown (1,891 m). A full, long flight needs more; that comes with the flying rules | Estimate |
-| cabin.json | Game estimates: seat prices, comfort scores, facility sizes | Estimates |
+| cabin.json seats | 40 real seats, collected 26 Dec 2026. Each seat lists the pages its sizes came from. Its "estimate" list names every figure nobody publishes: total width with armrests for all of them, cushion width for 13, and part of the row spacing range for 39 | Part published, part estimated |
+| cabin.json seat prices | No maker publishes one. The Points Guy quotes a consultant: economy US$3,000 to 5,000, flat beds US$60,000 to 100,000. Premium economy US$10,000 to 15,000 (2019). Turned into Australian dollars at 0.65, then moved up or down with comfort | Estimates |
+| cabin.json comfort scores, the usual comfort of each class, facility sizes, spaces at the front and rear, fittingLabour | Set for the game | Estimates |
+| assets/seats | Generated for this game with Google Gemini (gemini-3-pro-image) from our own layout, 26 Dec 2026. One wide sheet, cut into a picture for each seat. The Safran Z300 shares the picture of another long-haul seat | Generated, not photos |
+| refits.json | Days a refit takes and the share of the price paid for stored seats | Estimates |
 | cabin.json seatsPerCrew | EASA ORO.CC.100 uses 1 per 50 seats. The Australian rule (CASR 121.635) still has to be read by a person: CASA's site refuses automated reading | Estimate |
 | economy.json, flying.json | Game estimates, apart from the row below | Estimates |
 | flying.json lateAfterMinutes | 15 minutes, the measure Australia's Bureau of Infrastructure and Transport Research Economics (BITRE) uses for on-time performance. Entered from general knowledge; the site refuses automated reading | To be checked |

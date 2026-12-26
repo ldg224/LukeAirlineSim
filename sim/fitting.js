@@ -1,0 +1,56 @@
+// Fitting a cabin design to an aircraft: what has to be bought, what comes out of storage, what goes into it, what it costs and how long it takes.
+// An aircraft with no cabin of its own still has the seats it came with. Those belong to the company it is leased from, so they never go into the player's storage.
+import { planCabin, feelOf, find } from './cabin.js';
+const HOUR = 60 * 60 * 1000;
+const add = (list) => list.reduce((total, n) => total + n, 0), count = (map, key, n) => map.set(key, (map.get(key) ?? 0) + n);
+
+// How many of each seat a design has, and how many of each seat with its screen and power.
+function partsOf(design, plan) {
+  const seats = new Map(), extras = new Map();
+  design?.cabins.forEach((c, i) => { const n = plan.cabins[i].seats; if (!n) return; count(seats, c.seat, n); count(extras, `${c.seat},${c.screens},${c.power}`, n); });
+  return { seats, extras };
+}
+const planFor = (world, design) => (design ? planCabin(design, find(world.aircraft, design.aircraft), world.cabin) : null);
+
+// store is [{ seat, count }]. mine is the design the aircraft has now, or null for the layout it came with.
+export function quoteFitting(world, store, mine, design) {
+  const { cabin: cat, refits: rules } = world, plan = planFor(world, design), now = partsOf(mine, planFor(world, mine)), next = partsOf(design, plan), price = (list, id) => find(list, id).price;
+  const seats = [...next.seats].map(([seat, need]) => { const stays = Math.min(need, now.seats.get(seat) ?? 0), stored = Math.min(need - stays, store.find((s) => s.seat === seat)?.count ?? 0); return { seat, need, stays, stored, buy: need - stays - stored }; });
+  const out = [...now.seats].map(([seat, had]) => ({ seat, count: had - Math.min(had, next.seats.get(seat) ?? 0) })).filter((s) => s.count > 0);
+  // Screens and power stay with a seat that stays. Any other seat gets new ones.
+  const extras = add([...next.extras].map(([key, need]) => { const [seat, screens, power] = key.split(','), fresh = need - Math.min(need, now.extras.get(key) ?? 0); return fresh * (price(cat.screens, screens) + price(cat.power, power)); }));
+  const changed = (key, list) => (mine?.[key] === design[key] ? 0 : price(list, design[key])), touched = add(seats.map((s) => s.need - s.stays)) + add(out.map((s) => s.count)) || plan.seats;
+  const lines = [
+    { id: 'seats', name: 'New Seats', amount: add(seats.map((s) => s.buy * price(cat.seats, s.seat))) },
+    { id: 'equipment', name: 'Screens and Power', amount: extras },
+    { id: 'facilities', name: 'Toilets and Food Space', amount: changed('front', cat.front) + changed('rear', cat.rear) },
+    { id: 'wifi', name: 'Wi-Fi', amount: changed('wifi', cat.wifi) },
+    { id: 'labour', name: 'Fitting', amount: cat.fittingLabour.base + cat.fittingLabour.perSeat * Math.min(touched, plan.seats) },
+  ];
+  return { plan, seats, out, lines, total: add(lines.map((l) => l.amount)), saved: add(seats.map((s) => s.stored * price(cat.seats, s.seat))), ms: (rules.hoursBase + rules.hoursPerSeat * plan.seats) * HOUR, same: Boolean(mine) && sameCabin(mine, design) };
+}
+// Everything about a design except what it is called. Two designs with the same key are the same cabin.
+export const cabinKey = ({ front, rear, wifi, cabins }) => JSON.stringify([front, rear, wifi, cabins.map((c) => [c.class, c.seat, c.layout, c.rows, c.pitchM, c.screens, c.power])]);
+export const sameCabin = (a, b) => cabinKey(a) === cabinKey(b);
+// Is this a cabin the game could have fitted?
+export function isUsableCabin({ aircraft, cabin: cat }, d) {
+  const known = (list, id) => list.some((x) => x.id === id);
+  return typeof d.name === 'string' && known(aircraft, d.aircraft) && known(cat.front, d.front) && known(cat.rear, d.rear) && known(cat.wifi, d.wifi) && Array.isArray(d.cabins) && d.cabins.length > 0
+    && d.cabins.every((c) => known(cat.classes, c.class) && known(cat.seats, c.seat) && known(cat.layouts, c.layout) && known(cat.screens, c.screens) && known(cat.power, c.power) && Number.isInteger(c.rows) && c.rows >= 0 && c.pitchM > 0);
+}
+
+// The storage after a fitting: used seats gone, seats taken out added.
+export function storeAfter(store, quote) {
+  const next = new Map(store.map((s) => [s.seat, s.count])); for (const s of quote.seats) count(next, s.seat, -s.stored); for (const s of quote.out) count(next, s.seat, s.count);
+  return [...next].filter(([, n]) => n > 0).map(([seat, n]) => ({ seat, count: n }));
+}
+export const resaleOf = (world, seat, n) => Math.round(find(world.cabin.seats, seat).price * world.refits.resaleShare * n);
+export function sellStored(store, seat, n) { const had = store.find((s) => s.seat === seat)?.count ?? 0; if (!Number.isInteger(n) || n < 1 || n > had) return null; return store.map((s) => (s.seat === seat ? { ...s, count: had - n } : s)).filter((s) => s.count > 0); }
+
+// What the rest of the game needs to know about a fitted cabin, in place of the layout the aircraft came with. extraComfort is how much better a class is than
+// a normal one, in comfort points, and is missing on an aircraft that still has the seats it came with. fitted tells one cabin from another.
+export function cabinFacts(world, design) {
+  const plan = planFor(world, design), { cabin: cat } = world, byClass = new Map(), felt = new Map(), feel = feelOf(design, plan, cat), most = (list, key) => list.reduce((best, x) => (design.cabins.some((c, i) => plan.cabins[i].seats && c[key] === x.id) ? x.id : best), list[0].id);
+  design.cabins.forEach((c, i) => { const { seats } = plan.cabins[i]; if (seats) { count(byClass, c.class, seats); count(felt, c.class, seats * feel[i]); } });
+  return { seats: plan.seats, businessSeats: byClass.get(cat.classes[0].id) ?? 0, cabins: cat.classes.filter((c) => byClass.has(c.id)).map((c) => ({ class: c.id, seats: byClass.get(c.id), extraComfort: felt.get(c.id) / byClass.get(c.id) })), meals: plan.meals, screens: most(cat.screens, 'screens'), wifi: design.wifi, crewNeeded: plan.crew, fitted: cabinKey(design) };
+}

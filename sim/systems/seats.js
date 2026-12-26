@@ -1,2 +1,28 @@
 // Seats, and the cabins fitted to aircraft. What this can plug into is listed at the top of sim/systems.js.
-export const seats = {};
+import { typeOf } from '../fleet.js';
+import { quoteFitting, storeAfter, sellStored, resaleOf } from '../fitting.js';
+
+// The save keeps store: the seats in storage, as [{ seat, count }]. Each aircraft keeps its own copy of the cabin fitted to it, so changing a design never changes an aircraft that has it.
+export const seats = {
+  data: ['refits'],
+  fill: (world, save, mine) => ({ store: [], ...mine }),
+  usable: ({ cabin }, mine) => Array.isArray(mine.store) && mine.store.every((s) => cabin.seats.some((x) => x.id === s.seat) && Number.isInteger(s.count) && s.count > 0),
+  holds: ({ refits }, save, plane, flight) => (plane.readyAt > flight.leavesAt ? { until: plane.readyAt, why: refits.why } : null),
+};
+
+// What fitting a design to an aircraft would take, or why it can't be done now.
+export function fittingFor(world, save, plane, design, now) {
+  const quote = quoteFitting(world, save.seats.store, plane.cabin ?? null, design), flying = save.flights.find((f) => f.aircraft === plane.id && f.known && !f.landed);
+  const why = design.aircraft !== typeOf(world, plane) ? 'type' : quote.plan.problems.length ? 'fits' : quote.same ? 'same' : flying ? 'flying' : plane.readyAt > now ? 'busy' : quote.total > save.cash ? 'cash' : null;
+  return { ...quote, why, flying, readyAt: now + quote.ms };
+}
+// For ctx.act('seats', ...): pays, swaps the seats and keeps the aircraft on the ground until the work is done.
+export function fitCabin(world, save, out, planeId, design, now) {
+  const plane = save.fleet.find((a) => a.id === planeId), job = fittingFor(world, save, plane, design, now); if (job.why) return { problem: { kind: job.why } };
+  save.seats.store = storeAfter(save.seats.store, job); plane.cabin = structuredClone(design); plane.readyAt = job.readyAt; delete plane.cabin.id;
+  out.pay('refits', job.total, { aircraft: plane.id }); return { job };
+}
+export function sellSeats(world, save, out, seat, count) {
+  const store = sellStored(save.seats.store, seat, count); if (!store) return { problem: { kind: 'count' } };
+  save.seats.store = store; const amount = resaleOf(world, seat, count); out.receive('seats', amount, { seat, count }); return { amount };
+}
