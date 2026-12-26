@@ -10,11 +10,11 @@ export const seats = {
   holds: ({ refits }, save, plane, flight) => (plane.readyAt > flight.leavesAt ? { until: plane.readyAt, why: refits.why } : null),
 };
 
-// What fitting a design to an aircraft would take, or why it can't be done now.
+// What fitting a design to an aircraft would take, or why it can't be done now. An aircraft that is flying or boarding goes in as soon as it lands.
 export function fittingFor(world, save, plane, design, now) {
-  const quote = quoteFitting(world, save.seats.store, plane.cabin ?? null, design), flying = save.flights.find((f) => f.aircraft === plane.id && f.known && !f.landed);
-  const why = design.aircraft !== typeOf(world, plane) ? 'type' : quote.plan.problems.length ? 'fits' : quote.same ? 'same' : flying ? 'flying' : plane.readyAt > now ? 'busy' : quote.total > save.cash ? 'cash' : null;
-  return { ...quote, why, flying, readyAt: now + quote.ms };
+  const quote = quoteFitting(world, save.seats.store, plane.cabin ?? null, design), last = save.flights.find((f) => f.aircraft === plane.id && f.known && !f.landed) ?? null, startsAt = last?.landsAt ?? now;
+  const why = design.aircraft !== typeOf(world, plane) ? 'type' : quote.plan.problems.length ? 'fits' : quote.same ? 'same' : plane.readyAt > now ? 'busy' : quote.total > save.cash ? 'cash' : null;
+  return { ...quote, why, last, startsAt, readyAt: startsAt + quote.ms };
 }
 // For ctx.act('seats', ...): pays, swaps the seats and keeps the aircraft on the ground until the work is done.
 export function fitCabin(world, save, out, planeId, design, now) {

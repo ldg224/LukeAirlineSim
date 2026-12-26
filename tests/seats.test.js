@@ -32,8 +32,9 @@ test('a cabin for another aircraft, one that does not fit, or one it already has
 test('nothing flies while the cabin is being fitted, and afterwards it sells the new seats', () => {
   let save = airline(offers.find((o) => o.id === 'a220-asp')); const [plane] = save.fleet, id = routeId('MEL', 'HBA'), ends = id.split('-'), legs = fillWeek(planFor(world, plane, save), 'MEL', 'HBA', new Set(), begun);
   save = startWeek(save, { aircraft: plane.id, legs, fares: { [id]: { ends, fares: ends.map((c) => marketOf(world, ...ends).fare(airportOf(world, c), begun)) } } }, begun, world).save;
-  let now = begun + 10 * DAY; save = advance(save, now, world); while (save.flights.some((f) => f.known && !f.landed)) save = advance(save, now += HOUR / 2, world);
-  const design = designs(offers[0]).at(-1), done = fit(save, design, now); assert.equal(done.problem, undefined); const { readyAt } = done.save.fleet[0], after = advance(done.save, readyAt + 7 * DAY, world), mine = after.flights.filter((f) => f.seats && f.leavesAt > now && f.left);
+  let now = begun + 10 * DAY; save = advance(save, now, world);
+  const design = designs(offers[0]).at(-1), done = fit(save, design, now); assert.equal(done.problem, undefined); const last = save.flights.find((f) => f.known && !f.landed), { readyAt } = done.save.fleet[0], after = advance(done.save, readyAt + 7 * DAY, world), mine = after.flights.filter((f) => f.seats && f.leavesAt > now && f.left && f.id !== last?.id);
+  assert.ok(readyAt - (last?.landsAt ?? now) > DAY); if (last) assert.ok(after.flights.some((f) => f.id === last.id && f.landed && f.seats === last.seats), 'a flight that is boarding still goes');
   assert.ok(mine.length > 20); assert.ok(mine.every((f) => f.leavesAt >= readyAt)); assert.ok(mine.every((f) => f.seats === craftOf(world, after.fleet[0]).seats)); assert.ok(mine.some((f) => f.sold > 0));
 });
 test('stored seats can be sold, but never more than there are', () => {
