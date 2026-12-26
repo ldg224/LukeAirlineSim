@@ -20,7 +20,8 @@ export function show(root, ctx) {
       <div class="map"><div class="map-host"></div></div><p class="net-key sky-key"><span class="is-air">Your Aircraft</span><span class="is-others">Other Airlines</span></p></section>
       <section class="card sky-side" aria-label="Flights"></section></div></div>`;
   const $ = (s) => root.querySelector(s), side = $('.sky-side');
-  const map = createMap($('.map-host'), { settings, outline: world.outline, astro: world.astronomy, airports: world.airports, home, onSelect: (a) => { find = a.iata; $('#sky-find').value = placeName(a); choose(null); }, onPlane: (id) => choose(id) });
+  const map = createMap($('.map-host'), { settings, outline: world.outline, astro: world.astronomy, airports: world.airports, home, onSelect: (a) => { find = a.iata; $('#sky-find').value = placeName(a); choose(null); }, onPlane: (id) => choose(id), planeSize: rules.size });
+  const shapeOf = (type) => { return rules.shapes[rules.fourEngines.includes(type) ? 'four' : rules.rearEngines.includes(type) ? 'rear' : typeOf(world, type).body]; };
   map.showAirports();
   const words = (f) => { const x = flown(f), ends = [f.from, f.to].map((c) => airportOf(world, c)); return plain(`${f.number} ${x.name} ${x.iata} ${x.icao} ${ends.map((a) => `${a.iata} ${placeName(a)} ${a.name}`).join(' ')} ${typeOf(world, f.type).name} ${f.registration ?? ''}`); };
   // Every word typed has to be somewhere in the flight's number, airline, airports or aircraft.
@@ -32,7 +33,8 @@ export function show(root, ctx) {
   function sift() { shown = new Set(list.filter(fits).map((f) => f.id)); draw(); }
   function move() {
     const now = ctx.now(), f = flight();
-    map.setFlying([...list].reverse().map((x) => ({ id: x.id, from: x.from, to: x.to, share: shareFlown(x, now), cls: `${x.airline ? 'is-other' : ''} ${x.id === chosen ? 'is-chosen' : shown.has(x.id) && !chosen ? '' : 'is-dim'}` })));
+    map.setTrack(f ? { from: f.from, to: f.to, share: shareFlown(f, now), cls: f.airline ? 'is-other' : '', ...rules.track } : null);
+    map.setFlying([...list].reverse().sort((p, q) => (p.id === chosen) - (q.id === chosen)).map((x) => ({ id: x.id, from: x.from, to: x.to, share: shareFlown(x, now), shape: shapeOf(x.type), cls: `${x.airline ? 'is-other' : ''} ${x.id === chosen ? 'is-chosen' : shown.has(x.id) && !chosen ? '' : 'is-dim'}` })));
     if (!f) return;
     const share = shareFlown(f, now), km = distanceKm(airportOf(world, f.from), airportOf(world, f.to), world.astronomy);
     if (following) map.follow({ from: f.from, to: f.to, share });
@@ -41,7 +43,6 @@ export function show(root, ctx) {
   function draw() {
     const f = flight(), now = ctx.now(), all = list.filter((x) => shown.has(x.id));
     $('[data-count]').textContent = `${fmt.count(list.length, 'aircraft', 'aircraft')} in the air, from ${fmt.count(new Set(list.map((x) => x.airline)).size, 'airline', 'airlines')}.`;
-    map.setRoutes(f ? [{ from: f.from, to: f.to, v: 1, cls: 'is-chosen' }] : []);
     if (f) {
       const time = (ms, iata) => `<b>${fmt.time(ms, airportOf(world, iata).zone)}</b><small>${fmt.day(ms, airportOf(world, iata).zone)}</small>`, late = f.lateMinutes >= world.flying.lateAfterMinutes, end = (iata) => `<a href="#airports/${iata}"><b>${iata}</b><span>${city(iata)}</span></a>`;
       side.innerHTML = `<header class="card-head"><div><p class="crumb"><button type="button" class="text-button" data-all>${icon('arrow-left')}All Flights</button></p><h2>${esc(f.number)}</h2><p>${named(flown(f))}</p></div>${late ? pill(`${fmt.lasts(f.lateMinutes * MINUTE)} Late`, 'is-warn', 'clock') : pill('On Time', 'is-good', 'check')}</header>
