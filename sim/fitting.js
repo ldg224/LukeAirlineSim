@@ -1,6 +1,6 @@
 // Fitting a cabin design to an aircraft: what has to be bought, what comes out of storage, what goes into it, what it costs and how long it takes.
 // An aircraft with no cabin of its own still has the seats it came with. Those belong to the company it is leased from, so they never go into the player's storage.
-import { planCabin, find } from './cabin.js';
+import { planCabin, feelOf, find } from './cabin.js';
 const HOUR = 60 * 60 * 1000;
 const add = (list) => list.reduce((total, n) => total + n, 0), count = (map, key, n) => map.set(key, (map.get(key) ?? 0) + n);
 
@@ -47,9 +47,10 @@ export function storeAfter(store, quote) {
 export const resaleOf = (world, seat, n) => Math.round(find(world.cabin.seats, seat).price * world.refits.resaleShare * n);
 export function sellStored(store, seat, n) { const had = store.find((s) => s.seat === seat)?.count ?? 0; if (!Number.isInteger(n) || n < 1 || n > had) return null; return store.map((s) => (s.seat === seat ? { ...s, count: had - n } : s)).filter((s) => s.count > 0); }
 
-// What the rest of the game needs to know about a fitted cabin, in place of the layout the aircraft came with.
+// What the rest of the game needs to know about a fitted cabin, in place of the layout the aircraft came with. extraComfort is how much better a class is than
+// a normal one, in comfort points, and is missing on an aircraft that still has the seats it came with. fitted tells one cabin from another.
 export function cabinFacts(world, design) {
-  const plan = planFor(world, design), { cabin: cat } = world, byClass = new Map(), most = (list, key) => list.reduce((best, x) => (design.cabins.some((c, i) => plan.cabins[i].seats && c[key] === x.id) ? x.id : best), list[0].id);
-  design.cabins.forEach((c, i) => { if (plan.cabins[i].seats) count(byClass, c.class, plan.cabins[i].seats); });
-  return { seats: plan.seats, businessSeats: byClass.get(cat.classes[0].id) ?? 0, cabins: cat.classes.filter((c) => byClass.has(c.id)).map((c) => ({ class: c.id, seats: byClass.get(c.id) })), meals: plan.meals, screens: most(cat.screens, 'screens'), wifi: design.wifi, crewNeeded: plan.crew };
+  const plan = planFor(world, design), { cabin: cat } = world, byClass = new Map(), felt = new Map(), feel = feelOf(design, plan, cat), most = (list, key) => list.reduce((best, x) => (design.cabins.some((c, i) => plan.cabins[i].seats && c[key] === x.id) ? x.id : best), list[0].id);
+  design.cabins.forEach((c, i) => { const { seats } = plan.cabins[i]; if (seats) { count(byClass, c.class, seats); count(felt, c.class, seats * feel[i]); } });
+  return { seats: plan.seats, businessSeats: byClass.get(cat.classes[0].id) ?? 0, cabins: cat.classes.filter((c) => byClass.has(c.id)).map((c) => ({ class: c.id, seats: byClass.get(c.id), extraComfort: felt.get(c.id) / byClass.get(c.id) })), meals: plan.meals, screens: most(cat.screens, 'screens'), wifi: design.wifi, crewNeeded: plan.crew, fitted: cabinKey(design) };
 }

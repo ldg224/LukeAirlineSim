@@ -104,7 +104,8 @@
   "blockNames": {"toilet": "Toilet", "galley": "Food Space", "wardrobe": "Wardrobe", "bags": "Bags"},
   "fittingLabour": {"base": 54000, "perSeat": 1000},
   "seatsPerCrew": 50,
-  "comfort": {"smallest": 0.05, "min": 1, "max": 10, "neutral": 5, "tighterPerCm": 0.16, "roomierPerCm": 0.07, "shortFlightWeight": 0.4, "fullWeightHours": 6, "flightHours": {"min": 1, "max": 8, "step": 0.5, "start": 2}, "seatsPerToilet": [[35, 0.4], [60, 0], [100, -1]], "mealCover": [[0, -0.9], [1, 0], [1.4, 0.2]], "wardrobe": {"comfort": 0.2, "classes": ["business", "premium"]}},
+  "comfort": {"smallest": 0.05, "min": 1, "max": 10, "neutral": 5,
+    "usual": {"business": 7.2, "premium": 6.9, "plus": 4.9, "economy": 4.2}, "countedInService": ["screens", "wifi", "food"], "tighterPerCm": 0.16, "roomierPerCm": 0.07, "shortFlightWeight": 0.4, "fullWeightHours": 6, "flightHours": {"min": 1, "max": 8, "step": 0.5, "start": 2}, "seatsPerToilet": [[35, 0.4], [60, 0], [100, -1]], "mealCover": [[0, -0.9], [1, 0], [1.4, 0.2]], "wardrobe": {"comfort": 0.2, "classes": ["business", "premium"]}},
   "starts": [
     {"id":"one","aircraft":"a320neo","name":"All Economy","front":"galley-toilet","rear":"compact","wifi":"none","cabins":[{"class":"economy","seat":"recaro-bl3530","layout":"3-3","rows":31,"pitchM":0.74,"screens":"none","power":"usb"}]},
     {"id":"two","aircraft":"a320neo","name":"Business and Economy","front":"galley-toilet","rear":"standard","wifi":"standard","cabins":[{"class":"business","seat":"collins-miq","layout":"2-2","rows":3,"pitchM":0.97,"screens":"holder","power":"full"},{"class":"economy","seat":"acro-series-6","layout":"3-3","rows":25,"pitchM":0.76,"screens":"holder","power":"usb"}]},

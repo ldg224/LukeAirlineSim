@@ -8,7 +8,7 @@
 | aircraft.json runwayM | Set to 1,700 m for a normal regional trip, because A320s are flown to Hamilton Island (1,704 m in our data) and Queenstown (1,891 m). A full, long flight needs more; that comes with the flying rules | Estimate |
 | cabin.json seats | 40 real seats, collected 26 Dec 2026. Each seat lists the pages its sizes came from. Its "estimate" list names every figure nobody publishes: total width with armrests for all of them, cushion width for 13, and part of the row spacing range for 39 | Part published, part estimated |
 | cabin.json seat prices | No maker publishes one. The Points Guy quotes a consultant: economy US$3,000 to 5,000, flat beds US$60,000 to 100,000. Premium economy US$10,000 to 15,000 (2019). Turned into Australian dollars at 0.65, then moved up or down with comfort | Estimates |
-| cabin.json comfort scores, facility sizes, spaces at the front and rear, fittingLabour | Set for the game | Estimates |
+| cabin.json comfort scores, the usual comfort of each class, facility sizes, spaces at the front and rear, fittingLabour | Set for the game | Estimates |
 | assets/seats | Generated for this game with Google Gemini (gemini-3-pro-image) from our own layout, 26 Dec 2026. One wide sheet, cut into a picture for each seat. The Safran Z300 shares the picture of another long-haul seat | Generated, not photos |
 | refits.json | Days a refit takes and the share of the price paid for stored seats | Estimates |
 | cabin.json seatsPerCrew | EASA ORO.CC.100 uses 1 per 50 seats. The Australian rule (CASR 121.635) still has to be read by a person: CASA's site refuses automated reading | Estimate |

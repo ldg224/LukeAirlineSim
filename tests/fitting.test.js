@@ -30,3 +30,10 @@ test('selling can only take what is there', () => {
 test('the game reads a fitted cabin the same way as the one an aircraft came with', () => {
   for (const s of starts) { const f = cabinFacts(world, s); assert.equal(f.cabins.reduce((t, c) => t + c.seats, 0), f.seats); assert.ok(world.cabin.screens.some((x) => x.id === f.screens)); assert.equal(f.businessSeats, f.cabins.find((c) => c.class === world.cabin.classes[0].id)?.seats ?? 0); }
 });
+test('a better seat or more legroom counts for its own class only, and screens, wi-fi and food are left to the service rules', () => {
+  const base = structuredClone(starts.find((s) => s.cabins.length > 1)), of = (d) => Object.fromEntries(cabinFacts(world, d).cabins.map((c) => [c.class, c.extraComfort])), was = of(base), last = base.cabins.length - 1, change = (edit) => { const d = structuredClone(base); edit(d); return of(d); };
+  const roomy = change((d) => { d.cabins[last].pitchM += 0.05; }), kinds = base.cabins.map((c) => c.class); assert.ok(roomy[kinds[last]] > was[kinds[last]]); assert.equal(roomy[kinds[0]], was[kinds[0]]);
+  assert.deepEqual(change((d) => { d.wifi = world.cabin.wifi.at(-1).id; for (const c of d.cabins) c.screens = world.cabin.screens.at(-1).id; }), was);
+  for (const s of starts) for (const c of cabinFacts(world, s).cabins) assert.ok(Math.abs(c.extraComfort) < 3, `${s.id} ${c.class}`);
+  assert.equal(new Set(starts.map((s) => cabinFacts(world, s).fitted)).size, starts.length);
+});
