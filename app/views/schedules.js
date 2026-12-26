@@ -161,7 +161,7 @@ function showWeek(root, ctx, id) {
   }
   function drawFacts() {
     const p = planeNow(), { craft } = plan(), facts = draft.legs.length ? weekFacts(plan(), draft.legs, ctx.now()) : null, dirty = isChanged(save, draft), state = problems.length ? 'look' : running() ? (dirty ? 'changed' : 'flying') : draft.legs.length ? 'draft' : 'empty', [text, look, mark] = STATES[state];
-    $('h1').textContent = p.registration; $('[data-state]').innerHTML = pill(text, look, mark); $('[data-type]').textContent = `${craft.name}, ${fmt.count(craft.seats, 'seat', 'seats')}`;
+    $('h1').textContent = p.registration; $('[data-state]').innerHTML = pill(text, look, mark); $('[data-type]').textContent = craft.freight ? craft.name : `${craft.name}, ${fmt.count(craft.seats, 'seat', 'seats')}`;
     $('[data-facts]').innerHTML = [['Flights a Week', facts ? fmt.whole(facts.flights) : '0', facts ? `To ${fmt.count(codes(draft.legs, facts.restsAt).length, 'Airport', 'Airports')}` : 'Nothing Planned'], ['Hours in the Air', facts ? fmt.whole(Math.round(facts.hours)) : '0', 'A Week'], ['Each Day', facts ? fmt.whole(Math.round(facts.hoursADay)) : '0', 'Hours in the Air'], ['Time in the Air', facts ? fmt.percent(facts.share) : fmt.percent(0), facts ? `Idle ${fmt.one(facts.idle / WEEK.length)} h a Day` : 'of the Whole Week']].map(([a, b, c]) => `<div><dt>${a}</dt><dd>${fig(b)}</dd><p>${c}</p></div>`).join('');
   }
 

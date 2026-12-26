@@ -119,17 +119,17 @@ function forecastOn(world, save, all, route, id, now, real = false, planned = {}
     });
   }
   // Flights with freight only: no passengers, but everything else a flight makes and costs.
-  for (const f of mine) if (f.plan.craft.freight) {
-    const { made: brings, spent } = flightMoney(world, save, { plane: f.plane, craft: f.plan.craft, number: f.n, from: f.from, to: f.to, km: f.km, abroad: f.abroad, hours: f.hours, leavesAt: f.leavesAt, day: f.day, by: {} }, 0, 0); into(made, brings); into(sums, spent); fixed += total(spent) - total(brings); days[weekday(f.day)].flights += 1;
+  let freightWorth = 0; for (const f of mine) if (f.plan.craft.freight) {
+    const { made: brings, spent } = flightMoney(world, save, { plane: f.plane, craft: f.plan.craft, number: f.n, from: f.from, to: f.to, km: f.km, abroad: f.abroad, hours: f.hours, leavesAt: f.leavesAt, day: f.day, by: {} }, 0, 0); into(made, brings); into(sums, spent); fixed += total(spent) - total(brings); freightWorth += total(brings) - (spent.ground ?? 0); days[weekday(f.day)].flights += 1;
   }
   // An aircraft's rent is shared by its flying hours, and an airport's bill by the routes that use it.
   const hours = (list) => add(list, (f) => f.hours);
   for (const { plane, flights } of all) if (flights.length) sums.leases += (plane.weekly * hours(flights.filter((f) => routeId(f.from, f.to) === id))) / hours(flights);
   const routesAt = (iata) => new Set(all.flatMap(({ flights }) => flights).filter((f) => f.from === iata || f.to === iata).map((f) => routeId(f.from, f.to))).size, bills = mine.length ? add([a, b], (c) => airportWeekly(world, airportOf(world, c)) / Math.max(1, routesAt(c))) : 0;
   into(sums, { airports: bills }); fixed += bills + sums.leases;
-  const seats = add(mine, (f) => f.plan.craft.seats), earned = total(made), perHead = sold ? (earned - (total(sums) - fixed)) / sold : 0, profit = earned - total(sums), swing = seats * world.demand.forecastSwing * perHead;
+  const seats = add(mine, (f) => f.plan.craft.seats), earned = total(made), perHead = sold ? (earned - (total(sums) - fixed)) / sold : 0, profit = earned - total(sums), swing = seats * world.demand.forecastSwing * perHead, loads = freightWorth * world.demand.forecastSwing;
   const seated = mine.filter((f) => !f.plan.craft.freight), good = seated.length ? add(seated, (f) => leavingAppeal(world, localAt(f.leavesAt, f.zones[0]).minutes)) / seated.length / world.demand.rivals.usualTimes : 1, usualBoth = add([a, b], (c) => market.fare(airportOf(world, c), start)) / 2, askBoth = add(route.fares, (v) => v) / 2, pay = seated.length ? add(seated, (f) => served.get(f.plane).fare) / seated.length : 0;
-  return { flights: mine.length, sold, changing, seats, load: seats ? sold / seats : 0, days, cabins, market, made, sums, profit, low: profit - swing, high: profit + Math.min(swing, (seats - sold) * perHead), even: perHead > 0 && seats ? fixed / perHead / seats : null,
+  return { flights: mine.length, sold, changing, seats, load: seats ? sold / seats : 0, days, cabins, market, made, sums, profit, low: profit - swing - loads, high: profit + Math.min(swing, (seats - sold) * perHead) + loads, even: perHead > 0 && seats ? fixed / perHead / seats : null,
     share: us + them ? us / (us + them) : 0, timeEffect: good, fareEffect: (usualBoth / askBoth) ** world.appeal.farePower, serviceEffect: (askBoth / Math.max(askBoth - pay, askBoth * world.demand.leastFeltShare)) ** world.appeal.farePower };
 }
 

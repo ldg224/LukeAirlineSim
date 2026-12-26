@@ -54,3 +54,8 @@ test('every summary counts its flights without counting seats it never had', () 
   const f = save.flights.find((y) => y.freight && !y.left), load = loadOf(world, save, f); assert.ok(load.freight > 0 && load.freight <= load.room); assert.equal(load.people, 0); assert.ok(Number.isFinite(outlook(world, save, f).profit)); assert.ok(numbersOf(world, save, now).length);
   assert.ok(spaceOn(world, save, f.from, f.to, f.day, now).direct.some((x) => x.flight?.id === f.id));
 });
+test('loading takes longer for a bigger freighter, and longer than turning a passenger aircraft around', () => {
+  const minutes = (kind, freighter) => { const own = plane(1, freighter, kind), save = airline(own); return planFor(world, own, save).ground({ from: to, to: from }, { from, to }); }, all = types.map((kind) => ({ kind, m3: freighterOf(world, kind).m3, ...minutes(kind, true) }));
+  assert.ok(minutes(type, true).minutes > minutes(type, false).minutes); for (const x of all) { assert.ok(x.minutes >= 60 && x.minutes <= 240, `${x.kind} ${x.minutes}`); assert.ok(!x.jobs.some((j) => /Passenger|Clean|Food|Bags/.test(j.name))); }
+  const most = all.reduce((a, b) => (b.m3 > a.m3 ? b : a)); assert.ok(all.every((x) => x.minutes <= most.minutes));
+});

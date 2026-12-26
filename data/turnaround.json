@@ -24,7 +24,17 @@
   {"id": "close", "name": "Head Count and Doors", "after": ["on"]},
   {"id": "leave", "name": "Push Back", "after": ["close", "fuel", "water", "bagsOn"]}
  ],
+ "freightJobs": [
+  {"id": "open", "name": "Doors Open", "after": []},
+  {"id": "freightOff", "name": "Freight Off", "after": ["open"]},
+  {"id": "freightOn", "name": "Freight On", "after": ["freightOff"]},
+  {"id": "fuel", "name": "Fuel", "after": ["open"]},
+  {"id": "shut", "name": "Doors Closed", "after": ["freightOn"]},
+  {"id": "leave", "name": "Push Back", "after": ["shut", "fuel"]}
+ ],
  "numbers": {
+  "m3APallet": {"value": 15, "unit": "cubic metres", "state": "estimate", "why": "A main deck pallet on the 737-800 freighter: 185 cubic metres in about 12 places"},
+  "minutesAPallet": {"value": 2.5, "unit": "minutes, each way, each loader", "state": "estimate", "why": "Chosen so a 737-800 freighter needs a bit over an hour and a 747-400 about two and a half. No published chart was found"},
   "open": {"value": 2, "unit": "minutes", "state": "published", "why": "Airbus A320, A321 and A350, Boeing 787 and 777: 2. Airbus A330: 3. Boeing 737: 1"},
   "offPerQueue": {
    "value": 20,
