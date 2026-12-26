@@ -60,6 +60,6 @@ export function swapWeeks(before, one, other, clock, world) {
   for (const [i, week] of weeks.entries()) {
     if (!week.legs.length) continue; const twin = weeks[1 - i], save = { ...before, timetables: [...rest, ...(twin.legs.length ? [{ aircraft: twin.aircraft, legs: twin.legs, since: 0 }] : [])] }, problems = weekProblems(world, save, week, now).filter((p) => p.kind !== 'start'); if (problems.length) return { save: before, problem: { problems, aircraft: week.aircraft } };
   }
-  const done = layWeeks(before, weeks, clock, world); if (done.problem) return { save: before, problem: { problems: [{ kind: 'start', problem: done.problem, place: planeOf(before, done.aircraft).at }], aircraft: done.aircraft } };
+  const done = layWeeks(before, weeks, clock, world); if (done.problem) return { save: before, problem: { problems: [{ kind: 'start', problem: done.problem, to: done.to, place: planeOf(before, done.aircraft).at }], aircraft: done.aircraft } };
   return { save: done.save, starts: done.starts, lost: done.lost };
 }

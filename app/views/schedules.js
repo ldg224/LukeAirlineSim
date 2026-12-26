@@ -64,7 +64,9 @@ function showWeek(root, ctx, id) {
   const { world, save, fmt, fig, home } = ctx, { ui } = world.settings, { moves, mostStops } = world.flying.wholeWeek, zone = homeZone(world, save), code = esc(save.airline.iata), airport = (iata) => airportOf(world, iata), city = (iata) => placeName(airport(iata)), fullDay = (d) => fmt.weekday((refMonday(ctx.now()) + WEEK.indexOf(d)) * DAY, 'UTC'), clock = (m) => fmt.time(m * MINUTE, 'UTC');
   const planeNow = () => save.fleet.find((a) => a.id === id), plan = () => planFor(world, planeNow(), save), running = () => runningOf(save, id), take = () => { const kept = draftOf(save, id); return { aircraft: id, legs: (kept ?? running())?.legs ?? [], fares: kept?.fares ?? {} }; };
   let draft = take(), week = [], problems = [], picked = null, today = weekday(localAt(ctx.now(), zone).day), stops = [], days = [...WEEK], source = WEEK[0], copies = [], other = '', trip = null;
-  const used = () => new Set([...save.timetables, ...save.drafts, draft].flatMap((t) => t.legs.map((x) => x.n))), base = () => (draft.legs.length ? weekFacts(plan(), draft.legs, ctx.now()).restsAt : home.iata);
+  const used = () => new Set([...save.timetables, ...save.drafts, draft].flatMap((t) => t.legs.map((x) => x.n))), base = () => (draft.legs.length ? weekFacts(plan(), draft.legs, ctx.now()).restsAt : startsAt());
+  // A new week starts at home, or where the aircraft is when home is out of its reach.
+  const startsAt = () => { const { at } = planeNow(), get = at !== home.iata && routeChecks(world, save, plan().craft, at, home.iata); return get && !(get.range.ok && get.runway.ok) ? at : home.iata; };
   // Fares only need to be given for routes nobody has set yet.
   function change(legs) {
     const all = faresFor(world, save, { legs, fares: draft.fares }, ctx.now()); draft = { aircraft: id, legs, fares: Object.fromEntries(Object.entries(all).filter(([route]) => draft.fares[route] || !save.routes.some((r) => r.id === route))) };
@@ -125,7 +127,7 @@ function showWeek(root, ctx, id) {
       ${trip.why ? `<p class="problem-box">${icon('circle-alert')}<span>${trip.why}</span></p>` : `<p class="verdict">${icon('check')}<span>Leaves ${esc(city(from))} at ${clock(trip.at)} and is back at ${trip.back}. <b class="${trip.adds < 0 ? 'bad' : 'good'}">${effect(trip.adds)}</b></span></p>`}<p class="actions"><button type="button" class="button" data-add ${trip.why ? 'disabled' : ''}>${icon('add')}Add Trip</button></p>`;
   }
   function plotTrip(list) {
-    const now = ctx.now(), numbers = used(), p = planeNow(), first = withTrip(world, plan(), draft, tripLegs(world, list, numbers, 0, days), now), hard = weekProblems(world, save, first, now).filter((x) => ['rights', 'range', 'runway', 'limit', 'money'].includes(x.kind));
+    const now = ctx.now(), numbers = used(), p = planeNow(), first = withTrip(world, plan(), draft, tripLegs(world, list, numbers, 0, days), now), hard = weekProblems(world, save, first, now).filter((x) => ['rights', 'range', 'runway', 'limit', 'money'].includes(x.kind) || x.problem === 'range');
     if (hard.length) return { why: problemText(ctx, p, hard) }; if (!days.length) return { why: 'Choose at least one day.' };
     const at = timeFor(world, save, draft, list, numbers, days, now); if (at === null) return { why: problems.length ? 'Fix the problem in this week first.' : 'There is no room for this trip on these days. Try fewer days, or a shorter trip.' };
     const next = withTrip(world, plan(), draft, tripLegs(world, list, numbers, at, days), now), landing = layOutWeek(plan(), next.legs, now, zone).find((f) => f.n === next.legs.at(-1).n), was = weekResult(world, save, draft, now).is; return { at, legs: next.legs, back: fmt.time(landing.landsAt, landing.zones[1]), adds: weekResult(world, save, next, now).is - was };
