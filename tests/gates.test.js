@@ -8,7 +8,7 @@ import { fillWeek, refMonday } from '../sim/timetable.js';
 import { advance, startWeek, act, planFor, marketOf } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { DAY, MINUTE } from '../sim/clock.js';
-import { gatesAt, holderOf, gatePlan, gateUse, rentOf, turnsToPay, othersGates, fits, turnsAt, ownShare, everyoneAt, gatesFor, minimumUse } from '../sim/gates.js';
+import { allGatesAt, gatesAt, holderOf, gatePlan, gateUse, rentOf, turnsToPay, othersGates, fits, turnsAt, ownShare, everyoneAt, gatesFor, minimumUse } from '../sim/gates.js';
 import { rentGate, leaveGate, setGates, openStation, closeStation, inUseAt } from '../sim/systems/gates.js';
 
 const start = Date.parse('2026-12-07T00:00:00Z'), monday = refMonday(start) * DAY;
@@ -23,7 +23,7 @@ test('every stop has a gate that fits, and no gate has two aircraft at once', ()
   const plan = gatePlan(world, save, 'MEL', monday); assert.ok(plan.length > 7); assert.equal(plan.length, turnsAt(world, save, 'MEL', monday).length); const spare = world.gates.spareMinutes * MINUTE, by = new Map();
   for (const t of plan) { assert.ok(t.gate && !t.gate.abroad && fits(world, t.gate, t.size)); assert.equal(holderOf(world, 'MEL', t.gate), null); by.set(t.gate.id, [...(by.get(t.gate.id) ?? []), ...t.times]); }
   for (const times of by.values()) { times.sort((a, b) => a[0] - b[0]); times.forEach(([a], i) => assert.ok(!i || a >= times[i - 1][1] + spare)); }
-  assert.deepEqual(gatePlan(world, save, 'HBA', monday).map((t) => t.gate).filter(Boolean), []);
+  assert.ok(gatePlan(world, save, 'HBA', monday).every((t) => t.gate));
 });
 test('only some airports rent out gates, and other airlines have some of them', () => {
   assert.ok(offered.length > 2); assert.ok(othersGates(world, 'MEL').length > 2); for (const g of othersGates(world, 'MEL')) { assert.ok(world.airlines.airlines.some((a) => a.id === g.airline)); assert.ok(g.freeHoursADay >= 0 && g.weekly > 0); }
@@ -64,4 +64,9 @@ test('a gate used too little is lost after a warning, and one given up straight 
 test('a station can open ahead of time, and closes once nothing is left there', () => {
   const early = hand(save, (c, m, out) => openStation(world, c, out, 'ADL')).save; assert.ok(early.stations.some((s) => s.iata === 'ADL')); assert.equal(early.cash, save.cash); assert.equal(advance(early, start + 9 * DAY, world).cash, advance(save, start + 9 * DAY, world).cash);
   assert.ok(!hand(early, (c, m, out) => closeStation(world, c, out, 'ADL')).save.stations.some((s) => s.iata === 'ADL')); assert.equal(hand(save, (c, m, out) => closeStation(world, c, out, 'HBA')).problem.kind, 'used'); assert.ok(inUseAt(world, save, 'MEL').some((x) => x.what === 'home'));
+});
+test('every airport has gates, real or marked as our estimate, and a terminal one airline keeps to itself is never offered', () => {
+  for (const a of world.airports) { const list = allGatesAt(world, a.iata), real = world.gates.airports.some((x) => x.iata === a.iata); assert.ok(list.length, a.iata); assert.ok(list.every((g) => Boolean(g.guessed) !== real && world.gates.sizes[g.size]), a.iata); assert.equal(new Set(list.map((g) => g.id)).size, list.length, a.iata); }
+  const kept = allGatesAt(world, 'MEL').filter((g) => g.held); assert.ok(kept.length > 9 && kept.every((g) => holderOf(world, 'MEL', g) === g.held && world.airlines.airlines.some((x) => x.id === g.held))); assert.ok(!gatesAt(world, 'MEL').some((g) => g.held));
+  for (const p of world.gatePlans.airports) for (const id of Object.keys(p.gates)) assert.ok(allGatesAt(world, p.iata).some((g) => g.id === id && !g.guessed), `${p.iata} ${id}`);
 });
