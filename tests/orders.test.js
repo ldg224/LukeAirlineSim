@@ -5,6 +5,7 @@ import { world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { fillAll } from '../sim/systems.js';
 import { act, advance, planFor } from '../sim/live.js';
+import { aircraftToTry, placesFrom } from '../sim/routes.js';
 import { craftOf, typeOf } from '../sim/fleet.js';
 import { deliveriesOf, leavingOf, newQuote, stateOf, stillMade, typesNow, usedOn, usedTerms, valueOf, rentOf, yearMs } from '../sim/aircraft-market.js';
 import { orderNew, takeUsed, takeSeveral, giveUp, nextLetters } from '../sim/systems/orders.js';
@@ -93,4 +94,13 @@ test('a type that has left the game is never offered, no airline flies it, and o
   for (const seed of ['one', 'two', 'three']) assert.ok(usedOn(world, { ...start(), seed }, now).every((x) => !gone.includes(x.type)));
   const save = start(), type = gone.find((t) => world.cabin.starts.some((s) => s.aircraft === t)), cabin = structuredClone(world.cabin.starts.find((s) => s.aircraft === type)); delete cabin.id; save.fleet.push({ id: save.nextAircraftId++, type, built: now, checkedAt: now, leasedAt: now, hours: 0, cycles: 0, at: 'MEL', registration: 'VH-OLD', engines: world.aircraftMarket.types.find((t) => t.id === type).engines[0], cabin, weekly: 0, deposit: 0, bought: { price: 1 } });
   assert.ok(isUsableSave(JSON.parse(JSON.stringify(save)), 1, world)); assert.ok(planFor(world, save.fleet.at(-1), save).craft.seats > 0);
+});
+test('aircraft bought at the lowest price for a big order can\'t be sold on for a profit, now or later', () => {
+  const count = world.orders.mostAtOnce; for (const type of made) { const { each } = newQuote(world, { type, count, finance: 'buy', years: 0, design: design(type) }), bare = start(), plane = { id: 1, type, leasedAt: now, built: now, checkedAt: now, hours: 0, cycles: 0, bought: { price: each } }; for (const years of [0, 1, 3]) assert.ok(leavingOf(world, { ...bare, fleet: [plane] }, plane, now + years * yearMs(world)).amount < each, `${type} after ${years}`); }
+});
+test('an airline with only an aircraft from the market and no routes still sees where it can fly', () => {
+  const { save } = order(start()), [plane] = save.fleet, ready = { ...save, fleet: [{ ...plane, at: 'MEL' }] }; assert.equal(plane.offer, undefined); assert.equal(save.routes.length, 0);
+  const [mine, ...rest] = aircraftToTry(world, ready); assert.equal(rest.length, 0); assert.equal(mine.id, String(plane.id)); assert.ok(mine.name.startsWith(plane.registration));
+  const places = placesFrom(world, ready, mine.craft, 'MEL', 5); assert.ok(places.length); assert.ok(places.every(({ a }) => mine.plan.trip('MEL', a.iata).ms > 0));
+  assert.equal(aircraftToTry(world, { ...ready, fleet: [] }).length, world.leases.offers.length);
 });

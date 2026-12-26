@@ -1,4 +1,6 @@
 // What planning a week has in common on the route page and the schedule page: the box for one flight or turnaround, ways to put a fault right, and when a new week starts.
+import { meetRows } from './meets.js';
+import { meetings } from '../sim/routes.js';
 import { esc, icon, placeName } from './dom.js';
 import { MINUTE, DAY, WEEK, weekday, localAt, minutesOf } from '../sim/clock.js';
 import { airportOf, routeId } from '../sim/demand.js';
@@ -28,12 +30,18 @@ export function flightBox(ctx, { at, put, redraw, extra = () => '' }) {
     const near = list.filter((x) => gap(x) <= closeMinutes).length; return `<p class="hint">${near ? `<b class="bad">${fmt.count(near, 'other flight leaves', 'other flights leave')} within ${closeMinutes} minutes.</b> ` : ''}Nearest: ${list.slice(0, othersShown).map((x) => `${clock(ctx, x.leaves)} ${esc(airlineOf(world, x.airline).name)}`).join(', ')}.</p>`;
   }
 
+  // Who would change to or from this flight that day, before the week is even started.
+  function meets(f, day) {
+    const { draft } = at(), { before, after } = meetings(world, save, f.n, ctx.now(), { planned: draft, day }), shown = world.settings.network.meetsShownPlanning; if (!before.length && !after.length) return '';
+    return `<h4>Connections on ${esc(fullDay(ctx, day))}</h4>${before.length ? meetRows(ctx, before, 'before', shown, true) : ''}${after.length ? meetRows(ctx, after, 'after', shown, true) : ''}<p class="hint">People who would change planes, estimate.</p>`;
+  }
+
   function flight(f, open) {
     const { plane, draft } = at(), { leg } = f, partner = partnerOf(draft.legs, leg), one = isOne(open, leg), own = leg.times?.[open.day] !== undefined, day = esc(fullDay(ctx, open.day)), real = save.flights.find((x) => x.number === f.n && x.aircraft === plane.id && !x.landed && x.seats && weekday(x.day) === open.day);
     return `${head(`${code} ${f.n}`, `${city(f.from)} to ${city(f.to)}`)}<div class="pop-row"><div><label for="leaves">Leaves</label>${step('move', `<input id="leaves" data-time value="${fmt.time(f.leavesAt, f.zones[0])}" inputmode="numeric" autocomplete="off">`)}</div><dl><dt>Lands</dt><dd>${fmt.time(f.landsAt, f.zones[1])}</dd></dl></div>
       ${leg.days.length > 1 ? `<div><span class="label">This Time Is For</span><div class="segment pop-scope"><button type="button" data-scope="all" aria-pressed="${!one}">Every Day</button><button type="button" data-scope="one" aria-pressed="${one}">Only ${day}</button></div>${own ? `<p class="hint">Other days leave at ${clock(ctx, leg.at)}. <button type="button" class="as-link" data-same-time>Use That on ${day} Too</button></p>` : ''}</div>` : ''}
       ${leg.follows !== null || earlier(f) ? `<label class="tick"><input type="checkbox" data-asap ${leg.follows !== null ? 'checked' : ''}>Leave as Soon as the Aircraft Is Ready</label>` : ''}<div><span class="label">${partner ? 'Both Ways Fly On' : 'Flies On'}</span><div class="days">${WEEK.map((d) => `<button type="button" data-day="${d}" aria-label="${fullDay(ctx, d)}" aria-pressed="${leg.days.includes(d)}">${d.slice(0, 2)}</button>`).join('')}</div></div>
-      ${real ? `<p class="verdict">${icon('users')}<span>${fmt.whole(bookedBy(world, real, ctx.now()).sold)} of ${fmt.whole(real.seats)} seats booked for ${fmt.day(real.leavesAt, f.zones[0])}.</span></p>` : ''}<div class="actions">${partner ? '<button type="button" class="button is-bad" data-remove="both">Remove Both Ways</button><button type="button" class="button is-bad" data-remove="one">Remove Only This</button>' : '<button type="button" class="button is-bad" data-remove="one">Remove Flight</button>'}</div>${others(f, open.day)}${extra(f)}`;
+      ${real ? `<p class="verdict">${icon('users')}<span>${fmt.whole(bookedBy(world, real, ctx.now()).sold)} of ${fmt.whole(real.seats)} seats booked for ${fmt.day(real.leavesAt, f.zones[0])}.</span></p>` : ''}<div class="actions">${partner ? '<button type="button" class="button is-bad" data-remove="both">Remove Both Ways</button><button type="button" class="button is-bad" data-remove="one">Remove Only This</button>' : '<button type="button" class="button is-bad" data-remove="one">Remove Flight</button>'}</div>${meets(f, open.day)}${others(f, open.day)}${extra(f)}`;
   }
   function turn(f) {
     const { work, next } = f, total = work.minutes, then = `${code} ${next.n}`, zone = homeZone(world, save), away = next.from !== f.to, sameRow = next.leavesAt - f.landsAt < DAY && localAt(next.leavesAt, zone).day === localAt(f.landsAt, zone).day;

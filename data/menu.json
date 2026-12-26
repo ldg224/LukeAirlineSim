@@ -48,6 +48,7 @@
     { "page": "pricing", "name": "Pricing" },
     { "page": "cargo", "name": "Cargo" },
     { "page": "service", "name": "Service Profiles" },
+    { "page": "brand", "name": "Brand & Liveries" },
     { "page": "marketing", "name": "Marketing" }
   ] },
   { "folder": "alliance", "name": "Alliance", "icon": "handshake", "holds": [
