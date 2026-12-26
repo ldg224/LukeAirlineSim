@@ -360,16 +360,18 @@ export function billsDue(world, save, from, until) {
   return list;
 }
 
-export function advance(before, until, world) {
-  if (until <= before.advancedTo) return before;
-  const save = copy(world, before);
+function flyTo(world, save, until) {
   for (let at = nextMidnight(world, save, save.advancedTo); at <= until; at = nextMidnight(world, save, at)) { runUntil(world, save, at); newDay(world, save, at); }
   runUntil(world, save, until);
-  return save;
+}
+export function advance(before, until, world) {
+  if (until <= before.advancedTo) return before;
+  const save = copy(world, before); flyTo(world, save, until); return save;
 }
 // The same as advance, a stretch of ms at a time, so whoever is waiting can be shown how far along it is. Gives the moment reached after each stretch, and the airline at the end.
 export function* inSteps(before, until, world, ms) {
-  let save = before; while (save.advancedTo < until) { save = advance(save, Math.min(until, save.advancedTo + ms), world); yield save.advancedTo; } return save;
+  if (until <= before.advancedTo) return before;
+  const save = copy(world, before); while (save.advancedTo < until) { flyTo(world, save, Math.min(until, save.advancedTo + ms)); yield save.advancedTo; } return save;
 }
 
 // When a new week can begin: today's flights stay as they are, and the new times start from the first flight that leaves from where the aircraft will be.

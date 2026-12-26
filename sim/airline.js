@@ -82,7 +82,7 @@ export function bringForward(save, world) {
 const whole = Number.isInteger, real = Number.isFinite, words = (v) => typeof v === 'string' && v.trim() !== '', known = (list, id) => list.some((x) => x.id === id);
 export function isUsableSave(save, version, world) {
   const { founding, airports, aircraft, cabin: parts, bills } = world;
-  const place = (iata) => airports.some((a) => a.iata === iata), all = (list, test) => Array.isArray(list) && list.every((x) => Boolean(x) && test(x)), optional = (list, test) => list === undefined || all(list, test);
+  const places = new Set(airports.map((a) => a.iata)), place = (iata) => places.has(iata), all = (list, test) => Array.isArray(list) && list.every((x) => Boolean(x) && test(x)), optional = (list, test) => list === undefined || all(list, test);
   const isPart = (p) => known(parts.classes, p.class) && known(parts.seats, p.seat) && known(parts.layouts, p.layout) && known(parts.screens, p.screens) && known(parts.power, p.power) && whole(p.rows) && p.rows >= 0 && p.rows <= parts.maxRows && real(p.pitchM) && p.pitchM > 0 && (p.deck === undefined || p.deck === 1) && (p.before === undefined || known(parts.between, p.before));
   const isDesign = (d) => whole(d.id) && words(d.name) && known(aircraft, d.aircraft) && known(parts.front, d.front) && known(parts.rear, d.rear) && known(parts.wifi, d.wifi) && all(d.cabins, isPart) && d.cabins.length > 0 && (d.upper === undefined || (known(parts.front, d.upper.front) && known(parts.rear, d.upper.rear)));
   // One with passengers needs its fare and what has been booked as well, or the game could not carry on from it.
