@@ -45,13 +45,14 @@ export function problemText({ world, save, fmt }, plane, problems, elsewhere = (
 }
 
 // Starts a planned week, or changes the one being flown. Gives back false when it can't.
-export function beginWeek(ctx, plane, draft) {
-  const { world, save } = ctx, starting = !save.timetables.some((t) => t.aircraft === plane.id), done = startWeek(save, draft, ctx.now(), world); if (done.problem) return false;
+export function beginWeek(ctx, plane, draft, from = 0) {
+  const { world, save } = ctx, starting = !save.timetables.some((t) => t.aircraft === plane.id), done = startWeek(save, { ...draft, from }, ctx.now(), world); if (done.problem) return false;
   Object.assign(save, done.save); save.drafts = save.drafts.filter((d) => d.aircraft !== plane.id); ctx.keep();
+  const waits = save.queued.find((q) => q.aircraft === plane.id); if (waits) { ctx.notice(`${plane.registration} ${draft.legs.length ? 'starts its new week' : 'stops flying'} on ${ctx.fmt.day(waits.cut, homeZone(world, save))}.`); return true; }
   ctx.notice(!draft.legs.length ? `${plane.registration} stops after today's flights.` : starting ? `${plane.registration} is on sale. Its first flight leaves ${ctx.fmt.weekday(done.start.at, homeZone(world, save))}.` : 'Your changes are saved.'); return true;
 }
 // Has the player changed anything since the week was last started? usual is the fare a route not flown yet would begin with.
 export function isChanged(save, { aircraft, legs, fares }, usual = {}) {
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), now = (id) => { const r = save.routes.find((x) => x.id === id); return r ? { ends: r.ends, fares: r.fares, ...(r.byDay && { byDay: r.byDay }) } : usual[id]; };
-  return !same(legs, save.timetables.find((t) => t.aircraft === aircraft)?.legs ?? []) || Object.entries(fares).some(([id, f]) => now(id) && !same(f, now(id)));
+  return !same(legs, ((save.queued ?? []).find((q) => q.aircraft === aircraft) ?? save.timetables.find((t) => t.aircraft === aircraft))?.legs ?? []) || Object.entries(fares).some(([id, f]) => now(id) && !same(f, now(id)));
 }

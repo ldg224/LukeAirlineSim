@@ -79,10 +79,11 @@ export function fixesFor(world, save, draft, now) {
   const join = (after, to) => { const used = numbersTaken(save, draft), [n] = nextNumbers(world, used), days = problems.filter(same).map((x) => weekday((x.before ?? x.f).day)); put({ what: 'join', n, from: after.to, to }, [...legs, newLeg(n, after.to, to, { days: WEEK.filter((d) => days.includes(d)), follows: after.n, extra: world.flying.fill.extraMinutes })]); };
   if (p.kind === 'soon') { const before = legOf(p.before); if (canFollow(legs, leg, before)) put({ what: 'wait', n: leg.n }, swap({ ...leg, follows: before.n })); move(leg, up(p.need - p.has)); if (before !== leg) move(before, -up(p.need - p.has)); }
   if (p.kind === 'stuck') join(legOf(p.f), p.start);
-  if (p.kind === 'away') join(legOf(p.before), p.where);
+  // It may only have been moved too early, so it can also wait for a flight that brings the aircraft there.
+  if (p.kind === 'away') { const near = (x) => Math.abs(x.at - leg.at); for (const x of legs.filter((y) => y !== leg && canFollow(legs, leg, y)).sort((x, y) => near(x) - near(y)).slice(0, mostFixes)) put({ what: 'wait', n: leg.n }, swap({ ...leg, follows: x.n })); join(legOf(p.before), p.where); }
   if (p.kind === 'closed') { const at = localAt(p.at, airportOf(world, p.where).zone).minutes, wrap = (m) => ((m % allDay) + allDay) % allDay; move(leg, up(wrap(minutesOf(p.hours.until) - at))); move(leg, -(up(wrap(at - minutesOf(p.hours.from))) + step)); tries.sort((a, b) => a.by - b.by); }
   if (p.route) put({ what: 'leave-route', route: p.route }, without(legs.filter((x) => routeId(x.from, x.to) === p.route)));
   if (leg) { const other = partnerOf(legs, leg), gone = [leg, other].filter(Boolean); put({ what: 'remove', numbers: gone.map((x) => x.n) }, without(gone)); if (other) put({ what: 'remove', numbers: [leg.n] }, without([leg])); }
   const after = tries.map((x) => ({ ...x, left: x.legs.length ? weekProblems(world, save, { ...draft, legs: x.legs }, now) : [] })).filter((x) => !x.left.some(same) && x.left.length < Math.max(problems.length, 1) + (x.left[0]?.kind === p.kind ? 0 : 1));
-  return after.map((x) => ({ ...x, left: x.left.length })).sort((a, b) => Boolean(a.left) - Boolean(b.left)).slice(0, mostFixes);
+  const says = (x) => [x.what, x.n, x.by, x.numbers].join(); return after.filter((x, i) => after.findIndex((y) => says(y) === says(x)) === i).map((x) => ({ ...x, left: x.left.length })).sort((a, b) => Boolean(a.left) - Boolean(b.left)).slice(0, mostFixes);
 }
