@@ -46,8 +46,8 @@ export function faultOn(world, save, plane, flight) {
   let at = luck(world, save, `${key}:kind`); const kind = faults.kinds.find((k) => { if (at < k.share) return true; at -= k.share; return false; }) ?? faults.kinds[0]; return { minutes: Math.round(between(kind.minutes, luck(world, save, `${key}:long`))), grounds: Boolean(kind.grounds) };
 }
 
-// What an hour of flying costs in upkeep, everything counted.
-export function hourlyUpkeep(world, craft) { const { flightCosts: costs, economy } = world; return (costs.upkeepPerHour + costs.upkeepPerSeatHour * craft.seats) * economy.costTimes.upkeep * (craft.engineUpkeep ?? 1); }
+// What an hour of flying costs in upkeep, everything counted. A freighter is the same airframe, so it goes by the seats its type usually has.
+export function hourlyUpkeep(world, craft) { const { flightCosts: costs, economy } = world; return (costs.upkeepPerHour + costs.upkeepPerSeatHour * (craft.freight ? craft.typicalSeats : craft.seats)) * economy.costTimes.upkeep * (craft.engineUpkeep ?? 1); }
 export function checkCost(world, save, plane, kind, at) {
   const { shares, limits, ageing } = world.maintenance, body = bodyOf(world, plane), { years } = stateOf(world, plane, at), old = Math.min(Math.max(years - ageing.from, 0), ageing.until - ageing.from);
   const hours = kind === 'big' ? world.orders.heavyCheck[body] * world.orders.used.hoursAYear[body] : limits[body][kind].hours; return hourlyUpkeep(world, craftOf(world, plane)) * shares[kind] * hours * (1 + ageing.eachYear * old) * ruleOf(world, save, 'care', plane).cost;

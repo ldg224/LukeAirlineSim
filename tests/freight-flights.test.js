@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import { world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { craftOf } from '../sim/fleet.js';
+import { hourlyUpkeep } from '../sim/maintenance.js';
+import { coverFor } from '../sim/maintenance-plans.js';
+import { maintenance } from '../sim/systems/maintenance.js';
 import { advance, carries, marketOf, planFor, startWeek } from '../sim/live.js';
 import { fillWeek } from '../sim/timetable.js';
 import { airportOf, routeId } from '../sim/demand.js';
@@ -58,4 +61,13 @@ test('loading takes longer for a bigger freighter, and longer than turning a pas
   const minutes = (kind, freighter) => { const own = plane(1, freighter, kind), save = airline(own); return planFor(world, own, save).ground({ from: to, to: from }, { from, to }); }, all = types.map((kind) => ({ kind, m3: freighterOf(world, kind).m3, ...minutes(kind, true) }));
   assert.ok(minutes(type, true).minutes > minutes(type, false).minutes); for (const x of all) { assert.ok(x.minutes >= 60 && x.minutes <= 240, `${x.kind} ${x.minutes}`); assert.ok(!x.jobs.some((j) => /Passenger|Clean|Food|Bags/.test(j.name))); }
   const most = all.reduce((a, b) => (b.m3 > a.m3 ? b : a)); assert.ok(all.every((x) => x.minutes <= most.minutes));
+});
+test('it costs as much upkeep as the same aircraft with its usual seats, and has faults like any other', () => {
+  const each = types.map((kind) => { const craft = craftOf(world, plane(1, true, kind)), cost = hourlyUpkeep(world, craft); assert.equal(cost, hourlyUpkeep(world, { ...craft, freight: false, seats: craft.typicalSeats })); return { seats: craft.typicalSeats, cost }; }).sort((a, b) => a.seats - b.seats);
+  assert.ok(each.at(-1).cost > each[0].cost); const save = flying(airline(plane(1, true)), 1), flight = save.flights.find((f) => f.freight), always = { ...world, maintenance: { ...world.maintenance, faults: { ...world.maintenance.faults, chance: [[0, 1], [1, 1]] } } };
+  assert.equal(maintenance.holds(always, save, save.fleet[0], flight).why, world.maintenance.faults.why); assert.equal(maintenance.holds(always, save, save.fleet[0], { ...flight, freight: undefined }), null);
+});
+test('a spare freighter never stands in for a passenger flight, even one with nobody booked', () => {
+  const spareIs = (freighter) => { const save = flying(airline(plane(1, false), plane(2, freighter)), 1); save.maintenance.spares = [{ aircraft: 2, iata: from }]; const flight = { ...save.flights.find((f) => f.seats && f.from === from), sold: 0 }; return coverFor(world, save, flight, begun)?.id ?? null; };
+  assert.equal(spareIs(false), 2); assert.equal(spareIs(true), null);
 });
