@@ -13,7 +13,9 @@ const during = (world, year) => Date.UTC(year, world.orders.builtMonth);
 export const marketOf = (world, type) => find(world.aircraftMarket.types, type);
 export const ageOf = (world, built, at) => Math.max(0, (at - built) / yearMs(world));
 // Can this type be ordered from its maker?
-export const stillMade = (type) => !type.noLongerMade;
+export const stillMade = (type) => !type.noLongerMade && !type.left;
+// Types that have left the game can't be ordered, bought or found in a list. One the player already has keeps flying.
+export const typesNow = (world) => world.aircraftTypes.types.filter((t) => !t.left);
 
 // How good an aircraft is, from 0 to 1. It wears with age, and with the time since its last heavy check.
 export function conditionOf({ orders: { wear, heavyCheck } }, body, years, sinceCheck) {
@@ -34,7 +36,7 @@ function listed(world, seed, day) {
   const { used, lessors, heavyCheck } = world.orders, between = ([from, to], share) => from + (to - from) * share, years = yearMs(world), list = [];
   for (const { id: type, listings, engines } of world.aircraftMarket.types) {
     const facts = find(world.aircraftTypes.types, type), { body } = facts, cabins = world.cabin.starts.filter((s) => s.aircraft === type), places = world.airports.filter((a) => used.airportSizes.includes(a.size) && a.runways.some((r) => r.lengthM >= facts.runwayM));
-    if (!facts.inService || !cabins.length) continue;
+    if (!facts.inService || facts.left || !cabins.length) continue;
     for (let place = 0; place < listings; place++) {
       const luck = (what) => chance(`${seed}:used:${type}:${place}:${what}`, world.chance), days = Math.round(between(used.listedDays, luck('days'))), early = Math.floor(days * luck('start')), turn = Math.floor((day + early) / days), from = turn * days - early, since = from * DAY;
       const roll = (what) => luck(`${turn}:${what}`), pick = (list_, what) => list_[Math.floor(roll(what) * list_.length)];
