@@ -10,3 +10,6 @@
 | cabin.json seatsPerCrew | EASA ORO.CC.100 uses 1 per 50 seats. The Australian rule (CASR 121.635) still has to be read by a person: CASA's site refuses automated reading | Estimate |
 | economy.json, flying.json | Game estimates | Estimates |
 | astronomy.json | US Naval Observatory, Approximate Solar Coordinates | Published |
+| leases.json | Listings are invented for the game. Seats, range, speed and runway are close to the makers' published figures but were entered from general knowledge and not yet checked. Rent, hours and landings are game estimates | Estimates |
+| registrations.json | Nationality marks each country uses on its aircraft, entered from general knowledge. Real marks after the prefix differ by country; the game uses three letters everywhere | To be checked |
+| photos | Wikimedia Commons. Each photo's page, photographer and licence are in photos.json | Published |

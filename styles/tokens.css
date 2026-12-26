@@ -11,6 +11,7 @@
   --menu-w: 15.5rem; --side-w: 22rem; --control-h: 2.375rem; --small-h: 1.875rem; --badge: 2.5rem; --icon: 1.125rem; --icon-s: .9375rem; --step: 1.625rem; --swatch: 2.25rem; --top-h: 4rem; --tab-h: 4rem; --search-w: 30rem;
   --map-h: 29rem; --map-h-phone: 20rem; --photo-h: 21rem; --photo-h-phone: 13rem; --plan-h-phone: 32rem; --tile-min: 11rem; --card-min: 26rem; --page-max: 124rem; --field-cols: 6; --list-h: 22rem; --bar-h: .375rem; --bar-w: 8rem;
   --found-w: 36rem; --touch: 2.75rem; --hover-light: 1.07; --faded: .4; --rest: .82; --tint: 9%; --tint-line: 26%;
+  --font-plain: "Helvetica Neue", Helvetica, Arial, sans-serif; --sheet-w: 28rem; --sheet-label-w: 9.5rem; --sheet-text: 1.0625rem; --paper: #ffffff; --paper-ink: #000000; --paper-dim: #555555; --paper-bad: #b00000; --sheet-photo-h: 44dvh; --thumb-w: 5rem; --thumb-h: 3rem; --reg-w: 5rem;
   --quick: 150ms; --slow: 420ms;
   --base: #f5f6f9; --panel: #ffffff; --sunk: #f3f4f7; --line: #e8eaef; --edge: #d3d7df; --ink: #11141b; --ink-dim: #5d6574; --ink-dark: #11141b;
   --good: #15803d; --good-soft: #dcfce7; --good-bar: #22c55e; --warn: #a35200; --warn-soft: #fef0d2; --warn-bar: #f59e0b; --bad: #c81e1e; --bad-soft: #fee7e7; --bad-bar: #ef4444;

@@ -1,0 +1,2 @@
+{ "letters": 3, "pattern": "^[A-Z]{3}$", "alphabet": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+  "prefixes": {"AU": "VH-", "NZ": "ZK-", "PG": "P2-", "SB": "H4-", "VU": "YJ-", "NC": "F-", "FJ": "DQ-", "TO": "A3-", "WS": "5W-", "AS": "N", "KI": "T3-", "TV": "T2-", "NR": "C2-", "CK": "E5-", "NU": "ZK-", "PF": "F-", "WF": "F-", "FM": "V6-", "MH": "V7-", "PW": "T8-", "GU": "N", "MP": "N", "NF": "VH-", "CX": "VH-", "CC": "VH-", "ID": "PK-", "TL": "4W-", "SG": "9V-", "MY": "9M-", "BN": "V8-", "PH": "RP-", "TH": "HS-", "VN": "VN-", "KH": "XU-", "LA": "RDPL-", "MM": "XY-"} }

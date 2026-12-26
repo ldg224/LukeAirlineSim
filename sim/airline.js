@@ -20,11 +20,16 @@ export function foundAirline(input, now, { economy, version }) {
     currency: economy.currency,
     nextCabinId: 1,
     cabins: [],
+    nextAircraftId: 1,
+    fleet: [],
   };
 }
+
+// Saves made before aircraft could be leased have no fleet yet.
+export const bringForward = (save) => ({ nextAircraftId: 1, fleet: [], ...save });
 
 // Is this something we saved? Used when a backup file is brought back.
 export function isUsableSave(save, version, airports) {
   return Boolean(save && save.version === version && save.airline?.name && Number.isFinite(save.cash) && Number.isFinite(save.foundedAt)
-    && Array.isArray(save.cabins) && Number.isInteger(save.nextCabinId) && /^#[0-9a-f]{6}$/i.test(save.airline.colour ?? '') && airports.some((a) => a.iata === save.airline.home));
+    && Array.isArray(save.cabins) && (save.fleet === undefined || Array.isArray(save.fleet)) && Number.isInteger(save.nextCabinId) && /^#[0-9a-f]{6}$/i.test(save.airline.colour ?? '') && airports.some((a) => a.iata === save.airline.home));
 }

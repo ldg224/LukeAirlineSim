@@ -5,11 +5,12 @@ import { bindPicker } from './picker.js';
 import { applyAccent } from './colour.js';
 import { drawPlan } from './plan.js';
 import { planCabin, find } from '../sim/cabin.js';
-import { isUsableSave } from '../sim/airline.js';
+import { isUsableSave, bringForward } from '../sim/airline.js';
 import { showDashboard } from './views/dashboard.js';
 import { showFounding } from './views/found.js';
 import { showCabins } from './views/cabins.js';
 import { showEditor } from './views/editor.js';
+import { showAircraft } from './views/aircraft.js';
 import { showSettings } from './views/settings.js';
 
 const app = document.getElementById('app'), root = document.documentElement, noticeBox = document.getElementById('notice');
@@ -35,7 +36,7 @@ function keep() {
 function readSave() {
   const text = readText(world.settings.game.saveKey);
   if (!text) return null;
-  try { const found = JSON.parse(text); if (isUsableSave(found, world.settings.game.saveVersion, world.airports)) return found; } catch { /* handled below */ }
+  try { const found = JSON.parse(text); if (isUsableSave(found, world.settings.game.saveVersion, world.airports)) return bringForward(found); } catch { /* handled below */ }
   // Never throw away a save we can't read: keep a copy beside it.
   writeText(`${world.settings.game.saveKey}.unreadable`, text);
   notice('Your saved airline could not be read. A copy has been kept in this browser.');
@@ -47,7 +48,7 @@ function shell() {
   const link = (hash, name, mark) => `<a href="${hash}">${icon(mark)}<span>${name}</span></a>`;
   app.innerHTML = `<a class="skip" href="#main">Skip to the page</a>
   <aside class="menu"><a class="brand" href="#dashboard"><span class="badge">${esc(a.iata)}</span><span><strong>${esc(a.name)}</strong><small>${esc(a.icao)}, based in ${esc(placeName(home))}</small></span></a>
-    <nav aria-label="Main">${link('#dashboard', 'Dashboard', 'gauge')}${link('#cabins', 'Cabin designs', 'armchair')}
+    <nav aria-label="Main">${link('#dashboard', 'Dashboard', 'gauge')}${link('#aircraft', 'Aircraft', 'plane')}${link('#cabins', 'Cabin designs', 'armchair')}
       <div class="menu-tree">${save.cabins.slice(0, world.settings.ui.menuDesigns).map((c) => `<a href="#cabins/${c.id}"><span>${esc(c.name)}</span></a>`).join('')}</div>
       ${link('#settings', 'Settings', 'settings')}</nav>
     <div class="menu-foot"><span>${esc(world.settings.game.name)}</span><button type="button" class="button is-quiet" data-theme-switch></button></div></aside>
@@ -72,8 +73,9 @@ function shell() {
 function draw() {
   leave(); leave = () => {}; clearInterval(clock);
   const ctx = { world, save, fmt, now, notice, keep, go: (hash) => { location.hash = hash; }, phone: root.dataset.layout === 'phone', redraw: draw,
-    replaceSave: (next) => { save = next; if (save) { applyAccent(save.airline.colour, world.settings.contrast); keep(); } else writeText(world.settings.game.saveKey, null); if (location.hash === '#dashboard') draw(); else location.hash = '#dashboard'; },
+    replaceSave: (next) => { save = next && bringForward(next); if (save) { applyAccent(save.airline.colour, world.settings.contrast); keep(); } else writeText(world.settings.game.saveKey, null); if (location.hash === '#dashboard') draw(); else location.hash = '#dashboard'; },
     refreshMenu: () => { app.querySelectorAll('.menu-tree a').forEach((a) => { const c = save.cabins.find((x) => a.hash === `#cabins/${x.id}`); if (c) a.firstElementChild.textContent = c.name; }); } };
+  app.classList.remove('is-listing');
   if (!save) { document.title = world.settings.game.name; leave = showFounding(app, ctx) ?? leave; scrollTo(0, 0); return; }
   shell();
   ctx.home = world.airports.find((a) => a.iata === save.airline.home);
@@ -83,7 +85,8 @@ function draw() {
   };
   const main = document.getElementById('main'), [page, id] = location.hash.slice(1).split('/');
   const design = save.cabins.find((c) => String(c.id) === id);
-  const screens = { cabins: () => (design ? showEditor(main, ctx, design) : showCabins(main, ctx)), settings: () => showSettings(main, ctx) };
+  const screens = { cabins: () => (design ? showEditor(main, ctx, design) : showCabins(main, ctx)), settings: () => showSettings(main, ctx), aircraft: () => showAircraft(main, ctx, id) };
+  app.classList.toggle('is-listing', page === 'aircraft');
   leave = (screens[page] ?? (() => showDashboard(main, ctx, page === 'dashboard' ? id : null)))() ?? leave;
   const here = design && page === 'cabins' ? `#cabins/${id}` : screens[page] ? `#${page}` : '#dashboard';
   const links = [...app.querySelectorAll('.menu nav a')], shown = links.some((a) => a.getAttribute('href') === here) && root.dataset.layout !== 'phone' ? here : `#${here.slice(1).split('/')[0]}`;
