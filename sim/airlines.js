@@ -147,8 +147,14 @@ const numbers = once((world) => {
 });
 
 // Times of day for some flights, spread so more of them leave when people like to leave.
+const dayParts = once(() => new Map());
+function partsOf(world, from, until) {
+  const known = dayParts(world), key = `${from}-${until}`, step = world.flying.stepMinutes;
+  if (!known.has(key)) { const times = Array.from({ length: Math.max(1, Math.floor((until - from) / step) + 1) }, (_, i) => from + i * step), weigh = times.map((t) => leavingAppeal(world, t)); known.set(key, { times, weigh, all: add(weigh, (x) => x) }); }
+  return known.get(key);
+}
 function spread(world, count, from, until, luck) {
-  const step = world.flying.stepMinutes, times = Array.from({ length: Math.max(1, Math.floor((until - from) / step) + 1) }, (_, i) => from + i * step), weigh = times.map((t) => leavingAppeal(world, t)), all = add(weigh, (x) => x);
+  const { times, weigh, all } = partsOf(world, from, until);
   return Array.from({ length: count }, (_, i) => { let left = ((i + luck) / count) * all, at = 0; while (at < times.length - 1 && left >= weigh[at]) left -= weigh[at++]; return times[at]; });
 }
 

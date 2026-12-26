@@ -1,6 +1,7 @@
 // Search boxes: one finds an airport when starting out, the one in the top bar finds anything in the game.
 import { esc, icon, placeName } from './dom.js';
 import { offersLeft } from '../sim/fleet.js';
+import { listingOf } from '../sim/fleet.js';
 
 // Plain letters and numbers with single spaces, so accents, apostrophes and brackets never get in the way.
 const plain = (s) => String(s ?? '').normalize('NFD').replace(/[\p{M}'\u2018\u2019\u02bb]/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -22,10 +23,10 @@ export function searchAirports({ airports, region, settings }, text) {
 export function searchAll(world, save, text) {
   const q = plain(text);
   if (!q) return [];
-  const offer = (id) => world.leases.offers.find((o) => o.id === id), [best = [], ...airports] = searchAirports(world, text), fits = (x) => matches(`${x.title} ${x.note}`, q);
+  const [best = [], ...airports] = searchAirports(world, text), fits = (x) => matches(`${x.title} ${x.note}`, q);
   const routes = save.routes.map((r) => ({ mark: 'route', title: r.ends.map((iata) => placeName(world.airports.find((a) => a.iata === iata))).join(' to '), note: `Your route, ${r.ends.join(' to ')}`, go: `#routes/${r.ends.join('-')}` }));
   return [
-    ...save.fleet.map((a) => ({ mark: 'plane', title: a.registration, note: `Your ${offer(a.offer).name}`, go: `#aircraft/${a.id}` })),
+    ...save.fleet.map((a) => ({ mark: 'plane', title: a.registration, note: `Your ${listingOf(world, a).name}`, go: `#aircraft/${a.id}` })),
     ...save.cabins.map((c) => ({ mark: 'armchair', title: c.name, note: 'Your cabin design', go: `#cabins/${c.id}` })),
     ...(save.service?.profiles ?? []).map((p) => ({ mark: 'utensils', title: p.name, note: 'Your service profile', go: `#service/${p.id}` })),
     ...offersLeft(save, world.leases).map((o) => ({ mark: 'plane', title: o.name, note: 'Aircraft for lease', go: `#aircraft/${o.id}` })),

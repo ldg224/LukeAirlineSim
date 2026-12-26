@@ -1,0 +1,15 @@
+/* The map and the flights beside it */
+.sky { display: grid; grid-template-columns: minmax(0, 1fr) var(--sky-side); gap: var(--gap); align-items: start; } .sky .map { min-height: var(--sky-map-h); margin: 0 var(--s4); } .sky .map-card, .sky-side { min-width: 0; }
+.sky-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3) var(--s4); padding: var(--s4); } .sky-tools .picker { flex: 0 1 var(--sky-find); } .sky-tools input[type="search"] { width: 100%; }
+.sky .map-planes path { paint-order: stroke; stroke-linejoin: round; } .sky .map-planes .is-other { fill: var(--accent-text); } .sky .map-planes .is-dim { fill: color-mix(in srgb, var(--orange) var(--sky-dim), var(--land)); } .sky .map-planes .is-dim.is-other { fill: color-mix(in srgb, var(--accent-text) var(--sky-dim), var(--land)); } .sky .map-planes .is-chosen { stroke-width: calc(2 * var(--line-w)); } .map-track { pointer-events: none; } .map-track path { fill: none; stroke: var(--orange); stroke-linejoin: round; } .map-track path.is-other { stroke: var(--accent-text); } .map-track .is-flown { stroke-width: var(--w); stroke-linecap: round; } .map-track .is-ahead { stroke-width: var(--sky-edge); }
+.sky-key .is-others::before { width: var(--s3); height: var(--s3); } [data-layout="phone"] .sky .map-dot.small { display: none; } .sky-side .crumb .text-button { display: inline-flex; align-items: center; gap: var(--s2); white-space: nowrap; }
+
+/* The flights in the air, soonest to land first */
+.sky-list button { grid-template-columns: minmax(0, 1fr) auto; } .sky-list .airline-name .tail { width: var(--s4); height: var(--s4); } .sky-more { padding: var(--s3) var(--card-x) var(--card-y); }
+
+/* One flight */
+.sky-body { display: grid; gap: var(--s4); padding: var(--s2) var(--card-x) var(--card-y); } .sky-ends { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--s3); } .sky-ends a { display: grid; color: inherit; text-decoration: none; } .sky-ends a:last-child { text-align: right; } .sky-ends a:hover span { text-decoration: underline; } .sky-ends b { font: var(--head) var(--sky-code)/var(--leading-tight) var(--font-head); color: var(--heading); } .sky-ends span, .sky-far { color: var(--ink-dim); font-size: var(--text-s); } .sky-ends .icon { color: var(--ink-dim); }
+.sky-bar { height: var(--sky-bar); background: var(--sunk); transform: skewX(var(--lean)); } .sky-bar i { display: block; width: calc(100% * var(--v, 0)); height: 100%; background: var(--orange); } .sky-far { display: flex; justify-content: space-between; gap: var(--s3); font-variant-numeric: tabular-nums; }
+.sky-body .tiles :is(b, small) { display: block; } .sky-body .tiles small { color: var(--ink-dim); font-weight: var(--regular); } .sky-do { display: flex; flex-wrap: wrap; gap: var(--s3); }
+
+[data-size="tablet"] .sky, [data-layout="phone"] .sky { grid-template-columns: minmax(0, 1fr); } [data-layout="phone"] .sky-tools .picker { flex: 1 1 100%; } [data-layout="phone"] .sky-tools .tick { min-height: var(--touch); }

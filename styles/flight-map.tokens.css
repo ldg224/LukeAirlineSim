@@ -1,0 +1,5 @@
+/* Sizes for the Flight Map. Colours are always in tokens.css. */
+:root { --sky-side: 23rem; --sky-map-h: 38rem; --sky-find: 22rem; --sky-code: 1.75rem; --sky-bar: .5rem; --sky-dim: 50%; --sky-edge: 1.5px; }
+:root[data-size="small"] { --sky-side: 20rem; --sky-map-h: 34rem; }
+:root[data-size="tablet"] { --sky-map-h: 28rem; }
+:root[data-layout="phone"] { --sky-map-h: 22rem; --sky-find: 100%; }

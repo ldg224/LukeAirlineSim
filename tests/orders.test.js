@@ -1,0 +1,69 @@
+// Ordering, leasing, buying and giving up aircraft.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { world } from './load.js';
+import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
+import { fillAll } from '../sim/systems.js';
+import { act, advance, planFor } from '../sim/live.js';
+import { craftOf, typeOf } from '../sim/fleet.js';
+import { deliveriesOf, leavingOf, newQuote, stateOf, stillMade, usedOn, usedTerms, valueOf, rentOf, yearMs } from '../sim/aircraft-market.js';
+import { orderNew, takeUsed, giveUp, nextLetters } from '../sim/systems/orders.js';
+const DAY = 24 * 60 * 60 * 1000, now = Date.UTC(2026, 11, 28, 2), types = world.aircraftTypes.types;
+const start = (cash = 5e8) => fillAll(world, bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, now, { economy: { ...world.economy, startingCash: cash }, version: 1 }), world));
+const design = (type) => world.cabin.starts.find((s) => s.aircraft === type), made = [...new Set(world.cabin.starts.map((s) => s.aircraft))].filter((id) => stillMade(types.find((t) => t.id === id)));
+const order = (save, more = {}) => { const type = more.type ?? made[0], ask = { type, count: 1, finance: 'lease', years: 8, design: design(type), engines: 'Test', letters: nextLetters(world, save), ...more }; return act(save, now, world, 'orders', (_, copy, out) => orderNew(world, copy, out, ask, now)); };
+const paid = (a, b) => b.ledger.slice(a.ledger.length).reduce((sum, x) => sum + x.amount, 0);
+
+test('every type has a price, and older or worn aircraft are worth less', () => {
+  assert.deepEqual(world.aircraftMarket.types.map((t) => t.id).sort(), types.map((t) => t.id).sort());
+  for (const { id } of types) { let last = Infinity; for (const years of [0, 1, 3, 8, 15, 25]) { const v = valueOf(world, id, years, 0.8); assert.ok(v > 0 && v < last, `${id} at ${years}`); last = v; } assert.ok(valueOf(world, id, 9, 0.9) > valueOf(world, id, 9, 0.5)); }
+});
+test('rents are close to the published ones', () => {
+  // US$270,000 a month for a new A220-300 (Acumen, 2025), and the first listing, a three year old one.
+  const type = 'a220-300', fresh = rentOf(world, type, valueOf(world, type, 0), 0), real = (270000 / 0.6519) * 12 / 52.18; assert.ok(Math.abs(fresh / real - 1) < 0.15, `${fresh} against ${real}`);
+});
+test('a leased order pays its deposit and cabin, arrives at home and can fly', () => {
+  const before = start(), { save, answer } = order(before), [plane] = save.fleet, craft = craftOf(world, plane);
+  assert.equal(save.fleet.length, 1); assert.equal(plane.at, 'MEL'); assert.equal(paid(before, save), -answer.quote.dueNow); assert.equal(save.cash, before.cash - answer.quote.dueNow); assert.equal(plane.weekly, answer.quote.weekly);
+  assert.equal(typeOf(world, plane), made[0]); assert.ok(craft.seats > 0 && craft.fuelKgPerKm > 0 && craft.maxTakeOffTonnes > 0 && craft.cabins.length); assert.ok(planFor(world, plane, save)); assert.ok(isUsableSave(JSON.parse(JSON.stringify(save)), 1, world));
+});
+test('the first few come at once and the rest are handed over one at a time, live or while the game is closed', () => {
+  const before = start(), { save } = order(before, { count: 5 }), { readyAtOnce } = world.orders; assert.equal(save.fleet.length, readyAtOnce); assert.equal(save.orders.waiting.length, 5 - readyAtOnce);
+  assert.equal(new Set([...save.fleet, ...save.orders.waiting].map((a) => a.registration)).size, 5); assert.ok(isUsableSave(JSON.parse(JSON.stringify(save)), 1, world));
+  const later = now + 40 * DAY, once = advance(save, later, world); let live = save; for (let at = now; at < later; at += DAY / 3) live = advance(live, at, world); live = advance(live, later, world);
+  assert.equal(once.fleet.length, 5); assert.deepEqual(live.fleet, once.fleet); assert.equal(once.cash, save.cash); assert.equal(once.notes.filter((n) => n.kind === 'delivered').length, 5 - readyAtOnce);
+  const { days } = deliveriesOf(world, save, made[0], 2, now); assert.ok(days[0] > save.orders.waiting.at(-1).dueAt);
+});
+test('buying costs more now and nothing later, and three or more are cheaper', () => {
+  const one = newQuote(world, { type: made[0], count: 1, finance: 'buy', years: 0, design: design(made[0]) }), three = newQuote(world, { type: made[0], count: 3, finance: 'buy', years: 0, design: design(made[0]) });
+  assert.ok(three.each < one.each); assert.equal(one.weekly, 0); const { save } = order(start(), { finance: 'buy' }), [plane] = save.fleet; assert.equal(plane.weekly, 0); assert.ok(plane.bought.price > 0); assert.equal(craftOf(world, plane).seats > 0, true);
+  const lease = (years) => newQuote(world, { type: made[0], count: 1, finance: 'lease', years, design: design(made[0]) }).weekly; assert.ok(lease(1) > lease(5) && lease(5) > lease(15));
+});
+test('an order that can’t be paid for, or makes no sense, changes nothing', () => {
+  const poor = start(1000), wrong = [[poor, {}, 'cash'], [start(), { count: 0 }, 'order'], [start(), { count: 1.5 }, 'order'], [start(), { years: 99 }, 'order'], [start(), { letters: '1' }, 'letters'], [start(), { type: types.find((t) => t.noLongerMade).id }, 'order']];
+  for (const [save, more, kind] of wrong) { const done = order(save, more); assert.equal(done.problem.kind, kind); assert.equal(done.save, save); }
+});
+test('the used market is the same for the same airline and day, moves on, and every aircraft in it can be taken', () => {
+  const save = start(), list = usedOn(world, save, now), ids = new Set(list.map((x) => x.id)); assert.equal(ids.size, list.length); assert.deepEqual(usedOn(world, start(), now), list);
+  const later = usedOn(world, save, now + 30 * DAY); assert.ok(later.some((x) => !ids.has(x.id)) && later.some((x) => ids.has(x.id)));
+  for (const x of list) { assert.ok(x.value > 0 && x.weekly > 0 && x.condition > 0 && x.condition <= 1 && x.years > 0 && x.hours > 0 && x.cycles > 0, x.id); assert.ok(world.airports.some((a) => a.iata === x.at)); assert.ok(x.until === null || x.until > now); }
+  const terms = usedTerms(world, list[0]); assert.ok(terms[0].weekly > terms.at(-1).weekly && terms[0].deposit < terms.at(-1).deposit);
+});
+test('a used aircraft can be leased or bought, then it is off the market', () => {
+  for (const finance of ['lease', 'buy']) for (const x of [usedOn(world, start(), now)[0], usedOn(world, start(), now).at(-1)]) {
+    const before = start(1e10), { save, answer, problem } = act(before, now, world, 'orders', (_, copy, out) => takeUsed(world, copy, out, { id: x.id, finance, years: 5, letters: 'TSA' }, now)); assert.equal(problem, undefined);
+    const plane = save.fleet[0]; assert.equal(plane.at, x.at); assert.equal(answer.plane.registration, 'VH-TSA'); assert.equal(save.cash, before.cash - (finance === 'buy' ? x.value : usedTerms(world, x).at(-1).deposit)); assert.ok(!usedOn(world, save, now).some((u) => u.id === x.id));
+    assert.ok(craftOf(world, plane).seats > 0); assert.ok(isUsableSave(JSON.parse(JSON.stringify(save)), 1, world)); assert.ok(Math.abs(stateOf(world, plane, now).years - x.years) < 0.01);
+  }
+});
+test('giving one up: a bought one is sold for less than it cost, a leased one costs a fee until its lease is over', () => {
+  const quit = (save, at) => act(save, at, world, 'orders', (_, copy, out) => giveUp(world, copy, out, copy.fleet[0].id, at));
+  const bought = order(start(), { finance: 'buy' }).save, sold = quit(bought, now); assert.equal(sold.save.fleet.length, 0); const got = sold.save.cash - bought.cash; assert.ok(got > 0 && got < bought.fleet[0].bought.price);
+  const leased = order(start(), { years: 1 }).save, plane = leased.fleet[0], early = leavingOf(world, leased, plane, now); assert.ok(early.fee > 0); assert.equal(quit(leased, now).save.cash - leased.cash, early.amount);
+  const over = now + yearMs(world) + DAY, late = quit(leased, over); assert.equal(late.save.fleet.length, 0); assert.equal(late.answer.leaving.fee, 0); assert.equal(late.answer.leaving.amount, plane.deposit);
+  assert.ok(advance(leased, over, world).notes.some((n) => n.kind === 'lease-over'));
+});
+test('a dearer aircraft never costs less to lease than a cheaper one in its family', () => {
+  const types = world.aircraftTypes.types.filter((t) => !t.noLongerMade).map((t) => ({ family: t.family, ...newQuote(world, { type: t.id, count: 1, finance: 'lease', years: world.orders.leaseNew.usual }) }));
+  for (const a of types) for (const b of types) if (a.family === b.family && a.price > b.price) assert.ok(a.weekly >= b.weekly, `${a.family} ${a.price}`);
+});
