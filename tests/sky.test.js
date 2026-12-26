@@ -31,7 +31,7 @@ test('nearly every flight in the air has an aircraft of the airline’s own, and
 
 test('a change leaves enough time and stays with one airline', () => {
   const { change } = world.flightSearch, { list } = tripsFor(world, save, { ...ask, from: 'HBA', to: 'CNS' }, now), changes = list.filter((x) => x.legs.length > 1); assert.ok(changes.length);
-  for (const { legs: [a, b], waits, airline, fare } of changes) { assert.equal(a.to, b.from); assert.ok(a.airline === airline && b.airline === airline && fare < a.fares.economy + b.fares.economy); const abroad = [a, b].some((f) => isAbroad(world, airportOf(world, f.from), airportOf(world, f.to))); assert.ok(waits >= change[abroad ? 'abroadMinutes' : 'homeMinutes'] * MINUTE && waits <= change.longestWaitMinutes * MINUTE); }
+  for (const { legs: [a, b], waits: [waits], airline, fare } of changes) { assert.equal(a.to, b.from); assert.ok(a.airline === airline && b.airline === airline && fare < a.fares.economy + b.fares.economy); const abroad = [a, b].some((f) => isAbroad(world, airportOf(world, f.from), airportOf(world, f.to))); assert.ok(waits >= change[abroad ? 'abroadMinutes' : 'homeMinutes'] * MINUTE && waits <= change.longestWaitMinutes * MINUTE); }
 });
 
 test('the order, cabin and seats asked for are kept', () => {
