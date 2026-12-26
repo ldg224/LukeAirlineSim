@@ -10,7 +10,7 @@ export const marketing = {
   // An airline from before this is known the usual amount wherever it flies, so it goes on making the same money.
   fill: (world, save, mine) => ({ ...newMarketing(world, save), ...mine }),
   usable: (world, mine) => Boolean(mine.image) && Object.values(mine.image).every(real) && Array.isArray(mine.history) && mine.history.every((h) => real(h.day) && real(h.whole)) && Boolean(mine.known) && Object.values(mine.known).every((x) => real(x.points) && whole(x.idle)) && whole(mine.nextId)
-    && Array.isArray(mine.campaigns) && mine.campaigns.every((c) => [c.id, c.from, c.weeks].every(whole) && real(c.weekly) && c.weekly > 0 && (c.at ? Boolean(airportOf(world, c.at)) && real(c.km) : c.region ? world.marketing.regions.some((r) => r.id === c.region) : Boolean(world.region.countries[c.country]))) && Array.isArray(mine.past) && mine.past.every((c) => [c.from, c.until, c.weeks].every(whole) && real(c.weekly) && real(c.paid)),
+    && Array.isArray(mine.campaigns) && mine.campaigns.every((c) => [c.id, c.from, c.weeks].every(whole) && real(c.weekly) && c.weekly > 0 && (c.at ? Boolean(airportOf(world, c.at)) && real(c.km) : c.region ? world.marketing.regions.some((r) => r.id === c.region) : Boolean(world.region.countries[c.country]))) && (mine.past === undefined || (Array.isArray(mine.past) && mine.past.every((c) => [c.from, c.until, c.weeks].every(whole) && real(c.weekly) && real(c.paid)))),
   sway: (world, save, { from, to, craft }) => (save.marketing ? { times: brandTimes(world, save, from, to, craft) } : null),
   daily(world, save, at, out) {
     const mine = (save.marketing ??= newMarketing(world, save)), day = localAt(at, airportOf(world, save.airline.home).zone).day; let moved = false;
