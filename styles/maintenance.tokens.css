@@ -7,3 +7,5 @@
 :root[data-layout="phone"] { --mt-night: minmax(0, 1fr) auto; }
 :root { --mt-limit: 13rem; --mt-airport: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr); }
 :root[data-layout="phone"] { --mt-airport: minmax(0, 1fr); }
+:root { --mt-engines: 6rem minmax(0, 1fr) 7.5rem 13rem; --mt-engine-h: 2.375rem; }
+:root[data-layout="phone"] { --mt-engines: 5rem minmax(0, 1fr) auto; }
