@@ -34,8 +34,10 @@ export function dueAt(world, save, plane, kind, at, week) {
 }
 // How good an aircraft is: its age and big check, less what it has lost since its other checks.
 export function healthOf(world, save, plane, at) {
-  const base = stateOf(world, plane, at).condition, shares = sharesOf(world, save, plane, at), { wear } = world.maintenance, times = ruleOf(world, save, 'care', plane).wear;
-  return Math.max(world.orders.wear.worst, base - times * (wear.small * shares.small + wear.medium * shares.medium));
+  const base = stateOf(world, plane, at).condition, shares = sharesOf(world, save, plane, at), { wear, limits } = world.maintenance, times = ruleOf(world, save, 'care', plane).wear, r = recordOf(save, plane);
+  // What a used aircraft had worn before it joined is in its condition already, so only the wear since counts until its first check.
+  const since = (kind) => Math.max(0, shares[kind] - Math.max(0, -r[kind].hours) / limits[bodyOf(world, plane)][kind].hours);
+  return Math.max(world.orders.wear.worst, base - times * (wear.small * since('small') + wear.medium * since('medium')));
 }
 export const faultChance = (world, health) => curve(world.maintenance.faults.chance, health);
 // The fault a flight has, if it has one. The same flight always has the same one.
