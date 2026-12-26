@@ -91,7 +91,7 @@ export function show(root, ctx) {
     const bar = $('.pr-bar'), changed = !same(); bar.hidden = !changed; if (!changed) return; const by = Math.round(tryDraft(world, save(), kept.draft, now()) / 100) * 100;
     bar.innerHTML = `<div class="likely"><small>Change in a Normal Week</small><div class="range ${by < 0 ? 'is-loss' : ''}">${fig(fmt.change(by))}</div></div><p class="hint">Flights already on sale change too. Anyone who has booked keeps their price.</p><div class="begin"><div class="actions"><button type="button" class="button" data-undo>Undo</button><button type="button" class="button is-main" data-save><span>Save Fares</span></button></div><p class="answer"><small>Change in a Normal Week</small><b class="${by < 0 ? 'bad' : ''}">${fmt.change(by)}</b></p></div>`;
   }
-  const count = () => { after = routeRows(world, withFares(save(), kept.draft, world, now()), now()); }, redraw = () => { count(); drawCabins(); drawRoutes(); drawBar(); };
+  const count = () => { after = same() ? before : routeRows(world, withFares(save(), kept.draft, world, now()), now()); }, redraw = () => { count(); drawCabins(); drawRoutes(); drawBar(); };
   function drawAll() { before = routeRows(world, save(), now()); redraw(); drawYear(); drawDates(); drawForm(); }
   const hold = (selector, draw) => { draw(); root.querySelector(selector)?.focus({ preventScroll: true }); };
 
