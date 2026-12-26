@@ -14,7 +14,8 @@ import { routeChecks, weekProblems } from '../../sim/routes.js';
 import { hoursByDay, numbersTaken, refMonday } from '../../sim/timetable.js';
 import { copyDay, copyWeek, exchangeFlights, faresFor, ideasFor, labelsIn, noteOf, setNote, shiftWeek, tripsIn, tryExchange, timeFor, tripLegs, weekFacts, weekResult, withTrip } from '../../sim/schedule.js';
 
-export const styles = ['network.tokens', 'network', 'schedules.tokens', 'schedules'];
+export const styles = ['network.tokens', 'network', 'schedules.tokens', 'schedules', 'plane.tokens', 'plane', 'aircraft-picture'];
+export const needs = ['planes'];
 const GROUPS = { none: 'No Groups', label: 'By Label', type: 'By Aircraft Type', state: 'By State' }, SORTS = { name: 'Registration', most: 'Most Hours', least: 'Fewest Hours' };
 const STATES = { flying: ['Flying', 'is-good', 'check'], changed: ['Changes Not Started', 'is-some'], draft: ['Not Started', 'is-some'], waits: ['Starts Later', 'is-some', 'clock'], empty: ['Nothing Planned', ''], look: ['Needs a Look', 'is-bad', 'circle-alert'] };
 const PARTS = { swap: ['Swap Weeks', 'Two aircraft take over each other\'s flights. An aircraft with an empty week just takes them all.'], trip: ['Move One Trip', 'One trip goes to another aircraft, with its flight numbers and everyone who booked.'], copy: ['Copy This Week', 'Another aircraft plans the same flights, with new flight numbers. Nothing flies until you start it.'] };
