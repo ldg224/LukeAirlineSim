@@ -1,4 +1,4 @@
-// What a player sees before the game opens: signing in, a new password, and what to do when there are two copies of an airline.
+// What a player sees before the game opens: signing in, a new password, and moving in an airline from before there were accounts. Also what covers the game when it can't save.
 import { esc, logo, photo, placeName } from '../dom.js';
 import { showPrivacy } from './privacy.js';
 
@@ -69,13 +69,13 @@ export function makeScreens(root, { world, fmt, rules, cloud, factsOf, download 
   // The airline can't be opened yet, and starting another would only cause trouble.
   const blocked = (error, copy) => new Promise((done) => {
     const box = page({ title: 'Your Airline Is Not Open Yet', lead: `${esc(error.message)} Nothing has been lost.`, body: `<p class="actions"><button type="button" class="button is-main" data-pick="again">Try Again</button>${copy ? '<button type="button" class="button" data-copy>Download a Backup</button>' : ''}<button type="button" class="button" data-pick="out">Sign Out</button></p>` });
-    box.onclick = (e) => { const b = e.target.closest('[data-pick]'); if (b) done(b.dataset.pick); else if (e.target.closest('[data-copy]')) download(copy); }; box.querySelector('h1').focus();
+    box.onclick = (e) => { const b = e.target.closest('[data-pick]'); if (b) done(b.dataset.pick); else if (e.target.closest('[data-copy]')) download(copy); }; box.querySelector('h1').focus(); addEventListener('online', () => done('again'), { once: true });
   });
 
   const card = (f, title, pick, button, look = '') => { const at = world.airports.find((a) => a.iata === f.home); return `<section class="on-copy"><h3>${title}</h3><p class="on-name"><b>${esc(f.name)}</b><span>${esc(f.iata)} · ${esc(placeName(at))} (${esc(at.iata)})</span></p>
     <dl><div><dt>Last Changed</dt><dd>${fmt.day(f.at, at.zone)}, ${fmt.time(f.at, at.zone)}</dd></div><div><dt>Cash</dt><dd>${fmt.money(f.cash)}</dd></div><div><dt>Aircraft</dt><dd>${fmt.whole(f.fleet)}</dd></div></dl>
     <p class="actions"><button type="button" class="button ${look}" data-pick="${pick}">${button}</button><button type="button" class="text-button" data-copy="${pick}">Download a Backup</button></p></section>`; };
-  // Stays until the player has picked, because carrying on without an answer is how a copy gets lost.
+  // Stays until the player has picked.
   const choose = ({ title, lead, cards, copies, extra = '' }) => new Promise((done) => {
     const box = document.createElement('dialog'); box.className = 'away on-choose'; box.setAttribute('aria-labelledby', 'on-choose-title');
     box.innerHTML = `<header><h2 id="on-choose-title" tabindex="-1" autofocus>${title}</h2><p>${lead}</p></header><div class="on-copies" data-count="${cards.length}">${cards.join('')}</div>${extra}`;
@@ -83,10 +83,17 @@ export function makeScreens(root, { world, fmt, rules, cloud, factsOf, download 
     box.onclick = (e) => { const b = e.target.closest('[data-pick]'), c = e.target.closest('[data-copy]'); if (c) download(copies[c.dataset.copy]); else if (b) { box.remove(); done(b.dataset.pick); } };
     document.body.append(box); box.showModal();
   });
-  const two = (here, there) => choose({ title: `Two Copies of Your ${here.many || there.many ? 'Airlines' : 'Airline'}`, lead: 'Both have changed since they last matched. The one you don’t use is removed, so download it first if you may want it.', copies: { here, there }, cards: [card(here, 'In This Browser', 'here', 'Use This Copy'), card(there, 'In Your Account', 'there', 'Use This Copy')] });
-  const removed = (here) => choose({ title: 'Removed on Another Device', lead: `${esc(here.name)} ${here.many ? 'were' : 'was'} removed from your account on another device, but ${here.many ? 'they are' : 'it is'} still in this browser.`, copies: { here }, cards: [card(here, 'In This Browser', 'here', here.many ? 'Keep These Airlines' : 'Keep This Airline')], extra: `<p class="on-extra"><button type="button" class="button is-bad" data-pick="there">Remove ${here.many ? 'Them' : 'It'} Here Too</button></p>` });
-  const move = (here, there) => { const [one, it, goes, is, own] = here.many ? ['These', 'Them', 'They carry on exactly where they are, and you can open them', 'They', 'Leave Them'] : ['This One', 'It', 'It carries on exactly where it is, and you can open it', 'It', 'Leave It']; return there
-    ? choose({ title: 'Which Do You Want?', lead: 'Your account already has something in it. If you use that, what is in this browser is kept aside until you sign out. If you use this browser’s instead, it takes the place of what is in your account.', copies: { here, there }, cards: [card(here, 'In This Browser', 'here', `Use ${one} Instead`), card(there, 'In Your Account', 'there', there.many ? 'Use These' : 'Use This One')] })
-    : choose({ title: `Move ${esc(here.name)} to Your Account?`, lead: `${goes} anywhere you sign in.`, copies: { here }, cards: [card(here, 'In This Browser', 'here', `Move ${it} to My Account`, 'is-main')], extra: `<p class="on-extra"><span>Not yours? ${is} will be kept aside in this browser until you sign out.</span><button type="button" class="button" data-pick="there">${own} and Start My Own</button></p>` }); };
-  return { signIn, newPassword, blocked, two, removed, move };
+  const move = (here, there) => { const [one, it, goes, are] = here.many ? ['These', 'Them', 'They carry on exactly where they are, and you can open them', 'They stay as they are in this browser, and aren’t'] : ['This One', 'It', 'It carries on exactly where it is, and you can open it', 'It stays as it is in this browser, and isn’t'], leave = `<p class="on-extra"><span>Not yours? ${are} part of your account.</span>`; return there
+    ? choose({ title: 'Which Do You Want?', lead: 'Your account already has something in it. If you use what is in this browser instead, it takes the place of what is in your account, so download that first if you may want it.', copies: { here, there }, cards: [card(here, 'In This Browser', 'here', `Use ${one} Instead`), card(there, 'In Your Account', 'there', there.many ? 'Use These' : 'Use This One')] })
+    : choose({ title: `Move ${esc(here.name)} to Your Account?`, lead: `${goes} anywhere you sign in. Download a backup first if you’d like a copy of your own.`, copies: { here }, cards: [card(here, 'In This Browser', 'here', `Move ${it} to My Account`, 'is-main')], extra: `${leave}<button type="button" class="button" data-pick="there">Leave ${it} and Start My Own</button></p>` }); };
+  // One window over the whole game, that only the game takes away. picks are [id, words, look], and on says what each does.
+  let over = null, says = '';
+  function cover(what, on) {
+    if (!over) { over = document.createElement('dialog'); over.className = 'away on-choose on-cover'; over.setAttribute('aria-labelledby', 'on-cover-title'); over.addEventListener('cancel', (e) => e.preventDefault()); over.addEventListener('close', () => { if (over?.isConnected) over.showModal(); }); document.body.append(over); }
+    over.onclick = (e) => { const b = e.target.closest('[data-pick]'); if (b) on[b.dataset.pick](); };
+    if (says !== JSON.stringify(what)) { says = JSON.stringify(what); over.innerHTML = `<header role="alert"><h2 id="on-cover-title" tabindex="-1" autofocus>${what.title}</h2><p>${esc(what.lead)}</p></header><p class="actions">${what.picks.map(([id, words, look = '']) => `<button type="button" class="button ${look}" data-pick="${id}">${words}</button>`).join('')}</p>`; }
+    if (!over.open) over.showModal();
+  }
+  function uncover() { const box = over; over = null; says = ''; box?.remove(); }
+  return { signIn, newPassword, blocked, move, cover, uncover };
 }

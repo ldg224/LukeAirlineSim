@@ -1,13 +1,14 @@
 // Talks to Firebase: signing in, and keeping each account's airlines. Plain web requests, so there is no library to load.
 import { squash, unsquash } from '../squash.js';
+import { cut, nameOf } from './pieces.js';
 
-// kind says what the game should do about it: offline, busy, signed-out, changed (someone saved first), refused, wrong (the player can fix it) or broken.
+// kind says what the game should do about it: offline, busy, limit (the free service has done all it does in a day), signed-out, changed (someone saved first), refused, wrong (the player can fix it) or broken.
 export class CloudError extends Error { constructor(kind, message, code = '') { super(message); this.kind = kind; this.code = code; } }
 
 const SAY = [
   [/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND/, 'wrong', 'That email and password don’t match an account.'],
   [/USER_DISABLED/, 'signed-out', 'This account has been turned off. Ask the game’s owner about it.'],
-  [/TOKEN_EXPIRED|USER_NOT_FOUND|INVALID_REFRESH_TOKEN|MISSING_REFRESH_TOKEN|INVALID_ID_TOKEN|CREDENTIAL_TOO_OLD/, 'signed-out', 'You have been signed out. Sign in again to save online.'],
+  [/TOKEN_EXPIRED|USER_NOT_FOUND|INVALID_REFRESH_TOKEN|MISSING_REFRESH_TOKEN|INVALID_ID_TOKEN|CREDENTIAL_TOO_OLD/, 'signed-out', 'You have been signed out. Sign in again to carry on.'],
   [/TOO_MANY_ATTEMPTS|QUOTA_EXCEEDED|RESET_PASSWORD_EXCEED_LIMIT|RESOURCE_EXHAUSTED/, 'busy', 'Too many tries. Wait a few minutes, then try again.'],
   [/EXPIRED_OOB_CODE|INVALID_OOB_CODE/, 'wrong', 'This link has been used or has run out. Ask for a new one.'],
   [/WEAK_PASSWORD|PASSWORD_DOES_NOT_MEET/, 'wrong', 'That password is too short.'],
@@ -15,16 +16,16 @@ const SAY = [
   [/INVALID_EMAIL|INVALID_NEW_EMAIL|MISSING_EMAIL/, 'wrong', 'That email address doesn’t look right.'],
   [/ADMIN_ONLY_OPERATION|OPERATION_NOT_ALLOWED/, 'refused', 'This account can’t do that.'],
   [/PERMISSION_DENIED/, 'refused', 'The online store refused to open this airline.'],
+  [/UNAVAILABLE|DEADLINE_EXCEEDED|INTERNAL/, 'busy', 'The online service is having trouble. Try again in a moment.'],
 ];
 const OFFLINE = 'The online service can’t be reached. Check your connection, then try again.';
 
 export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis), renewed = () => {} }) {
-  let account = null, token = null;
+  // have is every piece of the copy last fetched or saved, by name.
+  let account = null, token = null, have = new Map();
   async function ask(url, options, waitMs = rules.waitMs) {
     let reply, body;
-    try {
-      // A small save still gets there if the page is closed while it is being sent. Browsers only allow that for small ones.
-      reply = await fetch(url, { ...options, keepalive: String(options.body).length < rules.closingLetters, signal: AbortSignal.timeout(waitMs) }); body = await reply.json(); } catch { throw new CloudError(reply && !reply.ok ? 'busy' : 'offline', OFFLINE); }
+    try { reply = await fetch(url, { ...options, signal: AbortSignal.timeout(waitMs) }); body = await reply.json(); } catch { throw new CloudError(reply && !reply.ok ? 'busy' : 'offline', OFFLINE); }
     if (reply.ok) return body;
     const error = (Array.isArray(body) ? body[0] : body).error ?? {}, code = `${error.status ?? ''} ${error.message ?? ''}`, known = SAY.find(([words]) => words.test(code));
     if (known) throw new CloudError(known[1], known[2], code);
@@ -52,20 +53,24 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
 
   const docs = `projects/${rules.project}/databases/(default)/documents`, airline = (uid) => `${docs}/airlines/${uid}`, part = (uid, i) => `${airline(uid)}/parts/${i}`;
   async function store(what, body, waitMs) {
-    const url = `${rules.addresses.store}/${docs}:${what}`, send = async () => ask(url, post(body, { Authorization: `Bearer ${await idToken()}` }), waitMs);
+    // A small save still gets there if the page is closed while it is being sent. Browsers only allow that for small ones.
+    const url = `${rules.addresses.store}/${docs}:${what}`, send = async () => { const sent = post(body, { Authorization: `Bearer ${await idToken()}` }); return ask(url, { ...sent, keepalive: what === 'commit' && sent.body.length < rules.closingLetters }, waitMs); };
     // A key can be cancelled before it runs out. One new key is worth trying before giving up.
-    try { return await send(); } catch (error) { if (!/UNAUTHENTICATED/.test(error.code)) throw error; token = null; return send(); }
+    try { return await send(); } catch (error) { if (/RESOURCE_EXHAUSTED/.test(error.code)) throw new CloudError('limit', 'Online saving has reached its free limit for today.', error.code); if (!/UNAUTHENTICATED/.test(error.code)) throw error; token = null; return send(); }
   }
-  const headOf = ({ fields: f, updateTime }) => ({ time: updateTime, name: f.name.stringValue, at: Number(f.at.integerValue), stamp: f.stamp.stringValue, root: f.root.stringValue, parts: Number(f.parts.integerValue) });
+  const headOf = ({ fields: f, updateTime }) => ({ time: updateTime, name: f.name.stringValue, at: Number(f.at.integerValue), stamp: f.stamp.stringValue, root: f.root.stringValue, parts: f.parts.stringValue });
+  // An airline's list of pieces, in order: the place each is kept in, and its name.
+  const listed = (parts) => parts.split(' ').filter(Boolean).map((x) => { const [slot, name] = x.split(':'); return { slot: Number(slot), name }; }), dropAll = (uid, head) => [...new Set(listed(head?.parts ?? '').map(({ slot }) => slot))].map((slot) => ({ delete: part(uid, slot) }));
   const read = async (names, waitMs = rules.sendWaitMs) => new Map((await store('batchGet', { documents: names }, waitMs)).map((x) => [x.found?.name ?? x.missing, x.found ?? null]));
   // Every write says which copy it replaces, so a copy saved by another device in the meantime is never written over.
-  const commit = async (writes) => {
-    try { return await store('commit', { writes }, rules.sendWaitMs); } catch (error) { if (/FAILED_PRECONDITION|ALREADY_EXISTS|NOT_FOUND|ABORTED/.test(error.code)) throw new CloudError('changed', 'Another device saved first.', error.code); throw error; }
+  const commit = async (writes, waitMs = rules.sendWaitMs) => {
+    try { return await store('commit', { writes }, waitMs); } catch (error) { if (/FAILED_PRECONDITION|ALREADY_EXISTS|NOT_FOUND|ABORTED/.test(error.code)) throw new CloudError('changed', 'Another device saved first.', error.code); throw error; }
   };
   const still = (head) => ({ currentDocument: head ? { updateTime: head.time } : { exists: false } });
-  const partsFrom = (uid, first, last) => Array.from({ length: Math.max(0, last - first) }, (_, i) => ({ delete: part(uid, first + i) }));
 
   return {
+    // The free allowance starts again at midnight where Firebase counts its days.
+    limitEnds() { const at = now(), [hours, minutes] = new Intl.DateTimeFormat('en-GB', { timeZone: rules.limitZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at).split(':').map(Number); return at + ((24 - hours) * 60 - minutes) * 60 * 1000; },
     use: (kept) => { account = kept; token = null; }, account: () => account, signIn,
     forgot: (email) => accounts('sendOobCode', { requestType: 'PASSWORD_RESET', email: email.trim() }),
     // The links in emails. finish does whatever the link was for, except a new password, which the player has to type.
@@ -78,26 +83,32 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
     async changeEmail(password, email) { await accounts('sendOobCode', { requestType: 'VERIFY_AND_CHANGE_EMAIL', idToken: await sure(password), newEmail: email.trim() }); },
     async deleteAccount(password) {
       const id = await sure(password), { uid } = account;
-      await commit([{ delete: airline(uid) }, ...partsFrom(uid, 0, rules.mostParts)]);
-      await accounts('delete', { idToken: id }); account = token = null;
+      const head = await this.head(uid);
+      if (head) await commit([{ delete: airline(uid), ...still(head) }, ...dropAll(uid, head)]);
+      await accounts('delete', { idToken: id }); account = token = null; have = new Map();
     },
-    // What is kept online, without fetching the save itself.
+    // What is kept online, without fetching the airlines themselves.
     async head(uid) { const found = (await read([airline(uid)], rules.waitMs)).get(airline(uid)); return found && headOf(found); },
-    async load(uid, { parts }) {
-      const names = [airline(uid), ...Array.from({ length: parts }, (_, i) => part(uid, i))], found = await read(names), head = found.get(names[0]) && headOf(found.get(names[0]));
-      // Saved again since we looked: the caller looks again.
-      if (!head || head.parts !== parts) throw new CloudError('changed', 'Another device saved first.');
-      const pieces = names.slice(1).map((name) => found.get(name)?.fields);
-      if (pieces.some((p) => p?.stamp.stringValue !== head.stamp)) throw new CloudError('broken', 'Your online airline is missing a part, so it was left alone.');
-      return { head, text: await unsquash(pieces.map((p) => p.data.bytesValue).join('')) };
+    // Only fetches the pieces that aren't here already. whole fetches every one of them, to be sure of what is online.
+    async load(uid, head, whole = false) {
+      const list = listed(head.parts), missing = [...new Map(list.filter(({ name }) => whole || !have.has(name)).map((x) => [x.name, x])).values()], batches = Array.from({ length: Math.ceil(missing.length / rules.partsAtOnce) }, (_, i) => missing.slice(i * rules.partsAtOnce, (i + 1) * rules.partsAtOnce)), got = new Map(whole ? [] : have);
+      // What has arrived is kept, so trying again after a lost connection carries on from there.
+      const done = await Promise.allSettled(batches.map(async (batch) => { const found = await read(batch.map(({ slot }) => part(uid, slot)), rules.sendWaitMs * batches.length); for (const { slot, name } of batch) { const data = found.get(part(uid, slot))?.fields.data.bytesValue, piece = data && await unsquash(data).catch(() => null); if (piece && await nameOf(piece, rules.pieces.nameLetters) === name) { got.set(name, piece); have.set(name, piece); } } }));
+      const failed = done.find((x) => x.status === 'rejected'); if (failed) throw failed.reason;
+      if (list.some(({ name }) => !got.has(name))) throw (await this.head(uid))?.time === head.time ? new CloudError('broken', 'Your online airline is missing a piece, so it was left alone.') : new CloudError('changed', 'Another device saved first.');
+      have = new Map(list.map(({ name }) => [name, got.get(name)])); return { head, text: list.map(({ name }) => got.get(name)).join('') };
     },
+    // Sends only the pieces that aren't online yet, into places nothing needs any more. It all arrives together or not at all.
     async save(uid, { text, name, at, stamp, root }, head) {
-      const letters = await squash(text), count = Math.ceil(letters.length / rules.partLetters);
-      if (count > rules.mostParts) throw new CloudError('refused', 'This airline is too big to save online. Download a backup in Settings.');
-      const piece = (i) => letters.slice(i * rules.partLetters, (i + 1) * rules.partLetters), fields = { name: { stringValue: name }, at: { integerValue: String(at) }, stamp: { stringValue: stamp }, root: { stringValue: root }, parts: { integerValue: String(count) } };
-      const done = await commit([{ update: { name: airline(uid), fields }, ...still(head) }, ...Array.from({ length: count }, (_, i) => ({ update: { name: part(uid, i), fields: { stamp: { stringValue: stamp }, data: { bytesValue: piece(i) } } } })), ...partsFrom(uid, count, head?.parts ?? 0)]);
-      return { time: done.writeResults[0].updateTime ?? done.commitTime, parts: count };
+      const pieces = cut(text, rules.pieces), names = await Promise.all(pieces.map((piece) => nameOf(piece, rules.pieces.nameLetters))), slots = new Map(listed(head?.parts ?? '').map((x) => [x.name, x.slot])), needed = new Map(names.map((n, i) => [n, pieces[i]]));
+      const fresh = [...needed.keys()].filter((n) => !slots.has(n)), free = [...slots].filter(([n]) => !needed.has(n)).map(([, slot]) => slot), taken = new Set(slots.values()); let next = 0;
+      for (const n of fresh) { let slot = free.shift(); if (slot === undefined) { while (taken.has(next)) next++; slot = next; taken.add(slot); } slots.set(n, slot); }
+      const data = await Promise.all(fresh.map((n) => squash(needed.get(n)))), letters = data.reduce((sum, x) => sum + x.length, 0);
+      if (needed.size > rules.mostParts || letters > rules.mostLetters) throw new CloudError('refused', 'This airline is too big to save online. Download a backup in Settings.');
+      const parts = names.map((n) => `${slots.get(n)}:${n}`).join(' '), fields = { name: { stringValue: name }, at: { integerValue: String(at) }, stamp: { stringValue: stamp }, root: { stringValue: root }, parts: { stringValue: parts } };
+      const done = await commit([{ update: { name: airline(uid), fields }, ...still(head) }, ...fresh.map((n, i) => ({ update: { name: part(uid, slots.get(n)), fields: { data: { bytesValue: data[i] } } } })), ...free.map((slot) => ({ delete: part(uid, slot) }))], rules.sendWaitMs + Math.round(letters / rules.slowestPerMs));
+      have = needed; return { time: done.writeResults[0].updateTime ?? done.commitTime, parts };
     },
-    async remove(uid, head) { if (head) await commit([{ delete: airline(uid), ...still(head) }, ...partsFrom(uid, 0, head.parts)]); return null; },
+    async remove(uid, head) { if (head) await commit([{ delete: airline(uid), ...still(head) }, ...dropAll(uid, head)]); return null; },
   };
 }
