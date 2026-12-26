@@ -46,8 +46,10 @@ export function tripsFrom(world, home, flights, firsts) {
   return [...trips.values()];
 }
 
-// What each flight of a trip is paid. The discount leaves out what airports and governments charge.
-const partOf = (world, f) => { const fare = f.cabins.at(-1)?.fare ?? f.fare, charges = f.abroad && world.fares.internationalAddsCharges ? headCharges(world, airportOf(world, f.from), true, f.leavesAt) : 0; return Math.min(fare, charges) + Math.max(0, fare - charges) * (1 - world.connections.discountPercent / 100); };
+// What a flight is paid of a fare when it is part of a trip. The discount leaves out what airports and governments charge. flight needs { from, abroad, leavesAt }.
+export function fareInTrip(world, flight, fare) { const charges = flight.abroad && world.fares.internationalAddsCharges ? headCharges(world, airportOf(world, flight.from), true, flight.leavesAt) : 0; return Math.min(fare, charges) + Math.max(0, fare - charges) * (1 - world.connections.discountPercent / 100); }
+// People who change planes only sit in the last cabin of each flight.
+const partOf = (world, f) => fareInTrip(world, f, f.cabins.at(-1)?.fare ?? f.fare);
 
 // Who changes on to which flight: { trips, on }. on is { want, each } by flight id, and trips is every trip with how many people take it.
 // straight(from, to, first) gives { market, usual, mine } for the trip's two ends that day, with the airline's own flights straight there. room(flight) is how many seats are left once the people who only want that flight have one.

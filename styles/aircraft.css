@@ -13,3 +13,5 @@
 /* Keep, restore or replace */
 .fo-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(var(--fo-way), 100%), 1fr)); gap: var(--s4) var(--s6); } .fo-ways > section { display: grid; align-content: start; justify-items: start; gap: var(--s2); } .fo-way-sum { font-size: var(--text-xl); font-weight: var(--heavy); }
 .fo-tick { display: inline-grid; place-items: center; } [data-layout="phone"] .fo-tick { min-width: var(--touch); min-height: var(--touch); margin-left: calc(-1 * var(--s3)); } [data-layout="phone"] .fo-picks select { text-overflow: ellipsis; padding-right: var(--s6); }
+.fo-worn { flex: none; width: var(--fo-pic-w); } .fo-worn .plane-box { min-height: var(--fo-pic-h); padding: var(--s1); border-radius: var(--round-s); } .fo-wears { display: grid; } .fo-wears .plane-box { height: 100%; padding: var(--s6); border-radius: var(--round-l); }
+.fo-name b { white-space: nowrap; }

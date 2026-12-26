@@ -7,3 +7,4 @@
 .pa-list li[hidden] { display: none; }
 .al-brings li { grid-template-columns: var(--al-brings); }
 [data-layout="phone"] .al-brings li { grid-template-columns: 1fr 1fr; }
+.al-logo { width: var(--al-logo); height: var(--al-logo); object-fit: contain; } .page-head.al-head:has(.al-logo) { display: flex; align-items: center; justify-content: start; gap: var(--s4); } .al-picture { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4); padding: 0 var(--card-x) var(--card-y); }

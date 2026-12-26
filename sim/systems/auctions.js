@@ -1,5 +1,6 @@
 // Bidding for aircraft and selling your own at auction. How the bidding works is in sim/auctions.js. What this can plug into is listed at the top of sim/systems.js.
 // save.auctions is { bids, selling, tried }. A bid is { id, place, from, until, most, at }: most is the most the player would pay. selling is explained at saleOf in sim/auctions.js. tried is the day each aircraft last failed to sell.
+// A message keeps its own id, at, system and kind, so details never use those names, or the save can't be opened again.
 import { find } from '../cabin.js';
 import { airlineOf, typeOf } from '../airlines.js';
 import { bidOn, dayAt, lotAt, lotOf, midnight, notForSale, saleOf, standing, worthToOthers } from '../auctions.js';

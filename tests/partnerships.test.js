@@ -11,7 +11,7 @@ import { weekByRoute } from '../sim/routes.js';
 import { freightByRoute } from '../sim/cargo.js';
 import { chanceOf, feedTimes, freightTimes, regionalWeek, operatorsFor, commissionFrom, commissionTo, gatePrice } from '../sim/partnerships.js';
 import { propose, askProblem, endDeal, signingFor, withdraw, answerOffer, mostTheyPay } from '../sim/systems/partnerships.js';
-import { answerRequest, askToJoin, found, inviteAirline, leave, rename, setOpen } from '../sim/systems/alliance.js';
+import { answerRequest, askToJoin, found, inviteAirline, leave, rename, setLogo, setOpen } from '../sim/systems/alliance.js';
 import { codeFor, freeAirlines, hasRoom, playerAlliance, needsOf } from '../sim/alliance.js';
 import { loungeFor } from '../sim/lounges.js';
 import { storiesIn } from '../sim/newsroom.js';
@@ -80,6 +80,11 @@ test('members bring freight as well as passengers, and without an alliance nothi
 test('an alliance has a code, made from its name when none is given', () => {
   assert.equal(codeFor(world, 'Southern Sky'), 'SS'); assert.equal(codeFor(world, 'Qwerty'), 'QWERT'); assert.equal(codeFor(world, 'Southern Sky', 'sky 1!'), 'SKY1'); const named = (code) => change(ours(), 'alliance', (mine) => rename(world, mine, { ...mine.own, code })); assert.equal(named('x').problem.kind, 'code'); assert.equal(named('one').save.alliance.own.code, 'ONE');
   const old = ours(); for (const key of ['code', 'about']) delete old.alliance.own[key]; for (const key of ['open', 'requests', 'log']) delete old.alliance[key]; assert.ok(isUsableSave(reload(old), 1, world), 'the game checks a save before it fills in what is new'); const open = bringForward(reload(old), world); assert.equal(open.alliance.own.code, 'SS'); assert.equal(open.alliance.open, true); assert.ok(isUsableSave(reload(open), 1, world));
+});
+test('an alliance can have a small picture as its logo, and never an address', () => {
+  const pick = (logo, from = ours()) => change(from, 'alliance', (mine) => setLogo(world, mine, logo)), small = 'data:image/webp;base64,AAAA', own = pick(small).save; assert.equal(own.alliance.own.logo, small); assert.ok(isUsableSave(reload(own), 1, world));
+  for (const bad of ['https://example.com/a.png', 'data:image/svg+xml;base64,AAAA', `data:image/webp;base64,${'A'.repeat(world.airlineRules.logoMost)}`]) { assert.equal(pick(bad).problem.kind, 'picture'); const s = reload(own); s.alliance.own.logo = bad; assert.equal(isUsableSave(s, 1, world), false); }
+  const kept = change(own, 'alliance', (mine) => rename(world, mine, { ...mine.own, name: 'New Name' })).save; assert.equal(kept.alliance.own.logo, small); assert.equal('logo' in pick(null, own).save.alliance.own, false);
 });
 test('joining, starting, growing and leaving an alliance is in the news, and a save without that log reads as before', () => {
   const fmt = { whole: String, percent: String, cents: String, count: (n, one, many) => `${n} ${n === 1 ? one : many}` }, read = (s) => storiesIn(world, s, now + DAY, 0, fmt), s = change({ ...ours({ requests: [{ airline: 'longreach', until: 9 }] }) }, 'alliance', (mine, x, out) => answerRequest(world, mine, out, 'longreach', true)).save, gone = change(s, 'alliance', (mine, x, out) => { leave(world, x, mine, out); }).save;
