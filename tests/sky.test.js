@@ -40,3 +40,7 @@ test('every type has a shape seen from above', () => {
   for (const t of types) assert.ok(shapes[t.body], t.id); for (const id of [...fourEngines, ...rearEngines]) assert.ok(ids.has(id), id);
   assert.deepEqual([...fourEngines].sort(), types.filter((t) => t.engines.startsWith('4')).map((t) => t.id).sort());
 });
+
+test('every type says which of its figures are estimates in a way its page can read', () => {
+  for (const t of world.aircraftTypes.types) assert.ok(t.estimate === undefined || Array.isArray(t.estimate), t.id);
+});

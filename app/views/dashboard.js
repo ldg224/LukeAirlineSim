@@ -3,6 +3,9 @@ import { esc, pill, icon, placeName } from '../dom.js';
 import { createLiveMap } from '../livemap.js';
 import { readText, writeText } from '../store.js';
 import { airportWeekly } from '../../sim/costs.js';
+import { billsDue } from '../../sim/live.js';
+import { noticesFrom } from '../../sim/systems.js';
+import { DAY } from '../../sim/clock.js';
 import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, problemsToFix, stepsDone, dayOf } from '../../sim/summary.js';
 
 const setHtml = (el, html) => { if (el.dataset.was !== html) { el.innerHTML = html; el.dataset.was = html; } };
@@ -55,11 +58,11 @@ export function show(root, ctx) {
   }
 
   const wrong = { length: (p) => `Its rows are ${fmt.whole(p.byM * world.cabin.cmPerM)} cm too long for the cabin`, seats: (p) => `It has ${fmt.count(p.by, 'seat', 'seats')} more than the aircraft may carry`, width: () => 'Its seats leave no room for the aisle', empty: () => 'It has no seats' };
-  function drawProblems() {
+  function drawProblems(now) {
     // Straight to the route the aircraft flew last.
-    const list = problemsToFix(save, ctx.planOf), lastRoute = (plane) => (save.routes.find((r) => r.id === save.flights.findLast((f) => f.aircraft === plane.id && f.route)?.route) ?? save.routes[0]).ends.join('-');
-    setHtml($('[data-problems]'), list.length ? `<ul class="problems">${list.map(({ kind, plane, cabin, problem }) => kind === 'idle' ? `<li><div><b>${esc(plane.registration)} Has No Flights</b><small>It is in ${esc(city(plane.at))}, and its rent is still due.</small></div><a class="button" href="#routes/${lastRoute(plane)}">Plan Flights</a></li>` : `<li><div><b>${esc(cabin.name)} Does Not Fit</b><small>${wrong[problem.kind](problem)}</small></div><a class="button" href="#cabins/${cabin.id}">Edit Cabin</a></li>`).join('')}</ul>`
-      : empty('Nothing to Fix', 'Aircraft that pay rent without flying, and cabins that do not fit, will be listed here.'));
+    const list = problemsToFix(save, ctx.planOf, noticesFrom(world, save, now)), lastRoute = (plane) => (save.routes.find((r) => r.id === save.flights.findLast((f) => f.aircraft === plane.id && f.route)?.route) ?? save.routes[0]).ends.join('-');
+    setHtml($('[data-problems]'), list.length ? `<ul class="problems">${list.map(({ kind, plane, cabin, problem, notice }) => kind === 'notice' ? `<li><div><b>${esc(notice.title)}</b><small>${esc(notice.text)}</small></div><a class="button" href="#${esc(notice.page)}">Take a Look</a></li>` : kind === 'idle' ? `<li><div><b>${esc(plane.registration)} Has No Flights</b><small>It is in ${esc(city(plane.at))}, and its rent is still due.</small></div><a class="button" href="#routes/${lastRoute(plane)}">Plan Flights</a></li>` : `<li><div><b>${esc(cabin.name)} Does Not Fit</b><small>${wrong[problem.kind](problem)}</small></div><a class="button" href="#cabins/${cabin.id}">Edit Cabin</a></li>`).join('')}</ul>`
+      : empty('Nothing to Fix', 'Anything that needs you, such as an aircraft with rent but no flights, will be listed here.'));
   }
 
   function drawProfit(now) {
@@ -88,13 +91,15 @@ export function show(root, ctx) {
 
   const sameDay = (a, b) => dayOf(a, home.zone) === dayOf(b, home.zone), dueOn = (b, now) => `${sameDay(b.at, b.last) ? '' : 'First '}Due ${sameDay(b.at, now) ? 'Today' : fmt.dayName(b.at, home.zone)}`;
   function drawBills(now) {
-    const bills = billsAhead(save, now, ui.lookAheadDays, (iata) => airportWeekly(world, airport(iata))), colour = (b) => `--c:var(--bill-${esc(b.kind)})`;
+    const bills = billsAhead(save, now, ui.lookAheadDays, (iata) => airportWeekly(world, airport(iata)), billsDue(world, save, now, now + ui.lookAheadDays * DAY)).filter((b) => b.amount > 0);
+    // Rent and airports have their own colours. The rest are paler and paler.
+    const other = bills.filter((b) => !['leases', 'airports'].includes(b.kind)), colour = (b) => `--c:${other.includes(b) ? `color-mix(in srgb, var(--bill-airports) ${Math.round((100 * (other.length - other.indexOf(b))) / (other.length + 1))}%, var(--edge))` : `var(--bill-${esc(b.kind)})`}`;
     $('[data-owed]').textContent = bills.length ? fmt.money(bills.reduce((total, b) => total + b.amount, 0)) : '';
     setHtml($('[data-bills]'), bills.length ? `<div class="bill-split">${bills.map((b) => `<i style="--v:${b.amount};${colour(b)}"></i>`).join('')}</div><ul class="bills">${bills.map((b) => `<li style="${colour(b)}">${esc(world.bills.find((x) => x.id === b.kind).name)}<b>${fmt.money(b.amount)}</b><small>${dueOn(b, now)}</small></li>`).join('')}</ul>`
       : empty('No Bills Due', 'Rent on an aircraft starts with its first flight.'));
   }
 
-  const draw = () => { const now = ctx.now(); drawSteps(now); drawFigures(now); drawProblems(); drawProfit(now); drawFlights(now); drawMap(now); drawBills(now); };
+  const draw = () => { const now = ctx.now(); drawSteps(now); drawFigures(now); drawProblems(now); drawProfit(now); drawFlights(now); drawMap(now); drawBills(now); };
   draw();
   const timer = setInterval(draw, ui.dashboardRefreshMs);
   return () => { clearInterval(timer); map.destroy(); };
