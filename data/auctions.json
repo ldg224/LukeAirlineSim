@@ -1,0 +1,9 @@
+{
+ "about": "Aircraft auctions. The other bidders are the game's own airlines. Shares are of what the aircraft is worth. hearDays is how long it takes every airline that would want one of the player's to hear about it, so a shorter sale has fewer bidders. bidders is how many airlines may want one, and pays is the most each would give. lots is how many are open at a time, days how long each lasts, and every auction closes at midnight at the player's home. A buyer pays no fee, a seller pays sellerFee. An aircraft that didn't sell can't be put up again for againDays",
+ "estimate": ["lots", "days", "startShare", "raise", "bidders", "pays", "sellerFee", "hearDays", "againDays"],
+ "lots": 9, "days": [1, 4], "sellDays": [1, 2, 3, 6], "sellUsual": 3, "hearDays": 4,
+ "startShare": 0.6, "raise": { "share": 0.01, "roundTo": 10000 },
+ "bidders": { "buying": [1, 5], "selling": [1, 5] },
+ "pays": { "buying": [0.68, 1.1], "selling": [0.78, 1.04] },
+ "sellerFee": 0.05, "againDays": 7
+}
