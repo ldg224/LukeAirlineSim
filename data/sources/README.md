@@ -1,7 +1,7 @@
 # Where the data comes from
 | File | Source | State |
 |---|---|---|
-| airports.json | OurAirports (public domain), airports with scheduled service in the 36 countries and territories in region.json. Time zones from tz-lookup by position. 22 untidy city names were rewritten by hand to the names travellers use, such as Bali (Denpasar) | 674 airports; 56 have no runway length recorded and say so on screen |
+| airports.json | OurAirports (public domain), airports with scheduled service in the 36 countries and territories in region.json. Time zones from tz-lookup by position. About 90 city names were rewritten by hand to the names travellers use, such as Bali (Denpasar) and Kuala Lumpur, because OurAirports gives the town the airport stands in | 674 airports; 56 have no runway length recorded and say so on screen |
 | map/outline.json | Natural Earth 1:50m land, country borders and Australian states (public domain), cut to our map and put in its projection | Published |
 | satellite image | Sentinel-2 cloudless 2016 by EOX, CC BY 4.0 | Web Mercator, edges in config/settings.json |
 | aircraft.json | Body and cabin length and width, wingspan: Airbus A320 family page. The neo shares the older A320's body | Fields named in "estimate" are not yet confirmed from Airbus |
