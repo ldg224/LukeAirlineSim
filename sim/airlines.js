@@ -1,0 +1,144 @@
+// The other airlines: which routes each one flies this week, how often, with what and for how much. All of it is worked out from the data, the save's seed
+// and the date, so nothing about them is kept in the save. Between them they fly as many flights as the real airlines do.
+import { distanceKm, flightHours } from './geo.js';
+import { DAY, MINUTE, WEEK, minutesOf, mondayOf, offsetAt } from './clock.js';
+import { airportOf, isAbroad, leavingAppeal, marketFor, routeId, yearlyPassengers } from './demand.js';
+import { chance } from './chance.js';
+
+const add = (list, value) => list.reduce((total, x) => total + value(x), 0);
+const once = (build) => { const made = new WeakMap(); return (world) => { if (!made.has(world.airlines)) made.set(world.airlines, build(world)); return made.get(world.airlines); }; };
+const stepOf = (list, km) => list.find((x) => km <= x.upToKm).times;
+
+export const airlinesIn = (world) => world.airlines.airlines;
+const byId = once((world) => new Map(airlinesIn(world).map((x) => [x.id, x])));
+export const airlineOf = (world, id) => byId(world).get(id);
+const types = once((world) => new Map(world.aircraftTypes.types.map((t) => [t.id, t])));
+export const typeOf = (world, id) => types(world).get(id);
+// How many seats an airline fits in one of its aircraft.
+export const seatsIn = (world, airline, type) => Math.round(type.typicalSeats + world.airlines.kinds[airline.kind].packed * (type.mostSeats - type.typicalSeats));
+const runwayAt = (airport) => Math.max(0, ...airport.runways.map((r) => r.lengthM ?? 0));
+
+// Every pair of airports somebody flies between today.
+const flownToday = once((world) => {
+  const ids = new Set([...world.routes.routes, ...world.routesOverseas.routes].map((r) => routeId(...r.between))), home = world.airportTraffic.country, list = world.airports;
+  for (const pair of [...world.flownToday.pairs, ...world.overseasFlownToday.pairs]) ids.add(routeId(...pair));
+  list.forEach((a, i) => { for (const b of list.slice(i + 1)) if ((a.country !== home || b.country !== home) && !isAbroad(world, a, b)) ids.add(routeId(a.iata, b.iata)); });
+  return [...ids].map((id) => ({ id, ends: id.split('-').map((x) => airportOf(world, x)) })).filter(({ ends }) => ends.every(Boolean) && yearlyPassengers(world, ...ends).flown);
+});
+
+// The aircraft an airline would use: of those that reach and can land at both ends, the one closest to the size the route needs.
+function bestType(world, airline, km, runwayM, seats) {
+  const { rangeSpareTimes, longRoute } = world.airlines.rules, able = airline.types.map((id) => typeOf(world, id)).filter((t) => t.rangeKm >= km * rangeSpareTimes), big = able.filter((t) => t.body === longRoute.body);
+  const reach = km > longRoute.aboveKm && big.length ? big : able, land = reach.filter((t) => t.runwayM <= runwayM);
+  const off = (t) => Math.abs(Math.log(seatsIn(world, airline, t) / seats));
+  return land.length ? { type: land.reduce((best, t) => (off(t) < off(best) ? t : best)), lands: true } : reach.length ? { type: reach.reduce((best, t) => (t.runwayM < best.runwayM ? t : best)), lands: false } : null;
+}
+
+// Who could fly each route, best first, before anything changes with time.
+const wanted = once((world) => {
+  const { rules } = world.airlines;
+  // Less than one flight a week is nobody.
+  return flownToday(world).map(({ id, ends }) => {
+    const market = marketFor(world, ...ends), km = distanceKm(...ends, world.astronomy), flights = Math.round(market.rivalFlightsAWeek / 2), runwayM = Math.min(...ends.map(runwayAt));
+    const seats = market.peopleAWeek / market.rivalFlightsAWeek / (market.seatsFilled ?? world.rightsEstimates.loadFactor), places = rules.airlinesOnRoute.find((x) => market.rivalFlightsAWeek <= x.upToFlightsAWeek).airlines;
+    const all = airlinesIn(world).filter((x) => ends.some((e) => x.nations.includes(e.country)) && (market.abroad || ends.every((e) => x.nations.includes(e.country)))).map((airline) => {
+      const best = bestType(world, airline, km, runwayM, seats); if (!best) return null;
+      const [more, less] = ends.map((e) => airline.bases[e.iata] ?? rules.otherAirport).sort((x, y) => y - x), fitted = seatsIn(world, airline, best.type), size = Math.min(fitted, seats) / Math.max(fitted, seats);
+      const luck = rules.luck.from + (rules.luck.until - rules.luck.from) * chance(`${airline.id}:${id}`, world.chance);
+      return { airline, ...best, fitted, score: (more + rules.secondEnd * less) * (ends.some((e) => e.iata === airline.home) ? rules.homeTimes : 1) * size ** rules.sizePower * stepOf(rules.suits[airline.kind], km) * luck };
+    }).filter(Boolean), able = all.some((x) => x.lands) ? all.filter((x) => x.lands) : all;
+    return { id, ends, km, market, flights, places, able: able.sort((x, y) => y.score - x.score).slice(0, places + 1) };
+  }).filter((r) => r.able.length && r.flights);
+});
+
+// Whole flights a week, shared out so they still add up.
+function wholeFlights(total, shares) {
+  const all = add(shares, (x) => x), exact = shares.map((x) => (total * x) / all), whole = exact.map(Math.floor), order = exact.map((x, i) => i).sort((a, b) => exact[b] - whole[b] - exact[a] + whole[a] || a - b);
+  for (let left = total - add(whole, (x) => x), i = 0; left > 0; left--, i++) whole[order[i]]++;
+  return whole;
+}
+
+export const weekNumber = (day) => mondayOf(day) / WEEK.length;
+// How keen an airline is on a route in one week. It moves slowly from one mood to the next.
+function mood(world, save, airline, id, week) {
+  const { changeWeeks, changeTimes } = world.airlines.rules, at = week / changeWeeks, from = Math.floor(at), feel = (n) => 1 + changeTimes * (2 * chance(`${save.seed}:${airline}:${id}:${n}`, world.chance) - 1);
+  return feel(from) + (feel(from + 1) - feel(from)) * (at - from);
+}
+
+// The percentage off everything an airline sells in one week, or 0.
+export function saleOf(world, save, id, week) {
+  const { chance: odds, percentOff: { from, until }, stepPercent } = world.airlines.rules.sales, luck = (what) => chance(`${save.seed}:${what}:${id}:${week}`, world.chance);
+  return luck('sale') < odds[airlineOf(world, id).kind] ? from + stepPercent * Math.floor(luck('off') * ((until - from) / stepPercent + 1)) : 0;
+}
+
+// Every airline's routes in the week a day falls in. Kept for the last few weeks asked about, because pages ask often.
+const kept = new WeakMap();
+export function weekOf(world, save, day) {
+  const week = weekNumber(day), key = `${save.seed}:${week}`, mine = kept.get(world.airlines) ?? kept.set(world.airlines, new Map()).get(world.airlines);
+  if (mine.has(key)) return mine.get(key);
+  const { rules } = world.airlines, routes = new Map(), airlines = new Map(airlinesIn(world).map((x) => [x.id, []])), sales = new Map(airlinesIn(world).map((x) => [x.id, saleOf(world, save, x.id, week)]));
+  for (const r of wanted(world)) {
+    const keen = r.able.map((x) => ({ ...x, now: x.score * mood(world, save, x.airline.id, r.id, week) })).sort((x, y) => y.now - x.now).slice(0, r.places), flights = wholeFlights(r.flights, keen.map((x) => x.now ** rules.sharePower));
+    const flying = keen.map((x, i) => ({ ...x, flights: flights[i] })).filter((x) => x.flights > 0).map(({ airline, type, fitted, flights: n }) => {
+      const fareTimes = (airline.farePercent + rules.routeFareEitherWayPercent * (2 * chance(`fare:${airline.id}:${r.id}`, world.chance) - 1)) / 100 * (1 - sales.get(airline.id) / 100);
+      return { airline: airline.id, route: r.id, type: type.id, flights: n, seats: fitted, fareTimes, pull: n * fitted * fareTimes ** -rules.fareMattersPower * airline.quality ** rules.qualityMattersPower };
+    });
+    const pull = add(flying, (x) => x.pull), people = r.market.peopleAWeek / 2, total = add(flying, (x) => x.flights);
+    const list = flying.map(({ pull: mineOnly, ...x }) => ({ ...x, share: x.flights / total, passengers: Math.round(Math.min((people * mineOnly) / pull, x.flights * x.seats * rules.mostFull)) }));
+    routes.set(r.id, list); for (const x of list) airlines.get(x.airline).push(x);
+  }
+  if (mine.size >= rules.weeksKept) mine.delete(mine.keys().next().value);
+  const found = { week, routes, airlines, sales, times: new Map() }; mine.set(key, found); return found;
+}
+
+// flights, seats and passengers are for one direction in one week.
+export const airlinesOn = (world, save, id, day) => weekOf(world, save, day).routes.get(id) ?? [];
+export const networkOf = (world, save, id, day) => weekOf(world, save, day).airlines.get(id) ?? [];
+export const airlinesAt = (world, save, iata, day) => [...weekOf(world, save, day).airlines].map(([airline, list]) => ({ airline, routes: list.filter((x) => x.route.split('-').includes(iata)) })).filter((x) => x.routes.length).map((x) => ({ ...x, flights: add(x.routes, (r) => r.flights) })).sort((a, b) => b.flights - a.flights);
+
+// How many of each aircraft an airline needs to fly its week.
+export function fleetOf(world, save, id, day) {
+  const { aircraftWeek, spareTimes } = world.airlines.rules, hours = new Map();
+  for (const x of networkOf(world, save, id, day)) { const type = typeOf(world, x.type), [a, b] = x.route.split('-').map((c) => airportOf(world, c)); hours.set(x.type, (hours.get(x.type) ?? 0) + 2 * x.flights * (flightHours(distanceKm(a, b, world.astronomy), type, world.flying) + aircraftWeek[type.body].turnHours)); }
+  return [...hours].map(([type, sum]) => ({ type, aircraft: Math.ceil((sum * spareTimes) / aircraftWeek[typeOf(world, type).body].hours) })).sort((a, b) => b.aircraft - a.aircraft);
+}
+
+// What changed since the week before: routes opened and closed, and sales.
+export function changesIn(world, save, day) {
+  const now = weekOf(world, save, day), before = weekOf(world, save, day - WEEK.length), only = (a, b) => [...a.airlines].flatMap(([id, list]) => { const there = new Set(b.airlines.get(id).map((x) => x.route)); return list.filter((x) => !there.has(x.route)); });
+  return { opened: only(now, before), closed: only(before, now), sales: [...now.sales].filter(([, off]) => off).map(([airline, percentOff]) => ({ airline, percentOff })) };
+}
+
+// Flight numbers never change: each airline numbers every route it might ever fly, longest first, with room for all the flights there.
+const numbers = once((world) => {
+  const next = new Map(), first = new Map();
+  for (const r of [...wanted(world)].sort((a, b) => b.km - a.km || (a.id < b.id ? -1 : 1))) for (const { airline } of r.able) { const n = next.get(airline.id) ?? world.airlines.rules.firstNumber; first.set(`${airline.id}:${r.id}`, n); next.set(airline.id, n + 2 * Math.ceil(r.flights / WEEK.length)); }
+  return first;
+});
+
+// Times of day for some flights, spread so more of them leave when people like to leave.
+function spread(world, count, from, until, luck) {
+  const step = world.flying.stepMinutes, times = Array.from({ length: Math.max(1, Math.floor((until - from) / step) + 1) }, (_, i) => from + i * step), weigh = times.map((t) => leavingAppeal(world, t)), all = add(weigh, (x) => x);
+  return Array.from({ length: count }, (_, i) => { let left = ((i + luck) / count) * all, at = 0; while (at < times.length - 1 && left >= weigh[at]) left -= weigh[at++]; return times[at]; });
+}
+
+// Which days a flight goes: every day, or a few days spread over the week.
+const daysOf = (times) => WEEK.filter((_, d) => Math.floor(((d + 1) * times) / WEEK.length) > Math.floor((d * times) / WEEK.length));
+
+// The week's flights on one route, both ways. leaves and lands are minutes on the clocks of the two places, counted from midnight where it starts, and minutes is how long it takes.
+export function flightsOn(world, save, id, day) {
+  const week = weekOf(world, save, day); if (!week.times.has(id)) week.times.set(id, timesOn(world, save, id, day)); return week.times.get(id);
+}
+function timesOn(world, save, id, day) {
+  const { rules } = world.airlines, pair = id.split('-').map((x) => airportOf(world, x)), km = distanceKm(...pair, world.astronomy), step = world.flying.stepMinutes, noon = (mondayOf(day) + 1 / 2) * DAY;
+  return airlinesOn(world, save, id, day).flatMap((x) => {
+    const airline = airlineOf(world, x.airline), hours = flightHours(km, typeOf(world, x.type), world.flying), minutes = Math.ceil((hours * 60) / step) * step, first = numbers(world).get(`${x.airline}:${id}`), long = hours > rules.overnightAboveHours;
+    const base = (e) => airline.bases[e.iata] ?? 0, ends = base(pair[1]) > base(pair[0]) ? [pair[1], pair[0]] : pair, count = Math.ceil(x.flights / WEEK.length), window = long ? rules.overnight : rules.day;
+    return [ends, [ends[1], ends[0]]].flatMap(([from, to], back) => {
+      const ahead = (offsetAt(noon, to.zone) - offsetAt(noon, from.zone)) / MINUTE, opens = minutesOf(window.from), shuts = minutesOf(window.until), until = long ? shuts : Math.max(opens, Math.min(shuts, minutesOf(window.landBy) - minutes - ahead));
+      return spread(world, count, opens, until, chance(`times:${x.airline}:${id}:${back}`, world.chance)).map((leaves, i) => ({
+        airline: x.airline, number: `${airline.iata}${first + 2 * i + back}`, from: from.iata, to: to.iata, leaves, lands: leaves + minutes + ahead, minutes, type: x.type, seats: x.seats, fareTimes: x.fareTimes, days: daysOf(Math.min(WEEK.length, x.flights - i * WEEK.length)),
+      }));
+    });
+  }).sort((a, b) => a.leaves - b.leaves);
+}
