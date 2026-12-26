@@ -1,0 +1,3 @@
+/* Sizes for Sub-Fleets */
+:root { --sf-card: 28rem; --sf-name: 20rem; --sf-pick: 11rem; }
+:root[data-layout="phone"] { --sf-pick: 8rem; }

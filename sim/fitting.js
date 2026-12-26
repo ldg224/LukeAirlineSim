@@ -19,7 +19,7 @@ export function quoteFitting(world, store, mine, design) {
   const out = [...now.seats].map(([seat, had]) => ({ seat, count: had - Math.min(had, next.seats.get(seat) ?? 0) })).filter((s) => s.count > 0);
   // Screens and power stay with a seat that stays. Any other seat gets new ones.
   const extras = add([...next.extras].map(([key, need]) => { const [seat, screens, power] = key.split(','), fresh = need - Math.min(need, now.extras.get(key) ?? 0); return fresh * (price(cat.screens, screens) + price(cat.power, power)); }));
-  const changed = (key, list) => (mine?.[key] === design[key] ? 0 : price(list, design[key])), touched = add(seats.map((s) => s.need - s.stays)) + add(out.map((s) => s.count)) || plan.seats;
+  const had = mine ?? rules.cameWith[design.aircraft], changed = (key, list) => (had?.[key] === design[key] ? 0 : price(list, design[key])), touched = add(seats.map((s) => s.need - s.stays)) + add(out.map((s) => s.count)) || plan.seats;
   const lines = [
     { id: 'seats', name: 'New Seats', amount: add(seats.map((s) => s.buy * price(cat.seats, s.seat))) },
     { id: 'equipment', name: 'Screens and Power', amount: extras },

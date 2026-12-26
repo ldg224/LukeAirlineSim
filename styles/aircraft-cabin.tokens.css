@@ -1,0 +1,3 @@
+/* Sizes for the cabin part of the aircraft page */
+:root { --ac-side: 24rem; --ac-row: 3.75rem; --ac-bar: .5rem; --ac-gap: 2px; --ac-seats: 8rem; --ac-price: 7.5rem; }
+:root[data-layout="laptop"] { --ac-side: 20rem; }

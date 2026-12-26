@@ -37,3 +37,6 @@ test('a better seat or more legroom counts for its own class only, and screens, 
   for (const s of starts) for (const c of cabinFacts(world, s).cabins) assert.ok(Math.abs(c.extraComfort) < 3, `${s.id} ${c.class}`);
   assert.equal(new Set(starts.map((s) => cabinFacts(world, s).fitted)).size, starts.length);
 });
+test('toilets, food space and wi-fi an aircraft already has cost nothing to keep', () => {
+  const came = world.refits.cameWith; for (const o of world.leases.offers) { const d = structuredClone(starts.find((s) => s.aircraft === o.type)); Object.assign(d, came[o.type]); const free = quoteFitting(world, [], null, d).lines.filter((l) => ['facilities', 'wifi'].includes(l.id)); assert.ok(free.every((l) => l.amount === 0), o.id); assert.equal(world.aircraftRunning.aircraft.find((a) => a.id === o.id).wifi, came[o.type].wifi); }
+});
