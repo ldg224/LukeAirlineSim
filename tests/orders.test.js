@@ -7,7 +7,7 @@ import { fillAll } from '../sim/systems.js';
 import { act, advance, planFor } from '../sim/live.js';
 import { craftOf, typeOf } from '../sim/fleet.js';
 import { deliveriesOf, leavingOf, newQuote, stateOf, stillMade, usedOn, usedTerms, valueOf, rentOf, yearMs } from '../sim/aircraft-market.js';
-import { orderNew, takeUsed, giveUp, nextLetters } from '../sim/systems/orders.js';
+import { orderNew, takeUsed, takeSeveral, giveUp, nextLetters } from '../sim/systems/orders.js';
 const DAY = 24 * 60 * 60 * 1000, now = Date.UTC(2026, 11, 28, 2), types = world.aircraftTypes.types;
 const start = (cash = 5e8) => fillAll(world, bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, now, { economy: { ...world.economy, startingCash: cash }, version: 1 }), world));
 const design = (type) => world.cabin.starts.find((s) => s.aircraft === type), made = [...new Set(world.cabin.starts.map((s) => s.aircraft))].filter((id) => stillMade(types.find((t) => t.id === id)));
@@ -81,4 +81,9 @@ test('winglets and extra tanks can come with an order, are paid for once each, a
   assert.ok([...save.fleet, ...save.orders.waiting].every((p) => p.tanks === most)); assert.ok(craftOf(world, save.fleet[0]).rangeKm > craftOf(world, plain.save.fleet[0]).rangeKm); assert.ok(isUsableSave(JSON.parse(JSON.stringify(save)), 1, world));
   assert.ok(advance(save, now + 40 * DAY, world).fleet.every((p) => p.tanks === most));
   for (const more of [{ type, tanks: most + 1 }, { type, tanks: -1 }, { type, winglets: true }]) assert.equal(order(before, more).problem.kind, 'order');
+});
+test('several used aircraft are taken together, or none of them', () => {
+  const list = usedOn(world, start(), now), few = list.slice(-3), ids = few.map((x) => x.id), take = (before, more = {}) => act(before, now, world, 'orders', (_, copy, out) => takeSeveral(world, copy, out, { ids, finance: 'lease', years: 3, ...more }, now));
+  const before = start(), { save } = take(before), due = few.reduce((n, x) => n + usedTerms(world, x).find((t) => t.years === 3).deposit, 0); assert.equal(save.fleet.length, 3); assert.equal(before.cash - save.cash, due); assert.equal(new Set(save.fleet.map((a) => a.registration)).size, 3); assert.ok(isUsableSave(JSON.parse(JSON.stringify(save)), 1, world));
+  const poor = start(due - 1); for (const [from, more] of [[poor, {}], [before, { ids: [ids[0], ids[0]] }], [before, { ids: [] }], [before, { years: 99 }], [before, { ids: list.slice(0, world.orders.used.mostAtOnce + 1).map((x) => x.id) }]]) { const done = take(from, more); assert.ok(done.problem); assert.equal(done.save, from); }
 });
