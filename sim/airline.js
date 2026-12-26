@@ -45,7 +45,7 @@ export function foundAirline(input, now, { economy, version }) {
 }
 
 // What flying needs in a save. The seed decides the airline's luck, and comes from when it was founded, so a backup always plays out the same way.
-const freshPlans = (at, iata) => ({ seed: `${iata}${at}`, advancedTo: at, stations: [], routes: [], timetables: [], drafts: [], days: [], milestones: {}, notes: [], cancelled: [], books: {} });
+const freshPlans = (at, iata) => ({ seed: `${iata}${at}`, advancedTo: at, stations: [], routes: [], timetables: [], drafts: [], queued: [], days: [], milestones: {}, notes: [], cancelled: [], books: {} });
 
 // Saves from before service profiles get the first profile. The usual fare went up then, because bags and food bring in less, so their fares go up by the same share.
 function withService(save, world) {
@@ -95,6 +95,6 @@ export function isUsableSave(save, version, world) {
   const isPayment = (x) => words(x.kind) && real(x.at) && real(x.amount) && (!['bill', 'spend', 'income'].includes(x.kind) || known(bills, x.bill));
   return Boolean(save && save.version === version && save.airline && !Object.keys(checkFounding(save.airline, founding, airports)).length && real(save.cash) && real(save.foundedAt) && whole(save.nextCabinId)
     && all(save.cabins, isDesign) && optional(save.fleet, (a) => isUsableAircraft(world, a)) && optional(save.flights, isFlight) && optional(save.ledger, isPayment)
-    && optional(save.routes, isRoute) && optional(save.stations, isStation) && optional(save.timetables, (t) => isWeek(t) && real(t.since)) && optional(save.drafts, isDraft) && joined() && (save.service === undefined || isUsableService(world, save.service))
+    && optional(save.routes, isRoute) && optional(save.stations, isStation) && optional(save.timetables, (t) => isWeek(t) && real(t.since)) && optional(save.drafts, isDraft) && optional(save.queued, (q) => isWeek(q) && real(q.since) && real(q.cut)) && joined() && (save.service === undefined || isUsableService(world, save.service))
     && optional(save.notes, isNote) && optional(save.cancelled, isCancelled) && (save.books === undefined || isBooks(save.books)) && allUsable(world, save));
 }

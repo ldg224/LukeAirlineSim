@@ -4,7 +4,7 @@ import { DAY, WEEK, localAt, minutesOf, weekday } from './clock.js';
 import { airportOf, routeId } from './demand.js';
 import { layWeeks, marketAt, nextMidnight, planFor } from './live.js';
 import { forecast, weekProblems } from './routes.js';
-import { canFollow, flightsOn, moveDays, newLeg, nextNumbers, partnerOf, refMonday, settle, tidyTimes, timeOn } from './timetable.js';
+import { canFollow, flightsOn, moveDays, newLeg, nextNumbers, numbersTaken, partnerOf, refMonday, settle, tidyTimes, timeOn } from './timetable.js';
 
 const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0), allDay = 24 * 60;
 const planeOf = (save, id) => save.fleet.find((a) => a.id === id);
@@ -76,7 +76,7 @@ export function fixesFor(world, save, draft, now) {
   const plan = planFor(world, planeOf(save, draft.aircraft), save), { stepMinutes: step, wholeWeek: { mostFixes } } = world.flying, { legs } = draft, monday = refMonday(now), up = (m) => Math.ceil(m / step) * step, legOf = (f) => f && legs.find((x) => x.n === f.n), leg = legOf(p.f), same = (x) => x.kind === p.kind && x.f?.n === p.f?.n && x.route === p.route, tries = [];
   const put = (what, next) => { if (next) tries.push({ ...what, legs: settle(plan, next, monday) }); }, swap = (one) => one && legs.map((x) => (x.n === one.n ? one : x));
   const move = (x, by) => put({ what: by > 0 ? 'later' : 'earlier', n: x.n, by: Math.abs(by) }, swap(nudge({ ...x, follows: null, shift: 0 }, by))), without = (gone) => legs.filter((x) => !gone.includes(x)).map((x) => (gone.some((g) => g.n === x.follows) ? { ...x, follows: null, shift: 0 } : x));
-  const join = (after, to) => { const used = new Set([...save.timetables, ...save.drafts, draft].flatMap((t) => t.legs.map((x) => x.n))), [n] = nextNumbers(world, used), days = problems.filter(same).map((x) => weekday((x.before ?? x.f).day)); put({ what: 'join', n, from: after.to, to }, [...legs, newLeg(n, after.to, to, { days: WEEK.filter((d) => days.includes(d)), follows: after.n, extra: world.flying.fill.extraMinutes })]); };
+  const join = (after, to) => { const used = numbersTaken(save, draft), [n] = nextNumbers(world, used), days = problems.filter(same).map((x) => weekday((x.before ?? x.f).day)); put({ what: 'join', n, from: after.to, to }, [...legs, newLeg(n, after.to, to, { days: WEEK.filter((d) => days.includes(d)), follows: after.n, extra: world.flying.fill.extraMinutes })]); };
   if (p.kind === 'soon') { const before = legOf(p.before); if (canFollow(legs, leg, before)) put({ what: 'wait', n: leg.n }, swap({ ...leg, follows: before.n })); move(leg, up(p.need - p.has)); if (before !== leg) move(before, -up(p.need - p.has)); }
   if (p.kind === 'stuck') join(legOf(p.f), p.start);
   if (p.kind === 'away') join(legOf(p.before), p.where);

@@ -2,10 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { world } from './load.js';
-import { foundAirline, bringForward } from '../sim/airline.js';
+import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { leaseAircraft } from '../sim/fleet.js';
 import { fillWeek, check, flightsOn, refMonday, setTimeOn, timeOn } from '../sim/timetable.js';
-import { advance, startWeek, planFor, marketOf, bookedBy } from '../sim/live.js';
+import { advance, startWeek, planFor, marketOf, bookedBy, cancelQueued, nextMidnight, upsetBy } from '../sim/live.js';
 import { weekProblems } from '../sim/routes.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { DAY, WEEK, localAt, weekday } from '../sim/clock.js';
@@ -63,4 +63,24 @@ test('a week with a fault is offered ways to put it right, and each one does', (
     for (const x of fixes) assert.ok(!weekProblems(world, save, { ...draft, legs: x.legs }, now).some((y) => y.kind === problem.kind && y.f?.n === problem.f?.n), `${name}: ${x.what}`);
   }
   assert.deepEqual(fixesFor(world, save, draft, now), []);
+});
+const daysOn = (n) => { let at = now; for (let i = 0; i < n; i++) at = nextMidnight(world, save, at); return at; }, noSeats = (f) => f.aircraft === 1 && f.seats && !f.left;
+test('a week can wait for a date: the old one is flown until then and the new one from then on', () => {
+  const from = daysOn(5), week = { ...draft, legs: shiftWeek(plan, draft.legs, 45, now), from }, { save: next, problem } = startWeek(save, week, now, world); assert.equal(problem, undefined);
+  assert.deepEqual(next.timetables, save.timetables); assert.equal(next.queued.length, 1); assert.ok(isUsableSave(next, 1, world));
+  const times = (list) => list.filter(noSeats).map((f) => [f.id, f.plannedLeavesAt]), before = new Map(times(save.flights)); for (const [id, at] of times(next.flights)) if (before.has(id)) assert.equal(at - before.get(id), at < from ? 0 : 45 * 60000, id);
+  assert.equal(times(next.flights).length, times(save.flights).length); const early = advance(next, from - 1, world), begun = advance(next, from, world); assert.equal(early.queued.length, 1); assert.deepEqual(begun.queued, []); assert.deepEqual(begun.timetables[0].legs, week.legs);
+  const later = advance(next, now + 14 * DAY, world); assert.equal(later.cancelled.length, 0); assert.deepEqual(advance(advance(advance(next, from - 5000, world), from + DAY, world), now + 14 * DAY, world), later);
+  const list = later.flights.filter((f) => f.aircraft === 1 && f.landed); list.forEach((f, i) => assert.ok(!i || list[i - 1].to === f.from, f.id));
+});
+test('a waiting week can be taken back, and one more saved over it replaces it', () => {
+  const from = daysOn(4), one = startWeek(save, { ...draft, legs: shiftWeek(plan, draft.legs, 45, now), from }, now, world).save, back = cancelQueued(one, 1, now, world).save, shape = (s) => s.flights.filter(noSeats).map((f) => [f.id, f.plannedLeavesAt, bookedBy(world, f, now).sold]);
+  assert.deepEqual(back.queued, []); assert.deepEqual(shape(back), shape(advance(save, now, world))); assert.equal(cancelQueued(back, 1, now, world).problem, 'gone');
+  const two = startWeek(one, { ...draft, legs: [], from: daysOn(6) }, now, world).save; assert.equal(two.queued.length, 1); assert.ok(!two.flights.some((f) => noSeats(f) && f.plannedLeavesAt >= daysOn(6))); assert.ok(two.flights.some((f) => noSeats(f) && f.plannedLeavesAt >= daysOn(5)));
+  const done = advance(two, daysOn(8), world); assert.ok(!done.timetables.some((t) => t.aircraft === 1)); assert.equal(done.cancelled.length, 0);
+});
+test('people who would lose their booking are counted, and the safe date loses nobody', () => {
+  const [a, b, ...rest] = draft.legs, less = { ...draft, legs: rest.map((x) => (x.follows === b.n ? { ...x, follows: null, shift: 0 } : x)) }, booked = save.flights.filter((f) => noSeats(f) && [a.n, b.n].includes(f.number) && f.plannedLeavesAt >= daysOn(1)).map((f) => bookedBy(world, f, now).sold);
+  const upset = upsetBy(save, less, now, world); assert.equal(upset.lost, add(booked, (n) => n)); assert.equal(upset.flights, booked.filter(Boolean).length); assert.ok(upset.lost > 0);
+  assert.equal(upsetBy(save, { ...less, from: upset.safe }, now, world).lost, 0); assert.equal(upsetBy(save, { ...draft, legs: shiftWeek(plan, draft.legs, 15, now) }, now, world).lost, 0);
 });

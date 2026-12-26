@@ -8,7 +8,7 @@ import { MINUTE, DAY, WEEK, localAt, weekday } from '../../sim/clock.js';
 import { airportOf, routeId } from '../../sim/demand.js';
 import { homeZone, marketOf, planFor, startOf } from '../../sim/live.js';
 import { routeChecks, weekProblems } from '../../sim/routes.js';
-import { refMonday } from '../../sim/timetable.js';
+import { numbersTaken, refMonday } from '../../sim/timetable.js';
 import { copyDay, faresFor, shiftWeek, swapWeeks, timeFor, tripLegs, weekFacts, weekResult, withTrip } from '../../sim/schedule.js';
 
 export const styles = ['network.tokens', 'network', 'schedules.tokens', 'schedules'];
@@ -65,7 +65,7 @@ function showWeek(root, ctx, id) {
   const { world, save, fmt, fig, home } = ctx, { ui } = world.settings, { moves, mostStops } = world.flying.wholeWeek, zone = homeZone(world, save), code = esc(save.airline.iata), airport = (iata) => airportOf(world, iata), city = (iata) => placeName(airport(iata)), fullDay = (d) => fmt.weekday((refMonday(ctx.now()) + WEEK.indexOf(d)) * DAY, 'UTC'), clock = (m) => fmt.time(m * MINUTE, 'UTC');
   const planeNow = () => save.fleet.find((a) => a.id === id), plan = () => planFor(world, planeNow(), save), running = () => runningOf(save, id), take = () => { const kept = draftOf(save, id); return { aircraft: id, legs: (kept ?? running())?.legs ?? [], fares: kept?.fares ?? {} }; };
   let draft = take(), week = [], problems = [], picked = null, today = weekday(localAt(ctx.now(), zone).day), stops = [], days = [...WEEK], source = WEEK[0], copies = [], other = '', trip = null;
-  const used = () => new Set([...save.timetables, ...save.drafts, draft].flatMap((t) => t.legs.map((x) => x.n))), base = () => (draft.legs.length ? weekFacts(plan(), draft.legs, ctx.now()).restsAt : startsAt());
+  const used = () => numbersTaken(save, draft), base = () => (draft.legs.length ? weekFacts(plan(), draft.legs, ctx.now()).restsAt : startsAt());
   // A new week starts at home, or where the aircraft is when home is out of its reach.
   const startsAt = () => { const { at } = planeNow(), get = at !== home.iata && routeChecks(world, save, plan().craft, at, home.iata); return get && !(get.range.ok && get.runway.ok) ? at : home.iata; };
   // Fares only need to be given for routes nobody has set yet.

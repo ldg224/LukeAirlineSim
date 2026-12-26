@@ -9,7 +9,7 @@ import { slotsFor } from '../../sim/slots.js';
 import { MINUTE, DAY, WEEK, weekday, localAt, minutesOf } from '../../sim/clock.js';
 import { airportOf, routeId } from '../../sim/demand.js';
 import { airlinesOn, airlineOf } from '../../sim/airlines.js';
-import { settle, canFollow, refMonday, partnerOf, fillWeek, setDays, hoursByDay } from '../../sim/timetable.js';
+import { numbersTaken, settle, canFollow, refMonday, partnerOf, fillWeek, setDays, hoursByDay } from '../../sim/timetable.js';
 import { tripAt, roomFor } from '../../sim/placing.js';
 import { planFor, marketAt, startOf, bookedBy, fareOn, hoursLeftAt, homeZone } from '../../sim/live.js';
 import { workShare, profileOn } from '../../sim/service.js';
@@ -34,7 +34,7 @@ export function showRoute(root, ctx, id) {
   // Something the player changed and has not started yet.
   const changed = () => isChanged(save, draft, { [key]: { ends, fares: usual } });
   function keepDraft() { save.drafts = [...save.drafts.filter((d) => d.aircraft !== plane.id), ...(changed() ? [{ aircraft: plane.id, legs: draft.legs, fares: draft.fares }] : [])]; ctx.keep(); }
-  const usedNumbers = () => new Set([...save.timetables, ...save.drafts, draft].flatMap((t) => t.legs.map((x) => x.n)));
+  const usedNumbers = () => numbersTaken(save, draft);
 
   const none = !fleet.length, places = (a) => (a === home ? 'Your Home Base' : save.stations.some((s) => s.iata === a.iata) ? 'You Fly Here' : 'New Airport');
   root.innerHTML = `<div class="page">

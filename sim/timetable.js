@@ -142,6 +142,8 @@ export function check(plan, legs, now) {
   return [];
 }
 
+// Every flight number in use, planned or waiting for its date.
+export const numbersTaken = (save, ...more) => new Set([...save.timetables, ...save.drafts, ...(save.queued ?? []), ...more].flatMap((t) => t.legs.map((x) => x.n)));
 // Two new flight numbers nobody has used: odd going out, even coming back.
 export function nextNumbers(world, used) { let n = world.flying.firstNumber; while (used.has(n) || used.has(n + 1)) n += 2; return [n, n + 1]; }
 export const newLeg = (n, from, to, more = {}) => ({ n, from, to, at: 0, days: [...WEEK], follows: null, shift: 0, extra: 0, ...more });
