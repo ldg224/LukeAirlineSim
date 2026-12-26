@@ -15,4 +15,5 @@ test('words are matched from their start', () => {
   const titles = (text) => searchAll(all, save, text).map((x) => x.title);
   assert.equal(titles('sin')[0], 'Singapore'); assert.equal(titles('business')[0], 'Business and Economy'); assert.equal(titles('econ')[0], 'Business and Economy'); assert.equal(titles('zk')[0], 'ZK-WHK');
   assert.equal(titles('hobart')[0], 'Hobart'); assert.ok(titles('hobart').includes('Melbourne to Hobart')); assert.equal(titles('melbourne to')[0], 'Melbourne to Hobart');
+  assert.equal(searchAll(all, { ...save, service: { profiles: [{ id: 4, name: 'Short and Sweet' }] } }, 'sweet')[0].go, '#service/4');
 });

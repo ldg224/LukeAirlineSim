@@ -13,8 +13,8 @@ export function showDashboard(root, ctx) {
 
   const steps = world.checklist, checklist = `<section class="card checklist" data-checklist><h2><button type="button" class="fold" aria-controls="steps"></button></h2><div class="checklist-body" id="steps"><ol class="steps" style="--steps:${steps.length}"></ol><div class="step-text" aria-live="polite"></div></div></section>`;
 
-  const block = (title, side, body) => `<section class="card"><header class="card-head"><h2>${title}</h2>${side}</header>${body}</section>`;
-  const problems = block('Problems to Fix', '', '<div data-problems></div>'), profit = block(`Profit, Last ${fmt.whole(ui.lookBackDays)} Days`, '<span data-week></span>', '<div data-profit></div>');
+  const block = (title, side, body, note = '') => `<section class="card"><header class="card-head"><div><h2>${title}</h2>${note && `<p>${note}</p>`}</div>${side}</header>${body}</section>`;
+  const problems = block('Problems to Fix', '', '<div data-problems></div>'), profit = block(`Flight Profit, Last ${fmt.whole(ui.lookBackDays)} Days`, '<span data-week></span>', '<div data-profit></div>', 'Before Rent and Airport Bills');
   const flights = block('Flights', '', '<div class="board"></div>'), live = block('Live Map', '<a href="#map">Open Map</a>', '<div class="live-map"></div>'), bills = block(`Bills, Next ${fmt.whole(ui.lookAheadDays)} Days`, '<span data-owed></span>', '<div data-bills></div>');
   // Before the first flight four of the blocks have little to say, so they sit together beside the map.
   root.innerHTML = `<div class="page"><h1 class="only-read">Dashboard</h1>${checklist}<dl class="card strip"></dl>${save.flights.length
@@ -48,7 +48,7 @@ export function showDashboard(root, ctx) {
     const share = (v) => `<span class="meter"><i style="--v:${v}"></i></span>`, none = fig('-', 'None yet');
     const figure = (name, value, foot, cls = '') => `<div class="${cls}"><dt>${name}</dt><dd>${value}</dd>${foot}</div>`;
     setHtml($('.strip'), figure('Cash', fig(fmt.money(save.cash)), `<p>${cash.change ? `<b class="${cash.change < 0 ? 'bad' : ''}">${fmt.change(cash.change)}</b> in ${fmt.whole(ui.lookBackDays)} Days` : save.cash === world.economy.startingCash ? 'Starting Money' : `No Change in ${fmt.whole(ui.lookBackDays)} Days`}</p>${line ? `<svg class="cash-line" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="M${line}"/></svg>` : ''}`, 'is-cash')
-      + figure('Profit Today', fig(fmt.money(day.profit)), `<p>${day.landed ? fmt.count(day.landed, 'Flight Landed', 'Flights Landed') : 'No Flights Landed'}</p>`)
+      + figure('Flight Profit Today', fig(fmt.money(day.profit)), `<p>${day.landed ? fmt.count(day.landed, 'Flight Landed', 'Flights Landed') : 'No Flights Landed'}</p>`)
       + figure('Aircraft Flying', `${fig(fmt.whole(up))}${fleet ? `of ${fmt.whole(fleet)}` : ''}`, !fleet ? '<p>No Aircraft Yet</p>' : fleet > ui.maxPips ? share(up / fleet) : `<div class="pips">${save.fleet.map((_, i) => `<i class="${i < up ? 'is-on' : ''}"></i>`).join('')}</div>`)
       + figure('On-Time Performance', day.left ? fig(fmt.percent(day.onTime)) : none, `<p>${day.left ? `${fmt.whole(day.late)} of ${fmt.count(day.left, 'Flight', 'Flights')} Late` : 'No Departures Today'}</p>`)
       + figure('Load Factor', day.load === null ? none : `${fig(fmt.percent(day.load))}of Seats Filled`, day.load === null ? '<p>No Departures Today</p>' : share(day.load)));

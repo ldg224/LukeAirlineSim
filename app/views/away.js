@@ -9,7 +9,7 @@ export function showAway({ world, save, fmt, fig, home, go }, report, since, now
   const box = document.createElement('dialog');
   box.className = 'away'; box.setAttribute('aria-labelledby', 'away-title');
   box.innerHTML = `<header><h2 id="away-title" tabindex="-1" autofocus>While You Were Away</h2><p>${fmt.lastsFull(now - since)}, since ${fmt.time(since, home.zone)} on ${when}.</p></header>
-    <dl>${sum('Profit', fmt.money(report.profit))}${sum('Flights Landed', fmt.whole(report.landed))}${sum('Passengers Carried', fmt.whole(report.passengers))}</dl>
+    <dl>${sum('Flight Profit', fmt.money(report.profit))}${sum('Flights Landed', fmt.whole(report.landed))}${sum('Passengers Carried', fmt.whole(report.passengers))}</dl>
     <ul>${best && best.profit > 0 ? row('Best Flight', trip(best), `Made ${fmt.money(best.profit)}`) : ''}${worst ? row('Went Wrong', trip(worst), `Left ${fmt.whole(worst.lateMinutes)} Min Late`, true) : ''}${bills.length ? row(bills.length > 1 ? 'Bills Paid' : 'Bill Paid', [...new Set(bills.map(name))].join(', '), `Paid ${fmt.money(paid)}`) : ''}</ul>
     <form method="dialog"><button class="button is-main" value="go">Go to Dashboard</button></form>`;
   box.addEventListener('click', (e) => { if (e.target === box) box.close(); });

@@ -27,6 +27,7 @@ export function searchAll(world, save, text) {
   return [
     ...save.fleet.map((a) => ({ mark: 'plane', title: a.registration, note: `Your ${offer(a.offer).name}`, go: `#aircraft/${a.id}` })),
     ...save.cabins.map((c) => ({ mark: 'armchair', title: c.name, note: 'Your cabin design', go: `#cabins/${c.id}` })),
+    ...(save.service?.profiles ?? []).map((p) => ({ mark: 'utensils', title: p.name, note: 'Your service profile', go: `#service/${p.id}` })),
     ...offersLeft(save, world.leases).map((o) => ({ mark: 'plane', title: o.name, note: 'Aircraft for lease', go: `#aircraft/${o.id}` })),
   ].filter(fits).concat(best, routes.filter(fits), airports).slice(0, world.settings.ui.searchResults);
 }
