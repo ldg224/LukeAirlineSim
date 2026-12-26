@@ -15,7 +15,7 @@ let view = null;
 
 export function show(root, ctx, id = '') {
   const { world, save, fmt, home } = ctx, rules = world.flightSearch, classes = world.cabin.classes, asked = id.split('-').filter((c) => airportOf(world, c)), at = (iata) => airportOf(world, iata), city = (iata) => esc(placeName(at(iata)));
-  if (view?.home !== home.iata) view = { home: home.iata, from: home.iata, to: save.routes[0]?.ends.find((c) => c !== home.iata) ?? null, day: 0, cabin: classes.at(-1).id, people: 1, sort: ORDER[0][0], straight: false, full: false };
+  if (view?.home !== home.iata) view = { home: home.iata, from: home.iata, to: save.routes[0]?.ends.find((c) => c !== home.iata) ?? null, day: 0, picked: false, cabin: classes.at(-1).id, people: 1, sort: ORDER[0][0], straight: false, full: false };
   if (asked.length === 2 && asked[0] !== asked[1]) Object.assign(view, { from: asked[0], to: asked[1] });
   let most = rules.rows; const opened = new Set(), keyOf = (x) => x.legs.map((l) => `${l.number} ${l.leavesAt}`).join(', ');
   const option = (value, name, on) => `<option value="${value}" ${on ? 'selected' : ''}>${name}</option>`;
@@ -40,7 +40,7 @@ export function show(root, ctx, id = '') {
   }
   // An opened trip: each flight on its own, then every cabin with its fare and seats.
   function inside(x) {
-    const link = (iata) => `<a href="#airports/${iata}">${city(iata)}</a>`, seats = (n) => (n === undefined ? '<span class="dim">Not Published</span>' : n ? fmt.whole(n) : 'Sold Out');
+    const link = (iata) => `<a href="#airports/${iata}">${city(iata)}</a>`, seats = (n) => (n ? fmt.whole(n) : 'Sold Out');
     return `<div class="find-inside"><ol>${x.legs.map((l, i) => `<li>${i ? `<p class="find-wait">${fmt.lasts(x.waits)} in ${city(l.from)}</p>` : ''}<b>${fmt.time(l.leavesAt, at(l.from).zone)} ${link(l.from)} to ${fmt.time(l.landsAt, at(l.to).zone)} ${link(l.to)}</b><small>${esc(l.number)}, ${l.type ? `<a href="#manufacturers/${l.type}">${esc(typeOf(world, l.type)?.name ?? '')}</a>, ` : ''}${fmt.lasts(l.landsAt - l.leavesAt)}</small></li>`).join('')}</ol>
       <table><thead><tr><th scope="col">Cabin</th><th scope="col" class="num">Fare Each</th><th scope="col" class="num">Seats Left</th></tr></thead><tbody>${classes.filter((c) => x.fares[c.id]).map((c) => `<tr><td>${esc(c.name)}</td><td class="num">${fmt.money(x.fares[c.id])}</td><td class="num">${seats(x.leftIn[c.id])}</td></tr>`).join('')}</tbody></table></div>`;
   }
@@ -49,17 +49,20 @@ export function show(root, ctx, id = '') {
     for (const b of root.querySelectorAll('[data-sort]')) b.setAttribute('aria-pressed', b.dataset.sort === view.sort);
     days(); const box = $('[data-list]'), count = $('[data-count]'); count.textContent = '';
     if (!view.to || view.to === view.from) { box.innerHTML = '<p class="empty"><b>Where To?</b>Choose two different airports to see every flight between them.</p>'; return; }
-    const { list, soldOut } = tripsFor(world, save, view, ctx.now()), own = list.filter((x) => !x.airline), share = own.reduce((n, x) => n + x.share, 0), cabin = classes.find((c) => c.id === view.cabin)?.name;
+    // Until a day is picked, it starts on the first one with something left to fly on.
+    const look = () => tripsFor(world, save, view, ctx.now()); let found = look();
+    if (!view.picked) { const first = view.day, last = lastDay(world, ctx.now(), at(view.from).zone); while (!found.list.length && !found.soldOut && view.day < last) { view.day += 1; found = look(); } if (!found.list.length && !found.soldOut) { view.day = first; found = look(); } $('#find-day').value = view.day; }
+    const { list, soldOut } = found, own = list.filter((x) => !x.airline), share = own.reduce((n, x) => n + x.share, 0), cabin = classes.find((c) => c.id === view.cabin)?.name;
     count.textContent = list.length ? `${fmt.count(list.length, 'trip', 'trips')}${own.length ? `. ${fmt.percent(share)} of nonstop passengers choose you` : ''}` : '';
     box.innerHTML = !list.length ? `<p class="empty"><b>${soldOut ? 'Everything Is Sold Out' : 'No Flights to Show'}</b>${soldOut ? 'Turn on Show Sold Out to see them, or try another day.' : `No ${cabin ? `${esc(cabin)} ` : ''}trip from ${city(view.from)} to ${city(view.to)} is left that day${view.straight ? ' without a change' : ', even with one change'}. Try another day${cabin ? ' or cabin' : ''}.`}</p>`
       : `<ul class="find-list">${list.slice(0, most).map(trip).join('')}</ul>${list.length > most ? `<p class="find-more"><button type="button" class="button" data-more>Show More</button><span>${fmt.whole(most)} of ${fmt.whole(list.length)}</span></p>` : ''}`;
   }
-  const change = (next) => { Object.assign(view, next); most = rules.rows; draw(); };
+  const change = (next) => { Object.assign(view, next); if (!view.picked) view.day = 0; most = rules.rows; draw(); };
   for (const key of ['from', 'to']) {
     const box = $(`#find-${key}`); bindPicker(box, $(`#find-${key}-list`), { find: (text) => searchAirports(world, text), nothing: 'No airport found. Try a city or an airport code.', onPick: (x) => { change({ [key]: x.value.iata }); box.blur(); } });
     box.addEventListener('focus', () => box.select()); box.addEventListener('blur', () => { box.value = view[key] ? placeName(at(view[key])) : ''; });
   }
-  $('#find-day').onchange = (e) => change({ day: Number(e.target.value) }); $('#find-people').onchange = (e) => change({ people: Number(e.target.value) }); $('#find-cabin').onchange = (e) => change({ cabin: e.target.value });
+  $('#find-day').onchange = (e) => change({ day: Number(e.target.value), picked: true }); $('#find-people').onchange = (e) => change({ people: Number(e.target.value) }); $('#find-cabin').onchange = (e) => change({ cabin: e.target.value });
   $('[data-straight]').onchange = (e) => change({ straight: e.target.checked }); $('[data-full]').onchange = (e) => change({ full: e.target.checked });
   root.onclick = (e) => {
     const d = e.target.closest('button')?.dataset; if (!d) return;

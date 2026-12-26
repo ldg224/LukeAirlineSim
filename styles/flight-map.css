@@ -14,3 +14,5 @@
 
 [data-size="tablet"] .sky, [data-layout="phone"] .sky { grid-template-columns: minmax(0, 1fr); } [data-layout="phone"] .sky-tools .picker { flex: 1 1 100%; } [data-layout="phone"] .sky-tools .tick { min-height: var(--touch); }
 .sky-side .airline-name { text-align: left; }
+.sky-clock { justify-self: start; } .sky-tools .picker { margin-right: auto; }
+.sky-tools [hidden] { display: none; }
