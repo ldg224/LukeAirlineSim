@@ -44,7 +44,7 @@ test('one family can have its own care, and goes back to the airline’s', () =>
   setRule(save.maintenance, 'care', null, family); assert.deepEqual(save.maintenance.families, {}); assert.equal(healthOf(world, save, plane, at), was); assert.ok(!isUsableSave({ ...save, maintenance: { ...save.maintenance, families: { [family]: { care: 'nonsense' } } } }, 1, world));
 });
 test('keeping, restoring and replacing add up, and a big check means fewer faults', () => {
-  for (const finance of ['lease', 'buy']) { const save = fly(take(blank(), undefined, finance)), { ways, years } = waysOn(world, save, save.fleet[0], now); assert.equal(years, rules.compare.years); for (const w of ways) { assert.ok(w.lines.every((l) => Number.isFinite(l.amount) && l.amount >= 0), JSON.stringify(w)); assert.equal(w.total, w.lines.reduce((n, l) => n + l.amount, 0)); } assert.ok(ways[1].faults <= ways[0].faults); console.log(finance, JSON.stringify(ways)); }
+  for (const finance of ['lease', 'buy']) { const save = fly(take(blank(), undefined, finance)), { ways, years } = waysOn(world, save, save.fleet[0], now); assert.equal(years, rules.compare.years); for (const w of ways) { assert.ok(w.lines.every((l) => Number.isFinite(l.amount) && l.amount >= 0), JSON.stringify(w)); assert.equal(w.total, w.lines.reduce((n, l) => n + l.amount, 0)); } assert.ok(ways[1].faults <= ways[0].faults); }
 });
 test('a spare has its own luck with faults', () => { const save = pair(), f = save.flights[0]; assert.doesNotThrow(() => faultOn(world, save, save.fleet[1], { ...f, instead: 1 })); });
 
@@ -63,4 +63,13 @@ test('a spending limit or an airport’s rule holds a check back, and it can sti
   for (const kind of ['small', 'medium', 'big']) setLimit(world, mine, kind, null); setLimit(world, mine, wait.kind, null, family); assert.deepEqual(mine.limits, {});
   for (const iata of ['MEL', 'HBA']) setAirportRule(world, mine, iata, 'checks', 'none'); assert.equal(waitingFor(world, s, plane, later).why, 'airport'); assert.ok(maintenance.usable(world, mine));
   for (const iata of ['MEL', 'HBA']) setAirportRule(world, mine, iata, 'checks', 'every'); assert.deepEqual(mine.airports, {}); assert.ok(!maintenance.usable(world, { ...mine, limits: { every: { small: 'lots' } } }));
+});
+test('a used aircraft is in the condition the market said on the day it joins', async () => {
+  const { usedOn } = await import('../sim/aircraft-market.js'), { takeUsed } = await import('../sim/systems/orders.js'), { act } = await import('../sim/live.js'), { healthOf } = await import('../sim/maintenance.js');
+  const start = Date.UTC(2027, 1, 9, 21), save = { ...bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, start, { economy: world.economy, version: 1 }), world), cash: 9e9 }; let most = 0, tried = 0;
+  for (const x of usedOn(world, save, start).slice(0, 60)) {
+    const done = act(save, start, world, 'orders', (_, copy, out) => takeUsed(world, copy, out, { id: x.id, finance: 'buy', letters: 'TSA' }, start)); if (done.problem) continue; tried += 1;
+    const plane = done.save.fleet[0], filled = fillAll(world, done.save) ?? done.save; most = Math.max(most, Math.abs(healthOf(world, filled, plane, start) - x.condition));
+  }
+  assert.ok(tried > 20, `${tried}`); assert.ok(most < 0.005, `${most}`);
 });

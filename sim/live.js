@@ -8,6 +8,7 @@ import { flightCosts, flightMoney, airportWeekly, total } from './costs.js';
 import { craftOf, craftKey } from './fleet.js';
 import { plannerFor, flightsBetween, flightsOn, openFrom, settle, check, numbersTaken, refMonday } from './timetable.js';
 import { serviceOf, effectOn } from './service.js';
+import { wayThere } from './stops.js';
 import { cabinsOn, seatBooked } from './seating.js';
 import { systems, having, swayOf, marketWith, fareWith, holdOn, isGrounded, billsOn } from './systems.js';
 
@@ -41,6 +42,9 @@ export const nextMidnight = (world, save, ms) => { const zone = homeZone(world, 
 export const daysSince = (world, save, ms) => { const zone = homeZone(world, save); return localAt(ms, zone).day - localAt(save.foundedAt, zone).day; };
 const dateText = (day) => new Date(day * DAY).toISOString().slice(0, 'yyyy-mm-dd'.length);
 const waiting = (f) => !f.left;
+// True for a flight that earns its way: with seats, or with freight only. An empty flight, which only moves an aircraft, has neither.
+export const carries = (f) => Boolean(f.seats || f.freight);
+const onlyFreight = (save, t) => Boolean(planeOf(save, t.aircraft)?.freighter);
 // A week with a start date waits in save.queued: { aircraft, legs, since, cut }. Its flights are on sale already, and the week before it is only flown until cut, a midnight at home.
 const endOf = (save, week) => (save.queued.includes(week) ? Infinity : save.queued.find((q) => q.aircraft === week.aircraft)?.cut ?? Infinity);
 
@@ -76,7 +80,7 @@ function dayOn(world, save, from, to, day, onDay) {
   const route = save.routes.find((r) => r.id === routeId(from, to)), mine = [], off = calledOff(world, save);
   const add = (n, plan, more) => { const { craft } = plan, sway = swayOf(world, save, { from, to, day, at: more.leavesAt, craft }); mine.push({ n, id: idOn(n, day), from, to, day, pay: effectOn(world, save, craft, from, to).fare + sway.pay, times: sway.times, cabins: cabinsOn(world, save, craft, route.id, more.fare, sway.pay, n), seats: craft.seats, ...more }); };
   for (const t of [...save.timetables, ...save.queued]) {
-    if (!t.legs.some((x) => x.from === from && x.to === to)) continue;
+    if (!t.legs.some((x) => x.from === from && x.to === to) || onlyFreight(save, t)) continue;
     const plan = planFor(world, planeOf(save, t.aircraft), save);
     for (const f of flightsOn(plan, t.legs, day, day)) if (f.from === from && f.to === to && f.leavesAt >= t.since && f.leavesAt < endOf(save, t) && !off.has(idOn(f.n, day)) && !isGrounded(world, save, planeOf(save, t.aircraft), f)) add(f.n, plan, { leaves: localAt(f.leavesAt, f.zones[0]).minutes, lands: localAt(f.landsAt, f.zones[1]).minutes, fare: fareFor(world, save, route, from, day, f.n), hours: f.hours, km: f.km, abroad: f.abroad, leavesAt: f.leavesAt, landsAt: f.landsAt });
   }
@@ -98,7 +102,7 @@ function dayBook(world, save) {
 }
 // Who changes on to these flights from the airline's others, or the other way round: { trips, on }, or null when no two flights meet. It goes by the weeks, not by what is on sale, so a flight sells the same whichever day the next one opens.
 function joinsOn(world, save, flights, book) {
-  const pairs = [...new Set([...save.timetables, ...save.queued].flatMap((t) => t.legs.filter((x) => x.days.length).map((x) => `${x.from}-${x.to}`)).concat(save.flights.filter((f) => f.seats && waiting(f)).map((f) => `${f.from}-${f.to}`)))].map((x) => x.split('-'));
+  const pairs = [...new Set([...save.timetables, ...save.queued].filter((t) => !onlyFreight(save, t)).flatMap((t) => t.legs.filter((x) => x.days.length).map((x) => `${x.from}-${x.to}`)).concat(save.flights.filter((f) => f.seats && waiting(f)).map((f) => `${f.from}-${f.to}`)))].map((x) => x.split('-'));
   if (!flights.length || !canChange(pairs)) return null;
   const span = world.connections.longestHours * HOUR, times = flights.map((f) => f.plannedLeavesAt), [from, until] = [Math.min(...times) - 2 * span, Math.max(...times) + span], all = [];
   for (let day = Math.floor(from / DAY) - 1; day <= Math.floor((until + span) / DAY) + 1; day++) for (const [a, b] of pairs) all.push(...book.on(a, b, day).mine);
@@ -120,7 +124,7 @@ function putOnSale(world, save, timetable, from, until, now, held = new Map()) {
     const id = idOn(o.n, o.day), route = save.routes.find((r) => r.id === routeId(o.from, o.to)), fare = fareFor(world, save, route, o.from, o.day, o.n), before = held.get(id), seats = plan.craft.seats; if (off.has(id)) continue;
     const kept = before ? Math.min(seats, before.sold) : 0, onSaleAt = before?.onSaleAt ?? Math.max(now, o.leavesAt - windowMs(world));
     made.push({ id, number: o.n, aircraft: plane.id, route: route.id, from: o.from, to: o.to, km: o.km, abroad: o.abroad, day: o.day, plannedLeavesAt: o.leavesAt, plannedLandsAt: o.landsAt, leavesAt: o.leavesAt, landsAt: o.landsAt, lateMinutes: 0,
-      onSaleAt, ...pricesOn(world, save, plan.craft, route.id, fare, kept, before?.by, o.n), seats, sold: 0, profit: 0, held: kept, heldSales: before?.sold ? Math.round((before.sales * kept) / before.sold) : 0, since: before ? now : onSaleAt, want: 0, ...(before?.joined && { had: Math.min(kept, before.joined) }) });
+      onSaleAt, ...(plan.craft.freight ? { fare, each: fare, freight: true } : pricesOn(world, save, plan.craft, route.id, fare, kept, before?.by, o.n)), seats, sold: 0, profit: 0, held: kept, heldSales: before?.sold ? Math.round((before.sales * kept) / before.sold) : 0, since: before ? now : onSaleAt, want: 0, ...(before?.joined && { had: Math.min(kept, before.joined) }) });
   }
   return made;
 }
@@ -173,21 +177,21 @@ function leave(world, save, f) {
   Object.assign(f, { sold, sales, money, profit: Object.values(money).reduce((sum, x) => sum + x, 0), left: true }); if (f.cabins) { f.by = by; delete f.cabins; } if (joined) f.joined = joined; delete f.join; delete f.had;
   // Rent and airport bills begin with the first flight and come round every week after that.
   const firstBill = (x) => { if (!x.firstFlightAt) { x.firstFlightAt = f.leavesAt; x.billAt = f.leavesAt + world.leases.rentEveryDays * DAY; } };
-  firstBill(plane); if (f.seats) for (const code of [f.from, f.to]) firstBill(save.stations.find((x) => x.iata === code));
+  firstBill(plane); if (carries(f)) for (const code of [f.from, f.to]) firstBill(save.stations.find((x) => x.iata === code));
 }
 function land(world, save, f) {
   f.landed = true; planeOf(save, f.aircraft).at = f.to;
   enter(save, { at: f.landsAt, kind: 'flight', amount: f.profit, flight: f.id });
   // The books keep every day's money by its name, long after the flights themselves are gone.
   const day = localAt(f.landsAt, homeZone(world, save)).day, book = (save.books[day] = { ...save.books[day] }); for (const [kind, x] of Object.entries(f.money)) book[kind] = (book[kind] ?? 0) + x;
-  if (f.seats) { save.milestones.landed = true; if (f.abroad) save.milestones.abroad = true; }
+  if (carries(f)) { save.milestones.landed = true; if (f.abroad) save.milestones.abroad = true; }
 }
 function payBill(world, save, x) {
   const at = x.billAt, every = world.leases.rentEveryDays * DAY; x.billAt += every;
   // An aircraft the airline owns has no rent.
   if (!x.iata) { if (x.weekly) enter(save, { at, kind: 'bill', bill: 'leases', amount: -x.weekly, aircraft: x.id }); }
   // An airport is only paid for in weeks it was used.
-  else if (save.flights.some((f) => f.seats && (f.from === x.iata || f.to === x.iata) && f.leavesAt <= at && f.leavesAt > at - every)) enter(save, { at, kind: 'bill', bill: 'airports', amount: -airportWeekly(world, airportOf(world, x.iata)), airport: x.iata });
+  else if (save.flights.some((f) => carries(f) && (f.from === x.iata || f.to === x.iata) && f.leavesAt <= at && f.leavesAt > at - every)) enter(save, { at, kind: 'bill', bill: 'airports', amount: -airportWeekly(world, airportOf(world, x.iata)), airport: x.iata });
 }
 
 // Everything a flight that has left cost.
@@ -228,12 +232,21 @@ function sellChanged(world, save, at, asked) {
   const all = asked.some((x) => x.all), again = save.flights.filter((f) => f.seats && waiting(f) && (all || asked.some((x) => x.routes.has(f.route))));
   again.forEach((f) => sellAgain(world, save, f, at)); setWants(world, save, again, at, true);
 }
-// An empty flight for one aircraft, after whatever it is due to fly before then. Gives back nothing if it can't be flown.
+// How an aircraft gets to another airport with nobody on board, landing for fuel where it has to: { from, to, stops, legs, leavesAt, landsAt, km, cost }, or null when there is no way. legs are its flights in order, and cost is all of them together.
+// from is where it is, unless something else is asked. earliest is the soonest it can leave.
+export function emptyWay(world, save, plane, to, { from = plane.at, earliest = save.advancedTo, fuelAt = save.advancedTo } = {}) {
+  const plan = planFor(world, plane, save), way = wayThere(world, plan, from, to, longEnough); if (!way) return null; const legs = [];
+  for (const [i, next] of way.slice(1).entries()) {
+    const trip = plan.trip(way[i], next), before = legs.at(-1), leavesAt = openFrom(world, trip, before ? before.landsAt + plan.ground(before, { from: way[i], to: next }).minutes * MINUTE : earliest);
+    legs.push({ from: way[i], to: next, km: trip.km, leavesAt, landsAt: leavesAt + trip.ms, cost: total(flightCosts(world, plan.craft, { ...trip, leavesAt, fuelAt }, 0)) });
+  }
+  const sum = (key) => legs.reduce((all, x) => all + x[key], 0); return { from, to, stops: way.slice(1, -1), legs, leavesAt: legs[0].leavesAt, landsAt: legs.at(-1).landsAt, km: sum('km'), cost: Math.round(sum('cost')) };
+}
+// Sends one aircraft empty, after whatever it is due to fly before then. Gives back the way it takes, or nothing if it can't be flown.
 function flyEmpty(world, save, aircraft, to, earliest, now) {
-  const plane = planeOf(save, aircraft), plan = planFor(world, plane, save), last = save.flights.filter((f) => f.aircraft === aircraft && !f.landed && f.plannedLeavesAt < earliest).sort(inOrder).at(-1), from = last?.to ?? plane.at, trip = plan.trip(from, to);
-  if (from === to || trip.km > plan.craft.rangeKm || !longEnough(trip.to, plan.craft)) return null;
-  const leavesAt = openFrom(world, trip, Math.max(earliest, last ? last.landsAt + plan.ground(last, { from, to }).minutes * MINUTE : 0)), flight = emptyFlight(world, aircraft, { from, to, km: trip.km, leavesAt, landsAt: leavesAt + trip.ms }, now);
-  save.flights.push(flight); return { ...flight };
+  const plane = planeOf(save, aircraft), plan = planFor(world, plane, save), last = save.flights.filter((f) => f.aircraft === aircraft && !f.landed && f.plannedLeavesAt < earliest).sort(inOrder).at(-1), from = last?.to ?? plane.at, [, next] = wayThere(world, plan, from, to, longEnough) ?? []; if (!next) return null;
+  const way = emptyWay(world, save, plane, to, { from, earliest: Math.max(earliest, last ? last.landsAt + plan.ground(last, { from, to: next }).minutes * MINUTE : 0), fuelAt: now });
+  save.flights.push(...way.legs.map((x) => emptyFlight(world, aircraft, x, now))); return way;
 }
 function emptyFlight(world, aircraft, { from, to, km, leavesAt, landsAt }, now) {
   const number = world.flying.emptyNumber + aircraft - 1;
@@ -316,17 +329,16 @@ export function advance(before, until, world) {
 export function startOf(world, save, plane, legs, clock, from = 0) {
   // A clock that has been put back can't undo flights that have already left.
   const now = Math.max(clock, save.advancedTo);
-  const plan = planFor(world, plane, save), { craft } = plan, zone = homeZone(world, save), mine = save.flights.filter((f) => f.aircraft === plane.id && !f.landed).sort(inOrder), midnight = Math.max(from, momentOf(localAt(now, zone).day + 1, 0, zone));
+  const plan = planFor(world, plane, save), zone = homeZone(world, save), mine = save.flights.filter((f) => f.aircraft === plane.id && !f.landed).sort(inOrder), midnight = Math.max(from, momentOf(localAt(now, zone).day + 1, 0, zone));
   const stay = mine.filter((f) => f.left || f.plannedLeavesAt < midnight), last = stay.at(-1), cut = stay.length ? midnight : now, place = last?.to ?? plane.at;
   const soonest = Math.max(now + world.flying.noticeMinutes * MINUTE, stay.length ? midnight : 0, plane.readyAt ?? 0, from), after = (from, landed, next) => landed + plan.ground(from, next).minutes * MINUTE;
   const soon = flightsBetween(plan, legs, soonest, soonest + 2 * WEEK.length * DAY), here = soon.find((o) => o.from === place && (!last || o.leavesAt >= after(last, last.plannedLandsAt, o)));
   if (here) return { at: here.leavesAt, first: here, cut, place, empty: null };
   let problem = { problem: 'none' };
   for (const o of soon) {
-    const trip = plan.trip(place, o.from), leavesAt = openFrom(world, trip, last ? Math.max(soonest, after(last, last.plannedLandsAt, { from: place, to: o.from })) : soonest);
-    if (trip.km > craft.rangeKm || !longEnough(trip.to, craft)) { problem = { problem: 'range', to: o.from, km: trip.km }; continue; }
-    const lands = leavesAt + trip.ms;
-    if (after({ from: place, to: o.from }, lands, o) <= o.leavesAt) return { at: o.leavesAt, first: o, cut, place, empty: { from: place, to: o.from, km: trip.km, leavesAt, landsAt: lands, cost: Math.round(total(flightCosts(world, craft, { ...trip, leavesAt, fuelAt: now }, 0))) } };
+    const [, next] = wayThere(world, plan, place, o.from, longEnough) ?? []; if (!next) { problem = { problem: 'range', to: o.from, km: plan.trip(place, o.from).km }; continue; }
+    const empty = emptyWay(world, save, plane, o.from, { from: place, earliest: last ? Math.max(soonest, after(last, last.plannedLandsAt, { from: place, to: next })) : soonest, fuelAt: now });
+    if (after(empty.legs.at(-1), empty.landsAt, o) <= o.leavesAt) return { at: o.leavesAt, first: o, cut, place, empty };
   }
   return { ...problem, cut, place };
 }
@@ -363,7 +375,7 @@ function layWeek(world, save, { aircraft, legs, fares, from, later = false }, no
   save.queued = save.queued.filter((q) => q.aircraft !== aircraft);
   const cut = Math.max(start.cut, from ?? 0), timetable = legs.length || later ? { aircraft, legs: legs.map((x) => ({ ...x })), since: start.at ?? cut, ...(later && { cut }) } : null;
   if (later) save.queued.push(timetable); else save.timetables = [...save.timetables.filter((t) => t.aircraft !== aircraft), ...(timetable ? [timetable] : [])].sort((a, b) => a.aircraft - b.aircraft);
-  if (start.empty) save.flights.push(emptyFlight(world, aircraft, start.empty, now));
+  if (start.empty) save.flights.push(...start.empty.legs.map((x) => emptyFlight(world, aircraft, x, now)));
   const made = timetable ? putOnSale(world, save, timetable, now, save.onSaleUntil, now, held) : [];
   // The airline's other flights on these routes win or lose passengers too, and new fares only count for people who haven't booked.
   const touched = new Set([...going.map((f) => f.route), ...made.map((f) => f.route), ...Object.keys(fares)]), others = save.flights.filter((f) => f.seats && waiting(f) && touched.has(f.route));

@@ -13,8 +13,9 @@ export function flightCosts(world, craft, { from, to, km, abroad, hours, leavesA
   // The fire service charges by the size of aircraft it has to be ready for.
   const fireRate = fire && tonnes >= air.fireServiceFromTonnes ? fire[`category${craft.fireCategory}`] ?? fire.category6OrLess : 0;
   const enRoute = tonnes >= way.heavyFromTonnes ? (way.heavyPer100KmPerRootTonne * km * Math.sqrt(tonnes)) / 100 : (way.lightPer100KmPerTonne * km * tonnes) / 100;
+  // An aircraft that only carries freight has no seats, but is looked after like any other of its size.
   const real = { fuel: fuelFor(world, craft, km) * perKg(world, fuelAt), airports: (landing + fireRate * tonnes + enRoute) / gst + sold * headCharges(world, from, abroad, leavesAt),
-    crew: (costs.crewPerHour + costs.crewPerSeatHour * craft.seats) * hours, upkeep: (costs.upkeepPerHour + costs.upkeepPerSeatHour * craft.seats) * hours, selling: costs.sellingPerPassenger * sold };
+    crew: (costs.crewPerHour + costs.crewPerSeatHour * craft.seats) * hours, upkeep: (costs.upkeepPerHour + costs.upkeepPerSeatHour * (craft.freight ? craft.typicalSeats : craft.seats)) * hours, selling: costs.sellingPerPassenger * sold };
   return Object.fromEntries(Object.entries(real).map(([kind, cost]) => [kind, cost * world.economy.costTimes[kind]]));
 }
 export const total = (costs) => Object.values(costs).reduce((sum, x) => sum + x, 0);

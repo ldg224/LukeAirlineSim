@@ -6,9 +6,9 @@ import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { leaseAircraft } from '../sim/fleet.js';
 import { fillWeek } from '../sim/timetable.js';
 import { advance, bookedBy, callOff, marketOf, planFor, startWeek, tripsWith } from '../sim/live.js';
-import { airportOf, headCharges, routeId } from '../sim/demand.js';
+import { airportOf, headCharges, marketFor, routeId } from '../sim/demand.js';
 import { DAY, HOUR, MINUTE } from '../sim/clock.js';
-import { changeMs, fareInTrip, longestKm, tripsFrom } from '../sim/connections.js';
+import { changeMs, fareInTrip, joinUp, longestKm, tripsFrom } from '../sim/connections.js';
 import { meetings, weekByRoute } from '../sim/routes.js';
 
 const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0), start = Date.parse('2026-12-07T00:00:00Z');
@@ -65,4 +65,9 @@ test('a flight number lists what it meets, with how long there is to change', ()
 test('the discount on a trip comes off the fare, never off what airports and governments charge', () => {
   const home = { from: 'MEL', abroad: false, leavesAt: start }, away = { ...home, abroad: true }, off = 1 - world.connections.discountPercent / 100, charges = headCharges(world, airportOf(world, 'MEL'), true, start);
   assert.equal(fareInTrip(world, home, 200), 200 * off); assert.ok(Math.abs(fareInTrip(world, away, 500) - (charges + (500 - charges) * off)) < 1e-9); assert.equal(fareInTrip(world, away, charges / 2), charges / 2);
+});
+test('people would rather fly direct than change planes, wherever somebody flies direct', () => {
+  const at = (h) => start + h * HOUR, leg = (n, from, to, leaves, lands) => ({ n, id: `${n}`, from, to, day: Math.floor(start / DAY), leavesAt: at(leaves), landsAt: at(lands), leaves: 60 * 9, lands: 60 * 12, km: 1, abroad: false, pay: 0, times: 1, fare: 200, cabins: [{ id: 'economy', seats: 100, share: 1, fare: 200 }] }), flights = [leg(1, 'HBA', 'MEL', 0, 1), leg(2, 'MEL', 'SYD', 3, 4)];
+  const people = (rivalFlightsAWeek, changeTimes) => { const w = { ...world, connections: { ...world.connections, changeTimes } }, market = { ...marketFor(world, airportOf(world, 'HBA'), airportOf(world, 'SYD')), rivalFlightsAWeek, rivalHours: 2 }; return add(joinUp(w, 'AU', { flights, firsts: flights, straight: () => ({ market, usual: 300, mine: [] }), room: () => 1e6 }).trips, (t) => t.want); };
+  assert.ok(people(20, 0.1) < people(20, 1) / 5); assert.ok(people(20, 0.1) > 0); assert.ok(Math.abs(people(0, 0.1) - people(0, 1)) < 1e-6);
 });
