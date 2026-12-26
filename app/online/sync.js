@@ -4,6 +4,7 @@
 // root names the player's last change that is online. A copy that has only flown on keeps its root, so it never counts as somebody else's.
 import { CloudError } from './cloud.js';
 
+const SOON = 'soon';
 export const freshNote = (uid) => ({ uid, base: null, parts: 0, root: '', changes: 0, sent: 0, changedAt: 0, sentAt: 0, flown: false, trying: null, tried: 0 });
 export const isWaiting = (note) => Boolean(note) && note.changes !== note.sent;
 
@@ -38,11 +39,11 @@ export function makeSync({ cloud, uid, rules, airlines, read, write, now, usable
     // The last save got there, but its answer was lost on the way back.
     if (head && n.trying === head.stamp) n = mark({ ...from(head), sent: n.tried, trying: null, sentAt: now() });
     const here = airlines.has(), step = decide(here, head, n);
-    if (step === 'nothing') { if (here && n.flown && now() - n.sentAt > rules.flownEveryMs) await send(head); return true; }
+    if (step === 'nothing') { if (here && n.flown && (n.flown === SOON || now() - n.sentAt > rules.flownEveryMs)) await send(head); return true; }
     if (step === 'send') { await send(head); return true; }
     const got = head && await open(head);
     if (step === 'fetch') {
-      const ready = await airlines.prepare(got?.text ?? null); if (note().changes !== n.changes) return false;
+      const ready = await airlines.prepare(got?.text ?? null); if (note().changes !== n.changes || airlines.busy?.()) return false;
       put(ready, got?.text ?? null, got?.head, n.changes); if (isWaiting(n) && got) tell('This airline was played on another device after you removed it here, so it has been kept.');
       return true;
     }
@@ -52,7 +53,8 @@ export function makeSync({ cloud, uid, rules, airlines, read, write, now, usable
   }
   return {
     note, mark,
-    changed: (flown) => (flown ? mark({ flown: true }) : mark({ changes: note().changes + 1, changedAt: now() })),
+    // soon is for something other devices should see before the next hourly save, though the player changed nothing.
+    changed: (flown, soon) => (flown ? mark({ flown: soon || note().flown === SOON ? SOON : true }) : mark({ changes: note().changes + 1, changedAt: now() })),
     // Goes round again when something moved while it was working.
     settle: () => lock(async () => {
       const again = async (job) => { try { return await job(); } catch (error) { if (error.kind !== 'changed') throw error; return false; } };
