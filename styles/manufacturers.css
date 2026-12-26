@@ -12,3 +12,4 @@
 
 [data-layout="phone"] .make-facts div:nth-child(odd) { border-left: 0; padding-left: 0; } [data-layout="phone"] .make-facts div:nth-child(2) ~ div { border-top: var(--line-w) dashed var(--dash); } [data-layout="phone"] .make-tools .picker { flex: 1 1 100%; } [data-layout="phone"] .make-tools .tick { min-height: var(--touch); } [data-layout="phone"] .maker :is(td, th) { padding-left: var(--s2); padding-right: var(--s2); } [data-layout="phone"] .maker :is(td, th):first-child { padding-left: var(--card-x); } [data-layout="phone"] .maker :is(td, th):last-child { padding-right: var(--card-x); }
 .make-buy li { grid-template-columns: minmax(0, 1fr) auto; }
+.make-jump { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s5); padding: 0 var(--card-x) var(--s4); } .make-jump:empty { display: none; } .make-jump .text-button { min-height: var(--touch); } .maker { scroll-margin-top: var(--gap); }

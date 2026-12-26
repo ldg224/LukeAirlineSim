@@ -2,6 +2,8 @@
 import { DAY, WEEK, localAt, mondayOf } from './clock.js';
 import { changesIn } from './airlines.js';
 import { airportOf, isAbroad } from './demand.js';
+import { periodsOf, profitAndLoss } from './finance.js';
+import { distanceKm } from './geo.js';
 import { wordsFor } from './systems.js';
 
 const zoneOf = (world, save) => airportOf(world, save.airline.home).zone, dayStart = (ms) => Math.floor(ms / DAY) * DAY;
@@ -32,12 +34,19 @@ export function daysFlown(world, save) {
 export function milestones(world, save) {
   const days = daysFlown(world, save), routes = [...save.routes].sort((a, b) => a.openedAt - b.openedAt), sum = (key) => days.reduce((n, d) => n + d[key], 0), landed = days.filter((d) => d.passengers), abroad = days.filter((d) => d.abroad);
   const when = (key, goal) => { let n = 0; return days.find((d) => (n += d[key]) >= goal)?.at; };
-  const count = { aircraft: [save.nextAircraftId - 1, (goal) => save.fleet.find((a) => a.id === goal)?.leasedAt], routes: [routes.length, (goal) => routes[goal - 1].openedAt], landed: [landed.length, () => landed[0].at], abroad: [abroad.length, () => abroad[0].at], passengers: [sum('passengers'), (goal) => when('passengers', goal)], flights: [sum('flights'), (goal) => when('flights', goal)] };
+  // Whole weeks that made money after every bill, each airport flown to with the day its first route opened, and the longest route opened so far.
+  const now = save.advancedTo ?? save.foundedAt, weeks = periodsOf(world, save, now, 1, Infinity).filter((p) => !p.running), made = weeks.length ? profitAndLoss(world, save, weeks).operating.findIndex((x) => x > 0) : -1, places = new Map(); for (const r of routes) for (const c of r.id.split('-')) if (c !== save.airline.home && !places.has(c)) places.set(c, r.openedAt);
+  const far = routes.map((r) => ({ at: r.openedAt, km: Math.round(distanceKm(...r.id.split('-').map((c) => airportOf(world, c)), world.astronomy)) })), { top } = save.inbox ?? {};
+  const count = { week: [made < 0 ? 0 : 1, () => weeks[made].until * DAY], places: [places.size, (goal) => [...places.values()][goal - 1]], far: [Math.max(0, ...far.map((x) => x.km)), (goal) => far.find((x) => x.km >= goal).at], top: [top ? 1 : 0, () => top.at], aircraft: [save.nextAircraftId - 1, (goal) => save.fleet.find((a) => a.id === goal)?.leasedAt], routes: [routes.length, (goal) => routes[goal - 1].openedAt], landed: [landed.length, () => landed[0].at], abroad: [abroad.length, () => abroad[0].at], passengers: [sum('passengers'), (goal) => when('passengers', goal)], flights: [sum('flights'), (goal) => when('flights', goal)] };
   return world.story.milestones.map((m) => { const [have, date] = count[m.count]; return { ...m, have, at: have >= m.goal ? date(m.goal) : null }; });
 }
+// The first shared airport where the airline has more seats leaving than anyone else, from what flies there (busyness in boards.js), or null.
+export const biggestAt = (busy) => { for (const [iata, { airlines }] of busy) { const list = [...airlines.values()], own = list.find((x) => !x.airline); if (own && list.length > 1 && list.every((x) => x === own || x.seats < own.seats)) return iata; } return null; };
+// Months and years since the founding: { at, name }.
+function anniversaries(world, save) { const { days, names, yearDays } = world.story.anniversaries, now = save.advancedTo ?? save.foundedAt, age = Math.floor((now - save.foundedAt) / DAY); return [...days.map((n, i) => ({ n, name: names[i] })), ...Array.from({ length: Math.floor(age / yearDays) }, (_, i) => ({ n: (i + 1) * yearDays, years: i + 1 }))].filter((x) => x.n <= age).map(({ n, ...x }) => ({ at: save.foundedAt + n * DAY, ...x })); }
 // Everything with a date, newest first: { at, kind, ... }.
 export function timeline(world, save) {
-  return [{ at: save.foundedAt, kind: 'founded' }, ...save.fleet.map((a) => ({ at: a.leasedAt, kind: 'aircraft', aircraft: a })), ...save.routes.map((r) => ({ at: r.openedAt, kind: 'route', route: r })), ...milestones(world, save).filter((m) => m.at && !(['aircraft', 'routes'].includes(m.count) && m.goal === 1)).map((m) => ({ at: m.at, kind: 'milestone', name: m.name }))].filter((x) => Number.isFinite(x.at)).sort((a, b) => b.at - a.at);
+  return [{ at: save.foundedAt, kind: 'founded' }, ...anniversaries(world, save).map((x) => ({ kind: 'anniversary', ...x })), ...save.fleet.map((a) => ({ at: a.leasedAt, kind: 'aircraft', aircraft: a })), ...save.routes.map((r) => ({ at: r.openedAt, kind: 'route', route: r })), ...milestones(world, save).filter((m) => m.at && !(['aircraft', 'routes'].includes(m.count) && m.goal === 1)).map((m) => ({ at: m.at, kind: 'milestone', name: m.name }))].filter((x) => Number.isFinite(x.at)).sort((a, b) => b.at - a.at);
 }
 
 // ---- News
