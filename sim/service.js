@@ -29,7 +29,7 @@ export function newProfile(world, id, name, styleId) {
 }
 // What an airline has until it chooses: one profile for every flight, much like the other airlines.
 export const firstService = (world) => ({ nextId: 2, profiles: [newProfile(world, 1, world.service.name.first, world.service.usual)], bands: world.service.bands.map(() => 1), own: {} });
-export const serviceOf = (world, save) => save?.service ?? remember(world.service, 'first', () => firstService(world));
+export const serviceOf = (world, save) => save?.service ?? remember(world.service, 'start', () => firstService(world));
 const usualProfile = (world) => serviceOf(world).profiles[0];
 export const profileOn = (world, save, a, b) => { const s = serviceOf(world, save); return byId(s.profiles, s.own[routeId(a, b)] ?? s.bands[bandAt(world.service, routeHours(world, a, b))]); };
 export const isServed = (rules, item, hours) => item.on && stepAt(rules, hours) >= item.from;
@@ -108,5 +108,5 @@ export function isUsableService(world, service) {
 }
 export function completeService(world, service) {
   const { service: rules, cabin } = world, empty = emptyCabin(rules);
-  return { ...service, profiles: service.profiles.map((p) => ({ ...p, cabins: Object.fromEntries(cabin.classes.map((c) => [c.id, { ...clone(empty), ...p.cabins[c.id], items: Object.fromEntries(rules.items.map((d) => [d.id, { ...empty.items[d.id], ...p.cabins[c.id]?.items[d.id] }])) }])) })) };
+  return { ...service, profiles: service.profiles.map((p) => ({ ...p, cabins: Object.fromEntries(cabin.classes.map((c, i, all) => [c.id, all.slice(i).map((x) => p.cabins[x.id]).find(Boolean)]).map(([kind, was]) => [kind, { ...clone(empty), ...clone(was ?? {}), items: Object.fromEntries(rules.items.map((d) => [d.id, { ...empty.items[d.id], ...was?.items[d.id] }])) }])) })) };
 }

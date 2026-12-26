@@ -68,7 +68,8 @@
  "seatFee": {"feeTo": 99, "takers": 0.42, "takersLostPerDollar": 0.00625},
  "feeNotice": {"about": "How much of a fee people count when they choose an airline. Most overlook some of it on a short trip, and compare the whole price on a long one", "byHours": [[1, 0.72], [3, 0.86], [6, 1.1]], "lostShare": 0.5, "scoreShare": 0.4},
  "travellers": {"business": {"careTimes": 1.95, "bagTimes": 0.75, "noticeTimes": 1}, "holiday": {"careTimes": 0.5, "bagTimes": 1.1, "noticeTimes": 1}},
- "cabins": {"business": {"short": "Business", "careTimes": 3, "posh": true, "seatFee": false, "fullShare": 1.25}, "premium": {"short": "Premium", "careTimes": 1.7, "posh": true, "seatFee": false, "fullShare": 1.12}, "plus": {"short": "Legroom", "careTimes": 1.15, "posh": false, "seatFee": true, "fullShare": 1.1}, "economy": {"short": "Economy", "careTimes": 1, "posh": false, "seatFee": true, "fullShare": 1.1}},
+ "cabins": {"first": {"short": "First", "careTimes": 4.5, "posh": true, "seatFee": false, "fullShare": 1.35},
+  "business": {"short": "Business", "careTimes": 3, "posh": true, "seatFee": false, "fullShare": 1.25}, "premium": {"short": "Premium", "careTimes": 1.7, "posh": true, "seatFee": false, "fullShare": 1.12}, "plus": {"short": "Legroom", "careTimes": 1.15, "posh": false, "seatFee": true, "fullShare": 1.1}, "economy": {"short": "Economy", "careTimes": 1, "posh": false, "seatFee": true, "fullShare": 1.1}},
  "says": {
   "about": "Short words for the list of profiles. The first line that fits is used: every item in free has to be free, or any item in some has to be on",
   "food": {"meal": "main", "snack": "snack"},
@@ -88,11 +89,11 @@
  ],
  "usual": "everyday",
  "styles": [
-  {"id": "bare", "name": "Bare Fares", "line": "Everything is an extra.", "levels": {"business": 2, "premium": 1, "plus": 0, "economy": 0}, "bagFee": 45, "seatFee": 14},
-  {"id": "low", "name": "Low Cost", "line": "A drink and a snack are free. The rest is for sale.", "levels": {"business": 3, "premium": 2, "plus": 1, "economy": 1}, "bagFee": 45, "seatFee": 12},
-  {"id": "everyday", "name": "Everyday", "line": "Free snacks and drinks, and a meal on longer flights.", "levels": {"business": 5, "premium": 3, "plus": 2, "economy": 2}, "bagFee": 45, "seatFee": 12},
-  {"id": "full", "name": "Full Service", "line": "Meals, a bar and a bag in every fare.", "levels": {"business": 5, "premium": 4, "plus": 3, "economy": 3}, "bagFee": 55, "seatFee": 12},
-  {"id": "best", "name": "Nothing but the Best", "line": "Better than anyone, whatever it costs.", "levels": {"business": 6, "premium": 5, "plus": 4, "economy": 4}, "bagFee": 60, "seatFee": 0}
+  {"id": "bare", "name": "Bare Fares", "line": "Everything is an extra.", "levels": {"first": 3, "business": 2, "premium": 1, "plus": 0, "economy": 0}, "bagFee": 45, "seatFee": 14},
+  {"id": "low", "name": "Low Cost", "line": "A drink and a snack are free. The rest is for sale.", "levels": {"first": 5, "business": 3, "premium": 2, "plus": 1, "economy": 1}, "bagFee": 45, "seatFee": 12},
+  {"id": "everyday", "name": "Everyday", "line": "Free snacks and drinks, and a meal on longer flights.", "levels": {"first": 6, "business": 5, "premium": 3, "plus": 2, "economy": 2}, "bagFee": 45, "seatFee": 12},
+  {"id": "full", "name": "Full Service", "line": "Meals, a bar and a bag in every fare.", "levels": {"first": 6, "business": 5, "premium": 4, "plus": 3, "economy": 3}, "bagFee": 55, "seatFee": 12},
+  {"id": "best", "name": "Nothing but the Best", "line": "Better than anyone, whatever it costs.", "levels": {"first": 6, "business": 6, "premium": 5, "plus": 4, "economy": 4}, "bagFee": 60, "seatFee": 0}
  ],
  "name": {"max": 28, "first": "Everyday"},
  "mostProfiles": 20,

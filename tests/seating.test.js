@@ -38,7 +38,7 @@ test('a dearer cabin loses people, some to the one behind it, and a cheaper one 
 });
 test('an aircraft with only business seats is filled by the few who want them, not by everyone', () => {
   const { save, id } = flying('MEL', 'HBA', 'a220-asp'), craft = craftOf(world, save.fleet[0]), [only, ...more] = cabinsOn(world, save, { ...craft, fitted: 'all business', seats: 73, cabins: [{ class: 'business', seats: 73 }] }, id, 199);
-  assert.equal(more.length, 0); assert.ok(Math.abs(only.share - wantedShares(world, 'MEL', 'HBA')[0].share) < 1e-3);
+  assert.equal(more.length, 0); const list = wantedShares(world, 'MEL', 'HBA'), upTo = list.slice(0, list.findIndex((c) => c.id === only.id) + 1); assert.ok(Math.abs(only.share - add(upTo, (c) => c.share)) < 1e-3);
 });
 test('better seats win people for their own cabin only', () => {
   const { save, id } = flying('MEL', 'HBA', 'a220-asp'), craft = craftOf(world, save.fleet[0]), lists = [undefined, 2].map((extraComfort) => cabinsOn(world, save, { ...craft, fitted: `test ${extraComfort}`, cabins: craft.cabins.map((c) => (c.class === 'business' ? { ...c, extraComfort } : c)) }, id, 199));
@@ -68,4 +68,9 @@ test('an airline saved before cabins sold on their own flies on, and its next ch
   const later = advance(open, at + 2 * DAY, world); assert.ok(later.flights.some((f) => f.left && f.sold > 0 && !f.by)); assert.ok(later.flights.some((f) => f.cabins));
   const next = price(open, at, () => {}), list = next.flights.filter((f) => !f.left); assert.deepEqual(list.map((f) => bookedBy(world, f, at).sold), before); assert.ok(list.every((f) => f.cabins && f.cabins.every((c) => c.held <= c.seats)));
   assert.deepEqual(seatBooked([{ id: 'business', seats: 2 }, { id: 'economy', seats: 5 }], 6, { business: 4 }).map((c) => c.held), [2, 4]);
+});
+test('a First cabin takes its people from the cabin behind it, so nothing changes until an aircraft has one', () => {
+  const front = { id: 'first', name: 'First', code: 'F' }, more = { ...world, cabin: { ...world.cabin, classes: [front, ...world.cabin.classes.filter((c) => c.id !== front.id)] } }, sum = (list) => add(list, (c) => c.share);
+  for (const pair of [['MEL', 'HBA'], ['SYD', 'SIN']]) { const [a, b, ...rest] = wantedShares(more, ...pair), now0 = wantedShares({ ...world, cabin: { ...world.cabin, classes: more.cabin.classes.slice(1) } }, ...pair); assert.ok(a.share > 0 && b.share > a.share); assert.ok(Math.abs(a.share + b.share - now0[0].share) < 1e-12); assert.ok(Math.abs(sum([a, b, ...rest]) - 1) < 1e-9); }
+  const old = reload(flying('MEL', 'HBA', 'a220-asp').save); for (const p of old.service.profiles) delete p.cabins[front.id]; const open = bringForward(old, more); assert.ok(isUsableSave(open, 1, more)); assert.ok(open.service.profiles.every((p) => JSON.stringify(p.cabins[front.id]) === JSON.stringify(p.cabins[more.cabin.classes[1].id])));
 });
