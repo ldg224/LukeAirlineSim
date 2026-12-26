@@ -18,6 +18,7 @@ export function show(root, ctx) {
   const last = world.cabin.classes.at(-1), routeOf = (id) => save().routes.find((r) => r.id === id), today = () => Math.floor(now() / DAY);
   if (!routeRows(world, save(), now()).length) { root.innerHTML = `<div class="page">${pageHead('Pricing', 'What every seat sells for, by cabin, route and date.')}<section class="card"><header class="card-head"><h2>Nothing for Sale Yet</h2></header><p class="empty">Fares appear here once an aircraft has a week of flights. Look in the menu under Network, in Routes.</p></section></div>`; return; }
   if (kept?.founded !== save().foundedAt) kept = { founded: save().foundedAt, draft: draftOf(save()), scope: '', ticked: new Set(), date: null };
+  kept.draft = { ...kept.draft, flights: draftOf(save()).flights }; // Flights' own fares are set in Flight Numbers, so they are always the saved ones here.
   const same = () => JSON.stringify([kept.draft.cabins, kept.draft.routes]) === JSON.stringify([save().pricing.cabins, save().pricing.routes]) && !Object.keys(kept.draft.fares).length;
   // Every cabin of the airline moved together. Routes and flights with a fare of their own stay as they are.
   const within = (kind, v) => { const [low, high] = percentLimits(world, kind); return Math.max(low, Math.min(high, v)); }, allAt = (by) => [...pricedCabins(world, save()), last].every((c) => (kept.draft.cabins[c.id] ?? 100) === within(c.id, 100 + by));
@@ -91,7 +92,7 @@ export function show(root, ctx) {
     const bar = $('.pr-bar'), changed = !same(); bar.hidden = !changed; if (!changed) return; const by = Math.round(tryDraft(world, save(), kept.draft, now()) / 100) * 100;
     bar.innerHTML = `<div class="likely"><small>Change in a Normal Week</small><div class="range ${by < 0 ? 'is-loss' : ''}">${fig(fmt.change(by))}</div></div><p class="hint">Flights already on sale change too. Anyone who has booked keeps their price.</p><div class="begin"><div class="actions"><button type="button" class="button" data-undo>Undo</button><button type="button" class="button is-main" data-save><span>Save Fares</span></button></div><p class="answer"><small>Change in a Normal Week</small><b class="${by < 0 ? 'bad' : ''}">${fmt.change(by)}</b></p></div>`;
   }
-  const count = () => { after = routeRows(world, withFares(save(), kept.draft, world, now()), now()); }, redraw = () => { count(); drawCabins(); drawRoutes(); drawBar(); };
+  const count = () => { after = same() ? before : routeRows(world, withFares(save(), kept.draft, world, now()), now()); }, redraw = () => { count(); drawCabins(); drawRoutes(); drawBar(); };
   function drawAll() { before = routeRows(world, save(), now()); redraw(); drawYear(); drawDates(); drawForm(); }
   const hold = (selector, draw) => { draw(); root.querySelector(selector)?.focus({ preventScroll: true }); };
 
