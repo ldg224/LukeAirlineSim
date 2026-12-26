@@ -1,2 +1,2 @@
 /* Sizes only the Finance pages use */
-:root { --fin-figures: 4; --fin-chart-h: 13rem; --fin-line: .125rem; --fin-likely: 6 5; --fin-dot: .625rem; --fin-name: 10rem; --fin-money: 7.5rem; --fin-bar-h: 1rem; --fin-row-h: 2.5rem; --fin-indent: 1.75rem; --fin-detail: 18rem; --fin-loan-w: 8rem; --fin-open-w: 3rem; --fin-turn: 90deg; }
+:root { --fin-figures: 4; --fin-chart-h: 13rem; --fin-line: .125rem; --fin-likely: 6 5; --fin-dot: .625rem; --fin-name: 10rem; --fin-money: 7.5rem; --fin-bar-h: 1rem; --fin-row-h: 2.5rem; --fin-indent: 1.75rem; --fin-detail: 18rem; --fin-loan-w: 8rem; --fin-open-w: 3rem; --fin-turn: 90deg; --fin-figure-phone: 1.25rem; }
