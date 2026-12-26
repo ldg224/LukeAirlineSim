@@ -8,7 +8,7 @@ import { craftOf, craftKey } from './fleet.js';
 import { plannerFor, flightsBetween, flightsOn, openFrom, settle, check, refMonday } from './timetable.js';
 import { serviceOf, effectOn } from './service.js';
 import { cabinsOn, seatBooked } from './seating.js';
-import { systems, having, swayOf, marketWith, fareWith, holdOn, billsOn } from './systems.js';
+import { systems, having, swayOf, marketWith, fareWith, holdOn, isGrounded, billsOn } from './systems.js';
 
 const plans = new WeakMap(), markets = new WeakMap();
 const remember = (store, world, key, make) => { if (!store.has(world)) store.set(world, new Map()); const known = store.get(world); if (!known.has(key)) known.set(key, make()); return known.get(key); };
@@ -69,7 +69,7 @@ function wantsOn(world, save, from, to, day, onDay) {
   for (const t of save.timetables) {
     if (!t.legs.some((x) => x.from === from && x.to === to)) continue;
     const plan = planFor(world, planeOf(save, t.aircraft), save);
-    for (const f of flightsOn(plan, t.legs, day, day)) if (f.from === from && f.to === to && f.leavesAt >= t.since) add(f.n, plan, { leaves: localAt(f.leavesAt, f.zones[0]).minutes, lands: localAt(f.landsAt, f.zones[1]).minutes, fare: fareFor(world, save, route, from, day), seats: plan.craft.seats, hours: f.hours, at: f.leavesAt });
+    for (const f of flightsOn(plan, t.legs, day, day)) if (f.from === from && f.to === to && f.leavesAt >= t.since && !isGrounded(world, save, planeOf(save, t.aircraft), f)) add(f.n, plan, { leaves: localAt(f.leavesAt, f.zones[0]).minutes, lands: localAt(f.landsAt, f.zones[1]).minutes, fare: fareFor(world, save, route, from, day), seats: plan.craft.seats, hours: f.hours, at: f.leavesAt });
   }
   // Flights left over from an older timetable that day still carry people.
   for (const f of onDay) if (!mine.some((x) => x.n === f.number)) { const plan = planFor(world, planeOf(save, f.aircraft), save); add(f.number, plan, { leaves: localAt(f.plannedLeavesAt, airportOf(world, from).zone).minutes, lands: localAt(f.plannedLandsAt, airportOf(world, to).zone).minutes, fare: f.fare, seats: f.seats, hours: plan.trip(from, to).hours, at: f.plannedLeavesAt }); }
@@ -84,6 +84,7 @@ function luckOf(world, save, f) { const by = world.demand.flightVariationPercent
 function putOnSale(world, save, timetable, from, until, now, held = new Map()) {
   const plane = planeOf(save, timetable.aircraft), plan = planFor(world, plane, save), made = [];
   for (const o of flightsBetween(plan, timetable.legs, Math.max(from, timetable.since), until)) {
+    if (isGrounded(world, save, plane, o)) continue;
     const id = `${o.n}-${dateText(o.day)}`, route = save.routes.find((r) => r.id === routeId(o.from, o.to)), fare = fareFor(world, save, route, o.from, o.day), before = held.get(id), seats = plan.craft.seats;
     const kept = before ? Math.min(seats, before.sold) : 0, onSaleAt = before?.onSaleAt ?? Math.max(now, o.leavesAt - windowMs(world));
     made.push({ id, number: o.n, aircraft: plane.id, route: route.id, from: o.from, to: o.to, km: o.km, abroad: o.abroad, day: o.day, plannedLeavesAt: o.leavesAt, plannedLandsAt: o.landsAt, leavesAt: o.leavesAt, landsAt: o.landsAt, lateMinutes: 0,

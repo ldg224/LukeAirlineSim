@@ -1,0 +1,82 @@
+// Checks and what they cost, where they can be done, faults, hangars and engines. Every figure is in data/maintenance.json.
+import { chance } from './chance.js';
+import { curve, find } from './cabin.js';
+import { airportOf } from './demand.js';
+import { craftOf, listingOf, typeFacts, typeOf } from './fleet.js';
+import { fuelFor } from './ground.js';
+import { distanceKm } from './geo.js';
+import { marketOf, stateOf, yearMs } from './aircraft-market.js';
+const HOUR = 60 * 60 * 1000, DAY = 24 * HOUR;
+export const KINDS = ['big', 'medium', 'small'];
+const between = ([from, to], share) => from + (to - from) * share, luck = (world, save, key) => chance(`${save.seed}:maintenance:${key}`, world.chance);
+export const recordOf = (save, plane) => save.maintenance.planes[plane.id], ruleOf = (world, save, key) => find(world.maintenance[key], save.maintenance.rules[key]);
+
+// A used aircraft arrives part way through the time between its checks, and a new one at the start.
+export function newRecord(world, save, plane, at) {
+  const { limits, startsUsed } = world.maintenance, limit = limits[listingOf(world, plane).body ?? typeFacts(world, typeOf(world, plane)).body], fresh = plane.built !== undefined && at - plane.built < DAY;
+  const last = (kind) => { const share = fresh ? 0 : startsUsed.share * luck(world, save, `${plane.id}:${kind}`), l = limit[kind]; return { at: Math.round(at - share * l.days * DAY), hours: -share * l.hours, cycles: -share * l.cycles }; };
+  return { hours: 0, cycles: 0, small: last('small'), medium: last('medium'), job: null };
+}
+const bodyOf = (world, plane) => typeFacts(world, typeOf(world, plane)).body;
+// How much of the time until each check is used: 1 is the day it must be done.
+export function sharesOf(world, save, plane, at) {
+  const r = recordOf(save, plane), limit = world.maintenance.limits[bodyOf(world, plane)], used = (kind) => { const l = limit[kind], x = r[kind]; return Math.max((r.hours - x.hours) / l.hours, (r.cycles - x.cycles) / l.cycles, (at - x.at) / DAY / l.days); };
+  const { checkedAt, checkDue } = stateOf(world, plane, at); return { small: used('small'), medium: used('medium'), big: (at - checkedAt) / (checkDue - checkedAt) };
+}
+// About when a check must be done, going by the hours and flights of its week. week is { hours, cycles }.
+export function dueAt(world, save, plane, kind, at, week) {
+  if (kind === 'big') return stateOf(world, plane, at).checkDue;
+  const r = recordOf(save, plane), l = world.maintenance.limits[bodyOf(world, plane)][kind], x = r[kind], days = (left, each) => (each > 0 ? Math.max(0, left) / (each / world.leases.rentEveryDays) : Infinity);
+  return at + DAY * Math.min(days(l.hours - (r.hours - x.hours), week.hours), days(l.cycles - (r.cycles - x.cycles), week.cycles), l.days - (at - x.at) / DAY);
+}
+// How good an aircraft is: its age and big check, less what it has lost since its other checks.
+export function healthOf(world, save, plane, at) {
+  const base = stateOf(world, plane, at).condition, shares = sharesOf(world, save, plane, at), { wear } = world.maintenance, times = ruleOf(world, save, 'care').wear;
+  return Math.max(world.orders.wear.worst, base - times * (wear.small * shares.small + wear.medium * shares.medium));
+}
+export const faultChance = (world, health) => curve(world.maintenance.faults.chance, health);
+// The fault a flight has, if it has one. The same flight always has the same one.
+export function faultOn(world, save, plane, flight) {
+  const { faults } = world.maintenance, key = `${flight.id}:fault`; if (luck(world, save, key) >= faultChance(world, healthOf(world, save, plane, flight.plannedLeavesAt))) return null;
+  let at = luck(world, save, `${key}:kind`); const kind = faults.kinds.find((k) => { if (at < k.share) return true; at -= k.share; return false; }) ?? faults.kinds[0]; return { minutes: Math.round(between(kind.minutes, luck(world, save, `${key}:long`))), grounds: Boolean(kind.grounds) };
+}
+
+// What an hour of flying costs in upkeep, everything counted.
+export function hourlyUpkeep(world, craft) { const { flightCosts: costs, economy } = world; return (costs.upkeepPerHour + costs.upkeepPerSeatHour * craft.seats) * economy.costTimes.upkeep * (craft.engineUpkeep ?? 1); }
+export function checkCost(world, save, plane, kind, at) {
+  const { shares, limits, ageing } = world.maintenance, body = bodyOf(world, plane), { years } = stateOf(world, plane, at), old = Math.min(Math.max(years - ageing.from, 0), ageing.until - ageing.from);
+  const hours = kind === 'big' ? world.orders.heavyCheck[body] * world.orders.used.hoursAYear[body] : limits[body][kind].hours; return hourlyUpkeep(world, craftOf(world, plane)) * shares[kind] * hours * (1 + ageing.eachYear * old) * ruleOf(world, save, 'care').cost;
+}
+export const hangarOf = (world, h) => ({ ...world.maintenance.hangars[h.kind], ...h });
+// How many bays of a workshop other airlines are using on a day.
+export const busyBays = (world, save, shop, at) => Math.min(shop.bays, Math.floor(shop.bays * between(world.maintenance.busy.share, luck(world, save, `${shop.id}:${Math.floor(at / DAY)}`))));
+const contractAt = (save, shop) => save.maintenance.contracts.find((c) => c.shop === shop.id);
+export const jobsAt = (save, place, from, until) => Object.values(save.maintenance.planes).filter((r) => r.job?.place === place && r.job.startsAt < until && r.job.until > from).length;
+
+// Every place that can do a check for an aircraft standing at one airport: the cost with the trip there and back, and how long it is away.
+export function placesFor(world, save, plane, kind, from, at) {
+  const rules = world.maintenance, craft = craftOf(world, plane), body = bodyOf(world, plane), here = airportOf(world, from), base = checkCost(world, save, plane, kind, at), takes = rules.limits[body][kind].takesHours * HOUR;
+  const away = (iata) => { const km = distanceKm(here, airportOf(world, iata), world.astronomy); return { km, cost: km ? 2 * fuelFor(world, craft, km) * world.flightCosts.fuelPerKg * world.economy.costTimes.fuel * rules.ferry.costTimes : 0, ms: km ? 2 * (km / craft.cruiseKmh + rules.ferry.extraHours) * HOUR : 0 }; };
+  const make = (id, name, iata, price, times, more) => { const trip = away(iata), ms = Math.round(takes * times + trip.ms); return { id, name, iata, km: trip.km, cost: Math.round(base * price + trip.cost), trip: Math.round(trip.cost), ms, free: true, ...more(ms) }; }, reach = (x) => x.km <= Math.min(rules.ferry.farthestKm, craft.rangeKm);
+  const own = save.maintenance.hangars.map((h) => hangarOf(world, h)).filter((h) => h.readyAt <= at && h.checks.includes(kind) && h.body === body).map((h) => make(`hangar-${h.id}`, h.name, h.iata, rules.hangars.price, 1, (ms) => ({ own: true, free: jobsAt(save, `hangar-${h.id}`, at, at + ms) < h.bays })));
+  const shops = rules.workshops.filter((w) => w.bodies.includes(body) && (kind === 'small' || w.heavy)).map((w) => { const c = contractAt(save, w), mine = (ms) => jobsAt(save, w.id, at, at + ms); return make(w.id, w.name, w.iata, w.price * (c ? rules.contract.priceTimes : 1), w.takes, (ms) => ({ contract: Boolean(c), free: mine(ms) < (c?.bays ?? 0) || busyBays(world, save, w, at) + Math.max(0, mine(ms) - (c?.bays ?? 0)) < w.bays })); });
+  const out = make('call-out', rules.callOut.name, from, rules.callOut.price[kind], rules.callOut.takes[kind], () => ({ callOut: true }));
+  return [...own.filter(reach), ...shops.filter(reach), out];
+}
+
+// Finds the best time and place for a check. stops are where the aircraft stands and between which times: [{ at: airport, from, until }], the last one open ended.
+// A check that fits between two flights is best. A long one starts after the last flight already on sale, so nobody's booking is lost. only picks one place.
+export function planCheck(world, save, plane, kind, stops, soldUntil, only = null) {
+  const quick = save.maintenance.rules.prefer === 'quick', all = stops.flatMap((s) => placesFor(world, save, plane, kind, s.at, s.from).filter((p) => p.free && (!only || p.id === only)).map((p) => ({ ...p, stop: s, fits: s.from + p.ms <= s.until }))), better = (a, b) => (quick ? a.ms - b.ms || a.cost - b.cost : a.cost - b.cost || a.ms - b.ms) || a.stop.from - b.stop.from;
+  const best = all.filter((p) => p.fits).sort(better)[0] ?? all.filter((p) => p.stop.from >= soldUntil).sort(better)[0] ?? null; if (!best) return null;
+  const startsAt = best.stop.from, until = startsAt + best.ms, resumesAt = best.fits ? until : (stops.find((s) => s.at === best.stop.at && s.until >= until)?.until ?? until);
+  return { kind, place: best.id, name: best.name, iata: best.iata, cost: best.cost, startsAt, until, resumesAt };
+}
+// Is this flight inside a check that was planned before it went on sale? It starts again from where the aircraft was left.
+export const isInCheck = (save, plane, flight) => { const job = save.maintenance?.planes[plane.id]?.job; return Boolean(job && flight.leavesAt >= job.startsAt && flight.leavesAt < job.resumesAt); };
+
+// Engines.
+export const makesFor = (world, plane) => marketOf(world, typeOf(world, plane)).engines;
+export const enginePrice = (world, type) => Math.round(marketOf(world, type).newPrice * world.maintenance.engines.setShare);
+export const familyOfType = (world, type) => find(world.aircraftTypes.types, type).family;
+export { yearMs };
