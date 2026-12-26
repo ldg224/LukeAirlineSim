@@ -82,3 +82,7 @@ test('the cash chart has round, different amounts up its side, and starts at zer
   for (const values of [[30e6, 30e6, 29759638], [26.1e6, 31.8e6], [100, 5e6], [-2e6, 3e6], [0, 0], [5e5]]) { const { low, top, marks } = scaleOf(settings, values); assert.ok(low <= Math.min(...values) && top >= Math.max(...values), String(values)); assert.equal(new Set(marks).size, marks.length); assert.ok(marks.length > 1); }
   assert.equal(scaleOf(settings, [100, 5e6]).low, 0); assert.ok(scaleOf(settings, [26.1e6, 31.8e6]).low > 0); assert.ok(scaleOf(settings, [30e6, 29759638]).low <= 27e6);
 });
+
+test("today's cash is the airline's cash, and the likely line starts from it, even when the payments add up to something else", () => {
+  for (const extra of [0, 5e8]) { const s = { ...save, cash: save.cash + extra }, { was, next } = cashAhead(world, s, now, 28, 14), plain = cashAhead(world, save, now, 28, 14); assert.equal(was.at(-1).cash, s.cash); assert.deepEqual(next.map((d) => d.cash - s.cash), plain.next.map((d) => d.cash - save.cash)); }
+});
