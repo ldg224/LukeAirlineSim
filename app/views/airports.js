@@ -6,6 +6,7 @@ import { createLiveMap } from '../livemap.js';
 import { airportOf, airportPeople, isAbroad } from '../../sim/demand.js';
 import { airlineOf, typeOf } from '../../sim/airlines.js';
 import { boardAt, busyness, timetableAt } from '../../sim/boards.js';
+import { boardGates } from '../../sim/gates.js';
 import { distanceKm } from '../../sim/geo.js';
 import { WEEK, localAt } from '../../sim/clock.js';
 
@@ -73,14 +74,20 @@ function showOne(root, ctx, a, view) {
   const looks = { onTime: ['On Time', 'is-good'], boarding: ['Boarding', 'is-warn'], departed: ['Departed', ''], landed: ['Landed', ''], cancelled: ['Cancelled', 'is-bad'] };
   const state = (f) => (f.state === 'late' ? pill(`Now ${fmt.time(f.really, a.zone)}`, 'is-bad') : pill(...looks[f.state]));
   const fits = (f, ...more) => { const words = plain(find).split(/\s+/).filter(Boolean), text = plain([f.number, who(f), craft(f), ...more].join(' ')); return words.every((w) => text.includes(w)); };
+  // Where a flight parks. An airport nobody has mapped gets a number we worked out, and says so.
+  let gateFor = null; const station = save.stations.some((s) => s.iata === a.iata);
+  function gateCell(f, arriving) {
+    const g = f.state === 'cancelled' ? null : (gateFor ??= boardGates(world, save, a.iata, ctx.now()))(f, arriving); if (!g) return `<td class="port-gate dim">${f.state === 'cancelled' || !f.airline ? '-' : '<small>None Free</small>'}</td>`;
+    const name = `<b><span class="port-gate-word">Gate </span>${esc(g.name)}</b>`; return `<td class="port-gate">${station ? `<a href="#stations/${a.iata}/gates/${encodeURIComponent(g.id)}" aria-label="Gate ${esc(g.name)} on the gate map">${name}</a>` : name} <small>${g.guessed ? 'Estimate' : g.terminal === world.gates.guess.terminal ? '' : esc(g.terminal)}</small></td>`;
+  }
   function board() {
     const arriving = view === 'arrivals', other = (f) => (arriving ? f.from : f.to), all = boardAt(world, save, a.iata, ctx.now(), arriving, page.board), list = all.filter((f) => fits(f, city(other(f)), other(f))), shown = list.slice(0, most); let day = null;
     const rows = shown.map((f) => {
       const date = fmt.day(f.at, a.zone), fresh = day !== null && date !== day; day = date;
-      return `${fresh ? `<tr class="port-day"><th colspan="6" scope="rowgroup">${date}</th></tr>` : ''}<tr class="${own(f)} ${['departed', 'landed', 'cancelled'].includes(f.state) ? 'is-over' : ''}"><td class="port-time">${fmt.time(f.at, a.zone)}</td><td class="port-to"><b><a href="#airports/${other(f)}/${view}">${esc(city(other(f)))}</a></b> <span class="dim">${other(f)}</span></td><td class="port-number">${esc(f.number)}</td><td class="port-who">${named(flown(f))}</td><td class="port-craft">${f.type ? `<a href="#manufacturers/${f.type}">${esc(craft(f))}</a>` : esc(craft(f))}</td><td>${state(f)}</td></tr>`;
+      return `${fresh ? `<tr class="port-day"><th colspan="7" scope="rowgroup">${date}</th></tr>` : ''}<tr class="${own(f)} ${['departed', 'landed', 'cancelled'].includes(f.state) ? 'is-over' : ''}"><td class="port-time">${fmt.time(f.at, a.zone)}</td><td class="port-to"><b><a href="#airports/${other(f)}/${view}">${esc(city(other(f)))}</a></b> <span class="dim">${other(f)}</span></td><td class="port-number">${esc(f.number)}</td><td class="port-who">${named(flown(f))}</td><td class="port-craft">${f.type ? `<a href="#manufacturers/${f.type}">${esc(craft(f))}</a>` : esc(craft(f))}</td>${gateCell(f, arriving)}<td>${state(f)}</td></tr>`;
     });
     return !all.length ? nothing : !list.length ? '<p class="empty"><b>No Flight Found</b>Try a city, an airline or a flight number.</p>'
-      : `<table class="port-board"><thead><tr><th scope="col">Time</th><th scope="col">${arriving ? 'From' : 'To'}</th><th scope="col">Flight</th><th scope="col">Airline</th><th scope="col">Aircraft</th><th scope="col">Status</th></tr></thead><tbody>${rows.join('')}</tbody></table>${more(shown.length, list.length, 'Flights')}`;
+      : `<table class="port-board"><thead><tr><th scope="col">Time</th><th scope="col">${arriving ? 'From' : 'To'}</th><th scope="col">Flight</th><th scope="col">Airline</th><th scope="col">Aircraft</th><th scope="col">Gate</th><th scope="col">Status</th></tr></thead><tbody>${rows.join('')}</tbody></table>${more(shown.length, list.length, 'Flights')}`;
   }
   const more = (n, all, what) => (all > n ? `<p class="port-more"><button type="button" class="button" data-more>Show More</button><span class="dim">${fmt.whole(n)} of ${fmt.whole(all)} ${what}</span></p>` : '');
   let week = null;
