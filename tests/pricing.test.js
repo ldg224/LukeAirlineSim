@@ -5,11 +5,13 @@ import { world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { leaseAircraft } from '../sim/fleet.js';
 import { fillWeek } from '../sim/timetable.js';
-import { startWeek, act, planFor, marketOf, fareFor } from '../sim/live.js';
+import { renumber } from '../sim/network.js';
+import { forecast } from '../sim/routes.js';
+import { startWeek, act, planFor, marketOf, fareFor, bookedBy, advance } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { seasonOn, holidaysOn } from '../sim/seasons.js';
 import { DAY, WEEK, mondayOf } from '../sim/clock.js';
-import { draftOf, setCabin, withFares, movedFares, usualFares, limitsOf, routeRows, pricedCabins, weeksAhead, holidaysAhead, tryDraft, tryDate } from '../sim/pricing.js';
+import { draftOf, levelOf, setCabin, setFlight, withFares, movedFares, usualFares, limitsOf, routeRows, pricedCabins, weeksAhead, holidaysAhead, tryDraft, tryDate } from '../sim/pricing.js';
 
 const now = Date.UTC(2026, 11, 26, 21), today = Math.floor(now / DAY), add = (list, value) => list.reduce((n, x) => n + value(x), 0), reload = (s) => JSON.parse(JSON.stringify(s));
 function flying(home, to, offer) {
@@ -55,4 +57,27 @@ test('the weeks ahead start this week, and a special fare is weighed over its ow
 });
 test('an airline with nothing flying has nothing to price', () => {
   const save = bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, now, { economy: world.economy, version: 1 }), world); assert.deepEqual(routeRows(world, save, now), []); assert.deepEqual(holidaysAhead(world, save, now, 5), []); assert.ok(weeksAhead(world, save, now, 4).every((w) => w.times === 1));
+});
+const last = world.cabin.classes.at(-1).id, put = (save, draft) => act(save, now, world, 'pricing', (mine, s, out) => { const next = withFares(s, draft, world, now); Object.assign(mine, next.pricing); s.routes = next.routes; s.drafts = next.drafts; out.resell(); }).save, soon = (s, n) => s.flights.find((f) => f.number === n && !f.left);
+test('a route follows the airline until it has a fare of its own, and can follow it again', () => {
+  const { save, id } = flying('MEL', 'HBA', 'a220-asp'), usual = usualFares(world, save.routes[0], now), all = put(save, setCabin(draftOf(save), null, last, 120)); assert.ok(!save.routes[0].own);
+  assert.deepEqual(all.routes[0].fares, usual.map((v) => Math.round(v * 1.2))); assert.equal(levelOf(world, all, id, last), 'airline');
+  const own = put(all, { ...draftOf(all), fares: { [id]: usual.map((v) => v - 10) } }), then = put(own, setCabin(draftOf(own), null, last, 90)); assert.deepEqual(then.routes[0].fares, usual.map((v) => v - 10)); assert.equal(levelOf(world, then, id, last), 'route');
+  const back = put(then, { ...draftOf(then), fares: { [id]: null } }); assert.deepEqual(back.routes[0].fares, usual.map((v) => Math.round(v * 0.9))); assert.ok(!back.routes[0].own); assert.ok(isUsableSave(reload(back), 1, world));
+});
+test('one flight can cost something else, for every cabin, and whoever has booked keeps their price', () => {
+  const start = flying('MEL', 'HBA', 'a220-asp'), { id } = start, save = advance(start.save, now + 3 * DAY, world), at = save.advancedTo, [leg, other] = [101, 103], kind = pricedCabins(world, save)[0]?.id, price = (s, n) => fareFor(world, s, s.routes[0], 'MEL', today + 8, n);
+  let draft = setFlight(draftOf(save), leg, last, 150); if (kind) draft = setFlight(draft, leg, kind, 80); const next = act(save, at, world, 'pricing', (mine, s, out) => { Object.assign(mine, withFares(s, draft, world, at).pricing); out.resell(); }).save;
+  assert.equal(price(next, leg), Math.round(price(save, leg) * 1.5)); assert.equal(price(next, other), price(save, other)); assert.equal(levelOf(world, next, id, last, leg), 'flight'); assert.equal(levelOf(world, next, id, last, other), 'airline'); assert.ok(isUsableSave(reload(next), 1, world));
+  for (const f of next.flights.filter((x) => x.number === leg && !x.left && x.plannedLeavesAt > at)) { const had = bookedBy(world, save.flights.find((x) => x.id === f.id), at), has = bookedBy(world, f, at); assert.deepEqual([has.sold, has.sales], [had.sold, had.sales]); }
+  const named = renumber(next, leg, 501, at, world).save; assert.deepEqual(Object.keys(named.pricing.flights), ['501']); assert.deepEqual(put(next, setFlight(kind ? setFlight(draftOf(next), leg, kind, null) : draftOf(next), leg, last, null)).pricing.flights, {});
+});
+test('a dearer flight loses people to the airline\'s other flights and to other airlines', () => {
+  const { save, id } = flying('MEL', 'HBA', 'saab340-wga'), n = 101, dear = put(save, setFlight(draftOf(save), n, last, 200)), wants = (s, test) => add(s.flights.filter((f) => f.from === 'MEL' && !f.left && test(f.number)), (f) => f.want), week = (s) => forecast(world, s, { aircraft: 1, legs: s.timetables[0].legs, fares: { [id]: s.routes[0] } }, id, now);
+  assert.ok(wants(dear, (x) => x === n) < wants(save, (x) => x === n)); assert.ok(wants(dear, (x) => x !== n) >= wants(save, (x) => x !== n)); assert.ok(week(dear).share < week(save).share);
+  const big = flying('MEL', 'HBA', 'a220-asp').save, high = put(big, setFlight(draftOf(big), n, last, 200)); assert.ok(wants(high, (x) => x !== n) > wants(big, (x) => x !== n)); assert.ok(wants(high, () => true) < wants(big, () => true));
+});
+test('an older save keeps every fare, and only a route at the usual fare follows the airline', () => {
+  const { save } = flying('MEL', 'HBA', 'a220-asp'), { flights, ...before } = save.pricing, old = (more) => bringForward(reload({ ...save, pricing: before, routes: save.routes.map(({ own, ...r }) => ({ ...r, ...more })) }), world);
+  assert.ok(!old({}).routes[0].own); const dear = old({ fares: [300, 310] }); assert.equal(dear.routes[0].own, true); assert.deepEqual(dear.routes[0].fares, [300, 310]); assert.deepEqual(old({}).pricing.flights, {});
 });

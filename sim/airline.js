@@ -1,4 +1,5 @@
 // Founding an airline. Returns plain data that can be saved as it is.
+import { markOwn } from './pricing.js';
 import { WEEK, localAt } from './clock.js';
 import { airportOf, marketFor } from './demand.js';
 import { firstService, isUsableService, completeService } from './service.js';
@@ -45,7 +46,7 @@ export function foundAirline(input, now, { economy, version }) {
 }
 
 // What flying needs in a save. The seed decides the airline's luck, and comes from when it was founded, so a backup always plays out the same way.
-const freshPlans = (at, iata) => ({ seed: `${iata}${at}`, advancedTo: at, stations: [], routes: [], timetables: [], drafts: [], days: [], milestones: {}, notes: [], cancelled: [], books: {} });
+const freshPlans = (at, iata) => ({ seed: `${iata}${at}`, advancedTo: at, stations: [], routes: [], timetables: [], drafts: [], queued: [], days: [], milestones: {}, notes: [], cancelled: [], books: {} });
 
 // Saves from before service profiles get the first profile. The usual fare went up then, because bags and food bring in less, so their fares go up by the same share.
 function withService(save, world) {
@@ -70,7 +71,7 @@ export function bringForward(save, world) {
   const fleet = save.fleet ?? [], paid = fleet.reduce((total, a) => total + a.deposit, 0);
   const ledger = [{ at: save.foundedAt, kind: 'founding', amount: save.cash + paid }, ...fleet.map((a) => ({ at: a.leasedAt, kind: 'deposit', amount: -a.deposit, aircraft: a.id }))];
   const { books, ...fresh } = freshPlans(save.foundedAt, save.airline.iata);
-  return withService(withBooks({ nextAircraftId: 1, fleet, flights: [], ledger, ...fresh, ...save }, world), world);
+  const now = withService(withBooks({ nextAircraftId: 1, fleet, flights: [], ledger, ...fresh, ...save }, world), world); return save.pricing?.flights ? now : markOwn(world, now);
 }
 
 // Is this something we saved, with everything in it known to the game? Used for the save in this browser and for a backup file,
@@ -87,7 +88,7 @@ export function isUsableSave(save, version, world) {
     && (f.cabins === undefined || all(f.cabins, (c) => known(parts.classes, c.id) && [c.seats, c.fare, c.held, c.want].every(real))) && (f.by === undefined || (Boolean(f.by) && Object.entries(f.by).every(([kind, n]) => known(parts.classes, kind) && whole(n))));
   const isMoney = (x) => Boolean(x) && Object.entries(x).every(([kind, amount]) => known(bills, kind) && real(amount)), isBooks = (x) => Boolean(x) && Object.entries(x).every(([day, book]) => whole(Number(day)) && isMoney(book));
   const isNote = (x) => whole(x.id) && real(x.at) && words(x.kind), isCancelled = (x) => words(x.id) && place(x.from) && place(x.to) && [x.at, x.sold, x.plannedLeavesAt].every(real) && words(x.why);
-  const isLeg = (x) => whole(x.n) && place(x.from) && place(x.to) && whole(x.at) && whole(x.shift) && whole(x.extra) && x.extra >= 0 && Array.isArray(x.days) && x.days.every((d) => WEEK.includes(d)) && (x.follows === null || whole(x.follows));
+  const isLeg = (x) => whole(x.n) && place(x.from) && place(x.to) && whole(x.at) && whole(x.shift) && whole(x.extra) && x.extra >= 0 && Array.isArray(x.days) && x.days.every((d) => WEEK.includes(d)) && (x.follows === null || whole(x.follows)) && (x.times === undefined || Object.entries(x.times).every(([d, m]) => WEEK.includes(d) && whole(m) && m >= 0 && m < 24 * 60));
   const ofMine = (id) => (save.fleet ?? []).some((a) => a.id === id), isWeek = (t) => ofMine(t.aircraft) && all(t.legs, isLeg), isFares = (x) => Array.isArray(x.fares) && x.fares.length === 2 && x.fares.every((v) => real(v) && v > 0) && Array.isArray(x.ends) && x.ends.length === 2 && x.ends.every(place) && (x.byDay === undefined || Object.entries(x.byDay).every(([d, v]) => WEEK.includes(d) && real(v) && v > -100));
   const isRoute = (r) => words(r.id) && isFares(r), isDraft = (d) => isWeek(d) && all(Object.values(d.fares ?? {}), isFares), isStation = (x) => place(x.iata) && real(x.openedAt);
   // Every flight with passengers needs its route, or the rules could not work out its fares.
@@ -95,6 +96,6 @@ export function isUsableSave(save, version, world) {
   const isPayment = (x) => words(x.kind) && real(x.at) && real(x.amount) && (!['bill', 'spend', 'income'].includes(x.kind) || known(bills, x.bill));
   return Boolean(save && save.version === version && save.airline && !Object.keys(checkFounding(save.airline, founding, airports)).length && real(save.cash) && real(save.foundedAt) && whole(save.nextCabinId)
     && all(save.cabins, isDesign) && optional(save.fleet, (a) => isUsableAircraft(world, a)) && optional(save.flights, isFlight) && optional(save.ledger, isPayment)
-    && optional(save.routes, isRoute) && optional(save.stations, isStation) && optional(save.timetables, (t) => isWeek(t) && real(t.since)) && optional(save.drafts, isDraft) && joined() && (save.service === undefined || isUsableService(world, save.service))
+    && optional(save.routes, isRoute) && optional(save.stations, isStation) && optional(save.timetables, (t) => isWeek(t) && real(t.since)) && optional(save.drafts, isDraft) && optional(save.queued, (q) => isWeek(q) && real(q.since) && real(q.cut)) && all(Object.values(save.weekNotes ?? {}), (x) => typeof x.name === 'string' && Array.isArray(x.labels) && x.labels.every(words)) && optional(save.weekViews, (x) => words(x.name) && typeof x.set === 'object') && joined() && (save.service === undefined || isUsableService(world, save.service))
     && optional(save.notes, isNote) && optional(save.cancelled, isCancelled) && (save.books === undefined || isBooks(save.books)) && allUsable(world, save));
 }

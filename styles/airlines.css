@@ -7,3 +7,11 @@
 /* Alliances */
 .ally :is(h1, h2)::before { content: ""; display: inline-block; width: var(--ally-edge); height: var(--ally-mark); margin-right: var(--s3); background: var(--c); transform: skewX(var(--lean)); } .world-facts { border-top: 0; } .ally h2 { font-size: var(--text-l); } .ally-tails { display: flex; gap: var(--s2); } .ally-alone { list-style: none; margin: 0; padding: 0 var(--card-x) var(--card-y); display: flex; flex-wrap: wrap; gap: var(--s3) var(--s6); }
 [data-layout="phone"] .ally-alone a { display: flex; align-items: center; min-height: var(--touch); }
+
+/* One airline: its routes, cabins, aircraft and news */
+.line-cabins { display: grid; gap: var(--gap); } .line-plan { padding: 0 var(--card-x) var(--s4); } .line-classes { list-style: none; margin: 0; padding: 0 var(--card-x) var(--card-y); display: flex; flex-wrap: wrap; gap: var(--s3) var(--s6); } .line-classes li { display: grid; padding-left: var(--s3); border-left: var(--ally-edge) solid var(--c); } .line-classes small { color: var(--ink-dim); }
+.line-links { display: flex; flex-wrap: wrap; gap: var(--s4); margin-top: var(--s2); } .line-list li:has([aria-pressed="true"]) { background: var(--go-soft); }
+:is(.line-planes, .line-news) { list-style: none; margin: 0; padding: 0; } .line-planes li { display: grid; grid-template-columns: var(--line-reg) minmax(0, 1fr) auto; gap: var(--s2) var(--s4); padding: var(--s3) var(--card-x); border-top: var(--line-w) solid var(--line); } .line-planes li > div { display: grid; align-content: start; } .line-planes small, .line-news small { color: var(--ink-dim); } .line-planes b { font-weight: var(--bold); } .line-age { text-align: right; font-variant-numeric: tabular-nums; }
+.line-news li { display: grid; grid-template-columns: var(--line-date) minmax(0, 1fr); gap: var(--s3); padding: var(--s3) var(--card-x); border-top: var(--line-w) solid var(--line); }
+[data-layout="phone"] .line-planes li { grid-template-columns: minmax(0, 1fr) auto; } [data-layout="phone"] .line-where { grid-column: 1 / -1; grid-row: 2; }
+.line-routes { align-items: start; } .line-routes .port-tools { display: grid; grid-template-columns: 1fr 1fr; } .line-routes .port-tools .search { grid-column: 1 / -1; max-width: none; width: 100%; } .line-routes .choose { min-width: 0; } .line-routes .choose select { width: 100%; }

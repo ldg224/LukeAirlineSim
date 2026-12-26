@@ -24,15 +24,15 @@ export function projection(map) {
   };
 }
 
-export function createMap(host, { settings, outline, astro, airports, home, onSelect, onPlane, planeSize }) {
+export function createMap(host, { settings, outline, astro, airports, home, onSelect, onPlane, planeSize, onHover, onView }) {
   const map = settings.map, to = projection(map);
-  const spots = airports.map((airport) => ({ airport, x: to.x(to.unwrap(airport.lon)), y: to.y(airport.lat), name: shortName(airport), inReach: true }));
+  const spots = airports.map((airport) => ({ airport, x: to.x(to.unwrap(airport.lon)), y: to.y(airport.lat), name: shortName(airport), inReach: true, hidden: false }));
   // Labels go to the biggest airports first, and to those in reach before those that are not.
   const byImportance = (a, b) => SIZES.indexOf(a.airport.size) - SIZES.indexOf(b.airport.size) || b.inReach - a.inReach || longest(b.airport) - longest(a.airport);
   const byCode = new Map(spots.map((s) => [s.airport.iata, s])), spotOf = (iata) => byCode.get(iata);
   const homeSpot = spotOf(home.iata);
   const view = { x: homeSpot.x, y: homeSpot.y, k: 0 };
-  let width = 0, height = 0, selected = homeSpot, hovered = null, glide = 0, frame = 0, flying = [], planes = [], track = null, fitTo = null;
+  let width = 0, height = 0, selected = homeSpot, hovered = null, glide = 0, frame = 0, flying = [], planes = [], track = null, fitTo = null, seen = '';
 
   host.innerHTML = `<svg class="map-svg" tabindex="0" role="application" aria-label="Map of airports. Arrow keys move it, plus and minus zoom, Home returns to your home airport. Use the airport search to choose an airport.">
       <g class="map-world">
@@ -63,6 +63,7 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
     const most = phone ? map.phoneLabels : map.maxLabels, taken = [], names = new Set(), out = [];
     for (const s of new Set([homeSpot, selected, hovered, ...spots])) {
       if (!s) continue;
+      if (s.hidden && s !== homeSpot && s !== selected) continue;
       const pinned = s === homeSpot || s === selected || s === hovered;
       if (out.length >= most && !pinned) break;
       const p = screen(s);
@@ -86,7 +87,7 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
     if (!width) return;
     settle();
     world.setAttribute('transform', `translate(${width / 2 - view.x * view.k} ${height / 2 - view.y * view.k}) scale(${view.k})`);
-    drawLabels(); drawPlanes();
+    drawLabels(); drawPlanes(); const spot = [view.x, view.y, view.k, width, height].join(); if (spot !== seen) { seen = spot; onView?.(); }
     host.querySelector('[data-do="in"]').disabled = view.k >= largest();
     host.querySelector('[data-do="out"]').disabled = view.k <= smallest();
   }
@@ -146,7 +147,7 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
 
   function nearestTo(px, py, reachPx) {
     let best = null, gap = reachPx;
-    for (const s of spots) { const p = screen(s), d = Math.hypot(p.x - px, p.y - py); if (d < gap) { best = s; gap = d; } }
+    for (const s of spots) { if (s.hidden) continue; const p = screen(s), d = Math.hypot(p.x - px, p.y - py); if (d < gap) { best = s; gap = d; } }
     return best;
   }
   function select(iata, { move = false } = {}) {
@@ -162,7 +163,7 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
   const local = (e) => { const box = svg.getBoundingClientRect(); return { x: e.clientX - box.left, y: e.clientY - box.top }; };
   const spread = () => { const [a, b] = [...pointers.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; };
   const hitSize = (e) => (e.pointerType === 'touch' ? map.touchHitPx : map.hitPx);
-  const hover = (s) => { if (s !== hovered) { hovered = s; svg.classList.toggle('over', Boolean(s)); redraw(); } };
+  const hover = (s) => { if (s !== hovered) { hovered = s; svg.classList.toggle('over', Boolean(s)); onHover?.(s?.airport ?? null, s && screen(s)); redraw(); } };
   function down(e) {
     if (e.button) return;
     stopGlide();
@@ -237,12 +238,13 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
     if (first && fitTo) fit(...fitTo);
     draw();
   });
+  // Without canReach, only which airports are hidden has changed.
   function drawDots(canReach) {
-    for (const s of spots) s.inReach = canReach(s.airport);
+    if (canReach) for (const s of spots) s.inReach = canReach(s.airport);
     spots.sort(byImportance);
     for (const group of DOT_GROUPS) {
       const [size, where] = group.split(' ');
-      put(`.map-dot.${size}.${where}`, spots.filter((s) => s !== homeSpot && s.airport.size === size && s.inReach === (where === 'in')).map(dot).join(''));
+      put(`.map-dot.${size}.${where}`, spots.filter((s) => s !== homeSpot && !s.hidden && s.airport.size === size && s.inReach === (where === 'in')).map(dot).join(''));
     }
     redraw();
   }
@@ -276,6 +278,10 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
       put('.map-reach', d);
       drawDots(canReach);
     },
+    // Shows only the airports a test lets through. The home and the chosen one always stay.
+    setShown(test) { for (const s of spots) s.hidden = !test(s.airport); drawDots(); },
+    // The airports on screen now, leaving out hidden ones.
+    inView: () => spots.filter((s) => { if (s.hidden) return false; const p = screen(s); return p.x >= 0 && p.y >= 0 && p.x <= width && p.y <= height; }).map((s) => s.airport),
     // Draws the airports without a line for how far an aircraft reaches.
     showAirports: () => drawDots(() => true),
     // Lines between airports: { from, to, v, cls }. v is how thick, from 0 to 1.

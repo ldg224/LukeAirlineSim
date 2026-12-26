@@ -1,12 +1,15 @@
 // The cabin editor. Every change shows its effect at once and is saved.
 import { esc, icon, pill } from '../dom.js';
-import { drawPlan } from '../plan.js';
-import { planCabin, rateCabins, rowsThatFit, layoutsFor, spacesFor, seatsFor, classesFor, serviceLevels, find } from '../../sim/cabin.js';
-import { familyOf, versionsOf } from '../../sim/seats.js';
+import { drawPlan, drawSpace } from '../plan.js';
+import { seatPicture } from '../seat.js';
+import { planCabin, rateCabins, rowsThatFit, layoutsFor, spacesFor, seatsFor, classesFor, serviceLevels, find, deckOf, decksOf, endsOf, withSeat, withInch, withSpace } from '../../sim/cabin.js';
+import { familyOf, versionsOf, ratingsOf, suggested, seatsShown } from '../../sim/seats.js';
 
 export function showEditor(root, ctx, design) {
   const { world, fmt, keep, isPhone } = ctx, cat = world.cabin, aircraft = find(world.aircraft, design.aircraft), hourRule = cat.comfort.flightHours;
   let open = 0, tab = 'seating', hours = hourRule.start, plan;
+  const decks = decksOf(aircraft), deckNow = (c) => c.deck ?? 0, craftOn = (c) => deckOf(aircraft, deckNow(c)), onDeck = (deck) => design.cabins.flatMap((c, i) => (deckNow(c) === deck ? [i] : []));
+  if (decks.length > 1 && !design.upper) design.upper = { front: spacesFor(cat.front, deckOf(aircraft, 1))[0].id, rear: spacesFor(cat.rear, deckOf(aircraft, 1))[0].id };
   const past = [], snapshot = () => JSON.stringify(design);
   let last = snapshot();
   const remember = () => { const next = snapshot(); if (next === last) return; past.push(last); if (past.length > world.settings.drawing.undoSteps) past.shift(); last = next; keep(); };
@@ -19,9 +22,9 @@ export function showEditor(root, ctx, design) {
     <div class="editor-body"><div class="editor-main">
       <section class="card stage"><header class="card-head"><div class="title-edit"><h1 class="only-read"></h1><input id="design-name" class="title-input" aria-label="Design name" maxlength="${world.founding.name.max}"><p>${esc(aircraft.name)}, drawn to scale</p></div><div class="actions"><span class="saved">${icon('check')}Saved</span><button type="button" class="button" data-undo>${icon('undo-2')}Undo</button></div></header><div data-plan></div></section>
       <div data-problems aria-live="polite"></div>
-      <div class="tabs"><p data-count></p><div class="segment" role="group" aria-label="What to edit"><button type="button" data-tab="seating">${icon('armchair')}Seating</button><button type="button" data-tab="onboard">${icon('utensils')}Toilets, Food and Wi-Fi</button></div></div>
+      <div class="tabs"><p data-fits></p><div class="segment" role="group" aria-label="What to edit"><button type="button" data-tab="seating">${icon('armchair')}Seating</button><button type="button" data-tab="onboard">${icon('utensils')}Toilets, Food and Wi-Fi</button></div></div>
       <section class="card" data-controls></section></div>
-    <aside class="editor-side" data-results></aside></div><div class="live-strip" data-strip></div></div>`;
+    <aside class="editor-side" data-results></aside></div><dialog class="cb-pick" aria-labelledby="cb-pick-title"></dialog><div class="live-strip" data-strip></div></div>`;
   const $ = (s) => root.querySelector(s);
   const naming = () => { $('#design-name').value = design.name; $('h1').textContent = design.name; $('[data-crumb]').textContent = design.name; };
   naming();
@@ -30,23 +33,53 @@ export function showEditor(root, ctx, design) {
   const pick = (key, i, label, html, wide = '') => `<p class="field ${wide}"><label for="${key}-${i}">${label}</label><select id="${key}-${i}" data-set="${key}" data-i="${i}">${html}</select></p>`;
 
   // One line for each seat: the ones with a heart first, then each maker's, lowest price first.
-  const offered = (c, keep = null) => seatsFor(c.class, aircraft, cat, keep);
-  function seatList(c) {
-    const now = familyOf(find(cat.seats, c.seat), cat), list = [...new Set(offered(c, c.seat).map((s) => familyOf(s, cat)))], isLoved = (s) => ctx.save.seats.favourites.includes(s.id), makers = [...new Set(list.map((s) => s.maker ?? 'Other'))].sort();
-    const group = (label, seats) => (seats.length ? `<optgroup label="${esc(label)}">${options(seats, now.id, (s) => `${s.maker ? `${s.maker} ` : ''}${s.name}, ${fmt.money(s.price)} each`)}</optgroup>` : '');
-    return group('Favourites', list.filter(isLoved)) + makers.map((maker) => group(maker, list.filter((s) => (s.maker ?? 'Other') === maker && !isLoved(s)))).join('');
+  const offered = (c, keep = null) => seatsFor(c.class, craftOn(c), cat, keep);
+  // What a change would do to the whole aircraft, against how it is now.
+  const average = (d, p) => { const scores = rateCabins(d, p, hours, cat); return p.seats ? scores.reduce((n, r, i) => n + (r ? r.score * p.cabins[i].seats : 0), 0) / p.seats : 0; };
+  const effect = (next, i = null, deck = null) => {
+    const p = planCabin(next, aircraft, cat), score = (d, x) => (i === null ? average(d, x) : rateCabins(d, x, hours, cat)[i]?.score ?? 0), seats = p.seats - plan.seats, comfort = score(next, p) - score(design, plan), cost = p.cost.total - plan.cost.total, room = deck === null ? 0 : cm(p.decks[deck].freeM) - cm(plan.decks[deck].freeM), sign = (n) => (n > 0 ? '+' : '-');
+    const parts = [seats ? `<b class="${seats > 0 ? 'good' : 'bad'}">${sign(seats)}${fmt.count(Math.abs(seats), 'Seat', 'Seats')}</b>` : '', Math.abs(comfort) >= cat.comfort.smallest ? `<b class="${comfort > 0 ? 'good' : 'bad'}">${fmt.signed(comfort)} Comfort</b>` : '', room ? `<span>${sign(room)}${fmt.whole(Math.abs(room))} cm Free</span>` : '', cost ? `<span>${sign(cost)}${fmt.money(Math.abs(cost))}</span>` : ''].filter(Boolean);
+    return `<span class="cb-effect">${parts.join('') || '<span>No Change</span>'}</span>`;
+  };
+  const swapSeat = (i, id) => { const next = withSeat(design, i, id, aircraft, cat); return next && { ...design, cabins: design.cabins.map((c, k) => (k === i ? next : c)) }; };
+  const put = (next) => { const copy = structuredClone(next); for (const k of Object.keys(design)) delete design[k]; Object.assign(design, copy); };
+
+  // Choosing a seat: a few suggestions with why, your favourites, or every seat of the class that fits here.
+  const picker = { i: 0, show: 'suggested', words: '' }, box = $('.cb-pick'), first = (c) => suggested(offered(c).filter((s) => s.made?.now !== false), cat.seatComfort, world.seatExplorer.cheaperShare);
+  const fitWay = (c, seat) => (offered(c).includes(seat) ? seat : versionsOf(seat, cat).find((v) => offered(c).includes(v)));
+  function drawPicks() {
+    const c = design.cabins[picker.i], now = familyOf(find(cat.seats, c.seat), cat), mine = [...new Set(offered(c, c.seat).map((s) => familyOf(s, cat)))], why = new Map(first(c).map((x) => [x.seat, x.why.map((key) => world.seatExplorer.reasons[key]).join(', ')]));
+    const list = picker.show === 'suggested' && !picker.words.trim() ? [...why.keys()] : seatsShown(mine.filter((s) => picker.show !== 'loved' || ctx.save.seats.favourites.includes(s.id)), { words: picker.words });
+    const one = (s) => { const seat = why.has(s) ? s : fitWay(c, s) ?? s, next = familyOf(seat, cat) === now ? null : swapSeat(picker.i, seat.id), rates = ratingsOf(seat, cat.seatComfort); return `<li><button type="button" class="cb-seat" data-take="${esc(seat.id)}" aria-pressed="${familyOf(seat, cat) === now}">${seatPicture(seat)}<span class="cb-seat-text">${why.has(s) ? `<small class="cb-why">${esc(why.get(s))}</small>` : ''}<b>${esc(seat.name)}</b><small>${rates.map((r) => `${esc(r.name)} ${fmt.one(r.value)}`).join(', ')}</small><small>${seat.maker ? `${esc(seat.maker)}, ` : ''}${fmt.money(seat.price)} each, ${fmt.whole(cm(seat.standardPitchM))} cm between rows</small></span>${next ? effect(next, picker.i) : pill('Chosen', 'is-good')}</button></li>`; };
+    box.querySelector('[data-picks]').innerHTML = list.length ? list.map(one).join('') : `<li class="empty">${picker.show === 'loved' && !picker.words.trim() ? 'No favourites fit here. Press the heart on a seat in Seat Explorer to keep it.' : 'No seat has that name.'}</li>`;
+    box.querySelectorAll('[data-list]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.list === picker.show)));
   }
+  function openPicker(i) {
+    Object.assign(picker, { i, show: 'suggested', words: '' }); const c = design.cabins[i];
+    box.innerHTML = `<header><div><h2 id="cb-pick-title">Choose a Seat for ${esc(type(c).name)}</h2><p>What each would change on this aircraft, in the same stretch of cabin.</p></div><button type="button" class="icon-button" data-shut aria-label="Close">${icon('x')}</button></header>
+      <div class="cb-pick-tools"><div class="segment" role="group" aria-label="Seats to show">${[['suggested', 'Suggested'], ['loved', 'Favourites'], ['all', 'All']].map(([key, name]) => `<button type="button" data-list="${key}">${name}</button>`).join('')}</div><div class="picker search">${icon('search')}<input type="search" data-words placeholder="Seat, Maker or Airline" aria-label="Find a seat" autocomplete="off"></div></div><ul data-picks></ul>`;
+    drawPicks(); box.showModal();
+  }
+  box.addEventListener('input', (e) => { if (e.target.dataset.words !== undefined) { picker.words = e.target.value; drawPicks(); } });
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (e.target === box || (b && 'shut' in b.dataset)) { box.close(); return; } if (!b) return; e.stopPropagation();
+    if (b.dataset.list) { picker.show = b.dataset.list; drawPicks(); return; }
+    if (b.dataset.take) { const { i } = picker; box.close(); open = i; if (b.getAttribute('aria-pressed') !== 'true') put(swapSeat(i, b.dataset.take)); changed(`[data-seat="${i}"]`); }
+  });
   const waysOf = (c) => versionsOf(find(cat.seats, c.seat), cat).filter((s) => s.id === c.seat || offered(c).includes(s));
   const cabinCard = (c, i, rating) => {
-    const seat = find(cat.seats, c.seat), room = rowsThatFit(design, i, aircraft, cat), lastOne = design.cabins.length - 1;
+    const seat = find(cat.seats, c.seat), room = rowsThatFit(design, i, aircraft, cat), same = onDeck(deckNow(c)), at = same.indexOf(i), lastOne = design.cabins.length - 1, inch = (by) => { const next = withInch(design, i, by, aircraft, cat); return next ? `<button type="button" class="cb-inch" data-inch="${by}" data-i="${i}"><span>1 Inch ${by > 0 ? 'More' : 'Less'}</span>${effect(next, i)}</button>` : ''; };
     return `<li class="cabin-card ${i === open ? 'is-open' : ''}" style="${color(c)}" data-card="${i}"><header><span class="class-code">${esc(type(c).code)}</span><h3>${esc(type(c).name)}</h3>
       <p class="cabin-sum"><b>${fmt.whole(plan.cabins[i].seats)}</b> seats<span>Comfort <b>${rating ? fmt.one(rating.score) : '0'}</b> / ${cat.comfort.max}</span></p>
-      <span class="icon-buttons"><button type="button" data-move="-1" data-i="${i}" aria-label="Move towards the front" title="Move towards the front" ${i ? '' : 'disabled'}>${icon('arrow-left')}</button><button type="button" data-move="1" data-i="${i}" aria-label="Move towards the back" title="Move towards the back" ${i < lastOne ? '' : 'disabled'}>${icon('arrow-right')}</button><button type="button" data-remove data-i="${i}" aria-label="Remove cabin" title="Remove cabin" ${lastOne ? '' : 'disabled'}>${icon('trash')}</button></span></header>
-      <div class="cabin-fields">${pick('class', i, 'Class', options(classesFor(aircraft, cat, c.class), c.class))}${pick('seat', i, 'Seat', seatList(c), 'is-wide')}${waysOf(c).length > 1 ? pick('version', i, 'Version', options(waysOf(c), c.seat, (s) => `${s.version ?? 'Standard'}, ${fmt.money(s.price)}`), 'is-wide') : ''}${pick('layout', i, 'Seats Across', options(layoutsFor(seat, aircraft, cat), c.layout, (l) => l.id))}
+      <span class="icon-buttons"><button type="button" data-move="-1" data-i="${i}" aria-label="Move towards the front" title="Move towards the front" ${at ? '' : 'disabled'}>${icon('arrow-left')}</button><button type="button" data-move="1" data-i="${i}" aria-label="Move towards the back" title="Move towards the back" ${at < same.length - 1 ? '' : 'disabled'}>${icon('arrow-right')}</button><button type="button" data-remove data-i="${i}" aria-label="Remove cabin" title="Remove cabin" ${lastOne ? '' : 'disabled'}>${icon('trash')}</button></span></header>
+      <button type="button" class="cb-seat is-now" data-seat="${i}">${seatPicture(seat)}<span class="cb-seat-text"><b>${esc(familyOf(seat, cat).name)}</b><small>${ratingsOf(seat, cat.seatComfort).map((r) => `${esc(r.name)} ${fmt.one(r.value)}`).join(', ')}</small><small>${seat.maker ? `${esc(seat.maker)}, ` : ''}${seat.estimate?.includes('width') ? 'about ' : ''}${fmt.whole(seat.cushionWidthM * cat.cmPerM)} cm wide, ${fmt.money(seat.price)} each</small></span><span class="cb-change">Change Seat</span></button>
+      <div class="cabin-fields">${pick('class', i, 'Class', options(classesFor(craftOn(c), cat, c.class), c.class))}${waysOf(c).length > 1 ? pick('version', i, 'Version', options(waysOf(c), c.seat, (s) => `${s.version ?? 'Standard'}, ${fmt.money(s.price)}`), 'is-wide') : ''}${pick('layout', i, 'Seats Across', options(layoutsFor(seat, craftOn(c), cat), c.layout, (l) => l.id))}
         <div class="field"><label for="rows-${i}">Rows</label>${stepper('rows', i, c.rows, 0, cat.maxRows, 'One row fewer', 'One row more')}<span class="hint">${room === c.rows ? 'Full' : `Room for ${fmt.whole(room)}. <button type="button" class="text-button" data-fit="${i}">Use ${fmt.whole(room)}</button>`}</span></div>
         <div class="field"><label for="pitchM-${i}">Spacing, cm</label>${stepper('pitchM', i, cm(c.pitchM), cm(seat.minPitchM), cm(seat.maxPitchM), 'Less space', 'More space')}<span class="hint">${inches(c.pitchM)} inches</span></div>
-        ${pick('screens', i, 'Screens', options(cat.screens, c.screens, priced(' a seat')), 'is-wide')}${pick('power', i, 'Power', options(cat.power, c.power, priced(' a seat')), 'is-wide')}</div><p class="hint">${seat.note ? `${esc(seat.note)} ` : ''}${seat.estimate?.includes('width') ? 'About ' : ''}${fmt.whole(seat.cushionWidthM * cat.cmPerM)} cm wide.</p></li>`;
+        ${pick('screens', i, 'Screens', options(cat.screens, c.screens, priced(' a seat')), 'is-wide')}${pick('power', i, 'Power', options(cat.power, c.power, priced(' a seat')), 'is-wide')}</div><div class="cb-inches">${inch(-1)}${inch(1)}</div></li>`;
   };
+  // The spaces that can go in one place, drawn side by side. null is only a dividing wall.
+  const spaces = (key, at, name, list, chosen, craft) => { const longest = Math.max(...list.map((x) => x?.lengthM ?? 0)); return `<fieldset><legend>${esc(name)}</legend><div class="cb-spaces">${list.map((x) => { const id = x?.id ?? null, on = id === chosen; return `<label class="choice cb-choice"><input type="radio" name="${key}-${at}" id="${key}-${at}-${id ?? 'none'}" data-space="${key}" data-at="${at}" value="${id ?? ''}" ${on ? 'checked' : ''}>${drawSpace(x, craft, cat, world.settings.drawing, longest)}<b>${esc(x?.name ?? 'Dividing Wall')}</b><small>${x ? `${fmt.whole(cm(x.lengthM))} cm long${x.meals ? `, meals for ${fmt.whole(x.meals)}` : ''}` : 'Takes almost no room'}</small>${on ? pill('Chosen', 'is-good') : effect(withSpace(design, key, at, id, aircraft, cat), null, craft.main ? 1 : 0)}</label>`; }).join('')}</div></fieldset>`; };
   const level = (effect) => (effect > 0 ? ['is-good', 'Plenty'] : effect < 0 ? ['is-warn', 'Short'] : ['is-good', 'Enough']);
 
   // next is where the keyboard should go afterwards, if not back to the same button.
@@ -56,13 +89,13 @@ export function showEditor(root, ctx, design) {
     const focus = document.activeElement, id = focus?.id, pressed = focus?.matches?.('button') && root.contains(focus) ? [...focus.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `[${a.name}="${a.value}"]`).join('') : null;
 
     $('[data-plan]').innerHTML = `${drawPlan(plan, design, aircraft, cat, world.settings.drawing, { upright: isPhone(), selected: open, label: `Seat plan with ${plan.seats} seats` })}
-      <ul class="legend">${design.cabins.filter((c, i, all) => all.findIndex((x) => x.class === c.class) === i).map((c) => `<li style="${color(c)}">${esc(type(c).name)}</li>`).join('')}<li class="is-toilet">Toilet</li><li class="is-galley">Food Space</li>${plan.front.wardrobe ? '<li class="is-wardrobe">Wardrobe</li>' : ''}<li class="is-door">Door</li><li class="is-exit">Overwing Exit</li></ul>`;
-    $('[data-count]').innerHTML = `${plan.problems.length ? pill('Does Not Fit', 'is-bad', 'x') : pill('Fits', 'is-good', 'check')}${plan.freeM > 0 ? `<span class="dim">${fmt.whole(cm(plan.freeM))} cm free</span>` : ''}`;
+      <ul class="legend">${design.cabins.filter((c, i, all) => all.findIndex((x) => x.class === c.class) === i).map((c) => `<li style="${color(c)}">${esc(type(c).name)}</li>`).join('')}<li class="is-toilet">Toilet</li><li class="is-galley">Food Space</li>${plan.wardrobe ? '<li class="is-wardrobe">Wardrobe</li>' : ''}<li class="is-door">Door</li><li class="is-exit">Overwing Exit</li></ul>`;
+    $('[data-fits]').innerHTML = `${plan.problems.length ? pill('Does Not Fit', 'is-bad', 'x') : pill('Fits', 'is-good', 'check')}${plan.freeM > 0 ? `<span class="dim">${fmt.whole(cm(plan.freeM))} cm free</span>` : ''}`;
     $('[data-problems]').innerHTML = plan.problems.map((p) => {
       const box = (text, more = '') => `<p class="problem-box">${icon('circle-alert')}<span>${text}</span>${more}</p>`;
       // Offer to shorten the cabin nearest the back that would still have rows left.
-      const end = design.cabins.findLastIndex((_, i) => rowsThatFit(design, i, aircraft, cat) > 0);
-      if (p.kind === 'length') return box(`This layout is ${fmt.whole(cm(p.byM))} cm too long. Remove rows or tighten the row spacing.`, end < 0 ? '' : `<button type="button" class="button" data-fit="${end}">Cut ${esc(type(design.cabins[end]).name)} to ${fmt.count(rowsThatFit(design, end, aircraft, cat), 'Row', 'Rows')}</button>`);
+      const end = design.cabins.findLastIndex((x, i) => deckNow(x) === (p.deck ?? 0) && rowsThatFit(design, i, aircraft, cat) > 0);
+      if (p.kind === 'length') return box(`${decks.length > 1 ? `The ${esc(cat.deckNames[p.deck])}` : 'This layout'} is ${fmt.whole(cm(p.byM))} cm too long. Remove rows or tighten the row spacing.`, end < 0 ? '' : `<button type="button" class="button" data-fit="${end}">Cut ${esc(type(design.cabins[end]).name)} to ${fmt.count(rowsThatFit(design, end, aircraft, cat), 'Row', 'Rows')}</button>`);
       if (p.kind === 'seats') return box(`The ${esc(aircraft.short)} may carry ${fmt.whole(aircraft.maxSeats)} seats at most. This layout has ${fmt.whole(p.by)} too many.`);
       if (p.kind === 'width') return box(`${esc(type(design.cabins[p.cabin]).name)} is too wide to leave the aisle clear. Choose fewer seats across.`);
       return box('This layout has no seats. Add some rows.');
@@ -70,8 +103,9 @@ export function showEditor(root, ctx, design) {
     root.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
 
     $('[data-controls]').innerHTML = tab === 'seating'
-      ? `<header class="card-head"><div><h2>Cabins, Front to Back</h2><p>The plan and ratings change as you edit.</p></div>${design.cabins.length < cat.maxCabins ? `<button type="button" class="button" data-add>${icon('add')}Add Cabin</button>` : ''}</header><ol class="cabin-list">${design.cabins.map((c, i) => cabinCard(c, i, ratings[i])).join('')}</ol>`
-      : `<header class="card-head"><div><h2>Toilets, Food and Wi-Fi</h2><p>These affect everyone on board. More space here means fewer rows.</p></div></header><div class="onboard">${[['front', 'Front of the Aircraft', spacesFor(cat.front, aircraft)], ['rear', 'Back of the Aircraft', spacesFor(cat.rear, aircraft)], ['wifi', 'Wi-Fi', cat.wifi]].map(([key, name, list]) => `<fieldset><legend>${name}</legend>${list.map((x) => `<label class="choice"><input type="radio" name="${key}" id="${key}-${x.id}" data-whole="${key}" value="${x.id}" ${design[key] === x.id ? 'checked' : ''}><span><b>${esc(x.name)}</b><small>${x.lengthM ? `${fmt.whole(cm(x.lengthM))} cm long, meals for ${fmt.whole(x.meals)}` : x.price ? 'For everyone on board' : 'Nothing to fit'}</small></span><b>${x.price ? fmt.money(x.price) : 'Free'}</b></label>`).join('')}</fieldset>`).join('')}</div>`;
+      ? decks.map((deck) => `<header class="card-head"><div><h2>${decks.length > 1 ? `${esc(cat.deckNames[deck])}, ` : 'Cabins, '}Front to Back</h2><p>${decks.length > 1 ? `${fmt.whole(onDeck(deck).reduce((n, i) => n + plan.cabins[i].seats, 0))} seats, ${fmt.whole(cm(Math.max(0, plan.decks[deck].freeM)))} cm free` : 'The plan and ratings change as you edit.'}</p></div>${onDeck(deck).length < cat.maxCabins ? `<button type="button" class="button" data-add="${deck}">${icon('add')}Add Cabin</button>` : ''}</header><ol class="cabin-list">${onDeck(deck).map((i) => cabinCard(design.cabins[i], i, ratings[i])).join('') || '<li class="empty">No seats on this deck.</li>'}</ol>`).join('')
+      : `<header class="card-head"><div><h2>Toilets, Food and Wi-Fi</h2><p>Drawn to scale. Each shows what choosing it would change, and rows that no longer fit are taken off the back.</p></div></header><div class="onboard">${decks.map((deck) => { const craft = deckOf(aircraft, deck), ends = endsOf(design, deck), title = (words) => (decks.length > 1 ? `${cat.deckNames[deck]}, ${words}` : words); return spaces('front', deck, title('Front'), spacesFor(cat.front, craft), ends.front, craft) + onDeck(deck).slice(1).map((i) => { const list = spacesFor(cat.between, craft); return list.length ? spaces('before', i, title(`Between ${type(design.cabins[onDeck(deck)[onDeck(deck).indexOf(i) - 1]]).name} and ${type(design.cabins[i]).name}`), [null, ...list], design.cabins[i].before ?? null, craft) : ''; }).join('') + spaces('rear', deck, title('Back'), spacesFor(cat.rear, craft), ends.rear, craft); }).join('')}
+        <fieldset><legend>Wi-Fi</legend>${cat.wifi.map((x) => `<label class="choice"><input type="radio" name="wifi" id="wifi-${x.id}" data-whole="wifi" value="${x.id}" ${design.wifi === x.id ? 'checked' : ''}><span><b>${esc(x.name)}</b><small>${x.price ? 'For everyone on board' : 'Nothing to fit'}</small></span><b>${x.price ? fmt.money(x.price) : 'Free'}</b></label>`).join('')}</fieldset></div>`;
 
     const top = Math.max(1, ...(rating?.parts ?? []).map((p) => Math.abs(p.value)));
     const gauge = (mark, name, count, l, text) => `<div class="gauge"><h3><span class="gauge-icon is-${mark}">${icon(mark === 'toilet' ? 'toilet' : 'utensils')}</span>${name} <b>${count}</b>${pill(level(l.effect)[1], level(l.effect)[0])}</h3><span class="meter ${l.effect < 0 ? 'is-warn' : 'is-good'}"><i style="--v:${l.share}"></i></span><p class="hint">${text}</p></div>`;
@@ -91,8 +125,8 @@ export function showEditor(root, ctx, design) {
   ctx.relayout = () => draw();
   // Keeps a cabin valid after its class or seat changes.
   const settle = (c) => {
-    if (!find(cat.seats, c.seat).classes.includes(c.class)) { c.seat = offered(c)[0].id; c.pitchM = find(cat.seats, c.seat).standardPitchM; }
-    const seat = find(cat.seats, c.seat), fits = layoutsFor(seat, aircraft, cat);
+    if (!find(cat.seats, c.seat).classes.includes(c.class) || !offered(c, c.seat).length) { c.seat = (first(c).find((x) => x.why.includes('value'))?.seat ?? offered(c)[0]).id; c.pitchM = find(cat.seats, c.seat).standardPitchM; }
+    const seat = find(cat.seats, c.seat), fits = layoutsFor(seat, craftOn(c), cat);
     c.pitchM = Math.min(seat.maxPitchM, Math.max(seat.minPitchM, c.pitchM)); if (!fits.some((l) => l.id === c.layout)) c.layout = fits[0].id;
   };
   const setNumber = (c, key, value) => { if (key === 'rows') c.rows = Math.min(cat.maxRows, Math.max(0, Math.round(value) || 0)); else { c.pitchM = (Math.round(value) || 0) / cat.cmPerM; settle(c); } };
@@ -101,14 +135,12 @@ export function showEditor(root, ctx, design) {
     const t = e.target, { set, whole } = t.dataset;
     if (t.id === 'design-name') { design.name = t.value.trim() || design.name; naming(); }
     else if (whole) design[whole] = t.value;
+    else if (t.dataset.space) put(withSpace(design, t.dataset.space, Number(t.dataset.at), t.value || null, aircraft, cat));
     else if (set) {
       open = Number(t.dataset.i); const c = design.cabins[open];
       if (set === 'rows' || set === 'pitchM') setNumber(c, set, Number(t.value));
       else {
-        const isSeat = set === 'seat' || set === 'version'; c[isSeat ? 'seat' : set] = t.value;
-        // A seat can be too wide for this aircraft the usual way, and fit the way another airline has it.
-        if (set === 'seat' && !layoutsFor(find(cat.seats, c.seat), aircraft, cat).length) c.seat = waysOf(c).find((s) => offered(c).includes(s))?.id ?? c.seat;
-        if (isSeat) c.pitchM = find(cat.seats, c.seat).standardPitchM; settle(c);
+c[set === 'version' ? 'seat' : set] = t.value; if (set === 'version') c.pitchM = find(cat.seats, c.seat).standardPitchM; settle(c);
       }
     }
     changed();
@@ -123,9 +155,11 @@ export function showEditor(root, ctx, design) {
     else if ('open' in d) open = Number(d.open);
     else if (d.step) { open = i; setNumber(list[i], d.step, (d.step === 'rows' ? list[i].rows : cm(list[i].pitchM)) + Number(d.by)); }
     else if (d.fit) { open = Number(d.fit); list[open].rows = rowsThatFit(design, open, aircraft, cat); next = `#rows-${open}`; }
-    else if (d.move) { open = i + Number(d.move); [list[i], list[open]] = [list[open], list[i]]; next = `[data-move="${d.move}"][data-i="${open}"]`; }
+    else if (d.seat) { openPicker(Number(d.seat)); return; }
+    else if (d.inch) { open = i; put(withInch(design, i, Number(d.inch), aircraft, cat)); next = `[data-inch="${d.inch}"][data-i="${i}"]`; }
+    else if (d.move) { const same = onDeck(deckNow(list[i])); open = same[same.indexOf(i) + Number(d.move)]; [list[i], list[open]] = [list[open], list[i]]; next = `[data-move="${d.move}"][data-i="${open}"]`; }
     else if ('remove' in d) { list.splice(i, 1); open = Math.max(0, i - 1); next = `#class-${open}`; }
-    else if ('add' in d) { const base = classesFor(aircraft, cat).at(-1), [seat] = seatsFor(base.id, aircraft, cat), c = { class: base.id, seat: seat.id, layout: '', rows: cat.defaultRows, pitchM: seat.standardPitchM, screens: cat.screens[0].id, power: cat.power[0].id }; settle(c); list.push(c); open = list.length - 1; next = `#class-${open}`; }
+    else if (d.add) { const deck = Number(d.add), craft = deckOf(aircraft, deck), base = classesFor(craft, cat).at(-1), [seat] = seatsFor(base.id, craft, cat), c = { class: base.id, seat: seat.id, layout: '', rows: cat.defaultRows, pitchM: seat.standardPitchM, screens: cat.screens[0].id, power: cat.power[0].id, ...(deck ? { deck } : {}) }; settle(c); list.push(c); open = list.length - 1; next = `#class-${open}`; }
     else if ('undo' in d && past.length) { last = past.pop(); for (const k of Object.keys(design)) delete design[k]; Object.assign(design, JSON.parse(last)); open = Math.min(open, design.cabins.length - 1); naming(); keep(); }
     else return;
     changed(next);

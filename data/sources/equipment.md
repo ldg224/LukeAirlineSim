@@ -1,0 +1,2 @@
+# Winglets and extra fuel tanks (data/equipment.json)
+equipment.json: winglet savings from National Academies, Assessment of Wingtip Modifications (737 1.5% to 4%, 757 and 767 2% to 6%, by distance), and reported figures for Split Scimitar and Sharklets (about 2% and 3.5%). Winglet prices from reported US$0.5 to 1 million a kit for the 737. Tank sizes are Airbus figures reported by Leeham News (2,992 and 3,121 litres, about 400 kg empty). Read 26 Dec 2026. Prices, days and the range each tank adds are estimates.

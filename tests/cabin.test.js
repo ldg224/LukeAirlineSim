@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { json } from './load.js';
-import { planCabin, rateCabins, rowsThatFit, layoutsFor, find, curve, freeName } from '../sim/cabin.js';
+import { planCabin, rateCabins, rowsThatFit, layoutsFor, find, curve, freeName, deckOf, withSeat, withInch, withSpace } from '../sim/cabin.js';
 const cat = json('data/cabin.json'), crafts = json('data/aircraft.json'), craft = crafts[0], mine = cat.starts.filter((s) => s.aircraft === craft.id);
 const copy = (x) => structuredClone(x);
 const start = (id) => copy(find(cat.starts, id));
@@ -14,9 +14,9 @@ test('seats never overlap and stay inside the cabin', () => {
   for (const s of cat.starts) {
     const craft = find(crafts, s.aircraft), p = planCabin(s, craft, cat);
     p.rows.forEach((r, i) => {
-      if (i) assert.ok(r.xM >= p.rows[i - 1].xM + p.rows[i - 1].pitchM - 1e-9);
+      if (i && p.rows[i - 1].deck === r.deck) assert.ok(r.xM >= p.rows[i - 1].xM + p.rows[i - 1].pitchM - 1e-9);
       const w = p.cabins[r.cabin].seat.installedWidthM;
-      r.seats.forEach((q, k) => { if (k) assert.ok(q.yM >= r.seats[k - 1].yM + w - 1e-9); assert.ok(q.yM + w <= craft.cabinWidthM + 1e-9); });
+      r.seats.forEach((q, k) => { if (k) assert.ok(q.yM >= r.seats[k - 1].yM + w - 1e-9); assert.ok(q.yM + w <= deckOf(craft, r.deck).cabinWidthM + 1e-9); });
     });
   }
 });
@@ -61,4 +61,26 @@ test('every design gets a name of its own that still fits', () => {
   assert.equal(freeName('Reef', [], 32), 'Reef'); assert.equal(freeName('Reef', ['Reef'], 32), 'Reef 2'); assert.equal(freeName('Reef 2', ['Reef', 'Reef 2'], 32), 'Reef 3'); assert.equal(freeName('Layout 180', ['Layout 180'], 32), 'Layout 180 2');
   const long = 'A'.repeat(32), next = freeName(long, [long], 32); assert.equal(next.length, 32); assert.notEqual(next, long);
   const faces = '\u{1F6EB}'.repeat(16); assert.ok(freeName(faces, [faces], 32).isWellFormed());
+});
+test('two decks: each has its own rows and room, and the aircraft counts them together', () => {
+  for (const type of crafts.filter((a) => a.upper)) {
+    const d = copy(cat.starts.find((s) => s.aircraft === type.id)), p = planCabin(d, type, cat), upper = d.cabins.findIndex((c) => c.deck);
+    assert.equal(p.decks.length, 2); assert.equal(p.seats, p.cabins.reduce((n, c) => n + c.seats, 0)); assert.ok(p.rows.filter((r) => r.deck).every((r) => r.number >= cat.upperFirstRow));
+    d.cabins[upper].rows += 40; const long = planCabin(d, type, cat); assert.equal(long.problems.find((x) => x.kind === 'length').deck, 1); assert.equal(long.decks[0].freeM, p.decks[0].freeM);
+  }
+});
+test('another seat, another inch or another space always leaves a cabin that fits', () => {
+  for (const s of cat.starts) {
+    const type = find(crafts, s.aircraft), fits = (d, what) => d && assert.deepEqual(planCabin(d, type, cat).problems.filter((x) => x.kind === 'length'), [], `${s.id} ${what}`);
+    s.cabins.forEach((c, i) => {
+      const other = cat.seats.find((x) => x.id !== c.seat && x.classes.includes(c.class) && layoutsFor(x, deckOf(type, c.deck), cat).length); if (other) fits({ ...s, cabins: s.cabins.map((x, k) => (k === i ? withSeat(s, i, other.id, type, cat) : x)) }, other.id);
+      fits(withInch(s, i, 1, type, cat), 'an inch more'); fits(withInch(s, i, -1, type, cat), 'an inch less');
+    });
+    for (const x of cat.rear.filter((r) => r.for?.includes(type.id))) fits(withSpace(s, 'rear', 0, x.id, type, cat), x.id);
+  }
+});
+test('a space between two cabins adds its toilets and takes its room', () => {
+  const d = copy(cat.starts.find((s) => s.aircraft === 'a330-300' && s.cabins.length > 1)), type = find(crafts, 'a330-300'); delete d.cabins[1].before;
+  const was = planCabin(d, type, cat), next = withSpace(d, 'before', 1, 'mid-toilets', type, cat), now = planCabin(next, type, cat);
+  assert.equal(now.toilets, was.toilets + 2); assert.ok(now.seats < was.seats || now.freeM < was.freeM); assert.equal(now.middles.length, 1); assert.equal(d.cabins[1].before, undefined);
 });

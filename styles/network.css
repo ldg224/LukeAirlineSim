@@ -38,3 +38,4 @@
 /* Headings may take two lines beside the full menu, so a big profit still fits. */
 [data-size="tablet"][data-layout="laptop"] .net-table th { white-space: normal; vertical-align: bottom; }
 .net-map .map-planes path { paint-order: stroke; stroke-linejoin: round; stroke-width: var(--sky-halo, var(--line-w)); }
+.net-fares { display: grid; gap: var(--s4); padding: 0 var(--card-x) var(--card-y); } .net-fares .actions { align-items: center; } .net-fares .as-link { justify-self: start; } .net-fares .as-link[hidden] { display: none; }

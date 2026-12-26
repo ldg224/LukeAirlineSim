@@ -16,6 +16,7 @@
 //   replaces  names of money the shared rules only estimate, and this part really works out: ['freight'].
 //   holds     (world, save, plane, flight) => null, { until, why } if the aircraft isn't free yet, or { cancel: why }. why is shown to the player: 'No Pilots'.
 //   grounded  (world, save, plane, { from, leavesAt, landsAt }) => true if this flight of the week should never go on sale, such as one inside a long check. Fix its dates before flights go on sale.
+//   standIn   (world, save, flight, why, out) => the id of an aircraft that flies it instead, just before a flight would be cancelled.
 //   problems  (world, save, { aircraft, legs }, now) => [{ title, text }] that stop a week from starting. swapFree: true lets two aircraft swap weeks all the same.
 //   notices   (world, save, now) => [{ title, text, page }] the player should fix.
 //   owns      (world, save, now) => [{ bill, cost, at, kind, name, aircraft }] for everything bought that can be sold again. bill is what it was paid as, kind is how it loses value in data/accounts.json. When it is sold,

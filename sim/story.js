@@ -8,13 +8,16 @@ const zoneOf = (world, save) => airportOf(world, save.airline.home).zone, daySta
 
 // ---- Messages
 export const topicOf = (world, system) => world.story.topics.find((t) => t.from.includes(system)) ?? world.story.otherTopic;
+// save.inbox is { off, read, flip }: off are the topics turned off. Every message up to number read has been read and later ones haven't, except the ones in flip, which are the other way round.
+const isFresh = (save, id) => { const { read = 0, flip = [] } = save.inbox ?? {}; return (id > read) !== flip.includes(id); };
 // Newest first: { id, at, topic, title, text, page, fresh }. The ones in topics that are turned off are left out.
 export function messages(world, save, fmt) {
-  const { read = 0, off = [] } = save.inbox ?? {};
-  return (save.notes ?? []).flatMap((note) => { const topic = topicOf(world, note.system), words = off.includes(topic.id) ? null : wordsFor(world, save, note, fmt); return words ? [{ id: note.id, at: note.at, topic: topic.id, ...words, fresh: note.id > read }] : []; }).sort((a, b) => b.at - a.at || b.id - a.id);
+  const { off = [] } = save.inbox ?? {};
+  return (save.notes ?? []).flatMap((note) => { const topic = topicOf(world, note.system), words = off.includes(topic.id) ? null : wordsFor(world, save, note, fmt); return words ? [{ id: note.id, at: note.at, topic: topic.id, ...words, fresh: isFresh(save, note.id) }] : []; }).sort((a, b) => b.at - a.at || b.id - a.id);
 }
-export const unread = (world, save) => { const { read = 0, off = [] } = save.inbox ?? {}; return (save.notes ?? []).filter((n) => n.id > read && !off.includes(topicOf(world, n.system).id)).length; };
-export const markRead = (save) => { save.inbox = { off: [], ...save.inbox, read: Math.max(0, ...(save.notes ?? []).map((n) => n.id)) }; };
+export const unread = (world, save) => { const { off = [] } = save.inbox ?? {}; return (save.notes ?? []).filter((n) => isFresh(save, n.id) && !off.includes(topicOf(world, n.system).id)).length; };
+export const markAllRead = (save) => { save.inbox = { off: [], ...save.inbox, read: Math.max(save.inbox?.read ?? 0, ...(save.notes ?? []).map((n) => n.id)), flip: [] }; };
+export function mark(save, id, isRead) { if (isFresh(save, id) !== isRead) return; const kept = new Set((save.notes ?? []).map((n) => n.id)), flip = save.inbox?.flip ?? []; save.inbox = { off: [], read: 0, ...save.inbox, flip: (flip.includes(id) ? flip.filter((x) => x !== id) : [...flip, id]).filter((x) => kept.has(x)) }; }
 export const turn = (save, topic, on) => { const off = (save.inbox?.off ?? []).filter((x) => x !== topic); save.inbox = { read: 0, ...save.inbox, off: on ? off : [...off, topic] }; };
 
 // ---- Milestones

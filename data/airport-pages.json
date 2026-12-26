@@ -1,5 +1,7 @@
 {
  "about": "How much the Airports pages show at a time, and what the runway surfaces in airports.json are called on screen",
+ "stops": { "about": "Where the sliders for the cost of a stop start, and how far they go", "filled": 80, "filledFrom": 10, "turns": 14, "turnsMost": 70 },
+ "runwaySteps": [1200, 1800, 2400, 3000], "topWaitMs": 250,
  "rows": 40,
  "boardRows": 24,
  "placesShown": 8,
