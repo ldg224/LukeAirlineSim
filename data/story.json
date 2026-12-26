@@ -1,6 +1,8 @@
 {
  "about": "Inbox, News and Airline History. topics group the Inbox's messages by the part of the game that sent them, and each can be turned off. newsWeeks is how far back News goes. milestones are goals: count says what is counted and goal how many",
  "good": {"about": "Good news in the Inbox. A route is selling out when at least fullShare of its seats sold over a week of at least fullFlights flights. A best week must beat the last one by recordBy times, and none counts until recordAfterDays, when there has been a whole week to beat. Neither is repeated within quietDays", "fullShare": 0.95, "fullFlights": 7, "recordBy": 1.1, "recordAfterDays": 14, "quietDays": 28},
+ "anniversaries": {"about": "Days since the founding that Airline History marks, and then every year", "days": [30, 91, 182], "names": ["One Month", "Three Months", "Six Months"], "yearDays": 365},
+ "historyKinds": {"all": "Everything", "aircraft": "Aircraft", "route": "Routes", "anniversary": "Anniversaries"},
  "rows": 12, "newsWeeks": 4, "newsPerWeek": 8,
  "topics": [
   { "id": "aircraft", "name": "Aircraft", "about": "Deliveries, leases about to end and maintenance", "example": "Your new ATR 72-600 has arrived.", "from": ["orders", "maintenance", "engines"] },
@@ -15,14 +17,19 @@
   { "id": "route-1", "name": "First Route", "count": "routes", "goal": 1 },
   { "id": "landed-1", "name": "First Passengers Landed", "count": "landed", "goal": 1 },
   { "id": "abroad-1", "name": "First Flight Overseas", "count": "abroad", "goal": 1 },
+  { "id": "week-1", "name": "First Week in Profit", "about": "After every bill", "count": "week", "goal": 1 },
   { "id": "passengers-1000", "name": "1,000 Passengers", "count": "passengers", "goal": 1000 },
   { "id": "flights-100", "name": "100 Flights", "count": "flights", "goal": 100 },
   { "id": "aircraft-5", "name": "Fifth Aircraft", "count": "aircraft", "goal": 5 },
+  { "id": "places-5", "name": "Fly to 5 Places", "count": "places", "goal": 5 },
+  { "id": "top-1", "name": "Biggest at an Airport", "about": "More seats leaving than any other airline there. Checked on Mondays", "count": "top", "goal": 1 },
   { "id": "passengers-10000", "name": "10,000 Passengers", "count": "passengers", "goal": 10000 },
   { "id": "routes-10", "name": "Tenth Route", "count": "routes", "goal": 10 },
   { "id": "flights-1000", "name": "1,000 Flights", "count": "flights", "goal": 1000 },
+  { "id": "far-4000", "name": "A Route of 4,000 km", "count": "far", "goal": 4000, "unit": "km" },
   { "id": "passengers-100000", "name": "100,000 Passengers", "count": "passengers", "goal": 100000 },
   { "id": "aircraft-25", "name": "25th Aircraft", "count": "aircraft", "goal": 25 },
+  { "id": "places-25", "name": "Fly to 25 Places", "count": "places", "goal": 25 },
   { "id": "routes-25", "name": "25th Route", "count": "routes", "goal": 25 },
   { "id": "flights-10000", "name": "10,000 Flights", "count": "flights", "goal": 10000 },
   { "id": "passengers-1000000", "name": "One Million Passengers", "count": "passengers", "goal": 1000000 }

@@ -11,7 +11,7 @@ import { DAY } from '../sim/clock.js';
 import { moneyOf, periodsOf, profitAndLoss, flightResults, byRoute, perSeat, comingUp, cashAhead, statements, worthOf, billOf } from '../sim/finance.js';
 import { takeUsed, giveUp } from '../sim/systems/orders.js';
 import { usedOn, usedTerms } from '../sim/aircraft-market.js';
-import { borrow, repay, creditOf, rateFor, weeklyFor, owed, payment, debtOf } from '../sim/systems/loans.js';
+import { borrow, repay, creditOf, rateFor, weeklyFor, owed, payment, debtOf, paymentsLeft, afterPaying, loanHistory } from '../sim/systems/loans.js';
 
 const add = (list, of) => list.reduce((n, x) => n + of(x), 0), start = Date.parse('2026-12-07T00:00:00Z');
 const found = (cash = 1e8) => { let s = bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, start, { economy: { ...world.economy, startingCash: cash }, version: 1 }), world); world.leases.offers.slice(0, 2).forEach((o, i) => { s = leaseAircraft(s, o, `VH-TS${'AB'[i]}`, start, world.leases); }); return s; };
@@ -68,4 +68,11 @@ test('running out of money takes aircraft first and closes last, the same howeve
   assert.equal(day(10).fleet.length, 2); assert.equal(day(15).fleet.length, 1); assert.equal(day(15).fleet[0].id, 1); const end = day(40); assert.equal(end.fleet.length, 0); assert.ok(end.loans.closedAt); assert.ok(isUsableSave(JSON.parse(JSON.stringify(end)), 1, world));
   let s = poor; for (let n = 1; n <= 40; n += 3) s = advance(s, start + n * DAY, world); assert.deepEqual(advance(s, start + 40 * DAY, world).ledger, end.ledger);
   const rich = advance({ ...day(10), cash: 1e6 }, start + 40 * DAY, world); assert.equal(rich.loans.shortSince, null); assert.equal(rich.fleet.length, 2);
+});
+
+test('what paying early would change is what then happens, and the payments to come add up', () => {
+  const taken = lend(save, now, 1e6, 37); assert.ok(!taken.problem); assert.ok(lend(save, now, 1e6, 3).problem); assert.ok(lend(save, now, 1e6, 521).problem); const s = taken.save, [loan] = s.loans.list, day = daysSince(world, s, now), coming = paymentsLeft(world, loan, day);
+  assert.equal(coming.length, 37); assert.equal(add(coming, (p) => p.back), 1e6); assert.equal(coming.at(-1).left, 0);
+  const said = afterPaying(world, loan, day, 4e5), paid = act(s, now, world, 'loans', (mine, copy, out) => repay(world, copy, mine, out, loan.id, 4e5)).save, [next] = paid.loans.list; assert.equal(next.weekly, said.weekly); assert.ok(said.saves > 0); assert.equal(add(paymentsLeft(world, next, day), (p) => p.interest), add(coming, (p) => p.interest) - said.saves);
+  const off = act(paid, now, world, 'loans', (mine, copy, out) => repay(world, copy, mine, out, loan.id, 1e9)).save, [past] = loanHistory(off); assert.equal(past.paid, 1e6); assert.equal(past.open, false); assert.equal(loanHistory(s)[0].open, true);
 });
