@@ -8,7 +8,7 @@ import { fillWeek } from '../sim/timetable.js';
 import { advance, startWeek, act, planFor, marketOf, billsDue } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { swayOf } from '../sim/systems.js';
-import { planAdvert, reachOf, livingNear, knownAt, knownAfter, brandTimes, imageOf } from '../sim/marketing.js';
+import { planAdvert, reachOf, livingNear, knownAt, knownAfter, brandTimes, imageOf, wholeImage } from '../sim/marketing.js';
 import { DAY } from '../sim/clock.js';
 
 const now = Date.UTC(2027, 4, 12, 21), add = (list, value) => list.reduce((n, x) => n + value(x), 0), reload = (s) => JSON.parse(JSON.stringify(s)), rules = world.marketing;
@@ -48,4 +48,9 @@ test('places without flights forget the airline after some weeks, and image stay
 test('closed for weeks with adverts running gives the same airline as playing', () => {
   const save = launch(flying('MEL', 'HBA', 'a220-asp'), { at: 'MEL', km: 100 }, 30000, 2); let live = save; for (let h = 7; h <= 24 * 20; h += 7) live = reload(advance(live, now + h * 36e5, world)); live = advance(live, now + 20 * DAY, world);
   assert.deepEqual(reload(live), reload(advance(save, now + 20 * DAY, world)));
+});
+test('a week with only cancelled flights leaves image alone', () => {
+  const save = flying('MEL', 'HBA', 'a220-asp'), week = Object.keys(advance(save, now + 2 * DAY, world).ratings.weeks)[0], empty = { people: 0, missed: 30, prompt: 0, ...Object.fromEntries(world.ratings.things.map((t) => [t.id, 0])) };
+  save.fleet = []; save.timetables = []; save.flights = []; save.ratings = { days: [], weeks: { [week]: { 'HBA-MEL': { [world.cabin.classes.at(-1).id]: empty } } } }; const later = advance(save, now + 10 * DAY, world);
+  assert.deepEqual(later.marketing.image, save.marketing.image); assert.equal(wholeImage(world, later), rules.usual);
 });
