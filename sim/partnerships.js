@@ -39,9 +39,9 @@ export function commissionFrom(world, save, airline, day) {
 }
 
 // The chance out of 100 that an airline agrees, and why: [{ name, points }].
-export function chanceOf(world, save, { kind, airline, generous, day }) {
+export function chanceOf(world, save, { kind, airline, generous, lent, day }) {
   const { partnerships: rules } = world, a = airlineOf(world, airline), mine = save.routes.map((r) => r.id), theirs = networkOf(world, save, airline, day), ends = new Set(save.routes.flatMap((r) => r.ends)), meets = theirs.some((r) => r.route.split('-').some((x) => ends.has(x))), same = theirs.filter((r) => mine.includes(r.route)).length, theirsIs = allianceOf(world, airline), friend = allies(world, save).includes(airline);
-  const parts = [{ name: 'How Keen They Are', points: a.keen }, { name: 'Kind of Deal', points: { ...Object.fromEntries(Object.entries(rules.kinds).map(([k, x]) => [k, x.points])), regional: rules.regional.points, lounge: rules.lounges.points, host: rules.lounges.hostPoints }[kind] }, { name: 'Your Image', points: (wholeImage(world, save) - world.marketing.usual) * rules.image }, { name: 'What They Want', points: add(a.wants, (w) => rules.wants[w] ?? 0) }];
+  const parts = [{ name: 'How Keen They Are', points: a.keen }, { name: 'Kind of Deal', points: { ...Object.fromEntries(Object.entries(rules.kinds).map(([k, x]) => [k, x.points])), regional: rules.regional.points, lounge: rules.lounges.points, host: rules.lounges.hostPoints, gate: lent ? rules.gates.lendPoints : rules.gates.points }[kind] }, { name: 'Your Image', points: (wholeImage(world, save) - world.marketing.usual) * rules.image }, { name: 'What They Want', points: add(a.wants, (w) => rules.wants[w] ?? 0) }];
   if (rules.kinds[kind]) parts.push({ name: 'Routes You Both Fly', points: -Math.min(rules.rivalMost, same * rules.rivalRoute) }, { name: meets ? 'You Meet at an Airport' : 'You Never Meet', points: meets ? rules.meets : -rules.rivalMost });
   if (friend) parts.push({ name: 'Same Alliance', points: rules.sameAlliance }); else if (theirsIs && allies(world, save).length) parts.push({ name: 'Another Alliance', points: -rules.otherAlliance });
   if (generous) parts.push({ name: 'Bigger Signing Fee', points: rules.generous.points });
@@ -64,5 +64,7 @@ export function regionalWeek(world, save, { airline, type: typeId, from, to, fli
 }
 // Everyone in a week who would like to fly on a route, all cabins together.
 export const askedIn = (week) => add(Object.values(week.cabins), (c) => c.asked);
+// The price of a gate for some hours of every day, as a share of a full week's rent. Borrowing costs a little more than that share and lending brings a little less.
+export const gatePrice = (world, rent, hours, lent) => Math.round((rent * hours * (lent ? world.partnerships.gates.lendTimes : world.partnerships.gates.borrowTimes)) / world.gates.othersUse.hoursADay);
 export const fleetSize = (world, save, airline, day) => add(fleetOf(world, save, airline, day), (x) => x.aircraft);
 export const isWeekDay = (since, day) => day > since && !((day - since) % WEEK.length);

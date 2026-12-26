@@ -8,11 +8,12 @@ import { fillWeek } from '../sim/timetable.js';
 import { advance, startWeek, act, planFor, marketOf } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { weekByRoute } from '../sim/routes.js';
-import { chanceOf, feedTimes, regionalWeek, operatorsFor, commissionFrom } from '../sim/partnerships.js';
+import { chanceOf, feedTimes, regionalWeek, operatorsFor, commissionFrom, gatePrice } from '../sim/partnerships.js';
 import { propose, askProblem, endDeal, signingFor } from '../sim/systems/partnerships.js';
 import { askToJoin, found, inviteAirline, leave } from '../sim/systems/alliance.js';
 import { playerAlliance, needsOf } from '../sim/alliance.js';
 import { loungeFor } from '../sim/lounges.js';
+import { othersGates } from '../sim/gates.js';
 import { DAY, HOUR } from '../sim/clock.js';
 
 const now = Date.UTC(2027, 4, 12, 21), day = Math.floor(now / DAY), reload = (s) => JSON.parse(JSON.stringify(s)), id = routeId('MEL', 'HBA'), { partnerships: rules, allianceRules } = world;
@@ -62,4 +63,12 @@ test('the player can start an alliance and invite airlines that have none', () =
 test('older saves open with no deals and the same money, and a closed game matches an open one', () => {
   const old = reload(save); delete old.partnerships; delete old.alliance; const open = bringForward(old, world); assert.equal(profit(open), profit(save)); assert.ok(isUsableSave(reload(open), 1, world));
   const start = { ...withDeal({ kind: 'codeshare', airline: 'longreach' }), alliance: { ...save.alliance, joined: 'crosswind' } }; let live = reload(start); for (let h = 11; h <= 24 * 15; h += 11) live = reload(advance(live, now + h * HOUR, world)); live = advance(live, now + 15 * DAY, world); const shut = advance(reload(start), now + 15 * DAY, world); assert.deepEqual(reload(live), reload(shut)); assert.ok(isUsableSave(reload(shut), 1, world));
+});
+test('gates can be borrowed and lent for some hours, and lending never pays the whole rent', () => {
+  const theirs = othersGates(world, 'MEL').find((g) => g.freeHoursADay >= 5), hours = { from: '06:00', until: '11:00' }, cost = gatePrice(world, theirs.weekly, 5, false), d = { kind: 'gate', airline: theirs.airline, airport: 'MEL', gate: theirs.id, hours, weekly: cost };
+  const s = withDeal(d), after = advance(s, now + 8 * DAY, world), plain = advance(save, now + 8 * DAY, world); assert.ok(after.gates.share.MEL > 0 && !plain.gates.share.MEL); assert.ok(isUsableSave(reload(after), 1, world)); assert.equal(askProblem(world, s, d), 'have');
+  const rent = theirs.weekly; assert.ok(gatePrice(world, rent, world.gates.othersUse.hoursADay, true) < rent && gatePrice(world, rent, 5, true) < cost);
+  const lend = { kind: 'gate', lent: true, airline: 'longreach', airport: 'MEL', gate: theirs.id, hours, weekly: 1 }; assert.equal(askProblem(world, save, lend), 'gate');
+  const held = { ...save, gates: { ...save.gates, list: [{ id: 1, at: 'MEL', gate: theirs.id, since: 0, weekly: rent }] } }; assert.equal(askProblem(world, held, lend), null); const lent = { ...held, partnerships: { ...held.partnerships, deals: [{ id: 1, since: 0, ...lend }] } }; assert.equal(askProblem(world, lent, { ...lend, airline: 'bluegum' }), 'clash'); assert.equal(askProblem(world, lent, { ...lend, hours: { from: '11:00', until: '14:00' } }), null);
+  const waiting = { ...save, partnerships: { ...save.partnerships, asks: [{ id: 8, answers: 1, yes: true, ...lend }], nextId: 9 } }; assert.equal(advance(waiting, now + 2 * DAY, world).partnerships.deals.length, 0);
 });
