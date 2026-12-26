@@ -1,34 +1,32 @@
 // The other airlines. What this can plug into is listed at the top of sim/systems.js. Who flies what is worked out in sim/airlines.js, so the save keeps nothing about them.
 import { airportOf, marketFor, routeId } from '../demand.js';
-import { airlineOf, airlinesIn, airlinesOn, changesIn, weekOf } from '../airlines.js';
+import { airlineOf, airlinesIn, airlinesOn, saleOf, salePull, weekNumber } from '../airlines.js';
 import { WEEK, localAt, weekday } from '../clock.js';
 
-const add = (list, value) => list.reduce((total, x) => total + value(x), 0);
 const today = (world, save, at) => localAt(at, airportOf(world, save.airline.home).zone).day;
-
-// A sale makes the other airlines cheaper than people are used to. It is measured against a usual week, which has some sales in it too, so over time it takes nothing away.
-function salePull(world, save, from, to, day) {
-  const { chance, percentOff, feltTimes } = world.airlines.rules.sales, usual = (percentOff.from + percentOff.until) / 2, { sales } = weekOf(world, save, day);
-  return feltTimes * add(airlinesOn(world, save, routeId(from, to), day), (x) => x.share * (sales.get(x.airline) - chance[airlineOf(world, x.airline).kind] * usual)) / 100;
-}
 
 const places = (world, id) => id.split('-').map((x) => airportOf(world, x).city).join(' to ');
 export const rivals = {
   data: ['airlines', 'aircraft-types'],
   sway(world, save, { from, to, day, at }) {
-    const pull = salePull(world, save, from, to, day);
+    const pull = salePull(world, save, routeId(from, to), day);
     if (!pull) return null;
     const ends = [from, to].map((x) => airportOf(world, x)); return { pay: -pull * marketFor(world, ...ends).fare(ends[0], at) };
   },
   // A new week for them starts on Monday. The player hears about it when it touches one of the player's routes.
   daily(world, save, at, out) {
     const day = today(world, save, at); if (weekday(day) !== WEEK[0] || !save.routes.length) return;
-    const mine = new Set(save.routes.map((r) => r.id)), { opened, closed, sales } = changesIn(world, save, day), before = weekOf(world, save, day - WEEK.length).sales, touched = new Set();
-    for (const x of opened) if (mine.has(x.route)) { out.tell('joined', { airline: x.airline, route: x.route, flights: x.flights }); touched.add(x.route); }
-    for (const x of closed) if (mine.has(x.route)) { out.tell('left', { airline: x.airline, route: x.route }); touched.add(x.route); }
-    const beside = (id) => save.routes.filter((r) => airlinesOn(world, save, r.id, day).some((x) => x.airline === id)).map((r) => r.id);
-    for (const { airline, percentOff } of sales) { const routes = beside(airline); if (routes.length) out.tell('sale', { airline, percentOff, routes }); }
-    for (const { id } of airlinesIn(world)) if (weekOf(world, save, day).sales.get(id) !== before.get(id)) for (const r of beside(id)) touched.add(r);
+    // Only the player's routes are looked at, so a big airline's weeks go by as quickly as a small one's.
+    const last = day - WEEK.length, week = weekNumber(day), touched = new Set(), on = (when) => save.routes.map((r) => ({ id: r.id, there: airlinesOn(world, save, r.id, when) })), now = on(day), before = on(last);
+    const only = (some, others) => airlinesIn(world).flatMap(({ id }) => some.flatMap(({ there }, i) => there.filter((x) => x.airline === id && !others[i].there.some((y) => y.airline === id))));
+    for (const x of only(now, before)) { out.tell('joined', { airline: x.airline, route: x.route, flights: x.flights }); touched.add(x.route); }
+    for (const x of only(before, now)) { out.tell('left', { airline: x.airline, route: x.route }); touched.add(x.route); }
+    for (const { id } of airlinesIn(world)) {
+      const routes = now.filter(({ there }) => there.some((x) => x.airline === id)).map((r) => r.id); if (!routes.length) continue;
+      const percentOff = saleOf(world, save, id, week);
+      if (percentOff) out.tell('sale', { airline: id, percentOff, routes });
+      if (percentOff !== saleOf(world, save, id, week - 1)) for (const r of routes) touched.add(r);
+    }
     if (touched.size) out.resell(...touched);
   },
   tells: {
