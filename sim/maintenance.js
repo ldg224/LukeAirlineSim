@@ -3,6 +3,7 @@ import { chance } from './chance.js';
 import { curve, find } from './cabin.js';
 import { airportOf } from './demand.js';
 import { craftOf, typeFacts, typeOf } from './fleet.js';
+import { perKg } from './fuel.js';
 import { fuelFor } from './ground.js';
 import { distanceKm } from './geo.js';
 import { marketOf, stateOf, yearMs } from './aircraft-market.js';
@@ -56,7 +57,7 @@ export const jobsAt = (save, place, from, until) => Object.values(save.maintenan
 // Every place that can do a check for an aircraft standing at one airport: the cost with the trip there and back, and how long it is away.
 export function placesFor(world, save, plane, kind, from, at) {
   const rules = world.maintenance, craft = craftOf(world, plane), body = bodyOf(world, plane), here = airportOf(world, from), base = checkCost(world, save, plane, kind, at), takes = rules.limits[body][kind].takesHours * HOUR;
-  const away = (iata) => { const km = distanceKm(here, airportOf(world, iata), world.astronomy); return { km, cost: km ? 2 * fuelFor(world, craft, km) * world.flightCosts.fuelPerKg * world.economy.costTimes.fuel * rules.ferry.costTimes : 0, ms: km ? 2 * (km / craft.cruiseKmh + rules.ferry.extraHours) * HOUR : 0 }; };
+  const away = (iata) => { const km = distanceKm(here, airportOf(world, iata), world.astronomy); return { km, cost: km ? 2 * fuelFor(world, craft, km) * perKg(world, at) * world.economy.costTimes.fuel * rules.ferry.costTimes : 0, ms: km ? 2 * (km / craft.cruiseKmh + rules.ferry.extraHours) * HOUR : 0 }; };
   const make = (id, name, iata, price, times, more) => { const trip = away(iata), ms = Math.round(takes * times + trip.ms); return { id, name, iata, km: trip.km, cost: Math.round(base * price + trip.cost), trip: Math.round(trip.cost), ms, free: true, ...more(ms) }; }, reach = (x) => x.km <= Math.min(rules.ferry.farthestKm, craft.rangeKm);
   const own = save.maintenance.hangars.map((h) => hangarOf(world, h)).filter((h) => h.readyAt <= at && h.checks.includes(kind) && h.body === body).map((h) => make(`hangar-${h.id}`, h.name, h.iata, rules.hangars.price, 1, (ms) => ({ own: true, free: jobsAt(save, `hangar-${h.id}`, at, at + ms) < h.bays })));
   const shops = rules.workshops.filter((w) => w.bodies.includes(body) && (kind === 'small' || w.heavy)).map((w) => { const c = contractAt(save, w), mine = (ms) => jobsAt(save, w.id, at, at + ms); return make(w.id, w.name, w.iata, w.price * (c ? rules.contract.priceTimes : 1), w.takes, (ms) => ({ contract: Boolean(c), free: mine(ms) < (c?.bays ?? 0) || busyBays(world, save, w, at) + Math.max(0, mine(ms) - (c?.bays ?? 0)) < w.bays })); });

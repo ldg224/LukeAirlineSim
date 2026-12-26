@@ -2,7 +2,7 @@
 // Everything here only plans. Nothing flies differently until the week is started.
 import { DAY, MINUTE, WEEK, localAt, minutesOf, weekday } from './clock.js';
 import { airportOf, routeId } from './demand.js';
-import { layWeeks, marketAt, nextMidnight, planFor, startOf } from './live.js';
+import { airlineFares, layWeeks, nextMidnight, planFor, startOf } from './live.js';
 import { forecast, weekProblems } from './routes.js';
 import { canFollow, flightsOn, moveDays, newLeg, nextNumbers, numbersTaken, partnerOf, refMonday, settle, tidyTimes, timeOn } from './timetable.js';
 
@@ -34,7 +34,7 @@ export const withTrip = (world, plan, draft, legs, now) => ({ ...draft, legs: se
 export function faresFor(world, save, { legs, fares }, now) {
   const at = refMonday(now); return Object.fromEntries([...new Set(legs.map((x) => routeId(x.from, x.to)))].map((id) => {
     const known = save.routes.find((r) => r.id === id); if (fares[id]) return [id, fares[id]]; if (known) return [id, { ends: known.ends, fares: [...known.fares], ...(known.byDay && { byDay: { ...known.byDay } }) }];
-    const first = legs.find((x) => routeId(x.from, x.to) === id), ends = [first.from, first.to], market = marketAt(world, save, ...ends, now, at); return [id, { ends, fares: ends.map((c) => market.fare(airportOf(world, c), now)) }];
+    const first = legs.find((x) => routeId(x.from, x.to) === id), ends = [first.from, first.to]; return [id, { ends, fares: airlineFares(world, save, ends, now) }];
   }));
 }
 
