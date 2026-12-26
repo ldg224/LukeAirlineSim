@@ -14,11 +14,16 @@ let filters = {};
 
 let satellite = false, chosenType = null;
 
+// The aircraft to choose from, each kind once: the player's own first, then the ones for lease. Two that share a name but not a range say how far each can fly.
+export function rangesOf(world, save, km) {
+  const kinds = new Map(); for (const t of [...save.fleet.map((a) => listingOf(world, a)), ...world.leases.offers]) { const id = `${t.name}, ${km(t.rangeKm)}`; if (!kinds.has(id)) kinds.set(id, { ...t, id }); }
+  const list = [...kinds.values()]; return list.map((t) => ({ ...t, label: list.some((x) => x !== t && x.name === t.name) ? t.id : t.name }));
+}
+
 export function show(root, ctx, focus = null) {
-  const { world, save, fmt, home, isPhone } = ctx, { astronomy: astro, flying, settings, region, leases } = world;
+  const { world, save, fmt, home, isPhone } = ctx, { astronomy: astro, flying, settings, region } = world;
   const country = (a) => region.countries[a.country], airport = (iata) => world.airports.find((a) => a.iata === iata);
-  // Your own aircraft come first, then the ones you could lease.
-  const mine = save.fleet.map((a) => listingOf(world, a)), types = [...new Set([...mine, ...leases.offers])];
+  const types = rangesOf(world, save, fmt.km);
   let waiting = 0, aircraft = types.find((t) => t.id === chosenType) ?? types[0], chosen = home, sun = sunAt(ctx.now(), astro);
 
   // Facts about one airport. null means nobody recorded it.
@@ -41,7 +46,7 @@ export function show(root, ctx, focus = null) {
   const passes = (a) => FILTERS.every(([id, , , test]) => !filters[id] || test(a, filters[id]));
   root.innerHTML = `<div class="page">${pageHead('Airport Map', `<span data-count-airports></span> The dashed line shows how far the aircraft can fly from ${esc(placeName(home))}, and darker areas are in night.`)}
     <section class="card air-filters"><div class="air-find"><div class="picker search">${icon('search')}<input type="search" id="air-find" autocomplete="off" spellcheck="false" placeholder="Find an Airport" aria-label="Find an airport"></div><ul data-found hidden></ul></div><button type="button" class="button" data-clear>Clear Filters</button>${FILTERS.map(([id, name, choices]) => `<div class="field"><label for="air-${id}">${name}</label><span class="choose"><select id="air-${id}" data-filter="${id}">${choices.map(([key, text]) => `<option value="${esc(key)}" ${key === (filters[id] ?? '') ? 'selected' : ''}>${esc(text)}</option>`).join('')}</select>${icon('chevron-right')}</span></div>`).join('')}</section>
-    <div class="split"><section class="card map-card"><header class="card-head"><p class="field is-inline"><label for="reach">Range Of</label><select id="reach">${types.map((t) => `<option value="${esc(t.id)}" ${t === aircraft ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></p>
+    <div class="split"><section class="card map-card"><header class="card-head"><p class="field is-inline"><label for="reach">Range Of</label><select id="reach">${types.map((t) => `<option value="${esc(t.id)}" ${t === aircraft ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></p>
         <div class="segment" role="group" aria-label="Map style"><button type="button" data-view="map">Map</button><button type="button" data-view="satellite">Satellite</button></div></header>
         <div class="map"><div class="map-host"></div><div class="air-card" hidden></div><p class="map-credit"></p></div></section>
       <section class="card spot" aria-label="Airport" aria-live="polite"></section></div>
