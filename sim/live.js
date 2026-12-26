@@ -167,14 +167,16 @@ function payBill(world, save, x) {
   else if (save.flights.some((f) => f.seats && (f.from === x.iata || f.to === x.iata) && f.leavesAt <= at && f.leavesAt > at - every)) enter(save, { at, kind: 'bill', bill: 'airports', amount: -airportWeekly(world, airportOf(world, x.iata)), airport: x.iata });
 }
 
+// Everything a flight that has left cost.
+export const spentOn = (f) => Object.values(f.money ?? {}).reduce((sum, x) => sum - Math.min(0, x), 0);
 // Flights from weeks ago become one line for each route and day, so the save stays small. Whole days only, so it never matters how often this runs.
 function tidy(world, save, until) {
   const limit = Math.floor(until / DAY - world.flying.keepDays) * DAY, old = save.flights.filter((f) => f.landed && f.landsAt < limit), dayStart = (ms) => Math.floor(ms / DAY) * DAY;
   if (!old.length) return;
   const days = new Map(save.days.map((d) => [`${d.at}-${d.route}`, { ...d }])), sums = new Map(), rest = [];
   for (const f of old) {
-    const at = dayStart(f.landsAt), route = f.route ?? 'none', key = `${at}-${route}`, d = days.get(key) ?? { at, route, flights: 0, seats: 0, sold: 0, late: 0, sales: 0, profit: 0 };
-    d.flights += 1; d.seats += f.seats; d.sold += f.sold; d.sales += f.sales ?? 0; d.profit += f.profit; if (f.lateMinutes >= world.flying.lateAfterMinutes) d.late += 1;
+    const at = dayStart(f.landsAt), route = f.route ?? 'none', key = `${at}-${route}`, d = days.get(key) ?? { at, route, flights: 0, seats: 0, sold: 0, late: 0, sales: 0, profit: 0, spent: 0 };
+    d.flights += 1; d.seats += f.seats; d.sold += f.sold; d.sales += f.sales ?? 0; d.profit += f.profit; if (d.spent !== undefined) d.spent += spentOn(f); if (f.lateMinutes >= world.flying.lateAfterMinutes) d.late += 1;
     days.set(key, d);
   }
   for (const x of save.ledger) { if (x.kind === 'flight' && x.at < limit) { const at = x.flight ? dayStart(x.at) : x.at; sums.set(at, (sums.get(at) ?? 0) + x.amount); } else rest.push(x); }

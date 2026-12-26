@@ -1,12 +1,14 @@
 // Finance Overview: how much there is, how this week went from sales to cash, which routes earn, and what is due.
 import { esc, pageHead } from '../dom.js';
-import { block, cashChart, financeStyles, fuelChart, paymentName, routeName, signed, strip } from '../money.js';
+import { block, cashChart, financeStyles, fuelChart, paymentName, routeName, segment, signed, strip } from '../money.js';
 import { DAY } from '../../sim/clock.js';
 import { byRoute, cashAhead, comingUp, flightResults, periodsOf, profitAndLoss } from '../../sim/finance.js';
 import { perLitre, pricesBetween, usualPerLitre, weekAt } from '../../sim/fuel.js';
+import { GROUPS, headcount } from '../../sim/personnel.js';
 import { creditOf } from '../../sim/systems/loans.js';
 
 export const styles = financeStyles;
+let back = null;
 export function show(root, ctx) {
   const { world, save, fmt, fig, home } = ctx, { aheadDays, routeDays, topRoutes } = world.accounts;
   function fuelBlock(now, share) {
@@ -14,6 +16,9 @@ export function show(root, ctx) {
     const facts = [['Usual Price', `${fmt.cents(usual)} a Litre`], ...(cent ? [['Each Cent More Costs You', `${fmt.money(cent)} a Week`], ['Share of Your Flight Costs', fmt.percent(share)]] : [])];
     return block('Fuel Price', `<div class="fin-side fin-fuel"><div><p class="fin-read"><b>${fmt.cents(price)}</b><span>a Litre Today, ${Math.abs(off) < nearUsual ? 'About Usual' : `${fmt.percent(Math.abs(off))} ${off < 0 ? 'Below' : 'Above'} Usual`}</span></p><ul class="fin-list">${facts.map(([name, value]) => `<li><span>${name}</span><small></small><b>${value}</b></li>`).join('')}</ul><p class="hint">Flights pay the price on the day they leave. Forecasts use today's price.</p></div><div>${now - save.foundedAt > DAY ? fuelChart(ctx, prices, usual) : '<p class="empty"><b>No Graph Yet</b>It starts after your first day.</p>'}</div></div>`, 'The Same for Every Airline');
   }
+  back ??= routeDays;
+  // What the bills of one kind on one day are for.
+  function covers(g, about) { const many = (key, one, more) => { const n = new Set(g.map((b) => b[key]).filter(Boolean)).size; return n > 1 ? fmt.count(n, one, more) : ''; }; return (g[0].bill === 'wages' && save.personnel ? fmt.count(GROUPS.reduce((n, x) => n + headcount(save.personnel, x), 0), 'Person', 'People') : '') || many('aircraft', 'Aircraft', 'Aircraft') || many('airport', 'Airport', 'Airports') || many('loan', 'Loan', 'Loans') || about || (g.length > 1 ? fmt.count(g.length, 'Bill', 'Bills') : ''); }
   function draw() {
     const now = ctx.now(), week = profitAndLoss(world, save, periodsOf(world, save, now, 1, 1)), group = (id) => week.groups.find((g) => g.id === id).totals[0], [revenue] = week.revenue, [operating] = week.operating, [change] = week.change, credit = creditOf(world, save, now), rows = flightResults(world, save, now, routeDays), due = comingUp(world, save, now, aheadDays);
     const steps = [['Revenue', 0, revenue], ['Flight Costs', revenue, group('flights')], ['Fixed Costs', revenue + group('flights'), group('fixed')], ['Operating Profit', 0, operating, true], ['Loans and Aircraft', operating, group('assets')], ['Change in Cash', 0, change, true]], edges = steps.flatMap(([, from, by]) => [from, from + by]), low = Math.min(...edges), span = Math.max(...edges) - low || 1;
@@ -22,11 +27,11 @@ export function show(root, ctx) {
     /* Flights from before costs were kept by name don't say what fuel cost, so they are left out of its share. */ const named = rows.filter((x) => x.f.money?.fuel), fuel = -named.reduce((sum, x) => sum + x.f.money.fuel, 0), spent = named.reduce((sum, x) => sum + x.cost, 0), days = new Map(); for (const b of due) { const key = `${fmt.day(b.at, home.zone)}|${b.bill}`; days.set(key, [...(days.get(key) ?? []), b]); }
     root.innerHTML = `<div class="page">${pageHead('Finance Overview')}
       ${strip([['Cash', fig(fmt.money(save.cash)), save.cash < 0 ? '<b class="bad">Below $0</b>' : 'In the Bank'], ['Profit This Week', fig(fmt.money(operating)), revenue ? `Operating, ${fmt.percent(operating / revenue)} of Revenue` : 'Operating, Since Monday'], ['Revenue This Week', fig(fmt.money(revenue)), 'Tickets, Extras and Freight'], ['You Can Borrow', fig(fmt.money(credit.left)), `of ${fmt.money(credit.limit)}`]])}
-      <div class="fin-split">${block('Cash', '<div class="fin-side" data-cash></div>', `Now to the Next ${fmt.whole(aheadDays)} Days, Likely`)}${block('This Week, Start to Finish', fall, 'From Sales to Cash Since Monday')}</div>
-      <div class="fin-split">${block(`Bills, Next ${fmt.whole(aheadDays)} Days`, days.size ? `<ul class="fin-list">${[...days.values()].map((g) => { const [name, about] = paymentName(ctx, g[0]); return `<li><span>${name}</span><small>${fmt.day(g[0].at, home.zone)}${g.length > 1 ? `, ${fmt.count(g.length, 'Bill', 'Bills')}` : about ? `, ${about}` : ''}</small><b>${fmt.change(g.reduce((sum, b) => sum + b.amount, 0))}</b></li>`; }).join('')}<li class="is-total"><span>Total</span><small></small><b>${fmt.change(due.reduce((sum, b) => sum + b.amount, 0))}</b></li></ul>` : '<p class="empty"><b>No Bills Due</b>Rent on an aircraft starts with its first flight.</p>')}
+      <div class="fin-split">${block('Cash', '<div class="fin-side" data-cash></div>', `And What Is Likely for ${fmt.whole(aheadDays)} Days`, segment('back', world.accounts.backDays, back, 'How far back'))}${block('This Week, Start to Finish', fall, 'From Sales to Cash Since Monday')}</div>
+      <div class="fin-split">${block(`Bills, Next ${fmt.whole(aheadDays)} Days`, days.size ? `<ul class="fin-list">${[...days.values()].map((g) => { const [name, about] = paymentName(ctx, g[0]); return `<li><span>${name}</span><small>${fmt.day(g[0].at, home.zone)}${covers(g, about) ? `, ${covers(g, about)}` : ''}</small><b>${fmt.change(g.reduce((sum, b) => sum + b.amount, 0))}</b></li>`; }).join('')}<li class="is-total"><span>Total</span><small></small><b>${fmt.change(due.reduce((sum, b) => sum + b.amount, 0))}</b></li></ul>` : '<p class="empty"><b>No Bills Due</b>Rent on an aircraft starts with its first flight.</p>')}
       ${block(`Routes, Last ${fmt.whole(routeDays)} Days`, routes.length ? `<div class="fin-side">${list(worst.length ? 'Earning Most' : 'By Profit', best)}${list('Earning Least', worst)}</div>` : '<p class="empty"><b>No Flights Yet</b>Each route you fly is listed here once a flight lands.</p>', 'After Rent, Airport Bills and Other Fixed Costs')}</div>
       ${fuelBlock(now, fuel / spent)}</div>`;
-    cashChart(root.querySelector('[data-cash]'), ctx, cashAhead(world, save, now, routeDays, aheadDays));
+    cashChart(root.querySelector('[data-cash]'), ctx, cashAhead(world, save, now, back, aheadDays));
   }
-  draw(); const timer = setInterval(() => { if (!root.contains(document.activeElement) && !root.querySelector('.is-read')) draw(); }, world.settings.ui.daylightRefreshMs); return () => clearInterval(timer);
+  draw(); const timer = setInterval(() => { if (!root.contains(document.activeElement) && !root.querySelector('.is-read')) draw(); }, world.settings.ui.daylightRefreshMs); root.onclick = (e) => { const days = e.target.closest('[data-back]')?.dataset.back; if (days) { back = Number(days); draw(); root.querySelector(`[data-back="${days}"]`).focus({ preventScroll: true }); } }; return () => { clearInterval(timer); root.onclick = null; };
 }
