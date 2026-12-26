@@ -1,3 +1,5 @@
+// A seat from the front. The pictures are generated and share one scale, so a bigger seat looks bigger. No alt text when its name is beside it.
+export const seatPicture = (seat, alt = '') => `<span class="seat-pic"><img src="${esc(seat.picture)}" alt="${esc(alt)}" loading="lazy"></span>`;
 // Draws one seat from above, to scale: its cushion, arms and headrest, the floor it takes up, and its bed if it has one. It faces left, as seats do on the cabin plan.
 import { esc } from './dom.js';
 

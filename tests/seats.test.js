@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { leaseAircraft, craftOf, craftKey, typeOf } from '../sim/fleet.js';
@@ -41,7 +42,7 @@ test('stored seats can be sold, but never more than there are', () => {
 });
 test('comfort scores are the sum of their parts, and every size has a source', () => {
   const real = world.cabin.seats.filter((s) => !s.plain), rules = world.cabin.seatComfort; assert.ok(real.length > 20);
-  for (const s of real) { assert.ok(Math.abs(seatComfort(s, rules) - s.comfort) < 0.01, s.id); assert.ok(s.sources.length && s.sources.every((x) => x.url.startsWith('https://')), s.id); assert.ok(s.minPitchM <= s.standardPitchM && s.standardPitchM <= s.maxPitchM, s.id); assert.ok(seatParts(s, rules).every((p) => Number.isFinite(p.value)), s.id); }
+  for (const s of real) { assert.ok(Math.abs(seatComfort(s, rules) - s.comfort) < 0.01, s.id); assert.ok(s.sources.length && s.sources.every((x) => x.url.startsWith('https://')), s.id); assert.ok(s.minPitchM <= s.standardPitchM && s.standardPitchM <= s.maxPitchM, s.id); assert.ok(seatParts(s, rules).every((p) => Number.isFinite(p.value)), s.id); assert.ok(existsSync(s.picture), s.picture); }
   assert.equal(new Set(real.map((s) => s.id)).size, real.length); assert.equal(seatsShown(real, { words: 'zzz' }).length, 0); assert.ok(seatsShown(real, { sort: 'comfort' }).every((s, i, all) => !i || all[i - 1].comfort >= s.comfort));
   assert.deepEqual(winners([{ id: 'a' }, { id: 'b' }], [{ id: 'x', value: () => 3 }]).get('x'), []); assert.deepEqual(winners([{ id: 'a', v: NaN }, { id: 'b', v: 2 }, { id: 'c', v: 1 }], [{ id: 'x', value: (s) => s.v }]).get('x'), ['b']);
 });
