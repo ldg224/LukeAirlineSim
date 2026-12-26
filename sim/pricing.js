@@ -40,6 +40,16 @@ export function setCabin(draft, id, kind, percent) {
 export function setFlight(draft, n, kind, percent) {
   const { [n]: mine = {}, ...rest } = draft.flights, { [kind]: old, ...others } = mine, next = percent === null ? others : { ...others, [kind]: percent }; return { ...draft, flights: Object.keys(next).length ? { ...rest, [n]: next } : rest };
 }
+// The percent of its usual fare a cabin costs on one flight number, whichever level it comes from.
+export function percentOn(world, save, { n, route: id, from }, kind, now) {
+  const own = save.pricing.flights?.[n]?.[kind]; if (own) return own; if (kind !== world.cabin.classes.at(-1).id) return cabinPercent(save, id, kind);
+  const route = save.routes.find((r) => r.id === id), i = route.ends.indexOf(from); return Math.round((route.fares[i] / usualFares(world, route, now)[i]) * 100);
+}
+export const percentLimits = (world, kind) => { const { lowestPercent, highestPercent } = kind === world.cabin.classes.at(-1).id ? world.fares : world.cabinFares; return [lowestPercent, highestPercent]; };
+// Several flights made dearer or cheaper by some percent, or put back to what their route costs when step is null.
+export function stepFlights(world, save, draft, flights, kind, step, now) {
+  const [low, high] = percentLimits(world, kind), shown = { ...save, pricing: { ...save.pricing, flights: draft.flights } }; return flights.reduce((d, x) => setFlight(d, x.n, kind, step === null ? null : Math.max(low, Math.min(high, Math.round(percentOn(world, shown, x, kind, now) * (1 + step / 100))))), draft);
+}
 // Where a cabin's fare comes from on one flight: 'flight', 'route' or 'airline'.
 export function levelOf(world, save, id, kind, n) {
   if (save.pricing.flights?.[n]?.[kind]) return 'flight'; return (kind === world.cabin.classes.at(-1).id ? save.routes.find((r) => r.id === id)?.own : save.pricing.routes[id]?.[kind]) ? 'route' : 'airline';
