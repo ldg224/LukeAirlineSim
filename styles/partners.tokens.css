@@ -1,4 +1,4 @@
 /* Sizes for the Partnerships and Alliance pages. Colours are always in tokens.css. */
-:root { --pa-cols: 4; --pa-days: 7; --pa-list: minmax(0, 1.6fr) minmax(0, 0.8fr) 9rem 9.5rem; --pa-regional: minmax(0, 1.6fr) 7rem minmax(0, 0.9fr) 8rem 9.5rem; --pa-build: minmax(0, 1.5fr) minmax(19rem, 1fr); --pa-pick: 17rem; --pa-tick: 1.15rem; --pa-chance: 2.4rem; --pa-swatch: 2.2rem; --al-list: minmax(0, 1.6fr) minmax(0, 1fr) 9.5rem; --al-asking: minmax(0, 1.6fr) minmax(0, 1fr) 14rem; --al-words: 65ch; --al-brings: minmax(0, 1fr) 9rem 9rem; }
+:root { --pa-cols: 4; --pa-days: 7; --pa-list: minmax(0, 1.6fr) minmax(0, 0.8fr) 9rem 9.5rem; --pa-regional: minmax(0, 1.6fr) 7rem minmax(0, 0.9fr) 8rem 9.5rem; --pa-build: minmax(0, 1.5fr) minmax(19rem, 1fr); --pa-pick: 17rem; --pa-tick: 1.15rem; --pa-chance: 2.4rem; --pa-swatch: 2.2rem; --al-list: minmax(0, 1.6fr) minmax(0, 1fr) 9.5rem; --al-asking: minmax(0, 1.6fr) minmax(0, 1fr) 14rem; --al-words: 65ch; --al-logo: 4rem; --al-brings: minmax(0, 1fr) 9rem 9rem; }
 :root[data-size="tablet"] { --pa-list: minmax(0, 1fr) 8rem 9.5rem; }
 :root[data-layout="phone"] { --pa-list: minmax(0, 1fr) auto; --pa-regional: 1fr 1fr; }
