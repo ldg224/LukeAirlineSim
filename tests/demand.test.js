@@ -70,3 +70,8 @@ test('the share-out abroad never touches Australia, published routes or flights 
   const plain = { ...world, demand: { ...world.demand, abroadInside: { ...world.demand.abroadInside, rounds: 0, tooCloseKm: 0 } } }, home = world.airportTraffic.country, some = world.airports.filter((_, i) => i % 5 === 0);
   for (const a of world.airports.filter((x) => x.country === home || x.size === 'large')) for (const b of some) if (a !== b && (a.country !== b.country || a.country === home || year(a.iata, b.iata).source === 'official')) assert.deepEqual(yearlyPassengers(world, a, b), yearlyPassengers(plain, a, b), `${a.iata}-${b.iata}`);
 });
+test('a trip with a change is worth less than a nonstop, even where nobody else flies, and other flights are untouched', () => {
+  const m = { ...marketFor(world, at('MEL'), at('HBA')), rivalFlightsAWeek: 0 }, usual = m.fare(at('MEL'), now), f = (more) => ({ leaves: 8 * 60, lands: 12 * 60, fare: usual, seats: 1e6, hours: 1.25, ...more }), asked = (...list) => shareOut(world, m, usual, 'Wed', list).asked, sum = (list) => list.reduce((n, x) => n + x, 0);
+  const direct = f(), change = f({ hours: 5, directHours: 1.25 }), [alone] = asked(direct), [slow] = asked(change), both = asked(direct, change);
+  assert.ok(slow < alone / 2); assert.ok(both[0] > both[1] && both[0] < alone); assert.ok(Math.abs(sum(both) - alone) < 1e-6); assert.equal(asked(f({ hours: 9 }))[0], alone);
+});
