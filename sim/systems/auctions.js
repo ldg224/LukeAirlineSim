@@ -51,7 +51,7 @@ export const auctions = {
 
 // For ctx.act('auctions', ...). A bid can only go up, and all of them together can't be more than there is in the bank.
 export function placeBid(world, save, mine, out, id, most, now) {
-  const lot = lotOf(world, save, id, now), old = bidOn(save, id); if (!lot) return { problem: { kind: 'closed' } };
+  const lot = lotOf(world, save, id, now), old = bidOn(save, id); if (!lot) return { problem: { kind: 'closed' } }; if (save.sisters?.others.some((s) => s.bids.includes(id))) return { problem: { kind: 'sister' } };
   const at = standing(lot, old, now), least = old ? Math.max(old.most + 1, at.leader === 'you' ? 0 : at.next) : at.next; if (!Number.isInteger(most) || most < least) return { problem: { kind: 'low', least } };
   const all = promised(save, id) + most; if (!out.canPay(all)) return { problem: { kind: 'cash', short: all - save.cash } };
   // Raising a bid keeps its place in time, so it never costs more than it has to.
