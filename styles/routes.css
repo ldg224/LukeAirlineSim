@@ -82,3 +82,5 @@
 @media (prefers-reduced-motion: reduce) { .hop, .turn, .choice-bar i { transition: none; } .is-landing { animation: none; } }
 .route-list tbody tr.quiet { position: static; background: var(--sunk); } .route-list .quiet th { height: auto; padding-block: var(--s3); text-align: left; white-space: normal; color: var(--ink-dim); font-weight: var(--regular); } .quiet b { margin-right: var(--s2); color: var(--ink); font-weight: var(--strong); }
 .near-phone li.quiet { display: block; background: var(--sunk); color: var(--ink-dim); font-size: var(--text-s); } .near-phone .quiet b { display: block; font-size: var(--text-m); }
+/* On a phone the words matter more than the bars, so the registration is never cut short. */
+[data-layout="phone"] .craft-bars { display: none; } [data-layout="phone"] .craft-text > b { grid-column: 1 / -1; } [data-layout="phone"] .craft-text .craft-state { white-space: normal; } .week-empty .actions { flex: none; }
