@@ -17,6 +17,8 @@
 //   holds     (world, save, plane, flight) => null, { until, why } if the aircraft isn't free yet, or { cancel: why }. why is shown to the player: 'No Pilots'.
 //   problems  (world, save, { aircraft, legs }, now) => [{ title, text }] that stop a week from starting.
 //   notices   (world, save, now) => [{ title, text, page }] the player should fix.
+//   owns      (world, save, now) => [{ bill, cost, at, kind, name, aircraft }] for everything bought that can be sold again. bill is what it was paid as, kind is how it loses value in data/accounts.json. When it is sold,
+//             give out.receive the details { cost, boughtAt } so the accounts know what was made on it.
 //   tells     { kind: (world, save, note, fmt) => ({ title, text, page }) }: the words for each message it sends with out.tell(kind, details).
 //
 // save is a working copy: change it freely inside daily, left, landed and changed, and nowhere else. Never use a clock or Math.random: use the time given and
@@ -75,5 +77,5 @@ export function holdOn(world, save, plane, flight) {
   return held;
 }
 const everyone = (hook) => (world, save, ...rest) => having(hook).flatMap(([id, s]) => (s[hook](world, save, ...rest) ?? []).map((x) => ({ ...x, system: id })));
-export const problemsWith = everyone('problems'), noticesFrom = everyone('notices'), billsOn = everyone('bills');
+export const problemsWith = everyone('problems'), noticesFrom = everyone('notices'), billsOn = everyone('bills'), ownedBy = everyone('owns');
 export const wordsFor = (world, save, note, fmt) => systems().find(([id]) => id === note.system)?.[1].tells?.[note.kind]?.(world, save, note, fmt) ?? null;

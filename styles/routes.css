@@ -84,3 +84,4 @@
 .near-phone li.quiet { display: block; background: var(--sunk); color: var(--ink-dim); font-size: var(--text-s); } .near-phone .quiet b { display: block; font-size: var(--text-m); }
 /* On a phone the words matter more than the bars, so the registration is never cut short. */
 [data-layout="phone"] .craft-bars { display: none; } [data-layout="phone"] .craft-text > b { grid-column: 1 / -1; } [data-layout="phone"] .craft-text .craft-state { white-space: normal; } .week-empty .actions { flex: none; }
+.craft:not(:has(> img)) { grid-template-columns: minmax(0, 1fr); padding-left: var(--s4); }
