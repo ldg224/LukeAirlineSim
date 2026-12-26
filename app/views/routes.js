@@ -4,9 +4,9 @@ import { bindPicker, searchAirports } from '../picker.js';
 import { showRoute } from './route.js';
 import { airportOf, routeId } from '../../sim/demand.js';
 import { DAY } from '../../sim/clock.js';
-import { marketOf, planFor } from '../../sim/live.js';
+import { marketOf } from '../../sim/live.js';
 import { levelOf } from '../../sim/pricing.js';
-import { placesFrom, dailySeats, routeTotals, routeWeeks } from '../../sim/routes.js';
+import { aircraftToTry, placesFrom, dailySeats, routeTotals, routeWeeks } from '../../sim/routes.js';
 import { profileOn } from '../../sim/service.js';
 
 export const styles = ['network.tokens', 'network', 'schedules.tokens', 'schedules'];
@@ -23,7 +23,7 @@ export function show(root, ctx, id = '') {
 function showList(root, ctx) {
   const { world, save, fmt, home, go, isPhone } = ctx, { ui } = world.settings, city = (iata) => esc(placeName(airportOf(world, iata))), now = ctx.now();
   // The player's own aircraft, or the ones for lease before they have any.
-  const craft = save.fleet.length ? save.fleet.map((a) => ({ id: String(a.id), name: `${a.registration}, ${planFor(world, a).craft.name}`, craft: planFor(world, a).craft })) : world.leases.offers.map((o) => ({ id: o.id, name: o.name, craft: planFor(world, { offer: o.id }).craft }));
+  const craft = aircraftToTry(world, save);
   let from = airportOf(world, chosenFrom ?? home.iata), type = craft.find((c) => c.id === chosenType) ?? craft[0];
 
   const { periods, fillBands, filtersFrom } = world.settings.network; if (!periods.includes(view.weeks)) view.weeks = periods[0];
@@ -60,7 +60,7 @@ function showList(root, ctx) {
 
   function drawPlaces() {
     $('#from').value = placeName(from); $('#from').placeholder = placeName(from);
-    const list = placesFrom(world, save, type.craft, from.iata, ui.routeChoices), plan = planFor(world, { offer: type.craft.id }), hours = (a) => fmt.lasts(plan.trip(from.iata, a.iata).ms), rivals = (m) => (m.rivalFlightsAWeek ? fmt.whole(Math.round(m.rivalFlightsAWeek)) : 'None'), link = (a) => `<a class="row-button" href="#routes/${from.iata}-${a.iata}">${esc(placeName(a))}</a>`;
+    const list = placesFrom(world, save, type.craft, from.iata, ui.routeChoices), { plan } = type, hours = (a) => fmt.lasts(plan.trip(from.iata, a.iata).ms), rivals = (m) => (m.rivalFlightsAWeek ? fmt.whole(Math.round(m.rivalFlightsAWeek)) : 'None'), link = (a) => `<a class="row-button" href="#routes/${from.iata}-${a.iata}">${esc(placeName(a))}</a>`;
     // Quiet places come last, because the list starts with the most passengers.
     const firstQuiet = list.findIndex((x) => x.quiet), quiet = `<b>Quiet for This Aircraft</b> <span>Fewer passengers a week than the ${fmt.whole(dailySeats(type.craft))} seats on one trip there and back a day</span>`;
     $('[data-places]').innerHTML = !list.length ? '<p class="empty"><b>Nowhere in Reach</b>This aircraft can\'t fly to another airport from here. Choose another airport or aircraft.</p>' : isPhone()
