@@ -21,7 +21,7 @@ function device(cloud, { squashFrom = game.squashFromLetters } = {}) {
   const own = new Map(), at = { ...world, settings: { ...world.settings, game: { ...game, squashFromLetters: squashFrom } } }, d = { own, save: null, lost: 0 }; let played;
   const box = makeBundle({ saveKey: game.saveKey, others: rules.keys.others, store: { ...browser, names } });
   d.box = box; d.sisters = makeSisters({ world: at, now: later, current: () => d.save, swap: (next) => { d.save = next; }, changed: (flown) => d.changed(flown), unread: () => assert.fail('unreadable') });
-  d.sync = makeSync({ cloud, uid: 'me', rules, airlines: box, read: (k) => disk.get(k) ?? null, write: (k, v) => { disk.set(k, v); return true; }, now: later, usable: (t) => Boolean(openBackup(world, t)), nameOf: () => 'Test', lost: () => { d.lost++; }, newer: () => { d.fresh = true; } });
+  d.sync = makeSync({ cloud, uid: 'me', rules, airlines: box, read: (k) => disk.get(k) ?? null, write: (k, v) => { disk.set(k, v); return true; }, now: later, usable: (t) => Boolean(openBackup(world, t)), lost: () => { d.lost++; }, newer: () => { d.fresh = true; } });
   d.changed = (flown = false) => { const now = box.played(); d.sync.changed(flown, now !== played); played = now; };
   d.on = (job) => { disk = own; return job(); };
   // Closed once everything is saved, then opened again with nothing left from before.

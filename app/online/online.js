@@ -53,7 +53,7 @@ export async function openOnline(root, { world, fmt, now, notice, newer }) {
     if ((await cloud.load(uid, await cloud.head(uid), true)).text !== text) throw new CloudError('broken', 'What came back from your account wasn’t the same as what was sent. Everything is still in this browser.');
     old.place(null);
   }
-  const syncFor = (uid) => makeSync({ cloud, uid, rules, airlines, read: readText, write: writeText, now, usable: (text) => Boolean(openAll(text)), nameOf: (text) => unpack(airlines.partsOf(text)[saveKey]).airline.name,
+  const syncFor = (uid) => makeSync({ cloud, uid, rules, airlines, read: readText, write: writeText, now, usable: (text) => Boolean(openAll(text)),
     // It may have been played on another device since it was last open here: While You Were Away starts from whichever is later.
     newer(text) { writeText(game.seenKey, text && String(Math.max(Number(readText(game.seenKey)), open(airlines.playedIn(text)).lastOpenedAt))); played = airlines.played(); if (playing) newer(); },
     lost(there) { late = true; if (playing) notice(there ? 'This airline had already been changed on another device, so that is what you see now. Your last change here wasn’t saved.' : 'Your airline was removed on another device.'); } });

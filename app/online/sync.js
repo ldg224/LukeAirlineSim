@@ -5,7 +5,7 @@
 import { CloudError } from './cloud.js';
 
 const SOON = 'soon';
-export const freshNote = (uid) => ({ uid, base: null, parts: '', root: '', changes: 0, sent: 0, changedAt: 0, sentAt: 0, since: 0, flown: false, trying: null, tried: 0 });
+export const freshNote = (uid) => ({ uid, base: null, parts: '', root: '', changes: 0, sent: 0, sentAt: 0, since: 0, flown: false, trying: null, tried: 0 });
 export const isWaiting = (note) => Boolean(note) && note.changes !== note.sent;
 
 // What to do, given whether there is an airline on this screen, what is online, and the note.
@@ -17,7 +17,7 @@ export function decide(here, head, note) {
 }
 
 // lost(there) is told when a change made here came too late, because another device had already saved a newer one, or had removed the airline (there is false).
-export function makeSync({ cloud, uid, rules, airlines, read, write, now, usable, nameOf, newer, lost = () => {}, makeStamp = () => crypto.randomUUID() }) {
+export function makeSync({ cloud, uid, rules, airlines, read, write, now, usable, newer, lost = () => {}, makeStamp = () => crypto.randomUUID() }) {
   const note = () => { try { const n = JSON.parse(read(rules.keys.sync)); return n?.uid === uid ? { ...freshNote(uid), ...n } : freshNote(uid); } catch { return freshNote(uid); } };
   const mark = (change) => { const next = { ...note(), ...change }; write(rules.keys.sync, JSON.stringify(next)); return next; };
   const from = (head) => ({ base: head?.time ?? null, parts: head?.parts ?? '', root: head?.root ?? '' });
@@ -25,7 +25,7 @@ export function makeSync({ cloud, uid, rules, airlines, read, write, now, usable
   let last = Promise.resolve(); const inTurn = (job) => { const next = last.then(job); last = next.catch(() => {}); return next; };
   async function send(head) {
     const stamp = makeStamp(), started = note(), mine = await airlines.text(), root = isWaiting(started) ? stamp : started.root, before = mark({ trying: stamp, tried: started.changes, flown: false });
-    const done = mine ? await cloud.save(uid, { text: mine, name: nameOf(mine), at: before.changedAt || now(), stamp, root }, head) : await cloud.remove(uid, head);
+    const done = mine ? await cloud.save(uid, { text: mine, stamp, root }, head) : await cloud.remove(uid, head);
     // Anything the player changed while it was sending stays waiting.
     mark({ ...from(done && { ...done, root }), sent: before.tried, trying: null, sentAt: now(), since: now() });
   }
@@ -48,7 +48,7 @@ export function makeSync({ cloud, uid, rules, airlines, read, write, now, usable
   return {
     note, inTurn,
     // soon is for something other devices should see before the next hourly save, though the player changed nothing.
-    changed: (flown, soon) => (flown ? mark({ flown: soon || note().flown === SOON ? SOON : true }) : mark({ changes: note().changes + 1, changedAt: now() })),
+    changed: (flown, soon) => (flown ? mark({ flown: soon || note().flown === SOON ? SOON : true }) : mark({ changes: note().changes + 1 })),
     // Goes round again when something moved while it was working.
     settle: () => inTurn(async () => {
       const again = async (job) => { try { return await job(); } catch (error) { if (error.kind !== 'changed') throw error; return false; } };

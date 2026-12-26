@@ -20,7 +20,7 @@ function fakeCloud() {
 }
 function device(cloud, { usable = () => true } = {}) {
   const box = new Map(), d = { box, clock: 0, newer: [], lost: [] }; let stamps = 0;
-  d.sync = makeSync({ cloud, uid: 'me', rules, airlines: { has: () => box.has('save'), text: async () => box.get('save') ?? null, place: (t) => { if (t === null) box.delete('save'); else box.set('save', t); } }, read: (k) => box.get(k) ?? null, write: (k, v) => { if (v === null) box.delete(k); else box.set(k, v); return true; }, now: () => d.clock, usable, nameOf: () => 'Test', newer: (t) => d.newer.push(t), lost: (there) => d.lost.push(there), makeStamp: () => `${d.id ??= ++devices}-${++stamps}` });
+  d.sync = makeSync({ cloud, uid: 'me', rules, airlines: { has: () => box.has('save'), text: async () => box.get('save') ?? null, place: (t) => { if (t === null) box.delete('save'); else box.set('save', t); } }, read: (k) => box.get(k) ?? null, write: (k, v) => { if (v === null) box.delete(k); else box.set(k, v); return true; }, now: () => d.clock, usable, newer: (t) => d.newer.push(t), lost: (there) => d.lost.push(there), makeStamp: () => `${d.id ??= ++devices}-${++stamps}` });
   d.play = (text) => { box.set('save', text); d.clock++; d.sync.changed(false); }; d.fly = (text) => { box.set('save', text); d.sync.changed(true); }; d.has = () => box.get('save') ?? null;
   return d;
 }
@@ -101,7 +101,7 @@ test('an airline is cut into pieces that join back exactly, and a change near th
   for (const shift of ['', 'a', 'ab']) { const odd = shift + '✈️🛫'.repeat(400), bits = cut(odd, { ...rules.pieces, least: 5, window: 1, most: 7 }); assert.equal(bits.join(''), odd); assert.equal(new TextDecoder().decode(new TextEncoder().encode(bits.join('|'))), bits.join('|')); for (const x of bits) assert.ok(!/^[\udc00-\udfff]|[\ud800-\udbff]$/.test(x)); }
   assert.deepEqual(cut('', rules.pieces), []);
 });
-const signedIn = async (own = {}) => { const fire = fakeFirebase(), cloud = makeCloud({ rules: { ...rules, ...own }, now: () => 0, fetch: (...a) => fire.fetch(...a) }); await cloud.signIn(' me@example.com ', 'rightpass'); return { fire, cloud }; }, stamped = (text, stamp) => ({ text, name: 'A', at: 5, stamp, root: stamp });
+const signedIn = async (own = {}) => { const fire = fakeFirebase(), cloud = makeCloud({ rules: { ...rules, ...own }, now: () => 0, fetch: (...a) => fire.fetch(...a) }); await cloud.signIn(' me@example.com ', 'rightpass'); return { fire, cloud }; }, stamped = (text, stamp) => ({ text, stamp, root: stamp });
 test('a big airline is sent in pieces, a change sends only what it touched, and nothing is left behind', async () => {
   const { fire, cloud } = await signedIn(), rows = rowsOf(20000), big = textOf(rows), { time } = await cloud.save('me', stamped(big, 's1'), null), head = await cloud.head('me'), first = fire.docs.size;
   assert.equal(head.time, time); assert.ok(first > 15); assert.equal((await cloud.load('me', head)).text, big);

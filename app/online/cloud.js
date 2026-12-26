@@ -58,7 +58,7 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
     // A key can be cancelled before it runs out. One new key is worth trying before giving up.
     try { return await send(); } catch (error) { if (/RESOURCE_EXHAUSTED/.test(error.code)) throw new CloudError('limit', 'Online saving has reached its free limit for today.', error.code); if (!/UNAUTHENTICATED/.test(error.code)) throw error; token = null; return send(); }
   }
-  const headOf = ({ fields: f, updateTime }) => ({ time: updateTime, name: f.name.stringValue, at: Number(f.at.integerValue), stamp: f.stamp.stringValue, root: f.root.stringValue, parts: f.parts.stringValue });
+  const headOf = ({ fields: f, updateTime }) => ({ time: updateTime, stamp: f.stamp.stringValue, root: f.root.stringValue, parts: f.parts.stringValue });
   // An airline's list of pieces, in order: the place each is kept in, and its name.
   const listed = (parts) => parts.split(' ').filter(Boolean).map((x) => { const [slot, name] = x.split(':'); return { slot: Number(slot), name }; }), dropAll = (uid, head) => [...new Set(listed(head?.parts ?? '').map(({ slot }) => slot))].map((slot) => ({ delete: part(uid, slot) }));
   const read = async (names, waitMs = rules.sendWaitMs) => new Map((await store('batchGet', { documents: names }, waitMs)).map((x) => [x.found?.name ?? x.missing, x.found ?? null]));
@@ -99,13 +99,13 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
       have = new Map(list.map(({ name }) => [name, got.get(name)])); return { head, text: list.map(({ name }) => got.get(name)).join('') };
     },
     // Sends only the pieces that aren't online yet, into places nothing needs any more. It all arrives together or not at all.
-    async save(uid, { text, name, at, stamp, root }, head) {
+    async save(uid, { text, stamp, root }, head) {
       const pieces = cut(text, rules.pieces), names = await Promise.all(pieces.map((piece) => nameOf(piece, rules.pieces.nameLetters))), slots = new Map(listed(head?.parts ?? '').map((x) => [x.name, x.slot])), needed = new Map(names.map((n, i) => [n, pieces[i]]));
       const fresh = [...needed.keys()].filter((n) => !slots.has(n)), free = [...slots].filter(([n]) => !needed.has(n)).map(([, slot]) => slot), taken = new Set(slots.values()); let next = 0;
       for (const n of fresh) { let slot = free.shift(); if (slot === undefined) { while (taken.has(next)) next++; slot = next; taken.add(slot); } slots.set(n, slot); }
       const data = await Promise.all(fresh.map((n) => squash(needed.get(n)))), letters = data.reduce((sum, x) => sum + x.length, 0);
       if (needed.size > rules.mostParts || letters > rules.mostLetters) throw new CloudError('refused', 'This airline is too big to save online. Download a backup in Settings.');
-      const parts = names.map((n) => `${slots.get(n)}:${n}`).join(' '), fields = { name: { stringValue: name }, at: { integerValue: String(at) }, stamp: { stringValue: stamp }, root: { stringValue: root }, parts: { stringValue: parts } };
+      const parts = names.map((n) => `${slots.get(n)}:${n}`).join(' '), fields = { stamp: { stringValue: stamp }, root: { stringValue: root }, parts: { stringValue: parts } };
       const done = await commit([{ update: { name: airline(uid), fields }, ...still(head) }, ...fresh.map((n, i) => ({ update: { name: part(uid, slots.get(n)), fields: { data: { bytesValue: data[i] } } } })), ...free.map((slot) => ({ delete: part(uid, slot) }))], rules.sendWaitMs + Math.round(letters / rules.slowestPerMs));
       have = needed; return { time: done.writeResults[0].updateTime ?? done.commitTime, parts };
     },
