@@ -18,7 +18,7 @@ import { freighterOf } from '../sim/freighters.js';
 import { crewAndGates, loadOf, numbersOf, outlook } from '../sim/network.js';
 import { turnsAt } from '../sim/gates.js';
 import { needOf } from '../sim/personnel.js';
-import { weekByRoute } from '../sim/routes.js';
+import { forecast, weekByRoute } from '../sim/routes.js';
 import { today, whileAway } from '../sim/summary.js';
 import { flightResults, perSeat } from '../sim/finance.js';
 
@@ -70,4 +70,14 @@ test('it costs as much upkeep as the same aircraft with its usual seats, and has
 test('a spare freighter never stands in for a passenger flight, even one with nobody booked', () => {
   const spareIs = (freighter) => { const save = flying(airline(plane(1, false), plane(2, freighter)), 1); save.maintenance.spares = [{ aircraft: 2, iata: from }]; const flight = { ...save.flights.find((f) => f.seats && f.from === from), sold: 0 }; return coverFor(world, save, flight, begun)?.id ?? null; };
   assert.equal(spareIs(false), 2); assert.equal(spareIs(true), null);
+});
+test('the forecast before a week starts is the one it has once started, for freighters and for passenger aircraft', () => {
+  const planOf = (save, n, used) => { const ends = id.split('-'); return { aircraft: n, legs: fillWeek(planFor(world, save.fleet.find((a) => a.id === n), save), from, to, used, begun), fares: { [id]: { ends, fares: ends.map((c) => marketOf(world, ...ends).fare(airportOf(world, c), begun)) } } }; };
+  const same = (save, plan, what) => { const was = forecast(world, save, plan, id, begun), done = startWeek(save, plan, begun, world); assert.ok(done.save, what); const all = weekByRoute(world, done.save, begun); if (!plan.legs.length) { assert.equal(was.made.freight ?? 0, all.filter((x) => x.route.id === id).reduce((n, x) => n + (x.week.made.freight ?? 0), 0), what); return done.save; }
+    const is = all.find((x) => x.route.id === id).week; for (const key of ['freight', 'tickets']) near(was.made[key] ?? 0, is.made[key] ?? 0, 1e-9); near(was.profit, is.profit, 1e-9); assert.ok(was.flights > 2, what); return done.save; };
+  for (const kind of types) same(airline(plane(1, true, kind)), planOf(airline(plane(1, true, kind)), 1, new Set()), kind);
+  const one = same(airline(plane(1, false), plane(2, true), plane(3, false)), planOf(airline(plane(1, false)), 1, new Set()), 'passengers'), two = same(one, planOf(one, 2, numbers(one)), 'a freighter beside it'), three = same(two, planOf(two, 3, numbers(two)), 'a third');
+  // A week that already flies: fewer flights, and then none.
+  const mine = three.timetables.find((t) => t.aircraft === 2), { fares } = planOf(three, 2, new Set()), fewer = { aircraft: 2, fares, legs: mine.legs.map((x) => ({ ...x, days: x.days.slice(0, 3) })) }, a = forecast(world, three, fewer, id, begun), all = forecast(world, three, { ...fewer, legs: mine.legs }, id, begun);
+  near(all.made.freight, weekByRoute(world, three, begun).find((x) => x.route.id === id).week.made.freight, 1e-9); assert.ok(a.made.freight < all.made.freight); const none = forecast(world, three, { ...fewer, legs: [] }, id, begun); assert.ok(none.made.freight > 0 && none.made.freight < all.made.freight);
 });

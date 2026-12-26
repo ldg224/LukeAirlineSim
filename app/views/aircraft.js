@@ -3,6 +3,7 @@ import { esc, icon, pageHead, pill, placeName } from '../dom.js';
 import { airportOf } from '../../sim/demand.js';
 import { craftOf, typeOf } from '../../sim/fleet.js';
 import { act } from '../../sim/live.js';
+import { droppedLine } from '../week.js';
 import { DAY } from '../../sim/clock.js';
 import { healthOf } from '../../sim/maintenance.js';
 import { availabilityOf, numbersFor, setNumbers } from '../../sim/fleet-work.js';
@@ -69,7 +70,7 @@ function showList(root, ctx) {
     cabin: { name: 'Fit a Cabin', system: 'seats', can: () => (chosen().some((a) => a.freighter) ? 'A freighter can’t have a cabin.' : new Set(chosen().map((a) => typeOf(world, a))).size > 1 ? 'Tick aircraft of one type to fit them with the same cabin.' : designs().length ? '' : `You have no designs for the ${esc(craftOf(world, chosen()[0]).name)} yet. Make one in Cabin Configuration first.`),
       form: () => `<label class="field"><span>Cabin</span><select data-value>${designs().map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select></label>`,
       run: (value) => each((copy, out, id) => { const design = copy.cabins.find((d) => String(d.id) === value), done = fitCabin(world, copy, out, id, design, ctx.now()); return done.problem?.kind === 'same' ? { skip: true } : done; }),
-      says: ({ list }) => { const work = list.filter((x) => !x.skip); return work.length ? `Costs ${fmt.money(work.reduce((n, x) => n + x.job.total, 0))} and takes up to ${fmt.lastsFull(Math.max(...work.map((x) => x.job.ms)))} each. Flights in that time are cancelled.${work.length < list.length ? ` ${fmt.count(list.length - work.length, 'aircraft already has', 'aircraft already have')} it.` : ''}` : 'They all have this cabin already.'; }, none: ({ list }) => list.every((x) => x.skip), go: 'Fit This Cabin', done: 'The new cabins are being fitted.' },
+      says: ({ list }, done) => { const work = list.filter((x) => !x.skip), { dropped } = done, kept = new Set(done.save.flights.map((f) => f.id)), flights = save.flights.filter((f) => ticked.has(f.aircraft) && f.seats && !f.left && !kept.has(f.id)).length; return work.length ? `Costs ${fmt.money(work.reduce((n, x) => n + x.job.total, 0))} and takes up to ${fmt.lastsFull(Math.max(...work.map((x) => x.job.ms)))} each.${flights ? ` ${fmt.count(flights, 'flight', 'flights')} in that time will be cancelled.` : ''}${dropped.lost ? ` ${droppedLine(ctx, dropped).text}` : ''}${work.length < list.length ? ` ${fmt.count(list.length - work.length, 'aircraft already has', 'aircraft already have')} it.` : ''}` : 'They all have this cabin already.'; }, none: ({ list }) => list.every((x) => x.skip), go: 'Fit This Cabin', done: 'The new cabins are being fitted.' },
     group: { name: 'Put in a Sub-Fleet', system: 'subFleets', can: () => (save.subFleets.groups.length ? '' : 'You have no sub-fleets yet. Name one on the Sub-Fleets page first.'),
       form: () => `<label class="field"><span>Sub-Fleet</span><select data-value>${save.subFleets.groups.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}<option value="">None</option></select></label>`,
       run: (value) => (mine) => { chosen().forEach((a) => moveTo(mine, a.id, Number(value) || null)); return {}; }, says: () => '', go: 'Move Them', done: 'The sub-fleet has been changed.' },
@@ -87,7 +88,7 @@ function showList(root, ctx) {
     box.innerHTML = `<div class="fo-bulk"><b aria-live="polite">${fmt.whole(n)} Chosen</b>${Object.entries(jobs).map(([key, x]) => `<button type="button" class="button" data-job="${key}" aria-pressed="${key === doing}">${x.name}</button>`).join('')}<button type="button" class="text-button" data-none>Choose None</button></div>${job ? `<form class="fo-job" novalidate>${stop ? `<p>${stop}</p>` : `${job.form()}<p data-says aria-live="polite"></p><button type="submit" class="button ${job.bad ? 'is-bad' : ''}" data-go>${job.go}</button>`}</form>` : ''}`;
     if (job && !stop) tryJob();
   }
-  function tryJob() { const job = jobs[doing], done = act(save, ctx.now(), world, job.system, job.run(...asked())), bad = done.problem; $('[data-says]').innerHTML = bad ? `<span class="bad">${why(bad)}</span>` : job.says(done.answer); $('[data-go]').disabled = Boolean(bad || job.none?.(done.answer)); }
+  function tryJob() { const job = jobs[doing], done = act(save, ctx.now(), world, job.system, job.run(...asked())), bad = done.problem; $('[data-says]').innerHTML = bad ? `<span class="bad">${why(bad)}</span>` : job.says(done.answer, done); $('[data-go]').disabled = Boolean(bad || job.none?.(done.answer)); }
   const all = () => { load(); drawTiles(); drawPicks(); drawBulk(); drawRows(); }, list = () => { drawTiles(); drawPicks(); drawRows(); };
   root.onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return; const { show: only, job } = b.dataset;
