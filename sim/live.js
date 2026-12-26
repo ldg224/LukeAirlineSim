@@ -171,7 +171,7 @@ const enter = (save, line) => { save.ledger.push(line); save.cash += line.amount
 
 function leave(world, save, f) {
   const plane = planeOf(save, f.aircraft), { craft, ...plan } = planFor(world, plane, save), { km, abroad, hours } = plan.trip(f.from, f.to), { sold, sales, by, joined } = bookedBy(world, f, f.plannedLeavesAt);
-  const { made, spent } = flightMoney(world, save, { plane, craft, number: f.number, from: f.from, to: f.to, km, abroad, hours, leavesAt: f.leavesAt, fuelAt: f.leavesAt, day: f.day, by }, sold, sales);
+  const { made, spent } = flightMoney(world, save, { plane, craft, number: f.number, from: f.from, to: f.to, km, abroad, hours, leavesAt: f.leavesAt, fuelAt: f.leavesAt, day: f.day, by, empty: !carries(f) }, sold, sales);
   // What it made and cost, by name, in whole dollars. It adds up to the profit.
   const money = Object.fromEntries([...Object.entries(made), ...Object.entries(spent).map(([kind, cost]) => [kind, -cost])].map(([kind, x]) => [kind, Math.round(x)]).filter(([, x]) => x));
   Object.assign(f, { sold, sales, money, profit: Object.values(money).reduce((sum, x) => sum + x, 0), left: true }); if (f.cabins) { f.by = by; delete f.cabins; } if (joined) f.joined = joined; delete f.join; delete f.had;
@@ -233,7 +233,7 @@ function sellChanged(world, save, at, asked) {
   again.forEach((f) => sellAgain(world, save, f, at)); setWants(world, save, again, at, true);
 }
 // What one empty flight will take from the cash, worked out as it is when it leaves.
-function emptyCost(world, save, plane, craft, { from, to, km, abroad, hours }, leavesAt, fuelAt) { const { made, spent } = flightMoney(world, save, { plane, craft, number: world.flying.emptyNumber + plane.id - 1, from: from.iata, to: to.iata, km, abroad, hours, leavesAt, fuelAt, by: {} }, 0, 0); return total(spent) - total(made); }
+function emptyCost(world, save, plane, craft, { from, to, km, abroad, hours }, leavesAt, fuelAt) { const { made, spent } = flightMoney(world, save, { plane, craft, number: world.flying.emptyNumber + plane.id - 1, from: from.iata, to: to.iata, km, abroad, hours, leavesAt, fuelAt, by: {}, empty: true }, 0, 0); return total(spent) - total(made); }
 // How an aircraft gets to another airport with nobody on board, landing for fuel where it has to: { from, to, stops, legs, leavesAt, landsAt, km, cost }, or null when there is no way. legs are its flights in order, and cost is all of them together.
 // from is where it is, unless something else is asked. earliest is the soonest it can leave.
 export function emptyWay(world, save, plane, to, { from = plane.at, earliest = save.advancedTo, fuelAt = save.advancedTo } = {}) {
