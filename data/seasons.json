@@ -1,0 +1,44 @@
+{
+ "about": "How many more or fewer people fly at different times of the year. Every route's year averages 1, so this moves passengers between dates and never adds any. Months run from January to December",
+ "months": [1.05, 1.02, 0.98, 1.05, 0.945, 0.935, 0.995, 0.955, 1.015, 1.06, 0.995, 1.02],
+ "monthsAbout": "Domestic passengers a day at Melbourne Airport against its average day, from the airport's own monthly figures. May, August and November aren't published and are shared out from what the year's total leaves",
+ "monthsWorkShare": 0.42,
+ "work": [0.72, 1.05, 1.08, 0.93, 1.08, 1.02, 0.98, 1.08, 1.02, 1.08, 1.12, 0.84],
+ "workAbout": "People flying for work. Everyone else is whatever makes the months above come out right",
+ "climates": [
+  {"id": "snow", "about": "Queenstown and other ski towns are busy in winter for the snow and in summer for the lakes", "airports": ["ZQN", "WKA", "MHU"], "months": [1.2, 1.1, 1, 1, 0.8, 0.9, 1.2, 1.2, 1, 0.9, 0.8, 0.9]},
+  {"id": "warm", "about": "The dry winter is the time to go to northern Australia, Bali, Fiji and other places between these latitudes", "fromLat": -20.5, "toLat": -7, "months": [0.85, 0.78, 0.85, 0.97, 1.06, 1.15, 1.25, 1.2, 1.13, 1.02, 0.9, 0.84]},
+  {"id": "cool", "about": "Tasmania and southern New Zealand are at their best in summer", "fromLat": -60, "toLat": -40, "months": [1.3, 1.22, 1.15, 1.03, 0.88, 0.78, 0.8, 0.78, 0.87, 0.97, 1.05, 1.17]}
+ ],
+ "kinds": {
+  "school": {"rest": 1.2, "work": 0.92},
+  "easter": {"rest": 1.35, "work": 0.6},
+  "christmas": {"rest": 1.35, "work": 0.45},
+  "newyear": {"rest": 1.35, "work": 0.6}
+ },
+ "kindsAbout": "How many times as many people fly on these days, for work and for everything else, when both airports have the holiday. It only moves people within a month",
+ "places": {
+  "NSW": ["Australia/Sydney", "Australia/Broken_Hill", "Australia/Lord_Howe"], "VIC": ["Australia/Melbourne"], "QLD": ["Australia/Brisbane", "Australia/Lindeman"], "SA": ["Australia/Adelaide"], "WA": ["Australia/Perth", "Australia/Eucla"], "TAS": ["Australia/Hobart", "Australia/Currie"], "NT": ["Australia/Darwin"]
+ },
+ "holidays": [
+  {"name": "Christmas and New Year", "kind": "christmas", "every": ["12-18", "01-05"], "countries": ["AU", "NZ", "PG", "FJ", "PH", "NC", "PF", "VU", "SB", "TO", "WS", "CK"]},
+  {"name": "Easter", "kind": "easter", "from": "2027-03-25", "until": "2027-03-30", "countries": ["AU", "NZ", "PG", "FJ", "PH", "NC", "PF", "VU", "SB", "TO", "WS", "CK"]},
+  {"name": "Easter", "kind": "easter", "from": "2028-04-13", "until": "2028-04-18", "countries": ["AU", "NZ", "PG", "FJ", "PH", "NC", "PF", "VU", "SB", "TO", "WS", "CK"]},
+  {"name": "Lunar New Year", "kind": "newyear", "from": "2027-02-03", "until": "2027-02-11", "countries": ["SG", "MY", "VN"]},
+  {"name": "Lunar New Year", "kind": "newyear", "from": "2028-01-23", "until": "2028-01-31", "countries": ["SG", "MY", "VN"]},
+  {"name": "Eid al-Fitr", "kind": "newyear", "from": "2027-03-06", "until": "2027-03-16", "countries": ["ID", "MY", "BN"]},
+  {"name": "Summer School Holidays", "kind": "school", "from": "2026-12-19", "until": "2027-01-27", "places": ["NSW", "VIC", "SA", "NT", "QLD"]},
+  {"name": "Summer School Holidays", "kind": "school", "from": "2026-12-19", "until": "2027-01-31", "places": ["WA", "TAS"]},
+  {"name": "Autumn School Holidays", "kind": "school", "from": "2027-03-26", "until": "2027-04-11", "places": ["VIC", "QLD"]},
+  {"name": "Autumn School Holidays", "kind": "school", "from": "2027-04-03", "until": "2027-04-12", "places": ["NT"]},
+  {"name": "Autumn School Holidays", "kind": "school", "from": "2027-04-10", "until": "2027-04-26", "places": ["NSW", "SA", "WA", "TAS"]},
+  {"name": "Winter School Holidays", "kind": "school", "from": "2027-06-19", "until": "2027-07-12", "places": ["NT"]},
+  {"name": "Winter School Holidays", "kind": "school", "from": "2027-06-26", "until": "2027-07-11", "places": ["VIC", "QLD"]},
+  {"name": "Winter School Holidays", "kind": "school", "from": "2027-07-03", "until": "2027-07-18", "places": ["NSW", "SA", "WA", "TAS"]},
+  {"name": "Spring School Holidays", "kind": "school", "from": "2027-09-18", "until": "2027-10-03", "places": ["VIC", "QLD", "NT"]},
+  {"name": "Spring School Holidays", "kind": "school", "from": "2027-09-25", "until": "2027-10-10", "places": ["NSW", "SA", "WA", "TAS"]},
+  {"name": "Summer School Holidays", "kind": "school", "from": "2027-12-11", "until": "2028-01-23", "places": ["QLD", "SA", "NT"]},
+  {"name": "Summer School Holidays", "kind": "school", "from": "2027-12-18", "until": "2028-01-28", "places": ["NSW", "VIC", "WA", "TAS"]}
+ ],
+ "estimate": "The holiday dates and Melbourne Airport's months are published. How work, climate and holidays move them is our estimate. Sources in data/sources/README.md"
+}
