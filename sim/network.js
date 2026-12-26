@@ -103,18 +103,28 @@ export function resultsOf(world, flights) {
 // Flights that have landed keep the number they flew with.
 export const pairOf = (legs, n) => { const leg = legs.find((x) => x.n === n), other = leg && partnerOf(legs, leg); return [n, other?.n].filter((x) => x !== undefined).sort((a, b) => a - b); };
 const evenUp = (n) => (n % 2 ? n : n - 1);
+// A date can hold a number only once, so one that has already flown or been cancelled on a day can't go to another flight still to leave that day.
+const idWith = (f, names) => f.id.replace(String(f.number), String(names.get(f.number) ?? f.number));
+const hasFlown = (save, names) => { const done = new Set([...save.flights.filter((f) => f.landed), ...(save.cancelled ?? [])].map((f) => f.id)); return save.flights.some((f) => !f.landed && names.get(f.number) !== undefined && names.get(f.number) !== f.number && done.has(idWith(f, names))); };
 export function numberProblem(world, save, n, wanted) {
   const { lowest, highest } = world.flying.numbers, t = save.timetables.find((x) => x.legs.some((leg) => leg.n === n)), pair = pairOf(t.legs, n), first = evenUp(wanted);
   if (!Number.isInteger(wanted) || wanted < lowest || wanted > highest) return 'range';
   const next = [first, first + 1], empties = save.fleet.map((a) => world.flying.emptyNumber + a.id - 1), used = [...numbersTaken(save)].filter((x) => !pair.includes(x));
-  return next.some((x) => empties.includes(x)) ? 'empty' : next.some((x) => used.includes(x)) ? 'used' : null;
+  return next.some((x) => empties.includes(x)) ? 'empty' : next.some((x) => used.includes(x)) ? 'used' : hasFlown(save, new Map(pair.map((x) => [x, x % 2 ? first : first + 1]))) ? 'flown' : null;
 }
-export function renumber(before, n, wanted, clock, world) {
-  const problem = numberProblem(world, before, n, wanted); if (problem) return { save: before, problem };
-  const save = { ...advance(before, Math.max(clock, before.advancedTo), world) }, pair = pairOf(save.timetables.find((t) => t.legs.some((x) => x.n === n)).legs, n), first = evenUp(wanted);
-  const names = new Map(pair.map((x) => [x, x % 2 ? first : first + 1])), now = (x) => names.get(x) ?? x, week = (t) => ({ ...t, legs: t.legs.map((x) => ({ ...x, n: now(x.n), follows: x.follows === null ? null : now(x.follows) })) });
+// The new numbers of several flights and their partners, one pair after the other from the number wanted. The numbers they give up can be used again among themselves.
+export function numbersFrom(world, save, list, wanted) {
+  const { lowest, highest } = world.flying.numbers, legsOf = (n) => save.timetables.find((t) => t.legs.some((x) => x.n === n)).legs, pairs = [...new Map(list.map((n) => pairOf(legsOf(n), n)).map((pair) => [pair[0], pair])).values()].sort((a, b) => a[0] - b[0]), first = evenUp(wanted), names = new Map(pairs.flatMap((pair, i) => pair.map((x) => [x, first + 2 * i + (x % 2 ? 0 : 1)])));
+  if (!Number.isInteger(wanted) || wanted < lowest || first + 2 * pairs.length - 1 > highest) return { problem: 'range' };
+  const next = pairs.flatMap((_, i) => [first + 2 * i, first + 2 * i + 1]), empties = save.fleet.map((a) => world.flying.emptyNumber + a.id - 1), used = [...numbersTaken(save)].filter((x) => !names.has(x));
+  return next.some((x) => empties.includes(x)) ? { problem: 'empty' } : next.some((x) => used.includes(x)) ? { problem: 'used' } : hasFlown(save, names) ? { problem: 'flown' } : { names, problem: null };
+}
+export const renumber = (before, n, wanted, clock, world) => { const problem = numberProblem(world, before, n, wanted); return problem ? { save: before, problem } : renumberAll(before, [n], wanted, clock, world); };
+export function renumberAll(before, list, wanted, clock, world) {
+  const { names, problem } = numbersFrom(world, before, list, wanted); if (problem) return { save: before, problem };
+  const save = { ...advance(before, Math.max(clock, before.advancedTo), world) }, now = (x) => names.get(x) ?? x, week = (t) => ({ ...t, legs: t.legs.map((x) => ({ ...x, n: now(x.n), follows: x.follows === null ? null : now(x.follows) })) });
   save.timetables = save.timetables.map(week); save.drafts = save.drafts.map(week); save.queued = (save.queued ?? []).map(week);
   if (save.pricing?.flights) save.pricing = { ...save.pricing, flights: Object.fromEntries(Object.entries(save.pricing.flights).map(([x, own]) => [now(Number(x)), own])) };
-  save.flights = save.flights.map((f) => (f.landed || !names.has(f.number) ? f : { ...f, number: now(f.number), id: f.id.replace(String(f.number), String(now(f.number))) }));
+  save.flights = save.flights.map((f) => (f.landed || !names.has(f.number) ? f : { ...f, number: now(f.number), id: idWith(f, names) }));
   return { save, names };
 }

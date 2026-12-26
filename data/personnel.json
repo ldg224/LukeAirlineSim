@@ -13,7 +13,8 @@
     "wide": { "weekly": 5200, "perHour": 150, "joining": 120000, "course": 75000, "days": 9 }
   },
   "free": 40,
-  "market": { "least": 25, "most": 70 },
+  "market": { "about": "Pilots looking for a job each week, for each licence. asks is their weekly pay beside the usual, fees their joining fee beside the usual, and outOfWork the share who have just lost a job and ask for no fee. When fewer than scarceBelow of the most are left, pay and fees rise by up to scarceAdds", "least": 25, "most": 70, "asks": [0.95, 1.15], "fees": [0.85, 1.35], "outOfWork": 0.1, "scarceBelow": 0.5, "scarceAdds": 0.5 },
+  "names": { "given": ["Aisha", "Alex", "Amara", "Anh", "Ari", "Bella", "Callum", "Charlie", "Dewi", "Ella", "Farid", "Grace", "Hana", "Harper", "Indah", "Isla", "Jack", "Jarrah", "Jun", "Kai", "Kirra", "Lani", "Leilani", "Liam", "Mai", "Malia", "Mateo", "Mei", "Mia", "Nikau", "Noah", "Olivia", "Priya", "Rangi", "Ravi", "Ruby", "Sam", "Sione", "Tane", "Zara"], "family": ["Ali", "Anderson", "Brown", "Campbell", "Chen", "Clarke", "Davies", "Evans", "Fonoti", "Garcia", "Harris", "Hassan", "Hughes", "Irawan", "Jones", "Kaur", "Kelly", "Kim", "Lee", "Lim", "Martin", "Murphy", "Ngata", "Nguyen", "O'Brien", "Parata", "Patel", "Pham", "Reid", "Santos", "Singh", "Smith", "Tan", "Taylor", "Tran", "Walker", "Wilson", "Wong", "Young", "Zhang"] },
   "groups": {
     "pilots": { "name": "Pilots", "one": "pilot", "many": "pilots" },
     "crew": { "name": "Cabin Crew", "one": "person", "many": "people", "weekly": 1300, "perHour": 22, "joining": 1500 },
@@ -21,24 +22,22 @@
     "ground": { "name": "Ground Staff", "one": "person", "many": "people", "weekly": 1100, "joining": 1000, "base": 3, "seatsEach": 700 }
   },
   "contract": { "perTurn": 130, "perSeat": 1.5 },
-  "pay": [
-    { "id": "low", "name": "Low", "times": 0.9 },
-    { "id": "usual", "name": "Usual", "times": 1 },
-    { "id": "good", "name": "Good", "times": 1.1 },
-    { "id": "top", "name": "Top", "times": 1.25 }
-  ],
-  "startPay": "usual",
+  "pay": { "about": "Pay beside the usual for the job. was is what older saves call their pay levels", "start": 1, "least": 0.8, "most": 1.5, "step": 0.01, "was": { "low": 0.9, "usual": 1, "good": 1.1, "top": 1.25 } },
   "mood": { "start": 50, "most": 100, "perPay": 250, "perShortage": 150, "aDay": 4, "sway": 0.05, "tellEvery": 10, "leaveBelow": 30, "leaveChance": 0.12, "leaveShare": 0.05, "looks": [{ "from": 70, "name": "Happy", "look": "is-good" }, { "from": 40, "name": "Settled", "look": "" }, { "from": 30, "name": "Unhappy", "look": "is-warn" }, { "from": 0, "name": "Leaving", "look": "is-bad" }] },
   "noticeWeeks": 2,
   "delay": { "most": 120, "perShortage": 240 },
   "nights": { "gapHours": 6, "home": 260, "abroad": 340 },
   "bases": { "weekly": 9000 },
-  "schools": [
-    { "name": "Outside School", "cost": 0, "weekly": 0, "price": 1, "days": 1, "places": 6 },
-    { "name": "Ground School", "cost": 800000, "weekly": 12000, "price": 0.85, "days": 0.85, "places": 12 },
-    { "name": "Simulator Centre", "cost": 4000000, "weekly": 45000, "price": 0.65, "days": 0.65, "places": 24 },
-    { "name": "Pilot Academy", "cost": 11000000, "weekly": 120000, "price": 0.45, "days": 0.5, "places": 60 }
-  ],
+  "training": {
+    "about": "Courses are at an outside school until you build a campus. saves is the share off the price of a course, and faster the share off its days. A simulator only helps its own licence. was turns the pilot school of an older save into a campus",
+    "outside": { "places": 6 },
+    "campus": { "cost": 1200000, "weekly": 6000, "saves": 0.1, "places": 6, "rooms": 3, "simulators": 2 },
+    "room": { "cost": 350000, "weekly": 1500, "places": 6 },
+    "simulator": { "cost": 2800000, "weekly": 8000, "saves": 0.3, "faster": 0.32, "places": 4 },
+    "bigger": { "cost": 5000000, "weekly": 6000, "rooms": 5, "simulators": 4 },
+    "was": [null, { "rooms": 0, "simulators": 0 }, { "rooms": 2, "simulators": 2 }, { "rooms": 8, "simulators": 4, "big": true }]
+  },
+  "standing": { "about": "Standing orders: keep some spare pilots, or train some every week. most is the largest number either can be", "most": 30, "usual": 2 },
   "why": { "pilots": "No Pilots", "crew": "No Cabin Crew", "ground": "Too Few Ground Staff" },
   "mostAtOnce": 50
 }
