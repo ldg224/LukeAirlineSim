@@ -5,6 +5,7 @@ import { world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { leaseAircraft, craftOf, craftKey, typeOf } from '../sim/fleet.js';
 import { fittingFor, fitCabin, sellSeats } from '../sim/systems/seats.js';
+import { addGroup, renameGroup, dropGroup, moveTo, groupOf, resultsOf } from '../sim/systems/sub-fleets.js';
 import { act, advance, startWeek, planFor, marketOf } from '../sim/live.js';
 import { fillWeek } from '../sim/timetable.js';
 import { airportOf, routeId } from '../sim/demand.js';
@@ -46,4 +47,12 @@ test('comfort scores are the sum of their parts, and every size has a source', (
   for (const s of real) { assert.ok(Math.abs(seatComfort(s, rules) - s.comfort) < 0.01, s.id); assert.ok(s.sources.length && s.sources.every((x) => x.url.startsWith('https://')), s.id); assert.ok(s.minPitchM <= s.standardPitchM && s.standardPitchM <= s.maxPitchM, s.id); assert.ok(seatParts(s, rules).every((p) => Number.isFinite(p.value)), s.id); assert.ok(existsSync(s.picture), s.picture); }
   assert.equal(new Set(real.map((s) => s.id)).size, real.length); assert.equal(seatsShown(real, { words: 'zzz' }).length, 0); assert.ok(seatsShown(real, { sort: 'comfort' }).every((s, i, all) => !i || all[i - 1].comfort >= s.comfort));
   assert.deepEqual(winners([{ id: 'a' }, { id: 'b' }], [{ id: 'x', value: () => 3 }]).get('x'), []); assert.deepEqual(winners([{ id: 'a', v: NaN }, { id: 'b', v: 2 }, { id: 'c', v: 1 }], [{ id: 'x', value: (s) => s.v }]).get('x'), ['b']);
+});
+test('sub-fleets: names stay different, an aircraft is in one at a time, and leaves when it leaves the fleet', () => {
+  let save = leaseAircraft(airline(), offers[1], 'VH-TSB', begun, world.leases); const run = (make) => { const done = act(save, begun, world, 'subFleets', make); if (!done.problem) save = done.save; return done; };
+  assert.deepEqual(save.subFleets, { next: 1, groups: [] }); const [a, b] = ['Bass', 'Bass'].map((n) => run((mine) => addGroup(world, mine, n)).answer); assert.notEqual(a.name, b.name); assert.equal(run((mine) => addGroup(world, mine, '  ')).problem.kind, 'name');
+  run((mine) => { moveTo(mine, 1, a.id); }); run((mine) => { moveTo(mine, 1, b.id); moveTo(mine, 2, b.id); }); assert.equal(groupOf(save, 1).id, b.id); assert.deepEqual(save.subFleets.groups.map((g) => g.aircraft), [[], [1, 2]]);
+  assert.equal(run((mine) => renameGroup(world, mine, a.id, a.name)).answer.name, a.name); assert.ok(isUsableSave(JSON.parse(JSON.stringify(save)), 1, world));
+  const gone = act(save, begun, world, 'orders', (_, s) => { s.fleet = s.fleet.filter((x) => x.id !== 2); }).save; assert.deepEqual(gone.subFleets.groups[1].aircraft, [1]); run((mine) => { dropGroup(mine, b.id); }); assert.equal(groupOf(save, 1), null); assert.equal(save.fleet.length, 2);
+  assert.deepEqual(resultsOf(world, save, save.fleet, begun), { flights: 0, full: null, profit: 0 });
 });
