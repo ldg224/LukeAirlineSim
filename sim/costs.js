@@ -20,7 +20,7 @@ export function flightCosts(world, craft, { from, to, km, abroad, hours, leavesA
 }
 export const total = (costs) => Object.values(costs).reduce((sum, x) => sum + x, 0);
 
-// Everything one flight brings in and costs, by its name in data/bills.json. flight: { plane, craft, number, from, to, km, abroad, hours, leavesAt, day, by }, with airport codes. by is how many people sit in each cabin.
+// Everything one flight brings in and costs, by its name in data/bills.json. flight: { plane, craft, number, from, to, km, abroad, hours, leavesAt, day, by }, with airport codes. by is how many people sit in each cabin, and empty is true when it only moves the aircraft, with nothing on board.
 // Forecasts and real flights both come here, so they can never disagree. Anything a part of the airline really works out takes the place of the estimate.
 export function flightMoney(world, save, flight, sold, tickets) {
   const { craft, from, to } = flight, service = servedTo(effectOn(world, save, craft, from, to), flight.by), real = (all) => Object.fromEntries(Object.entries(all).filter(([kind]) => isEstimated(kind)));
