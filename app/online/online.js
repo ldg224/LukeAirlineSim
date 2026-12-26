@@ -22,8 +22,8 @@ export async function openOnline(root, { world, fmt, now, notice, newer }) {
   // Airlines played in this browser before there were accounts. From here on, everything about an airline is held by the page and never written in the browser.
   const old = makeBundle({ saveKey, others: keys.others, store: browser }), holder = makeHolder((key) => key === saveKey || key === keys.sync || [`${saveKey}.`, keys.others].some((start) => key.startsWith(start)));
   takeOver(holder); const airlines = makeBundle({ saveKey, others: keys.others, store: holder });
-  // Every airline in a bundle, the first one first, or null if any of them can't be read.
-  const openAll = (text) => { try { const all = airlines.listOf(text).map(open); return all.length && all.every(Boolean) ? all : null; } catch { return null; } };
+  // Every airline in a bundle, the first one first, or null if any of them can't be read. A big one takes a moment to open, so the last answer is kept. They are only for looking at.
+  let last = {}; const openAll = (text) => { if (last.text === text) return last.all; let all = null; try { all = airlines.listOf(text).map(open); if (!all.length || !all.every(Boolean)) all = null; } catch { all = null; } last = { text, all }; return all; };
   const facts = (text) => { const all = text && openAll(text); if (!all) return null; const [s, ...more] = all, sum = (value) => all.reduce((total, x) => total + value(x), 0);
     return { many: more.length > 0, name: s.airline.name + (more.length ? ` and ${fmt.whole(more.length)} More` : ''), iata: s.airline.iata, home: s.airline.home, cash: sum((x) => x.cash), fleet: sum((x) => (x.fleet ?? []).length), at: Math.max(...all.map((x) => x.lastOpenedAt || x.foundedAt)), text: more.length ? text : airlines.partsOf(text)[saveKey] }; };
   const onScreen = async () => facts(await airlines.text());
@@ -50,12 +50,12 @@ export async function openOnline(root, { world, fmt, now, notice, newer }) {
       airlines.place(text); sync.changed(false);
     }
     late = false; await sync.settle(); if (late) { await bringIn(uid); return; }
-    if ((await cloud.load(uid, await cloud.head(uid), true)).text !== text) throw new CloudError('broken', 'What came back from your account wasn’t the same as what was sent. Everything is still in this browser.');
+    if ((await cloud.load(uid, await cloud.head(uid), { whole: true })).text !== text) throw new CloudError('broken', 'What came back from your account wasn’t the same as what was sent. Everything is still in this browser.');
     old.place(null);
   }
-  const syncFor = (uid) => makeSync({ cloud, uid, rules, airlines, read: readText, write: writeText, now, usable: (text) => Boolean(openAll(text)),
+  const syncFor = (uid) => makeSync({ cloud, uid, rules, airlines, read: readText, write: writeText, now, usable: (text) => Boolean(openAll(text)), arrived: (here, all) => { if (!playing) screens.opening(here / all); },
     // It may have been played on another device since it was last open here: While You Were Away starts from whichever is later.
-    newer(text) { writeText(game.seenKey, text && String(Math.max(Number(readText(game.seenKey)), open(airlines.playedIn(text)).lastOpenedAt))); played = airlines.played(); if (playing) newer(); },
+    newer(text) { writeText(game.seenKey, text && String(Math.max(Number(readText(game.seenKey)), openAll(text)[airlines.playedIn(text)].lastOpenedAt))); played = airlines.played(); if (playing) newer(); },
     lost(there) { late = true; if (playing) notice(there ? 'This airline had already been changed on another device, so that is what you see now. Your last change here wasn’t saved.' : 'Your airline was removed on another device.'); } });
 
   const limitWords = () => `The free service the game saves to has a limit for each day, and it has been reached. It starts again at ${fmt.time(cloud.limitEnds(), Intl.DateTimeFormat().resolvedOptions().timeZone)} your time.`;
@@ -89,9 +89,12 @@ export async function openOnline(root, { world, fmt, now, notice, newer }) {
     let said = await followLink() || (gone ? 'Your account and everything in it have been deleted.' : '');
     for (;;) {
       let account = stored(keys.account);
-      if (!account) { airlines.place(null); store(keys.sync, null); sync = null; account = await screens.signIn({ said }); store(keys.account, account); }
+      if (!account) { airlines.place(null); store(keys.sync, null); sync = null; account = await screens.signIn({ said }); store(keys.account, account); screens.opening(); }
       cloud.use(account); said = ''; sync ??= syncFor(account.uid);
-      try { await sync.settle(); await bringIn(account.uid); return; } catch (error) {
+      // Someone already signed in sees the game's usual first words, unless their airline takes a while to come.
+      const slow = setTimeout(() => screens.opening(), rules.openingAfterMs);
+      try { await sync.settle(); clearTimeout(slow); await bringIn(account.uid); return; } catch (error) {
+        clearTimeout(slow);
         if (error.kind === 'signed-out') { store(keys.account, null); said = error.message; continue; }
         if (!error.kind) console.error(error);
         if (await screens.blocked(error.kind === 'limit' ? new CloudError(error.kind, limitWords()) : error.kind ? error : new Error('Something went wrong while opening your airline.'), await onScreen()) === 'out') store(keys.account, null);

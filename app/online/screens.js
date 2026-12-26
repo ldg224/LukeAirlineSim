@@ -72,6 +72,15 @@ export function makeScreens(root, { world, fmt, rules, cloud, factsOf, download 
     box.onclick = (e) => { const b = e.target.closest('[data-pick]'); if (b) done(b.dataset.pick); else if (e.target.closest('[data-copy]')) download(copy); }; box.querySelector('h1').focus(); addEventListener('online', () => done('again'), { once: true });
   });
 
+  // While the airline comes from the account. share is how much of it is here, from 0 to 1, once that is known.
+  function opening(share) {
+    let box = root.querySelector('[data-opening]');
+    if (!box) { page({ title: 'Opening Your Account', lead: 'This can take a little while on a slow connection.', body: '<div class="on-opening" data-opening hidden><span class="meter" role="progressbar" aria-label="How much has arrived" aria-valuemin="0" aria-valuemax="100"><i style="--v:0"></i></span><b></b></div>' }).querySelector('h1').focus(); box = root.querySelector('[data-opening]'); }
+    if (share === undefined) return;
+    box.hidden = false; box.querySelector('i').style.setProperty('--v', share); box.querySelector('b').textContent = fmt.percent(share); box.firstElementChild.setAttribute('aria-valuenow', Math.round(share * 100));
+    if (share === 1) root.querySelector('.lead').textContent = 'Everything is here. Getting it ready.';
+  }
+
   const card = (f, title, pick, button, look = '') => { const at = world.airports.find((a) => a.iata === f.home); return `<section class="on-copy"><h3>${title}</h3><p class="on-name"><b>${esc(f.name)}</b><span>${esc(f.iata)} · ${esc(placeName(at))} (${esc(at.iata)})</span></p>
     <dl><div><dt>Last Changed</dt><dd>${fmt.day(f.at, at.zone)}, ${fmt.time(f.at, at.zone)}</dd></div><div><dt>Cash</dt><dd>${fmt.money(f.cash)}</dd></div><div><dt>Aircraft</dt><dd>${fmt.whole(f.fleet)}</dd></div></dl>
     <p class="actions"><button type="button" class="button ${look}" data-pick="${pick}">${button}</button><button type="button" class="text-button" data-copy="${pick}">Download a Backup</button></p></section>`; };
@@ -95,5 +104,5 @@ export function makeScreens(root, { world, fmt, rules, cloud, factsOf, download 
     if (!over.open) over.showModal();
   }
   function uncover() { const box = over; over = null; says = ''; box?.remove(); }
-  return { signIn, newPassword, blocked, move, cover, uncover };
+  return { signIn, newPassword, opening, blocked, move, cover, uncover };
 }

@@ -90,17 +90,19 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
     // What is kept online, without fetching the airlines themselves.
     async head(uid) { const found = (await read([airline(uid)], rules.waitMs)).get(airline(uid)); return found && headOf(found); },
     // Only fetches the pieces that aren't here already. whole fetches every one of them, to be sure of what is online.
-    async load(uid, head, whole = false) {
-      const list = listed(head.parts), missing = [...new Map(list.filter(({ name }) => whole || !have.has(name)).map((x) => [x.name, x])).values()], batches = Array.from({ length: Math.ceil(missing.length / rules.partsAtOnce) }, (_, i) => missing.slice(i * rules.partsAtOnce, (i + 1) * rules.partsAtOnce)), got = new Map(whole ? [] : have);
+    async load(uid, head, { whole = false, arrived = () => {} } = {}) {
+      const list = listed(head.parts), missing = [...new Map(list.filter(({ name }) => whole || !have.has(name)).map((x) => [x.name, x])).values()], batches = Array.from({ length: Math.ceil(missing.length / rules.partsAtOnce) }, (_, i) => missing.slice(i * rules.partsAtOnce, (i + 1) * rules.partsAtOnce)), got = new Map(whole ? [] : have); let here = 0;
       // What has arrived is kept, so trying again after a lost connection carries on from there.
-      const done = await Promise.allSettled(batches.map(async (batch) => { const found = await read(batch.map(({ slot }) => part(uid, slot)), rules.sendWaitMs * batches.length); for (const { slot, name } of batch) { const data = found.get(part(uid, slot))?.fields.data.bytesValue, piece = data && await unsquash(data).catch(() => null); if (piece && await nameOf(piece, rules.pieces.nameLetters) === name) { got.set(name, piece); have.set(name, piece); } } }));
+      // Only a few batches are asked for at once, so on a slow connection they come one after another and the player can see how far along it is.
+      const waiting = [...batches], fetchOn = async () => { while (waiting.length) await fetchBatch(waiting.shift()); }, fetchBatch = async (batch) => { const found = await read(batch.map(({ slot }) => part(uid, slot)), rules.sendWaitMs * rules.batchesAtOnce); for (const { slot, name } of batch) { const data = found.get(part(uid, slot))?.fields.data.bytesValue, piece = data && await unsquash(data).catch(() => null); if (piece && await nameOf(piece, rules.pieces.nameLetters) === name) { got.set(name, piece); have.set(name, piece); } } arrived(here += batch.length, missing.length); };
+      const done = await Promise.allSettled(Array.from({ length: rules.batchesAtOnce }, fetchOn));
       const failed = done.find((x) => x.status === 'rejected'); if (failed) throw failed.reason;
       if (list.some(({ name }) => !got.has(name))) throw (await this.head(uid))?.time === head.time ? new CloudError('broken', 'Your online airline is missing a piece, so it was left alone.') : new CloudError('changed', 'Another device saved first.');
       have = new Map(list.map(({ name }) => [name, got.get(name)])); return { head, text: list.map(({ name }) => got.get(name)).join('') };
     },
     // Sends only the pieces that aren't online yet, into places nothing needs any more. It all arrives together or not at all.
     async save(uid, { text, stamp, root }, head) {
-      const pieces = cut(text, rules.pieces), names = await Promise.all(pieces.map((piece) => nameOf(piece, rules.pieces.nameLetters))), slots = new Map(listed(head?.parts ?? '').map((x) => [x.name, x.slot])), needed = new Map(names.map((n, i) => [n, pieces[i]]));
+      const named = new Map([...have].map(([n, piece]) => [piece, n])), pieces = cut(text, rules.pieces, have.values()), names = await Promise.all(pieces.map((piece) => named.get(piece) ?? nameOf(piece, rules.pieces.nameLetters))), slots = new Map(listed(head?.parts ?? '').map((x) => [x.name, x.slot])), needed = new Map(names.map((n, i) => [n, pieces[i]]));
       const fresh = [...needed.keys()].filter((n) => !slots.has(n)), free = [...slots].filter(([n]) => !needed.has(n)).map(([, slot]) => slot), taken = new Set(slots.values()); let next = 0;
       for (const n of fresh) { let slot = free.shift(); if (slot === undefined) { while (taken.has(next)) next++; slot = next; taken.add(slot); } slots.set(n, slot); }
       const data = await Promise.all(fresh.map((n) => squash(needed.get(n)))), letters = data.reduce((sum, x) => sum + x.length, 0);

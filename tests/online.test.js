@@ -111,10 +111,19 @@ test('a big airline is sent in pieces, a change sends only what it touched, and 
   const elsewhere = makeCloud({ rules, now: () => 0, fetch: fire.fetch }); elsewhere.use({ uid: 'me', refresh: 'r1' }); assert.equal((await elsewhere.load('me', at)).text, textOf(now, '11'));
   // The other device then only fetches what it hasn't got.
   await cloud.save('me', stamped(textOf(now, 'last'), 'z'), at); fire.asked = 0; const last = await elsewhere.head('me'); assert.equal((await elsewhere.load('me', last)).text, textOf(now, 'last')); assert.ok(fire.asked <= 4, `${fire.asked} fetched`);
-  fire.asked = 0; await elsewhere.load('me', last, true); assert.ok(fire.asked > 15, 'every piece again, to be sure');
+  fire.asked = 0; await elsewhere.load('me', last, { whole: true }); assert.ok(fire.asked > 15, 'every piece again, to be sure');
   await cloud.save('me', stamped('small', 's3'), last); assert.equal(fire.docs.size, 2); assert.equal((await elsewhere.load('me', await cloud.head('me'))).text, 'small');
   await cloud.remove('me', await cloud.head('me')); assert.equal(fire.docs.size, 0);
   await cloud.save('me', stamped(big, 's4'), null); await cloud.deleteAccount('rightpass'); assert.equal(fire.docs.size, 0);
+});
+test('pieces that are online already are used again, so a change in one place sends only what is near it', () => {
+  const was = cut(textOf(rowsOf(20000)), rules.pieces), text = textOf(rowsOf(20000)).replace('"9999"', '"new"'), now = cut(text, rules.pieces, was), had = new Set(was); assert.equal(now.join(''), text); assert.ok(now.some((x) => !had.has(x))); assert.ok(now.filter((x) => !had.has(x)).length <= 2);
+  // Not starting where the old ones did, and with the pieces in no order.
+  const moved = `{"new":"${'x'.repeat(rules.pieces.least)}",${text.slice(1)}`; assert.equal(cut(moved, rules.pieces, was.toReversed()).join(''), moved); assert.deepEqual(cut(text, rules.pieces, []), cut(text, rules.pieces));
+});
+test('opening says how much has come, up to all of it', async () => {
+  const { fire, cloud } = await signedIn({ partsAtOnce: 5 }), big = textOf(rowsOf(20000)); await cloud.save('me', stamped(big, 's1'), null); const head = await cloud.head('me'), said = [], phone = makeCloud({ rules: { ...rules, partsAtOnce: 5 }, now: () => 0, fetch: fire.fetch }); phone.use({ uid: 'me', refresh: 'r1' });
+  assert.equal((await phone.load('me', head, { arrived: (here, all) => said.push(here / all) })).text, big); assert.ok(said.length > 3); assert.deepEqual(said, said.toSorted((a, b) => a - b)); assert.equal(said.at(-1), 1);
 });
 test('a lost connection carries on where it stopped, and a piece that isn’t right is never opened', async () => {
   const { fire, cloud } = await signedIn({ partsAtOnce: 5 }), big = textOf(rowsOf(20000)); await cloud.save('me', stamped(big, 's1'), null); const head = await cloud.head('me'), count = fire.docs.size - 1;
@@ -122,7 +131,7 @@ test('a lost connection carries on where it stopped, and a piece that isn’t ri
   await assert.rejects(phone.load('me', head), { kind: 'offline' }); left = Infinity; fire.asked = 0; assert.equal((await phone.load('me', head)).text, big); assert.equal(fire.asked, count - 15);
   // Another device saves while this one is still fetching.
   const slow = makeCloud({ rules, now: () => 0, fetch: fire.fetch }); slow.use({ uid: 'me', refresh: 'r1' }); await cloud.save('me', stamped(textOf(rowsOf(20000, 7)), 's2'), head); await assert.rejects(slow.load('me', head), { kind: 'changed' });
-  const newest = await cloud.head('me'), [name] = [...fire.docs.keys()].filter((x) => x.includes('/parts/')); fire.docs.get(name).fields.data.bytesValue = await squash('not what was sent'); await assert.rejects(slow.load('me', newest, true), { kind: 'broken' }); fire.docs.get(name).fields.data.bytesValue = 'AAAA'; await assert.rejects(slow.load('me', newest, true), { kind: 'broken' }); fire.docs.delete(name); await assert.rejects(slow.load('me', newest, true), { kind: 'broken' });
+  const newest = await cloud.head('me'), [name] = [...fire.docs.keys()].filter((x) => x.includes('/parts/')); fire.docs.get(name).fields.data.bytesValue = await squash('not what was sent'); await assert.rejects(slow.load('me', newest, { whole: true }), { kind: 'broken' }); fire.docs.get(name).fields.data.bytesValue = 'AAAA'; await assert.rejects(slow.load('me', newest, { whole: true }), { kind: 'broken' }); fire.docs.delete(name); await assert.rejects(slow.load('me', newest, { whole: true }), { kind: 'broken' });
 });
 test('a wrong password, no internet and a cancelled account each say so', async () => {
   const cloud = makeCloud({ rules, now: () => 0, fetch: fakeFirebase().fetch }); await assert.rejects(cloud.signIn('a@b.c', 'nope'), { kind: 'wrong' }); await assert.rejects(cloud.head('me'), { kind: 'signed-out' });
@@ -144,7 +153,7 @@ test('back and forth between two devices ten times, nothing lost', async () => {
 test('three airlines travel together, and take the place of whatever was there', async () => {
   const start = rules.keys.others, big = JSON.stringify({ airline: { name: 'Big' }, list: Array.from({ length: 3000 }, (_, i) => i) }), over = (all) => { const store = makeHolder(() => true); for (const [key, value] of all) store.write(key, value); return { store, box: makeBundle({ saveKey: 'save', others: start, store }) }; };
   // One squashed in the browser, from before there were accounts, comes out whole.
-  const from = over([['save', '{"a":1}'], [`${start}2`, await squash(big)], [`${start}list`, '2'], ['other', 'x']]), text = await from.box.text(); assert.equal(from.box.partsOf(text)[`${start}2`], big); assert.equal(from.box.playedIn(text), big); assert.equal(from.box.listOf(text).length, 2);
+  const from = over([['save', '{"a":1}'], [`${start}2`, await squash(big)], [`${start}list`, '2'], ['other', 'x']]), text = await from.box.text(); assert.equal(from.box.partsOf(text)[`${start}2`], big); assert.equal(from.box.listOf(text)[from.box.playedIn(text)], big); assert.equal(from.box.listOf(text).length, 2);
   const to = over([['save', '{"old":1}'], [`${start}3`, '{"old":3}'], ['other', 'y']]); to.box.place(text); assert.equal(await to.box.text(), text); assert.equal(to.store.read(`${start}3`), null); assert.equal(to.store.read('other'), 'y'); to.box.place(null); assert.deepEqual(to.store.names(), ['other']);
 });
 test('three big airlines fit online, and squashed in a browser', async () => {

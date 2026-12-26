@@ -16,8 +16,8 @@ export function decide(here, head, note) {
   return 'fetch';
 }
 
-// lost(there) is told when a change made here came too late, because another device had already saved a newer one, or had removed the airline (there is false).
-export function makeSync({ cloud, uid, rules, airlines, read, write, now, usable, newer, lost = () => {}, makeStamp = () => crypto.randomUUID() }) {
+// arrived(here, all) is told how many of the missing pieces have come so far. lost(there) is told when a change made here came too late, because another device had already saved a newer one, or had removed the airline (there is false).
+export function makeSync({ cloud, uid, rules, airlines, read, write, now, usable, newer, arrived, lost = () => {}, makeStamp = () => crypto.randomUUID() }) {
   const note = () => { try { const n = JSON.parse(read(rules.keys.sync)); return n?.uid === uid ? { ...freshNote(uid), ...n } : freshNote(uid); } catch { return freshNote(uid); } };
   const mark = (change) => { const next = { ...note(), ...change }; write(rules.keys.sync, JSON.stringify(next)); return next; };
   const from = (head) => ({ base: head?.time ?? null, parts: head?.parts ?? '', root: head?.root ?? '' });
@@ -29,7 +29,7 @@ export function makeSync({ cloud, uid, rules, airlines, read, write, now, usable
     // Anything the player changed while it was sending stays waiting.
     mark({ ...from(done && { ...done, root }), sent: before.tried, trying: null, sentAt: now(), since: now() });
   }
-  const open = async (head) => { const got = await cloud.load(uid, head); if (!usable(got.text)) throw new CloudError('unreadable', 'Your airline was saved by a newer version of the game. Reload the page to get it.'); return got; };
+  const open = async (head) => { const got = await cloud.load(uid, head, { arrived }); if (!usable(got.text)) throw new CloudError('unreadable', 'Your airline was saved by a newer version of the game. Reload the page to get it.'); return got; };
   // The usual case, in one trip: send on top of the copy this one came from. The store refuses if that is no longer the newest.
   async function sendOn() { const n = note(); if (!isWaiting(n) || n.trying) return false; await send(n.base && { time: n.base, parts: n.parts }); return true; }
 

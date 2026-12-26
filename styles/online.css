@@ -2,6 +2,8 @@
 .on-form { display: grid; gap: var(--s4); max-width: var(--on-form); } .on-form .actions { gap: var(--s4); } .found-form .on-form .button { margin: var(--s2) 0; }
 .found-form .actions .button { margin: var(--s1) 0; } .found-form h1:focus { outline: 0; } .on-foot { margin-top: var(--s5); }
 .on-note { max-width: var(--on-form); padding: var(--s3) var(--s4); border-radius: var(--round); background: var(--go-soft); color: var(--ink); } .on-note .text-button { color: var(--go-ink); }
+/* How much of the airline has come from the account. */
+.on-opening:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) var(--on-share); align-items: center; gap: var(--s3); max-width: var(--on-form); } .on-opening b { text-align: right; font-variant-numeric: tabular-nums; }
 /* The window that stops the game while it can't save, and the word by the airline's name that says whether it has. */
 .on-choose.on-cover { width: min(var(--on-one), calc(100% - 2 * var(--page-x))); } .on-cover .actions { flex-wrap: wrap; gap: var(--s4); padding: 0 var(--page-x) var(--s6); } .on-cover header { border: 0; }
 .on-saved { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s1); color: var(--green-dim); font: var(--medium) var(--text-note)/var(--leading-tight) var(--font); } .on-saved::before { content: ""; width: var(--on-dot); height: var(--on-dot); border-radius: 50%; background: currentColor; }

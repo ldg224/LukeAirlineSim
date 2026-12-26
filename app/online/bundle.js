@@ -16,9 +16,9 @@ export function makeBundle({ saveKey, others, store: { read, write, names } }) {
     // All read at one moment, before anything is opened, so a move between two airlines is never seen half done.
     async text() { if (!bundle.has()) return null; const kept = keys().map((key) => [key, read(key)]), parts = {}; for (const [key, value] of kept) parts[key] = isAirline(key) ? await openText(value) : value; return JSON.stringify({ parts }); },
     partsOf: (text) => JSON.parse(text).parts,
-    // Every airline in it, the first one first, and the one being played.
+    // Every airline in it, the first one first, and which of those is being played.
     listOf: (text) => Object.entries(bundle.partsOf(text)).filter(([key]) => isAirline(key)).map(([, value]) => value),
-    playedIn(text) { const parts = bundle.partsOf(text), note = Object.keys(parts).find((key) => !isAirline(key)); return parts[`${others}${parts[note]}`] ?? parts[saveKey]; },
+    playedIn(text) { const parts = bundle.partsOf(text), note = Object.keys(parts).find((key) => !isAirline(key)); return Math.max(0, Object.keys(parts).filter(isAirline).indexOf(`${others}${parts[note]}`)); },
     // Which one is being played, as it is written down here.
     played: () => keys().filter((key) => !isAirline(key)).map(read).join(),
     // Puts these airlines in place of whatever is here. null leaves nothing.

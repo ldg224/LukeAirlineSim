@@ -40,7 +40,7 @@ for (const [words, options] of [['three airlines', {}], ['three airlines, each s
   await pc.open(); assert.deepEqual(await pc.look(), await phone.look()); assert.equal((await pc.look())[1][2], 'VH-TSC'); assert.equal((await pc.look())[1][1], 9e6); assert.deepEqual([pc.lost, phone.lost], [0, 0]);
   // Opening another one is no change, but the other device opens the same one next.
   const { sends } = cloud; await phone.on(async () => { phone.sisters.choose(2); phone.save = await phone.sisters.read(); }); await phone.keep(true); await phone.on(async () => { assert.equal(isWaiting(phone.sync.note()), false); await phone.sync.settle(); }); assert.equal(cloud.sends, sends + 1);
-  await pc.open(); assert.equal(pc.save.airline.name, 'Second Air'); assert.equal(pc.lost, 0); await pc.on(async () => assert.equal(unpack(pc.box.playedIn(await pc.box.text())).airline.name, 'Second Air'));
+  await pc.open(); assert.equal(pc.save.airline.name, 'Second Air'); assert.equal(pc.lost, 0); await pc.on(async () => { const text = await pc.box.text(); assert.equal(unpack(pc.box.listOf(text)[pc.box.playedIn(text)]).airline.name, 'Second Air'); });
   // The PC removes the very first one while the phone is playing the second: the second takes its place on both.
   await pc.on(() => { pc.sisters.choose(1); pc.sisters.drop(); return pc.sync.settle(); }); await phone.on(async () => { await phone.sync.settle(); phone.sisters.again(); phone.save = await phone.sisters.read(); }); assert.deepEqual(await phone.look(), await pc.look()); assert.deepEqual((await phone.look()).map(([name]) => name).sort(), ['Second Air', 'Third Air']); assert.equal(phone.own.has(game.saveKey), true); assert.equal(phone.lost, 0);
 });
