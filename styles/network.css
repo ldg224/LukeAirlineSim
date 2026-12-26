@@ -50,3 +50,4 @@
 .net-hands { padding: 0 var(--card-x) var(--card-y); border: 0; } .net-off { padding: 0 var(--card-x) var(--card-y); }
 [data-layout="phone"] .sums .net-each { padding-inline: 0; } [data-layout="phone"] .net-why + .net-sub + .who-table :is(th, td) { padding-inline: var(--s2); } [data-layout="phone"] .net-why + .net-sub + .who-table :is(th, td):first-child { padding-left: var(--card-x); } [data-layout="phone"] .net-why + .net-sub + .who-table :is(th, td):last-child { padding-right: var(--card-x); }
 [data-layout="phone"] .net-why > div dd:nth-of-type(1) { grid-area: auto; }
+[data-layout="phone"] [data-filters] .sc-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } [data-layout="phone"] [data-filters] :is(.choose, select) { width: 100%; }
