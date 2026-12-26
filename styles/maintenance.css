@@ -19,3 +19,4 @@
 .mt-free { color: var(--ink-dim); font-size: var(--text-xs); } :root:not([data-layout="phone"]) .mt-baylist { display: none; } .mt-baylist li > div:first-child { display: grid; }
 .mt-step > :is(.mt-limits, .mt-airports) { width: 100%; } .mt-limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(var(--mt-limit), 100%), 1fr)); gap: var(--s4); } .mt-limits input { width: 100%; } .mt-limits small { color: var(--ink-dim); }
 .mt-airports { list-style: none; margin: 0; padding: 0; } .mt-airports li { display: grid; grid-template-columns: var(--mt-airport); align-items: center; gap: var(--s3) var(--s5); padding: var(--s3) 0; border-top: var(--line-w) solid var(--line); } .mt-airports select { width: 100%; min-width: 0; } .mt-airports .field { min-width: 0; }
+[data-layout="phone"] .mt small a { display: inline-flex; align-items: center; min-height: var(--touch); }
