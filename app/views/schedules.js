@@ -5,6 +5,7 @@ import { chooseButton, pickAllRow, pickRow } from '../choosing.js';
 import { bindPicker, searchAirports } from '../picker.js';
 import { droppedLine, allDay, axis, beginWeek, busyTimes, emptyFirst, isChanged, layOutWeek, pieces, place, problemText, refused, share } from '../week.js';
 import { slotLine } from '../ground.js';
+import { weekNote } from '../sister-note.js';
 import { craftCard, crewOf, fixButtons, flightBox, placeBox, queuedOf, startDate, waitingWeek, weekOf } from '../planner.js';
 import { MINUTE, DAY, WEEK, localAt, weekday } from '../../sim/clock.js';
 import { airportOf, routeId } from '../../sim/demand.js';
@@ -231,7 +232,7 @@ function showWeek(root, ctx, id) {
     const hint = problems.length ? 'Fix the problem in the week first.' : begins ? `First ${runs ? 'changed ' : ''}flight ${date(begins.at, begins.first.zones[0])}.${begins.empty ? emptyFirst(ctx, begins.empty) : runs ? " Today's flights stay as they are." : ''}` : empty && runs ? "It stops after today's flights." : next ? `Next flight ${date(next.leavesAt, airport(next.from).zone)}.` : 'Its week needs at least one trip.';
     $('.forecast').hidden = empty && !runs && !dirty; $('.likely').innerHTML = `<small>Likely Profit on Its Routes in a Normal Week</small><div class="range ${is < 0 ? 'is-loss' : ''}">${fig(money(is))}</div>`;
     $('.sc-change').innerHTML = dirty && runs ? `<small>Against the Week It Flies Now</small><b class="${by < 0 ? 'bad' : by > 0 ? 'good' : ''}">${by ? fmt.change(by) : 'No Change'}</b>` : '';
-    $('.begin').innerHTML = `<div class="actions">${runs && dirty ? '<button type="button" class="button" data-undo>Undo</button>' : ''}${runs && !dirty ? pill('Flying', 'is-good', 'check') : `<button type="button" class="button is-main" data-start ${ready ? '' : 'disabled'}>${!runs ? 'Start Flying' : empty ? 'Stop Flying' : 'Save Changes'}</button>`}</div><p class="hint">${esc(hint)}${ready && !empty ? ` ${slotLine(ctx, draft)}` : ''}</p><p class="answer"><small>Likely Profit a Week</small><b class="${is < 0 ? 'bad' : ''}">${money(is)}</b></p>`;
+    $('.begin').innerHTML = `<div class="actions">${runs && dirty ? '<button type="button" class="button" data-undo>Undo</button>' : ''}${runs && !dirty ? pill('Flying', 'is-good', 'check') : `<button type="button" class="button is-main" data-start ${ready ? '' : 'disabled'}>${!runs ? 'Start Flying' : empty ? 'Stop Flying' : 'Save Changes'}</button>`}</div><p class="hint">${esc(hint)}${ready && !empty ? ` ${slotLine(ctx, draft)}` : ''}${dirty && !empty ? weekNote(ctx, draft) : ''}</p><p class="answer"><small>Likely Profit a Week</small><b class="${is < 0 ? 'bad' : ''}">${money(is)}</b></p>`;
   }
 
   function draw() {
