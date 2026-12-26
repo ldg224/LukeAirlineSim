@@ -63,3 +63,7 @@ test('giving one up: a bought one is sold for less than it cost, a leased one co
   const over = now + yearMs(world) + DAY, late = quit(leased, over); assert.equal(late.save.fleet.length, 0); assert.equal(late.answer.leaving.fee, 0); assert.equal(late.answer.leaving.amount, plane.deposit);
   assert.ok(advance(leased, over, world).notes.some((n) => n.kind === 'lease-over'));
 });
+test('a dearer aircraft never costs less to lease than a cheaper one in its family', () => {
+  const types = world.aircraftTypes.types.filter((t) => !t.noLongerMade).map((t) => ({ family: t.family, ...newQuote(world, { type: t.id, count: 1, finance: 'lease', years: world.orders.leaseNew.usual }) }));
+  for (const a of types) for (const b of types) if (a.family === b.family && a.price > b.price) assert.ok(a.weekly >= b.weekly, `${a.family} ${a.price}`);
+});
