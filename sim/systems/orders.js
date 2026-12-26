@@ -24,6 +24,8 @@ export const orders = {
     const today = Math.floor(at / DAY); if (mine.taken.length && today % world.orders.used.listedDays[1] === 0) { const now = new Set(usedOn(world, { ...save, orders: { ...mine, taken: [] } }, at).map((x) => x.id)); mine.taken = mine.taken.filter((id) => now.has(id)); }
   },
   notices: (world, save, now) => save.fleet.filter((p) => !p.bought && leaseEnd(world, p) <= now).map((p) => ({ title: 'Lease Over', text: `The lease on ${p.registration} has ended. You can keep it from week to week, or hand it back for nothing.`, page: `aircraft/${p.id}` })),
+  // What the airline owns outright, for its accounts.
+  owns: (world, save) => save.fleet.filter((a) => a.bought).map((a) => ({ bill: 'aircraft-bought', cost: a.bought.price, at: a.leasedAt, kind: 'aircraft', name: a.registration, aircraft: a.id })),
   tells: {
     delivered: (world, save, note) => ({ title: 'Aircraft Delivered', text: `${note.registration}, your new ${typeFacts(world, note.type).name}, is waiting at ${airportOf(world, save.airline.home).city}.`, page: `aircraft/${note.aircraft}` }),
     'lease-ending': (world, save, note, fmt) => ({ title: 'Lease Ending Soon', text: `The lease on ${note.registration} ends on ${fmt.date(note.until, airportOf(world, save.airline.home).zone)}. After that you can keep it from week to week or hand it back for nothing.`, page: `aircraft/${note.aircraft}` }),
@@ -74,7 +76,7 @@ export function giveUp(world, save, out, planeId, now) {
   const plane = save.fleet.find((a) => a.id === planeId), leaving = leavingOf(world, save, plane, now); if (leaving.flying) return { problem: { kind: 'flying' } };
   if (leaving.amount < 0 && !out.canPay(-leaving.amount)) return { problem: { kind: 'cash', short: -leaving.amount - save.cash } };
   save.fleet = save.fleet.filter((a) => a !== plane); if (plane.offer) save.orders.taken = [...save.orders.taken, plane.offer];
-  if (leaving.kind === 'sell') out.receive('aircraft-sold', leaving.amount, { registration: plane.registration });
+  if (leaving.kind === 'sell') out.receive('aircraft-sold', leaving.amount, { aircraft: plane.id, registration: plane.registration, cost: plane.bought.price, boughtAt: plane.leasedAt });
   else if (leaving.amount >= 0) out.receive('deposits-back', leaving.amount, { registration: plane.registration }); else out.pay('leases', -leaving.amount, { registration: plane.registration });
   return { leaving };
 }
