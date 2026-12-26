@@ -43,9 +43,9 @@ test('swapped weeks keep every booking that fits, and both aircraft carry on wit
   const later = advance(next, now + 10 * DAY, world); assert.equal(later.cancelled.length, 0); for (const id of [1, 2]) { const list = later.flights.filter((f) => f.aircraft === id && f.landed); list.forEach((f, i) => assert.ok(!i || list[i - 1].to === f.from, f.id)); }
   assert.deepEqual(advance(advance(next, now + 3 * DAY, world), now + 10 * DAY, world), later);
 });
-test('a swap that an aircraft is too far away for says where it is and where it had to be', () => {
+test('a swap that an aircraft has no way to get to says where it is and where it had to be', () => {
   const away = world.airports.map((a) => a.iata).filter(Boolean).find((iata) => plan.trip(iata, 'MEL').km > plan.craft.rangeKm), far = { ...save, fleet: [...save.fleet, { ...planeOne, id: 9, registration: 'VH-TSZ', at: away }] };
-  const { save: same, problem } = swapWeeks(far, 1, 9, now, world), [first] = problem.problems; assert.equal(same, far); assert.deepEqual([problem.aircraft, first.kind, first.problem, first.place], [9, 'start', 'range', away]); assert.ok(airportOf(world, first.to));
+  const { save: same, problem } = swapWeeks(far, 1, 9, now, { ...world, airports: world.airports.filter((a) => a.iata === away || save.airports?.includes(a.iata) || plan.trip(away, a.iata).km > plan.craft.rangeKm) }), [first] = problem.problems; assert.equal(same, far); assert.deepEqual([problem.aircraft, first.kind, first.problem, first.place], [9, 'start', 'range', away]); assert.ok(airportOf(world, first.to));
 });
 test('a flight can leave at another time on one day, and what waits for it follows', () => {
   const [first, back] = draft.legs, monday = refMonday(now), late = first.at + 60, next = setTimeOn(plan, draft.legs, first, 'Tue', late, monday), out = (legs, n) => Object.fromEntries(flightsOn(plan, legs, monday, monday + 6).filter((f) => f.n === n).map((f) => [weekday(f.day), localAt(f.leavesAt, f.zones[0]).minutes]));
