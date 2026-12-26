@@ -1,13 +1,15 @@
 {
  "about": "Inbox, News and Airline History. topics group the Inbox's messages by the part of the game that sent them, and each can be turned off. newsWeeks is how far back News goes. milestones are goals: count says what is counted and goal how many",
+ "good": {"about": "Good news in the Inbox. A route is selling out when at least fullShare of its seats sold over a week of at least fullFlights flights. A best week must beat the last one by recordBy times, and none counts until recordAfterDays, when there has been a whole week to beat. Neither is repeated within quietDays", "fullShare": 0.95, "fullFlights": 7, "recordBy": 1.1, "recordAfterDays": 14, "quietDays": 28},
  "rows": 12, "newsWeeks": 4, "newsPerWeek": 8,
  "topics": [
-  { "id": "aircraft", "name": "Aircraft", "about": "Deliveries and leases", "from": ["orders", "maintenance", "engines"] },
-  { "id": "rivals", "name": "Other Airlines", "about": "When they join or leave your routes, or have a sale", "from": ["rivals"] },
-  { "id": "money", "name": "Money", "about": "Loans, bills and low cash", "from": ["loans"] },
-  { "id": "passengers", "name": "Passengers", "about": "Lounges, adverts and partners", "from": ["lounges", "marketing", "partnerships", "alliance", "ratings"] }
+  { "id": "aircraft", "name": "Aircraft", "about": "Deliveries, leases about to end and maintenance", "example": "Your new ATR 72-600 has arrived.", "from": ["orders", "maintenance", "engines"] },
+  { "id": "rivals", "name": "Other Airlines", "about": "When they join or leave your routes, or have a sale", "example": "Swift Coast now flies Sydney to Hobart.", "from": ["rivals"] },
+  { "id": "money", "name": "Money", "about": "Loans, and cash below $0", "example": "Your cash is below $0.", "from": ["loans"] },
+  { "id": "passengers", "name": "Passengers", "about": "Lounges, adverts and partners", "example": "Your lounge in Melbourne has opened.", "from": ["lounges", "marketing", "partnerships", "alliance", "ratings"] },
+  { "id": "good", "name": "Good News", "about": "First flights, routes that keep selling out and your best weeks", "example": "Sydney to Hobart keeps selling out.", "from": ["inbox"] }
  ],
- "otherTopic": { "id": "other", "name": "Everything Else", "about": "Any other message" },
+ "otherTopic": { "id": "other", "name": "Everything Else", "about": "Pilots, slots and anything else", "example": "You are short of pilots." },
  "milestones": [
   { "id": "aircraft-1", "name": "First Aircraft", "count": "aircraft", "goal": 1 },
   { "id": "route-1", "name": "First Route", "count": "routes", "goal": 1 },

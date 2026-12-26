@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { DAY, weekday, WEEK } from '../sim/clock.js';
-import { markRead, messages, milestones, news, timeline, turn, unread } from '../sim/story.js';
+import { inbox } from '../sim/systems/inbox.js';
+import { mark, markAllRead, messages, milestones, news, timeline, turn, unread } from '../sim/story.js';
 
 const began = Date.UTC(2026, 11, 2, 3), fresh = () => bringForward(foundAirline({ name: 'Story Air', iata: '9C', icao: 'STY', home: 'SYD', colour: '#07402f' }, began, { economy: world.economy, version: 1 }), world);
 const fmt = new Proxy({}, { get: () => String }), sale = (id) => ({ id, at: began + id, system: 'rivals', kind: 'sale', airline: 'bluegum', percentOff: 10, routes: ['MEL-SYD'] });
@@ -13,7 +14,18 @@ test('messages are newest first, new until read, and a kind can be turned off', 
   const save = { ...fresh(), notes: [sale(1), sale(2), { id: 3, at: began + 3, system: 'none', kind: 'unknown' }] };
   assert.deepEqual(messages(world, save, fmt).map((m) => [m.id, m.fresh]), [[2, true], [1, true]]);
   turn(save, 'rivals', false); assert.equal(messages(world, save, fmt).length, 0); turn(save, 'rivals', true);
-  markRead(save); assert.equal(unread(world, save), 0); assert.ok(messages(world, save, fmt).every((m) => !m.fresh)); assert.ok(isUsableSave(save, 1, world));
+  mark(save, 2, true); assert.deepEqual(messages(world, save, fmt).map((m) => m.fresh), [false, true]); mark(save, 2, true); assert.equal(messages(world, save, fmt)[0].fresh, false);
+  markAllRead(save); assert.equal(unread(world, save), 0); assert.ok(messages(world, save, fmt).every((m) => !m.fresh)); assert.ok(isUsableSave(save, 1, world));
+  mark(save, 1, false); assert.equal(unread(world, save), 1); mark(save, 1, true); assert.equal(unread(world, save), 0); mark(save, 1, false); save.notes.push(sale(4)); assert.equal(unread(world, save), 2); markAllRead(save); assert.equal(unread(world, save), 0);
+});
+test('good news: a first flight once, a full route and a best week, none of them too often', () => {
+  const save = fresh(), told = [], monday = Date.UTC(2026, 11, 13, 13), out = { tell: (kind, details) => told.push({ kind, ...details }) }, { quietDays } = world.story.good;
+  const flight = (n, sold) => ({ number: 101, route: 'MEL-SYD', from: 'SYD', to: 'MEL', landed: true, landsAt: monday - n * DAY / 2, seats: 100, sold, profit: 1000 }); save.routes = [{ id: 'MEL-SYD' }];
+  save.flights = Array.from({ length: 8 }, (_, i) => flight(i + 1, 99)); for (const f of save.flights) inbox.landed(world, save, f, out); assert.deepEqual(told.map((x) => x.kind), ['maiden']);
+  inbox.daily(world, save, monday, out); assert.deepEqual(told.map((x) => x.kind), ['maiden', 'full']); assert.equal(save.inbox.best, 8000);
+  save.flights = save.flights.map((f) => ({ ...f, landsAt: f.landsAt + 7 * DAY, profit: 2000 })); inbox.daily(world, save, monday + 7 * DAY, out); assert.deepEqual(told.map((x) => x.kind), ['maiden', 'full', 'record']);
+  save.flights = save.flights.map((f) => ({ ...f, landsAt: f.landsAt + 7 * DAY, profit: 3000 })); inbox.daily(world, save, monday + 14 * DAY, out); assert.equal(told.length, 3); assert.ok(quietDays > 14);
+  assert.ok(isUsableSave({ ...fresh(), inbox: save.inbox }, 1, world)); for (const x of told) assert.ok(inbox.tells[x.kind](world, save, x, fmt).title);
 });
 test('a new airline has no milestones, and they are reached by what was flown', () => {
   const save = fresh(); assert.ok(milestones(world, save).every((m) => m.at === null && m.have === 0)); assert.deepEqual(timeline(world, save).map((x) => x.kind), ['founded']);
