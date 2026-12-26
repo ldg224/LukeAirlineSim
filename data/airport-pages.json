@@ -1,0 +1,13 @@
+{
+ "about": "How much the Airports pages show at a time, and what the runway surfaces in airports.json are called on screen",
+ "rows": 40,
+ "boardRows": 24,
+ "placesShown": 8,
+ "refreshMs": 30000,
+ "board": { "before": 0.5, "after": 24 },
+ "nearbyKm": 200,
+ "nearbyShown": 6,
+ "mapPlaces": 12,
+ "map": { "minSpanDeg": 5, "marginPx": 40 },
+ "surfaces": { "asp": "Asphalt", "asph": "Asphalt", "asphalt": "Asphalt", "bit": "Asphalt", "mac": "Asphalt", "con": "Concrete", "conc": "Concrete", "concrete": "Concrete", "asphalt/concrete": "Asphalt and Concrete", "pem": "Asphalt and Concrete", "per": "Sealed", "sealed": "Sealed", "paved": "Sealed", "grs": "Grass", "grass": "Grass", "turf": "Grass", "g": "Grass", "gvl": "Gravel", "gre": "Gravel", "cla": "Clay", "grassed brown clay": "Grass on Clay", "cor": "Coral", "coral": "Coral", "coral sand": "Coral", "san": "Sand", "sand/grass": "Sand and Grass", "sand grass": "Sand and Grass" }
+}
