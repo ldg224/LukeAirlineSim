@@ -16,7 +16,7 @@ const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0), clamp = (n, m
 function routesOf(world, save) {
   const out = {}, economy = world.cabin.classes.at(-1).id;
   for (const t of save.timetables) {
-    const plane = save.fleet.find((a) => a.id === t.aircraft); if (!plane) continue; const craft = craftOf(world, plane), front = craft.seats ? add((craft.cabins ?? []).filter((c) => (c.id ?? c.class) !== economy), (c) => c.seats) / craft.seats : 0;
+    const plane = save.fleet.find((a) => a.id === t.aircraft); if (!plane) continue; const craft = craftOf(world, plane); if (!craft.seats) continue; const front = add((craft.cabins ?? []).filter((c) => (c.id ?? c.class) !== economy), (c) => c.seats) / craft.seats;
     for (const leg of t.legs) {
       const id = routeId(leg.from, leg.to), route = save.routes.find((r) => r.id === id); if (!route || !leg.days.length) continue;
       const x = (out[id] ??= { flights: 0, seats: 0, front: 0, fares: Object.fromEntries(route.ends.map((end, i) => [end, route.fares[i]])) }), seats = leg.days.length * craft.seats; x.front = (x.front * x.seats + front * seats) / (x.seats + seats || 1); x.flights += leg.days.length; x.seats += seats;
