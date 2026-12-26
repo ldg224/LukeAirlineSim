@@ -3,7 +3,7 @@
  "boardingMinutes": 40,
  "lateAfterMinutes": 15,
  "estimate": ["groundAndClimbHours", "boardingMinutes", "noticeMinutes"],
- "stepMinutes": 5,
+ "stepMinutes": 5, "placeMinutes": 15, "joinMinutes": 30,
  "firstNumber": 101,
  "emptyNumber": 901,
  "noticeMinutes": 120,

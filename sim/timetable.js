@@ -150,6 +150,14 @@ export function addTrip(plan, legs, ends, used, day) {
 // The flight the other way that belongs with this one: added with it, on the same days.
 export const partnerOf = (legs, leg) => legs.find((x) => x !== leg && Math.floor((x.n - 1) / 2) === Math.floor((leg.n - 1) / 2) && x.from === leg.to && x.to === leg.from) ?? null;
 
+// Hours in the air on each day of the week, Monday first.
+export const hoursByDay = (plan, legs) => WEEK.map((d) => legs.filter((x) => x.days.includes(d)).reduce((sum, x) => sum + plan.trip(x.from, x.to).hours, 0));
+// The days one flight flies, changed together with the flight the other way.
+export function setDays(legs, leg, days) {
+  const other = partnerOf(legs, leg), by = !other ? 0 : other.follows === leg.n ? other.shift : leg.follows === other.n ? -leg.shift : 0;
+  return legs.map((x) => (x === leg ? { ...x, days } : x === other ? { ...x, days: moveDays(days, by) } : x));
+}
+
 // A full week of return trips between two airports: each one leaves as soon as the aircraft is ready, until the last would land too late.
 export function fillWeek(plan, from, to, used, now) {
   const { world } = plan, day = refMonday(now), { from: start, until, extraMinutes: spare } = world.flying.fill, zone = airportOf(world, from).zone, taken = new Set(used), works = (legs) => !check(plan, legs, now).length;

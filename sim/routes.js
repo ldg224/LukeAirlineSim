@@ -16,6 +16,9 @@ export function routeChecks(world, save, craft, from, to) {
   return { limit, range: { ok: km <= craft.rangeKm, over: km - craft.rangeKm }, runway: { ok: short ? false : unknown ? null : true, at: short ?? unknown ?? null }, curfews: shut, rights: { ok: limit.allowed } };
 }
 
+// Can the aircraft get to this route from where it is parked, by flying there empty?
+export const canReach = (world, craft, at, ends) => ends.some((x) => x === at || marketOf(world, at, x).km <= craft.rangeKm);
+
 // Out-and-back flights a week under one limit, across every aircraft. If the two directions differ, the larger counts.
 function rightsUsed(world, save, weeks) {
   const home = airportOf(world, save.airline.home).country, groups = new Map();
