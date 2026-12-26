@@ -26,7 +26,9 @@ export function createGateMap({ plan, place, satellite, rules, onPick }) {
   }
   names.innerHTML = [...biggest.keys()].map((name) => `<b>${esc(name)}</b>`).join('');
 
-  const all = spots.length ? spots : plan.terminals.flatMap(([, ring]) => ring), gapM = (() => { const near = spots.map((p) => Math.min(...spots.filter((q) => q !== p).map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])))).sort((a, b) => a - b); return near[Math.floor(near.length / 2)] ?? Infinity; })();
+  const all = spots.length ? spots : plan.terminals.flatMap(([, ring]) => ring);
+  // How much room each gate has: far away, one without enough is a dot instead of its number.
+  const roomOf = (p) => Math.min(...spots.filter((q) => q !== p).map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])));
   function whole() {
     const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]), [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], w = node.clientWidth, h = node.clientHeight - 2 * (node.querySelector('.gate-zoom').offsetHeight + rules.edgePx);
     return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, px: Math.min(rules.mostPxPerM, w / (x1 - x0 + 2 * rules.edgeM), h / (y1 - y0 + 2 * rules.edgeM)) };
@@ -50,9 +52,9 @@ export function createGateMap({ plan, place, satellite, rules, onPick }) {
   function tidy() { const { need } = drawPhotos; if (!need || [...need].some((key) => pictures.has(key) && !('ready' in pictures.get(key).img.dataset))) return; for (const [key, p] of pictures) if (!need.has(key)) { p.img.remove(); pictures.delete(key); } }
   function draw() {
     if (!node.clientWidth) return; view ??= whole(); const w = node.clientWidth / view.px, h = node.clientHeight / view.px;
-    drawing.setAttribute('viewBox', `${view.x - w / 2} ${view.y - h / 2} ${w} ${h}`); node.classList.toggle('is-far', gapM * view.px < rules.nameApartPx);
+    drawing.setAttribute('viewBox', `${view.x - w / 2} ${view.y - h / 2} ${w} ${h}`);
     [...biggest.values()].forEach((a, i) => { const [x, y] = toPx(a.at); names.children[i].style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; });
-    marks.forEach((m, i) => { const [x, y] = toPx(m.at); dots.children[i].style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; }); drawPhotos();
+    marks.forEach((m, i) => { const [x, y] = toPx(m.at); dots.children[i].classList.toggle('is-dot', m.room * view.px < rules.nameApartPx); dots.children[i].style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; }); drawPhotos();
   }
   // Zooms on a point of the map, in pixels from its corner, which stays where it is.
   function zoom(times, [px, py] = [node.clientWidth / 2, node.clientHeight / 2]) {
@@ -73,5 +75,5 @@ export function createGateMap({ plan, place, satellite, rules, onPick }) {
   node.addEventListener('keydown', (e) => { const by = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (by) pan(by[0] * rules.panPx, by[1] * rules.panPx); else if (e.key === '+' || e.key === '=') zoom(rules.zoomTimes); else if (e.key === '-') zoom(1 / rules.zoomTimes); else return; e.preventDefault(); });
   node.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); if (b.dataset.zoom === '0') { view = whole(); draw(); } else if (b.dataset.zoom) zoom(rules.zoomTimes ** Number(b.dataset.zoom)); else if (moved < rules.dragPx || !e.detail) onPick(b.dataset.gate); });
   let wide = 0; new ResizeObserver(() => { if (node.clientWidth && node.clientWidth !== wide) { wide = node.clientWidth; view = null; } draw(); }).observe(node);
-  return { node, update(next) { marks = next; const focus = dots.contains(document.activeElement) && document.activeElement.dataset.gate; dots.innerHTML = marks.map((m) => `<button type="button" class="st-gate ${m.look} ${m.dim ? 'is-dim' : ''}" data-gate="${esc(m.id)}" aria-pressed="${m.chosen}" aria-label="${esc(m.say)}" title="${esc(m.say)}"><span>${esc(m.name)}</span></button>`).join(''); if (focus) dots.querySelector(`[data-gate="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true }); if (view) draw(); } };
+  return { node, update(next) { marks = next.map((m) => ({ ...m, room: roomOf(m.at) })); const focus = dots.contains(document.activeElement) && document.activeElement.dataset.gate; dots.innerHTML = marks.map((m) => `<button type="button" class="st-gate ${m.look} ${m.dim ? 'is-dim' : ''}" data-gate="${esc(m.id)}" aria-pressed="${m.chosen}" aria-label="${esc(m.say)}" title="${esc(m.say)}"><span>${esc(m.name)}</span></button>`).join(''); if (focus) dots.querySelector(`[data-gate="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true }); if (view) draw(); } };
 }
