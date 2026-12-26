@@ -1,0 +1,2 @@
+/* Sizes for News. Colours are always in tokens.css. */
+:root { --news-pic: 13rem; --news-lead: 20rem; --news-fold: 7rem; --news-thumb: 9rem; --news-shape: 3 / 2; --news-tail: 5.5rem; --news-tab-line: .1875rem; }
