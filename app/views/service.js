@@ -11,7 +11,8 @@ let work = null, cabin = null;
 
 export function showService(root, ctx, id) {
   const { world, save, fmt, fig, home } = ctx, { ui } = world.settings, rules = world.service, { classes } = world.cabin, { hours, bands, items } = rules, find = (list, key) => list.find((x) => x.id === key);
-  if (work?.was !== save.service) work = { was: save.service, service: save.service, match: true };
+  // The same airline can be read again from the browser, for example when another tab is open, so this compares what was saved and not the object.
+  const saved = JSON.stringify([save.foundedAt, save.airline.iata, save.service]); if (work?.saved !== saved) work = { saved, service: save.service, match: true };
   cabin ??= classes.at(-1).id;
   const city = (iata) => placeName(airportOf(world, iata)), count = hours.length, limit = (v, low, high) => Math.min(high, Math.max(low, Math.round(v) || 0)), profile = (key) => find(work.service.profiles, key), editing = profile(Number(id)) ? Number(id) : null, current = () => profile(editing), named = (key) => profile(key).name;
   const hm = (h) => { const m = Math.round(h * 60), rest = m % 60; return `${Math.floor(m / 60)}h${rest ? ` ${rest}m` : ''}`; }, starts = (i) => (i ? `From ${hm(hours[i])}` : 'Every Flight'), spot = (h) => { const i = stepAt(rules, h), next = hours[i + 1] ?? rules.endHours; return ((i + Math.min(1, (h - hours[i]) / (next - hours[i]))) / count) * 100; };

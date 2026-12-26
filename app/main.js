@@ -138,7 +138,7 @@ try {
   watchSize();
   addEventListener('hashchange', () => draw(true));
   // The same airline open in another tab: follow what was done there.
-  addEventListener('storage', (e) => { if (e.key === world.settings.game.saveKey) { save = readSave(); draw(); } });
+  addEventListener('storage', (e) => { if (e.key !== world.settings.game.saveKey) return; const at = scrollY; save = readSave(); draw(); scrollTo(0, at); });
   const since = save && (Number(readText(world.settings.game.seenKey)) || save.lastOpenedAt), opened = now(), isAway = save && opened - since >= world.settings.ui.awayMinMinutes * 60 * 1000;
   if (save) { catchUp(); keep(); markSeen(); }
   const report = isAway && whileAway(save, since, opened, world.flying.lateAfterMinutes);
