@@ -1,0 +1,13 @@
+// The words for one thing the player's airline did, for News and Airline History.
+import { esc, placeName } from './dom.js';
+import { typeOf } from '../sim/airlines.js';
+import { airportOf } from '../sim/demand.js';
+import { craftOf } from '../sim/fleet.js';
+
+export function eventWords({ world, save }, x) {
+  const city = (c) => esc(placeName(airportOf(world, c)));
+  if (x.kind === 'founded') return { title: 'Airline Founded', text: `${esc(save.airline.name)} opened its doors.` };
+  if (x.kind === 'aircraft') return { title: 'Aircraft Joined', text: `<a href="#aircraft/${x.aircraft.id}">${esc(x.aircraft.registration)}</a>, ${esc(typeOf(world, craftOf(world, x.aircraft)?.id)?.name ?? craftOf(world, x.aircraft)?.name ?? '')}.` };
+  if (x.kind === 'route') return { title: 'Route Opened', text: `<a href="#market-overview/${x.route.id}">${x.route.ends.map(city).join(' to ')}</a>.` };
+  return { title: esc(x.name), text: 'Milestone reached.' };
+}
