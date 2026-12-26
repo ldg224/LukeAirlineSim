@@ -144,7 +144,9 @@ function getReady(e) { const page = e.target.closest?.('a[href^="#"]')?.getAttri
 // Goes to the page in the address.
 async function visit() {
   const { page } = address()[0];
-  try { await fetchPage(page); } catch (error) { console.error(error); history.replaceState(null, '', shown); notice('That page could not be loaded. Check your connection, then try again.'); return; }
+  // The menu answers the press at once, even when the page itself is still on its way.
+  if (!pageReady(page) && app.querySelector('.menu nav')) showMenu();
+  try { await fetchPage(page); } catch (error) { console.error(error); history.replaceState(null, '', shown); if (app.querySelector('.menu nav')) showMenu(); notice('That page could not be loaded. Check your connection, then try again.'); return; }
   if (address()[0].page === page) glide(() => draw(true));
 }
 // Changes the page with a short, soft move, where the browser can and the player hasn't asked for less motion.
