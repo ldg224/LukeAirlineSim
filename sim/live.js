@@ -10,6 +10,7 @@ import { plannerFor, flightsBetween, flightsOn, openFrom, settle, check, numbers
 import { serviceOf, effectOn } from './service.js';
 import { wayThere } from './stops.js';
 import { cabinsOn, seatBooked } from './seating.js';
+import { foldDays } from './days.js';
 import { systems, having, swayOf, marketWith, fareWith, holdOn, isGrounded, billsOn } from './systems.js';
 
 const plans = new WeakMap(), markets = new WeakMap();
@@ -309,7 +310,7 @@ function tellChanges(world, save, at, was) {
 const STEPS = Object.fromEntries(['learn', 'leave', 'land', 'bill'].map((name, i) => [name, i])), soonest = (a, b) => a.at - b.at || a.step - b.step || (a.x.plannedLeavesAt ?? 0) - (b.x.plannedLeavesAt ?? 0) || (a.x.number ?? a.x.id ?? 0) - (b.x.number ?? b.x.id ?? 0) || ((a.x.iata ?? '') < (b.x.iata ?? '') ? -1 : 1);
 function runUntil(world, save, until) {
   for (;;) if (!runEvents(world, save, until)) break;
-  if (Math.floor(until / DAY) !== Math.floor(save.advancedTo / DAY)) tidy(world, save, until);
+  if (Math.floor(until / DAY) !== Math.floor(save.advancedTo / DAY)) { tidy(world, save, until); foldDays(world, save, until); }
   save.advancedTo = until;
 }
 // True if a flight was added on the way, so the list has to be made again. What has happened is marked on each flight, so nothing happens twice.
