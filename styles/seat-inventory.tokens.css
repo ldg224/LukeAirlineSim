@@ -1,3 +1,3 @@
 /* Sizes for the Seat Inventory */
-:root { --si-count: 5.5rem; --si-count-least: 3.5rem; --si-do: 21rem; --si-seat: 6rem; --si-words: 34rem; }
-:root[data-layout="phone"] { --si-seat: 3.75rem; }
+:root { --si-count: 5.5rem; --si-count-least: 3.5rem; --si-do: 21rem; --si-seat: 6rem; --si-gap: 1.5rem; --si-words: 34rem; }
+:root[data-layout="phone"] { --si-seat: 3.75rem; --si-gap: .5rem; }
