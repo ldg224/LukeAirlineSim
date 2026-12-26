@@ -6,6 +6,7 @@ import { effectOn } from './service.js';
 import { check, flightsBetween, refMonday } from './timetable.js';
 import { limitFor, usedBy } from './rights.js';
 import { swayOf, problemsWith } from './systems.js';
+import { dayOf, daysBefore } from './summary.js';
 import { planFor, marketOf, marketAt, fareFor, startOf, weeksWith as servedWeeks, longEnough, homeZone } from './live.js';
 
 const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0);
@@ -113,9 +114,9 @@ export function tryService(world, save, service, now, match) {
   return { fares, by: weekProfit(world, { ...save, service, timetables: weeks.timetables, routes: save.routes.map((r) => ({ ...r, ...fares[r.id] })) }, now) - weekProfit(world, save, now) };
 }
 
-// How a route really did over the last few days, from flights that have landed.
-export function routeResults(save, id, now, days) {
-  const list = save.flights.filter((f) => f.route === id && f.landed && f.landsAt > now - days * DAY), seats = add(list, (f) => f.seats);
+// How a route really did over the last few days, from flights that have landed: the same whole days the dashboard shows. Without an id it is the flights that carried nobody.
+export function routeResults(save, id, now, days, zone) {
+  const shown = new Set(daysBefore(now, zone, days)), list = save.flights.filter((f) => f.route === id && f.landed && shown.has(dayOf(f.landsAt, zone))), seats = add(list, (f) => f.seats);
   return { flights: list.length, profit: add(list, (f) => f.profit), sold: add(list, (f) => f.sold), load: seats ? add(list, (f) => f.sold) / seats : null };
 }
 

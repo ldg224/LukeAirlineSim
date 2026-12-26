@@ -10,7 +10,7 @@ import { drawPlan } from './plan.js';
 import { planCabin, find } from '../sim/cabin.js';
 import { isUsableSave, bringForward } from '../sim/airline.js';
 import { countriesIn } from '../sim/geo.js';
-import { problemsToFix, whileAway } from '../sim/summary.js';
+import { problemsToFix, goForward } from '../sim/summary.js';
 import { advance, act } from '../sim/live.js';
 import { showAway } from './views/away.js';
 import { takeOff } from './takeoff.js';
@@ -85,6 +85,12 @@ function take(next) {
   save = next && bringForward(next, world);
   if (save) { keep(); markSeen(); } else for (const key of ['saveKey', 'seenKey', 'foldKey']) writeText(world.settings.game[key], null);
 }
+// Flies the time the airline was shut, and says what happened, if it was shut for long enough to matter.
+function catchUpFrom(since) {
+  const at = now(); if (!save || at - since < world.settings.ui.awayMinMinutes * 60 * 1000) return () => {};
+  const away = goForward(save, since, at, world); save = away.save;
+  return () => { if (away.report) showAway(context(), away.report, since, at); };
+}
 const goToDashboard = () => { history.replaceState(null, '', '#dashboard'); draw(true); };
 
 function context() {
@@ -95,7 +101,7 @@ function context() {
     // If the new airline can't be shown, the old one comes back, untouched.
     replaceSave: (next) => {
       const before = save, kept = readText(world.settings.game.saveKey);
-      try { take(next); goToDashboard(); } catch (error) { save = before; writeText(world.settings.game.saveKey, kept); draw(true); throw error; }
+      try { take(next); const tell = next ? catchUpFrom(next.lastOpenedAt) : () => {}; if (next) keep(); goToDashboard(); tell(); } catch (error) { save = before; writeText(world.settings.game.saveKey, kept); draw(true); throw error; }
     },
     // A new airline gets a moment of its own on the way to its dashboard.
     startAirline: async (next) => {
@@ -145,12 +151,11 @@ try {
   addEventListener('hashchange', visit);
   // The same airline open in another tab: follow what was done there.
   addEventListener('storage', (e) => { if (e.key !== world.settings.game.saveKey) return; const at = scrollY; save = readSave(); draw(); scrollTo(0, at); });
-  const since = save && (Number(readText(world.settings.game.seenKey)) || save.lastOpenedAt), opened = now(), isAway = save && opened - since >= world.settings.ui.awayMinMinutes * 60 * 1000;
+  const tell = catchUpFrom(save && (Number(readText(world.settings.game.seenKey)) || save.lastOpenedAt));
   if (save) { catchUp(); keep(); markSeen(); }
   await Promise.all([pagesIn(world.menu)[0], address()[0]].map((p) => loadPage(world, p.page)));
-  const report = isAway && whileAway(save, since, opened, world.flying.lateAfterMinutes);
   draw();
-  if (report) showAway(context(), report, since, opened);
+  tell();
   setInterval(() => { catchUp(); markSeen(); }, world.settings.ui.dashboardRefreshMs);
   addEventListener('pagehide', markSeen);
 } catch (error) {
