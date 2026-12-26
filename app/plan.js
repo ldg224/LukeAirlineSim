@@ -25,7 +25,7 @@ export function drawPlan(plan, design, aircraft, catalog, drawing, { upright = f
   };
   out.push(...plan.front.blocks.map((b) => block(b, 0)), ...plan.rear.blocks.map((b) => block(b, plan.rearStartM)));
   plan.dividers.forEach((x) => out.push(rect(inX(x), wall, drawing.armM, aircraft.cabinWidthM, 'class="divider"/>')));
-  const openings = [...aircraft.doors.map((d) => [d, drawing.doorWidthM, 'door', 'Door']), ...aircraft.exits.map((e) => [e, drawing.exitWidthM, 'exit', 'Overwing exit'])];
+  const openings = [...aircraft.doors.map((d) => [d, drawing.doorWidthM, 'door', 'Door']), ...aircraft.exits.map((e) => [e, drawing.exitWidthM, 'exit', 'Overwing Exit'])];
   openings.forEach(([o, width, kind, name]) => [0, W - drawing.exitDepthM].forEach((y) => out.push(rect(inX(o.atM), y, width, drawing.exitDepthM, `class="${kind}"><title>${name}</title></rect>`))));
 
   design.cabins.forEach((cabin, i) => {

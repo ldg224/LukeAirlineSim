@@ -1,4 +1,4 @@
-{ "estimate": "Every listing is invented for the game. Weekly rent, hours, cycles, range and runway are estimates; see data/sources/README.md.", "depositWeeks": 12,
+{ "estimate": "Every listing is invented for the game. Weekly rent, hours, cycles, range and runway are estimates; see data/sources/README.md.", "depositWeeks": 12, "rentEveryDays": 7,
   "offers": [
     { "id": "a220-asp", "name": "Airbus A220-300", "built": 2023, "hours": 7940, "cycles": 6120, "engines": "2 Pratt & Whitney PW1500G", "seats": 137, "layout": "10 business, 127 economy", "at": "ASP", "rangeKm": 6300, "cruiseKmh": 829, "runwayM": 1890, "weekly": 105000, "years": 6, "photo": "a220" },
     { "id": "a321neo-sin", "name": "Airbus A321neo", "built": 2022, "hours": 11260, "cycles": 5870, "engines": "2 CFM LEAP-1A", "seats": 232, "layout": "232 economy", "at": "SIN", "rangeKm": 6480, "cruiseKmh": 828, "runwayM": 2200, "weekly": 150000, "years": 8, "photo": "a321neo" },

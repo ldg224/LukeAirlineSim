@@ -1,35 +1,52 @@
 /* Every colour, size and timing in the game. Other style files only use these names. */
-@font-face { font-family: "Figtree"; src: url("../assets/fonts/figtree.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
+@font-face { font-family: "Outfit"; src: url("../assets/fonts/outfit.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+@font-face { font-family: "Onest"; src: url("../assets/fonts/onest.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
 :root {
   color-scheme: light;
-  --font: "Figtree", "Segoe UI", system-ui, sans-serif;
-  --text-xs: .75rem; --text-s: .8125rem; --text-m: .9375rem; --text-l: 1.125rem; --text-xl: 1.375rem; --text-xxl: 1.75rem; --text-hero: 2.25rem; --text-base-phone: 1rem;
-  --regular: 400; --medium: 550; --bold: 650; --heavy: 750;
-  --leading: 1.5; --leading-tight: 1.2; --measure: 62ch; --snug: -.015em;
-  --s1: .25rem; --s2: .5rem; --s3: .75rem; --s4: 1rem; --s5: 1.25rem; --s6: 1.75rem; --s7: 2.75rem; --s8: 4.5rem;
-  --line-w: 1px; --mark-w: 3px; --focus-w: 2px; --round-s: .375rem; --round: .5rem; --round-l: .875rem; --full: 999px;
-  --menu-w: 15.5rem; --side-w: 22rem; --control-h: 2.375rem; --small-h: 1.875rem; --badge: 2.5rem; --icon: 1.125rem; --icon-s: .9375rem; --step: 1.625rem; --swatch: 2.25rem; --top-h: 4rem; --tab-h: 4rem; --search-w: 30rem;
-  --map-h: 29rem; --map-h-phone: 20rem; --photo-h: 21rem; --photo-h-phone: 13rem; --plan-h-phone: 32rem; --tile-min: 11rem; --card-min: 26rem; --page-max: 124rem; --field-cols: 6; --list-h: 22rem; --bar-h: .375rem; --bar-w: 8rem;
-  --found-w: 36rem; --touch: 2.75rem; --hover-light: 1.07; --faded: .4; --rest: .82; --tint: 9%; --tint-line: 26%;
-  --font-plain: "Helvetica Neue", Helvetica, Arial, sans-serif; --sheet-w: 28rem; --sheet-label-w: 9.5rem; --sheet-text: 1.0625rem; --paper: #ffffff; --paper-ink: #000000; --paper-dim: #555555; --paper-bad: #b00000; --sheet-photo-h: 44dvh; --thumb-w: 5rem; --thumb-h: 3rem; --reg-w: 5rem;
+  --font: "Onest", "Segoe UI", system-ui, sans-serif; --font-head: "Outfit", "Onest", "Segoe UI", sans-serif;
+  --text-xs: .78rem; --text-s: .85rem; --text-note: .875rem; --text-m: .9375rem; --text-l: 1.0625rem; --text-xl: 1.3125rem; --text-xxl: 1.75rem; --text-hero: 2.375rem; --text-base-phone: 1rem; --text-code: 1rem; --text-beside: 1.0625rem; --text-airline: 1.125rem; --text-tab: .72rem; --text-bar: .85rem;
+  --regular: 450; --medium: 500; --bold: 600; --strong: 650; --heavy: 750; --head: 800;
+  --leading: 1.45; --leading-tight: 1.25; --measure: 62ch; --snug: -.02em; --close: -.01em;
+  --s1: .25rem; --s2: .5rem; --s3: .75rem; --s4: 1rem; --s5: 1.25rem; --s6: 1.625rem; --s7: 2.75rem; --s8: 4.5rem;
+  --line-w: 1px; --mark-w: 3px; --focus-w: 2px; --round-s: .25rem; --round: .375rem; --round-l: .625rem; --full: 999px; --lean: -11deg; --unlean: 11deg; --turn: 90deg; --figure-thick: 28; --figure-thin: 19; --figure-corner: 3;
+  --cols: 12; --wide-span: 7; --narrow-span: 5; --cash-span: 4; --stat-span: 2; --steps: 6;
+  --menu-w: 14.25rem; --menu-pad: 1.375rem; --logo-w: 11.625rem; --logo-ratio: 5.69; --side-w: 22rem; --control-h: 2.5rem; --small-h: 1.875rem; --icon: 1.125rem; --icon-l: 1.3125rem; --icon-s: .9375rem; --step: 1.625rem; --search-h: 3.125rem; --tab-h: 4rem; --top-h: 3.5rem;
+  --page-x: 2rem; --page-top: 1.375rem; --page-end: 3rem; --gap: 1.5rem; --card-x: 1.625rem; --card-y: 1.375rem; --page-max: 125rem;
+  --strip-h: 9.25rem; --strip-pad: 1.25rem; --strip-gap: .5rem; --figure-h: 2rem; --figure-cash-h: 2.5rem; --cash-line-w: 34%; --cash-line-h: 3.75rem; --cash-line-mark: 5px; --bar-h: .4375rem; --bar-w: 8rem; --bar-gap: .25rem; --live-h: 27.875rem; --row-h: 3.4375rem; --problem-h: 4.25rem; --problem-button-w: 8.375rem; --chart-h: 15.625rem; --chart-bar: 66%; --chart-gap: .875rem; --split-h: 1rem; --track-code: 2.5rem; --track-line: 9.375rem; --track-h: .25rem; --track-dot: .6875rem; --step-bar-h: .5625rem; --mini-w: 1.375rem; --mini-h: .5rem; --next-w: 20.625rem; --next-h: 8.375rem;
+  --away-w: 40rem; --away-label: 6.5rem; --away-first: 1.25fr; --away-second: .9fr; --away-third: 1.1fr;
+  --map-h: 36rem; --map-h-phone: 20rem; --photo-h-phone: 13rem; --plan-h-phone: 32rem; --tile-min: 11rem; --card-min: 26rem; --field-cols: 6; --list-h: 22rem; --thumb-w: 6.5rem; --thumb-h: 4rem; --facts-label: 9.5rem; --reg-w: 6rem; --lease-photo-h: 30rem;
+  --found-w: 36rem; --found-logo-w: 15rem; --touch: 2.75rem; --faded: .4; --rest: .82; --press: .96; --tint: 9%;
   --quick: 150ms; --slow: 420ms;
-  --base: #f5f6f9; --panel: #ffffff; --sunk: #f3f4f7; --line: #e8eaef; --edge: #d3d7df; --ink: #11141b; --ink-dim: #5d6574; --ink-dark: #11141b;
-  --good: #15803d; --good-soft: #dcfce7; --good-bar: #22c55e; --warn: #a35200; --warn-soft: #fef0d2; --warn-bar: #f59e0b; --bad: #c81e1e; --bad-soft: #fee7e7; --bad-bar: #ef4444;
-  --class-business: #3b82f6; --class-premium: #8b5cf6; --class-plus: #f5a524; --class-economy: #8d9ab0; --class-ink: #ffffff;
-  --toilet: #0284c7; --galley: #5b6679; --wardrobe: #b45309; --hull: #ffffff; --hull-line: #a9b1bf; --aisle: #f7f8fa; --divider: #4b5565; --door: #dc2626; --exit: #f87171;
-  --sea: #e3e7ee; --land: #fbfbfc; --border: #cfd4dd; --state: #dfe2e8; --map-dot: #7b8597; --map-dot-out: #bcc3cf; --map-halo: #ffffff; --map-label: #2f3745; --map-label-out: #8a93a3; --map-night: rgb(24 32 66 / .13);
-  --headrest: rgb(255 255 255 / .38); --shade: rgb(10 14 24 / .58); --photo-fade: rgb(8 12 22 / .78); --on-photo: #ffffff; --on-photo-dim: #dde3ec;
-  --shadow: 0 1px 2px rgb(17 24 39 / .04); --shadow-l: 0 12px 32px rgb(17 24 39 / .14);
-  /* set from the airline's own colour by app/colour.js */
-  --accent: #2563eb; --accent-ink: #ffffff; --accent-text: #2563eb;
+  --green: #07402f; --green-ink: #ffffff; --green-dim: #c4d8cf; --green-soft: #a9c6b9; --green-line: rgb(255 255 255 / .12); --green-hover: rgb(255 255 255 / .07);
+  --orange: #ff4f17; --orange-ink: #1d0700; --late: #b93306; --late-soft: #ffe9e0; --go: #0f7a57; --go-ink: #0a5a3f; --go-soft: #e2f2ea; --chart: #cfe3d9; --wait: #eef2f0; --wait-ink: #3d4c45;
+  --base: #e9eeeb; --panel: #ffffff; --sunk: #f1f6f3; --line: #e6ece9; --dash: #cbd6d0; --edge: #c3cfc9; --ink: #0e1c17; --ink-dim: #5b6a63; --heading: #07402f;
+  --accent: #07402f; --accent-ink: #ffffff; --accent-text: #0f7a57;
+  --good: #0f7a57; --good-bar: #2b9b74; --warn: #8f5200; --warn-soft: #fdf0d8; --warn-bar: #e3a13c; --bad: #b93306; --bad-soft: #ffe9e0; --bad-bar: #e8622f;
+  --bill-leases: #07402f;
+  --class-business: #0b5a43; --class-premium: #3f9676; --class-plus: #d9983a; --class-economy: #8ba89b; --class-ink: #ffffff;
+  --toilet: #4f7d92; --galley: #56665f; --wardrobe: #9a6a35; --hull: #ffffff; --hull-line: #a7b5ae; --aisle: #f4f7f5; --divider: #4a5a53; --door: #b93306; --exit: #f0997a;
+  --sea: #e8ecea; --land: #ffffff; --border: #c3cbc7; --state: #dfe4e1; --route: #a7b2ac; --map-dot: #6f7f77; --map-dot-out: #b7c1bc; --map-halo: #ffffff; --map-label: #26352e; --map-label-out: #5f6e67; --map-night: rgb(7 64 47 / .07);
+  --headrest: rgb(255 255 255 / .38); --shade: rgb(10 24 18 / .62); --on-photo: #ffffff; --veil: rgb(14 28 23 / .5);
+  --shadow: 0 1px 2px rgb(14 28 23 / .06); --shadow-l: 0 18px 50px rgb(14 28 23 / .25);
+}
+:root[data-layout="laptop"] {
+  --menu-w: 12.5rem; --menu-pad: 1.125rem; --logo-w: 9.375rem; --text-airline: 1.03rem;
+  --page-x: 1.375rem; --page-top: 1.125rem; --page-end: 2.5rem; --gap: 1.125rem; --card-x: 1.25rem; --card-y: 1.125rem;
+  --text-beside: .875rem; --strip-h: 8.625rem; --figure-h: 1.625rem; --figure-cash-h: 2rem; --cash-line-w: 28%; --live-h: 26.875rem; --track-code: 2.375rem; --track-line: 4.875rem; --problem-button-w: 7.625rem; --chart-gap: .5rem; --next-w: 16.875rem; --next-h: 8rem; --side-w: 20rem;
+}
+:root[data-size="small"] { --strip-pad: 1rem; --strip-gap: .25rem; --text-beside: .75rem; --track-line: 3.5rem; --figure-h: 1.5rem; --figure-cash-h: 1.875rem; --text-l: 1rem; }
+:root[data-layout="phone"] {
+  --page-x: .875rem; --page-top: .875rem; --page-end: 1.5rem; --gap: .875rem; --card-x: 1.125rem; --card-y: 1.125rem; --text-xl: 1.25rem; --text-xxl: 1.625rem; --text-hero: 1.875rem; --logo-w: 8.75rem;
+  --figure-h: 1.625rem; --figure-cash-h: 2.25rem; --text-beside: .9375rem; --cash-line-w: 34%; --cash-line-h: 1.375rem; --text-bar: .72rem; --live-h: 20rem; --track-line: 1fr; --chart-gap: .4rem; --chart-h: 13rem; --next-h: 0; --away-label: 5.5rem; --thumb-w: 5rem; --thumb-h: 3.25rem; --lease-photo-h: 15rem;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --base: #16171f; --panel: #0f1116; --sunk: #1b1d26; --line: #23262f; --edge: #383c48; --ink: #f2f4f8; --ink-dim: #a0a8b7;
-  --good: #4ade80; --good-soft: #10301d; --warn: #fbbf4d; --warn-soft: #35260b; --bad: #f98080; --bad-soft: #3a1619;
-  --class-economy: #76839a; --class-ink: #ffffff; --hull: #151821; --hull-line: #4c5464; --aisle: #1a1e28; --divider: #a0a8b7; --galley: #59647a;
-  --sea: #14161c; --land: #2a2d35; --border: #4a4f5b; --state: #373b45; --map-dot: #a4adbc; --map-dot-out: #5a6170; --map-halo: #14161c; --map-label: #e6eaf1; --map-label-out: #8a92a2; --map-night: rgb(2 3 10 / .38);
-  --headrest: rgb(255 255 255 / .22); --shadow: 0 0 0 transparent; --shadow-l: 0 12px 32px rgb(0 0 0 / .5);
+  --green: #052e22; --base: #0b1411; --panel: #13201b; --sunk: #1a2a24; --line: #24352e; --dash: #35493f; --edge: #3d5248; --ink: #eef4f1; --ink-dim: #9fb2a9; --heading: #dcefe5;
+  --late: #ff9d78; --late-soft: #3b1e12; --go: #5cc79c; --go-ink: #8fdcbb; --go-soft: #17382c; --chart: #2b5444; --wait: #22322b; --wait-ink: #c4d3cc;
+  --accent: #24805f; --accent-text: #6bd0a7; --good: #6bd0a7; --warn: #f3bd62; --warn-soft: #35280f; --bad: #ff9d78; --bad-soft: #3b1e12; --bill-leases: #24805f;
+  --class-economy: #6f8d80; --hull: #17251f; --hull-line: #4d6258; --aisle: #1c2b25; --divider: #9fb2a9;
+  --sea: #101b17; --land: #22322b; --border: #43574d; --state: #2e4138; --route: #60766b; --map-dot: #9fb2a9; --map-dot-out: #55695f; --map-halo: #101b17; --map-label: #e4eee9; --map-label-out: #879b91; --map-night: rgb(0 6 4 / .34);
+  --headrest: rgb(255 255 255 / .22); --veil: rgb(0 6 4 / .66); --shadow: 0 0 0 transparent; --shadow-l: 0 18px 50px rgb(0 0 0 / .55);
 }
 /* The satellite picture is dark in both themes. */
 .is-satellite { --map-dot: #ffffff; --map-dot-out: #93a1b5; --map-halo: rgb(6 14 26 / .85); --map-label: #ffffff; --map-label-out: #b3bfce; --map-night: rgb(3 8 18 / .46); }

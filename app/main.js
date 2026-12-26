@@ -1,12 +1,15 @@
-// Starts the game, draws the menu and chooses which screen to show.
+// Starts the game, draws the menu and top bar, and chooses which page to show.
 import { loadWorld, readText, writeText } from './store.js';
-import { formats, esc, icon, placeName } from './dom.js';
-import { bindPicker } from './picker.js';
-import { applyAccent } from './colour.js';
+import { formats, esc, icon, logo, placeName } from './dom.js';
+import { drawFigures } from './figures.js';
+import { bindPicker, searchAll } from './picker.js';
 import { drawPlan } from './plan.js';
 import { planCabin, find } from '../sim/cabin.js';
 import { isUsableSave, bringForward } from '../sim/airline.js';
+import { problemsToFix, whileAway } from '../sim/summary.js';
 import { showDashboard } from './views/dashboard.js';
+import { showAway } from './views/away.js';
+import { showMap } from './views/map.js';
 import { showFounding } from './views/found.js';
 import { showCabins } from './views/cabins.js';
 import { showEditor } from './views/editor.js';
@@ -15,7 +18,7 @@ import { showSettings } from './views/settings.js';
 
 const app = document.getElementById('app'), root = document.documentElement, noticeBox = document.getElementById('notice');
 const now = () => Date.now();
-let world, save, fmt, clock, leave = () => {}, noticeTimer;
+let world, save, fmt, fig, clock, leave = () => {}, noticeTimer;
 
 function notice(message) {
   clearTimeout(noticeTimer);
@@ -23,10 +26,10 @@ function notice(message) {
   noticeTimer = setTimeout(() => noticeBox.classList.remove('is-on'), world.settings.ui.noticeMs);
 }
 
-function setTheme(theme) {
-  root.dataset.theme = theme; writeText(world.settings.game.themeKey, theme);
-  if (save) applyAccent(save.airline.colour, world.settings.contrast);
-}
+const setTheme = (theme) => { root.dataset.theme = theme; writeText(world.settings.game.themeKey, theme); };
+// Remembers when the game was last open, so it can tell you what happened while it was closed.
+const markSeen = () => { if (save) writeText(world.settings.game.seenKey, String(now())); };
+const planOf = (design) => planCabin(design, find(world.aircraft, design.aircraft), world.cabin);
 
 function keep() {
   save.lastOpenedAt = now();
@@ -43,71 +46,68 @@ function readSave() {
   return null;
 }
 
-function shell() {
-  const home = world.airports.find((a) => a.iata === save.airline.home), a = save.airline;
-  const link = (hash, name, mark) => `<a href="${hash}">${icon(mark)}<span>${name}</span></a>`;
-  app.innerHTML = `<a class="skip" href="#main">Skip to the page</a>
-  <aside class="menu"><a class="brand" href="#dashboard"><span class="badge">${esc(a.iata)}</span><span><strong>${esc(a.name)}</strong><small>${esc(a.icao)}, based in ${esc(placeName(home))}</small></span></a>
-    <nav aria-label="Main">${link('#dashboard', 'Dashboard', 'gauge')}${link('#aircraft', 'Aircraft', 'plane')}${link('#cabins', 'Cabin designs', 'armchair')}
-      <div class="menu-tree">${save.cabins.slice(0, world.settings.ui.menuDesigns).map((c) => `<a href="#cabins/${c.id}"><span>${esc(c.name)}</span></a>`).join('')}</div>
-      ${link('#settings', 'Settings', 'settings')}</nav>
-    <div class="menu-foot"><span>${esc(world.settings.game.name)}</span><button type="button" class="button is-quiet" data-theme-switch></button></div></aside>
-  <header class="bar"><dl><div><dt>Cash</dt><dd>${fmt.money(save.cash)}</dd></div></dl>
-    <div class="picker search">${icon('search')}<input id="find" type="search" autocomplete="off" spellcheck="false" placeholder="Search airports" aria-label="Search airports" role="combobox" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list"><ul id="find-list" role="listbox" aria-label="Matching airports" hidden></ul></div>
-    <dl class="clocks"><div><dt>${esc(home.iata)}</dt><dd data-clock="home"></dd></div><div><dt>UTC</dt><dd data-clock="utc"></dd></div></dl>
-    <button type="button" class="button is-quiet bar-theme" data-theme-switch></button><a class="badge is-round" href="#settings" aria-label="Airline settings">${esc(a.iata)}</a></header>
+function showCount() {
+  const count = problemsToFix(save, planOf).length, box = app.querySelector('[data-count-problems]');
+  if (box) { box.hidden = !count; box.textContent = fmt.whole(count); box.setAttribute('aria-label', fmt.count(count, 'problem to fix', 'problems to fix')); }
+}
+
+function shell(home) {
+  const a = save.airline, link = (page, name, mark, extra = '') => `<a href="#${page}">${icon(mark)}<span>${name}</span>${extra}</a>`;
+  app.innerHTML = `<a class="skip" href="#main">Skip to the Page</a>
+  <aside class="menu">${logo(world.settings.game.name)}<div class="airline"><b>${esc(a.name)}</b><span>${esc(a.iata)} · ${esc(placeName(home))} (${esc(home.iata)})</span></div>
+    <nav aria-label="Main">${link('dashboard', 'Dashboard', 'gauge', '<em class="count" data-count-problems hidden></em>')}${link('aircraft', 'Aircraft', 'plane')}${link('cabins', 'Cabins', 'armchair')}${link('settings', 'Settings', 'settings')}</nav></aside>
+  <header class="bar"><div class="picker search">${icon('search')}<input id="find" type="search" autocomplete="off" spellcheck="false" placeholder="${root.dataset.layout === 'phone' ? 'Search' : 'Search Airports, Aircraft and Cabins'}" aria-label="Search airports, aircraft and cabins" role="combobox" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list"><ul id="find-list" role="listbox" aria-label="Results" hidden></ul></div>
+    <p class="clocks"><b data-clock-home></b><span data-clock-utc></span></p></header>
   <main id="main" tabindex="-1"></main>`;
-  const find = document.getElementById('find');
-  bindPicker(find, document.getElementById('find-list'), world, { onPick: (x) => { find.value = ''; find.blur(); location.hash = `#dashboard/${x.iata}`; } });
-  const tick = () => {
-    app.querySelector('[data-clock="home"]').textContent = fmt.time(now(), home.zone);
-    app.querySelector('[data-clock="utc"]').textContent = fmt.time(now(), 'UTC');
-  };
+  const box = document.getElementById('find');
+  bindPicker(box, document.getElementById('find-list'), { find: (text) => searchAll(world, save, text), nothing: 'Nothing found. Try a city, an airport code or an aircraft.', onPick: (x) => { box.value = ''; box.blur(); location.hash = x.go; } });
+  const tick = () => { app.querySelector('[data-clock-home]').textContent = `${fmt.time(now(), home.zone)} ${placeName(home)}`; app.querySelector('[data-clock-utc]').textContent = `${fmt.time(now(), 'UTC')} UTC`; };
   tick(); clock = setInterval(tick, world.settings.ui.clockRefreshMs);
-  const switches = app.querySelectorAll('[data-theme-switch]');
-  const label = () => switches.forEach((b) => { const dark = root.dataset.theme === 'dark'; b.innerHTML = `${icon(dark ? 'moon' : 'sun')}<span>${dark ? 'Dark' : 'Light'}</span>`; b.setAttribute('aria-label', dark ? 'Use light mode' : 'Use dark mode'); });
-  switches.forEach((b) => { b.onclick = () => { setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark'); label(); }; });
-  label();
+  showCount();
+}
+
+function context() {
+  return { world, save, fmt, fig, now, notice, keep, planOf, setTheme, theme: () => root.dataset.theme, home: save && world.airports.find((a) => a.iata === save.airline.home), phone: root.dataset.layout === 'phone', redraw: draw, refreshMenu: showCount,
+    go: (hash) => { location.hash = hash; },
+    replaceSave: (next) => { save = next && bringForward(next); if (save) { keep(); markSeen(); } else for (const key of ['saveKey', 'seenKey', 'foldKey']) writeText(world.settings.game[key], null); if (location.hash === '#dashboard') draw(); else location.hash = '#dashboard'; },
+    cabinPlan: (design, options = {}) => { const aircraft = find(world.aircraft, design.aircraft); return drawPlan(planOf(design), design, aircraft, world.cabin, world.settings.drawing, { detail: false, label: `Seat plan: ${design.name}`, ...options }); } };
 }
 
 function draw() {
   leave(); leave = () => {}; clearInterval(clock);
-  const ctx = { world, save, fmt, now, notice, keep, go: (hash) => { location.hash = hash; }, phone: root.dataset.layout === 'phone', redraw: draw,
-    replaceSave: (next) => { save = next && bringForward(next); if (save) { applyAccent(save.airline.colour, world.settings.contrast); keep(); } else writeText(world.settings.game.saveKey, null); if (location.hash === '#dashboard') draw(); else location.hash = '#dashboard'; },
-    refreshMenu: () => { app.querySelectorAll('.menu-tree a').forEach((a) => { const c = save.cabins.find((x) => a.hash === `#cabins/${x.id}`); if (c) a.firstElementChild.textContent = c.name; }); } };
-  app.classList.remove('is-listing');
+  const ctx = context();
   if (!save) { document.title = world.settings.game.name; leave = showFounding(app, ctx) ?? leave; scrollTo(0, 0); return; }
-  shell();
-  ctx.home = world.airports.find((a) => a.iata === save.airline.home);
-  ctx.cabinPlan = (design, options = {}) => {
-    const aircraft = find(world.aircraft, design.aircraft);
-    return drawPlan(planCabin(design, aircraft, world.cabin), design, aircraft, world.cabin, world.settings.drawing, { detail: false, label: `Seat plan: ${design.name}`, ...options });
-  };
-  const main = document.getElementById('main'), [page, id] = location.hash.slice(1).split('/');
-  const design = save.cabins.find((c) => String(c.id) === id);
-  const screens = { cabins: () => (design ? showEditor(main, ctx, design) : showCabins(main, ctx)), settings: () => showSettings(main, ctx), aircraft: () => showAircraft(main, ctx, id) };
-  app.classList.toggle('is-listing', page === 'aircraft');
-  leave = (screens[page] ?? (() => showDashboard(main, ctx, page === 'dashboard' ? id : null)))() ?? leave;
-  const here = design && page === 'cabins' ? `#cabins/${id}` : screens[page] ? `#${page}` : '#dashboard';
-  const links = [...app.querySelectorAll('.menu nav a')], shown = links.some((a) => a.getAttribute('href') === here) && root.dataset.layout !== 'phone' ? here : `#${here.slice(1).split('/')[0]}`;
-  links.forEach((a) => { if (a.getAttribute('href') === shown) a.setAttribute('aria-current', 'page'); });
-  document.title = `${main.querySelector('h1')?.textContent ?? save.airline.name} - ${world.settings.game.name}`;
+  shell(ctx.home);
+  const main = document.getElementById('main'), [page, id] = location.hash.slice(1).split('/'), design = save.cabins.find((c) => String(c.id) === id);
+  const screens = { map: () => showMap(main, ctx, id), aircraft: () => showAircraft(main, ctx, id), cabins: () => (design ? showEditor(main, ctx, design) : showCabins(main, ctx)), settings: () => showSettings(main, ctx) };
+  leave = (screens[page] ?? (() => showDashboard(main, ctx)))() ?? leave;
+  // The map opens from the dashboard, so Dashboard stays marked in the menu.
+  (app.querySelector(`.menu nav a[href="#${page}"]`) ?? app.querySelector('.menu nav a')).setAttribute('aria-current', 'page');
+  document.title = `${main.querySelector('h1').textContent} - ${world.settings.game.name}`;
   scrollTo(0, 0);
+}
+
+function watchSize() {
+  const { phoneMaxPx, laptopMaxPx, smallLaptopMaxPx, tabletMaxPx } = world.settings.ui, [phone, laptop, small, tablet] = [phoneMaxPx, laptopMaxPx, smallLaptopMaxPx, tabletMaxPx].map((px) => matchMedia(`(max-width: ${px}px)`));
+  const set = () => { root.dataset.layout = phone.matches ? 'phone' : laptop.matches ? 'laptop' : 'desktop'; root.dataset.size = tablet.matches ? 'tablet' : small.matches ? 'small' : 'full'; };
+  set(); for (const query of [phone, laptop, small, tablet]) query.addEventListener('change', () => { set(); if (query === phone) draw(); });
 }
 
 try {
   world = await loadWorld();
-  fmt = formats(world.settings.locale, world.economy.currency);
+  fmt = formats(world.settings.locale, world.economy.currency, world.settings.shortMoney); fig = drawFigures(world.figures);
   save = readSave();
-  setTheme(readText(world.settings.game.themeKey) ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
-  const narrow = matchMedia(`(max-width: ${world.settings.ui.phoneMaxPx}px)`);
-  const layout = () => { root.dataset.layout = narrow.matches ? 'phone' : 'desktop'; };
-  layout(); narrow.addEventListener('change', () => { layout(); draw(); });
+  root.dataset.theme = readText(world.settings.game.themeKey) === 'dark' ? 'dark' : 'light';
+  watchSize();
   addEventListener('hashchange', () => { if (location.hash !== '#main') draw(); });
-  if (save) keep();
+  const since = save && (Number(readText(world.settings.game.seenKey)) || save.lastOpenedAt), opened = now(), report = save && whileAway(save, since, opened, world.flying.lateAfterMinutes);
+  if (save) { keep(); markSeen(); }
   draw();
+  if (report) showAway(context(), report, since, opened);
+  setInterval(markSeen, world.settings.ui.dashboardRefreshMs);
+  addEventListener('pagehide', markSeen);
 } catch (error) {
   console.error(error);
-  app.innerHTML = '<div class="failed"><h1>The game could not start</h1><p>A file did not load. Check your connection, then reload the page. Your airline is safe in this browser.</p><button type="button" class="button">Reload the page</button></div>';
+  app.innerHTML = '<div class="failed"><h1>The Game Could Not Start</h1><p>A file did not load. Check your connection, then reload the page. Your airline is safe in this browser.</p><button type="button" class="button">Reload the Page</button></div>';
   app.querySelector('button').onclick = () => location.reload();
 }

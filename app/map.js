@@ -8,10 +8,10 @@ const DOT_GROUPS = SIZES.flatMap((size) => [`${size} out`, `${size} in`]).revers
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const longest = (airport) => airport.runways.reduce((most, r) => Math.max(most, r.lengthM ?? 0), 0);
 // "Cebu City/Lapu-Lapu City" is too long for a map, so labels stop at the first bracket, slash or comma, and leave out "Airport".
-const shortName = (airport) => (airport.city || airport.name).split(/\s*(?:[(\/,]| - | airport\b)/i)[0];
+export const shortName = (airport) => (airport.city || airport.name).split(/\s*(?:[(\/,]| - | airport\b)/i)[0];
 
 // Web Mercator, matched to the edges of the picture.
-function projection(map) {
+export function projection(map) {
   const perDeg = map.widthPx / (map.east - map.west);
   const stretch = (lat) => Math.log(Math.tan(Math.PI / (2 * 2) + (lat * Math.PI) / 360));
   const top = stretch(map.north), bottom = stretch(map.south);

@@ -1,106 +1,93 @@
-// The dashboard: first steps, key figures, live map, airport facts, nearest airports and cabin designs.
-import { esc, icon, placeName, pageHead } from '../dom.js';
-import { createMap } from '../map.js';
-import { distanceKm, flightHours, isDaylight, sunAt } from '../../sim/geo.js';
-import { planCabin } from '../../sim/cabin.js';
+// The dashboard: first steps, the figures, what needs fixing, flights, the map and bills. All of it is worked out from the save.
+import { esc, pill, icon, placeName } from '../dom.js';
+import { createLiveMap } from '../livemap.js';
+import { readText, writeText } from '../store.js';
+import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, problemsToFix, stepsDone, dayOf } from '../../sim/summary.js';
 
-let satellite = false;
+const setHtml = (el, html) => { if (el.dataset.was !== html) { el.innerHTML = html; el.dataset.was = html; } };
 
-export function showDashboard(root, ctx, focus = null) {
-  const { world, save, fmt, home, phone } = ctx;
-  const { astronomy: astro, flying, settings, region } = world;
-  const country = (a) => region.countries[a.country], airport = (iata) => world.airports.find((a) => a.iata === iata);
-  const aircraft = world.aircraft[0];
-  let chosen = home, sun = sunAt(ctx.now(), astro);
+export function showDashboard(root, ctx) {
+  const { world, save, fmt, fig, home } = ctx, { ui, game, cashLine } = world.settings, { flying: rules } = world;
+  const airport = (iata) => world.airports.find((a) => a.iata === iata), city = (iata) => placeName(airport(iata));
 
-  // Facts about one airport for the aircraft. null means nobody recorded it.
-  const runwayOf = (a) => a.runways.reduce((most, r) => (r.lengthM > (most ?? 0) ? r.lengthM : most), null);
-  const facts = new Map(world.airports.map((a) => [a.iata, { km: distanceKm(home, a, astro), runway: runwayOf(a) }]));
-  const inReach = (a) => facts.get(a.iata).km <= aircraft.rangeKm;
-  const canLand = (a) => { const { runway } = facts.get(a.iata); return runway === null ? null : runway >= aircraft.runwayM; };
-  const hoursTo = (a) => fmt.hours(flightHours(facts.get(a.iata).km, aircraft, flying));
-  const others = world.airports.filter((a) => a !== home), usable = others.filter((a) => inReach(a) && canLand(a));
-  const nearest = [...usable].sort((a, b) => facts.get(a.iata).km - facts.get(b.iata).km).slice(0, settings.ui.nearestAirports);
-  const designs = save.cabins.map((d) => ({ d, plan: planCabin(d, world.aircraft.find((a) => a.id === d.aircraft), world.cabin) }));
+  const done = stepsDone(save, ctx.now(), (iata) => airport(iata).country), steps = world.checklist, count = steps.filter((s) => done[s.id]).length;
+  const next = steps.find((s) => !done[s.id] && !s.notBuilt), look = (s) => (done[s.id] ? 'is-done' : s === next ? 'is-next' : '');
+  const state = (s) => (done[s.id] ? 'Done' : s === next ? 'Next' : s.notBuilt ? 'Coming Soon' : 'Later');
+  const checklist = count === steps.length ? '' : `<section class="card checklist"><h2><button type="button" class="fold" aria-controls="steps">Grow Your Airline<span>${count} of ${steps.length} Done</span>${next ? `<span class="fold-next">Next: <b>${esc(next.name)}</b></span>` : ''}<span class="mini" aria-hidden="true">${steps.map((s) => `<i class="${look(s)}"></i>`).join('')}</span>${icon('chevron-right')}</button></h2>
+    <div class="checklist-body" id="steps"><ol class="steps">${steps.map((s) => `<li><button type="button" class="${look(s)}" data-step="${esc(s.id)}">${esc(s.name)}<small>${state(s)}</small></button></li>`).join('')}</ol><div class="step-text" aria-live="polite"></div></div></section>`;
 
-  const steps = [['Found your airline', true], ['Choose your home airport', true], ['Design your first cabin', designs.length > 0]], done = steps.filter(([, ok]) => ok).length;
-  const launch = done === steps.length ? '' : `<section class="card launch"><header class="card-head">${icon('plane-takeoff')}<h2>Launch your airline</h2><span class="launch-count">${done} of ${steps.length} steps completed<span class="meter"><i style="--v:${done / steps.length}"></i></span></span></header>
-    <div class="launch-body"><ol>${steps.map(([name, ok], i) => `<li class="${ok ? 'is-done' : 'is-next'}"><span>${ok ? icon('check') : i + 1}</span>${name}</li>`).join('')}</ol>
-    <div class="launch-next"><h3>Design your first cabin</h3><p>Choose the classes, seats, legroom, food and Wi-Fi your passengers will have. Start from a ready layout and change anything.</p><a class="button is-main" href="#cabins">Design a cabin ${icon('arrow-right')}</a></div></div></section>`;
-  const stat = (name, value, note, extra = '') => `<div><dt>${name}</dt><dd>${value}</dd><p>${note}</p>${extra}</div>`;
-  const biggest = designs.reduce((most, x) => (x.plan.seats > (most?.plan.seats ?? 0) ? x : most), null);
+  const block = (title, side, body) => `<section class="card"><header class="card-head"><h2>${title}</h2>${side}</header>${body}</section>`;
+  const problems = block('Problems to Fix', '', '<div data-problems></div>'), profit = block(`Profit, Last ${fmt.whole(ui.lookBackDays)} Days`, '<span data-week></span>', '<div data-profit></div>');
+  const flights = block('Flights', '', '<div class="board"></div>'), live = block('Live Map', '<a href="#map">Open Map</a>', '<div class="live-map"></div>'), bills = block(`Bills, Next ${fmt.whole(ui.lookAheadDays)} Days`, '<span data-owed></span>', '<div data-bills></div>');
+  // Before the first flight four of the blocks have little to say, so they sit together beside the map.
+  root.innerHTML = `<div class="page"><h1 class="only-read">Dashboard</h1>${checklist}<dl class="card strip"></dl>${save.flights.length
+    ? `<div class="split">${problems}${profit}</div><div class="split live">${flights}${live}</div>${bills}`
+    : `<div class="split live"><div class="quarters">${problems}${flights}${profit}${bills}</div>${live}</div>`}</div>`;
+  const $ = (s) => root.querySelector(s), empty = (title, text) => `<p class="empty"><b>${title}</b>${text}</p>`;
+  const map = createLiveMap($('.live-map'), world);
 
-  root.innerHTML = `<div class="page">
-    ${pageHead('Dashboard', `${esc(save.airline.name)}, based in ${esc(placeName(home))}, ${esc(country(home))}`, `<a class="button" href="#settings">${icon('settings')}Settings</a><a class="button is-main" href="#cabins">${icon('add')}New cabin design</a>`)}
-    ${launch}
-    <dl class="card stats">${stat('Cash', fmt.money(save.cash), save.cash === world.economy.startingCash ? 'Your starting money, nothing spent yet' : 'Available to spend')}
-      ${stat('Airports you can reach', fmt.whole(usable.length), `of ${fmt.whole(others.length)}, flying an ${esc(aircraft.short)}`, `<span class="meter"><i style="--v:${usable.length / others.length}"></i></span>`)}
-      ${stat('Countries and territories in reach', fmt.whole(new Set(usable.map((a) => a.country)).size), `of ${fmt.whole(Object.keys(region.countries).length)} on the map`)}
-      ${stat('Cabin designs', fmt.whole(designs.length), biggest ? `Largest has ${fmt.count(biggest.plan.seats, 'seat', 'seats')}` : 'None yet')}</dl>
-    <div class="split">
-      <section class="card map-card"><header class="card-head"><div><h2>Live map</h2><p>Shaded where it is night. The line shows how far an ${esc(aircraft.short)} can fly from home.</p></div>
-        <div class="segment" role="group" aria-label="Map style"><button type="button" data-view="map" aria-pressed="${!satellite}">Map</button><button type="button" data-view="satellite" aria-pressed="${satellite}">Satellite</button></div></header>
-        <div class="map"><div class="map-host"></div><p class="map-credit"></p></div></section>
-      <section class="card spot" aria-label="Airport" aria-live="polite"></section>
-    </div>
-    <div class="split">
-      <section class="card"><header class="card-head"><div><h2>Nearest airports</h2><p>Within reach, with a runway long enough for an ${esc(aircraft.short)}</p></div></header><div class="near"></div></section>
-      <section class="card"><header class="card-head"><div><h2>Cabin designs</h2><p>${designs.length ? 'Seats and the cost to fit each aircraft' : 'Layouts you can start from'}</p></div>${designs.length ? '<a class="button" href="#cabins">All designs</a>' : ''}</header>
-        <ul class="mini-designs">${(designs.length ? designs : world.cabin.starts.map((s) => { const d = { ...s, aircraft: aircraft.id }; return { d, plan: planCabin(d, aircraft, world.cabin) }; })).slice(0, settings.ui.menuDesigns).map(({ d, plan }) => `<li><a href="#cabins${designs.length ? `/${d.id}` : ''}"><span class="mini-head"><b>${esc(d.name)}</b>${plan.problems.length ? '<span class="pill is-bad">Doesn’t fit yet</span>' : ''}</span>${ctx.cabinPlan(d)}<span class="mini-foot"><span><b>${fmt.whole(plan.seats)}</b> seats</span><span><b>${fmt.money(plan.cost.total)}</b></span></span></a></li>`).join('')}</ul></section>
-    </div></div>`;
-  const $ = (s) => root.querySelector(s);
-  const map = createMap($('.map-host'), { settings, outline: world.outline, astro, airports: world.airports, home, onSelect: (a) => choose(a) });
-
-  function drawView() {
-    map.setSatellite(satellite);
-    const credit = world.credits.find((c) => c.use === (satellite ? 'satellite' : 'map'));
-    $('.map-credit').innerHTML = `<a href="${esc(credit.url)}" target="_blank" rel="noopener">${esc(credit.who)}</a>, ${esc(credit.licence)}`;
-    root.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.view === 'satellite') === satellite)));
+  if (checklist) {
+    const fold = $('.fold'), body = $('#steps');
+    const setFold = (open) => { fold.setAttribute('aria-expanded', String(open)); body.hidden = !open; };
+    const tell = (s) => { root.querySelectorAll('[data-step]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.step === s.id))); $('.step-text').innerHTML = `<h3>${esc(s.name)}</h3><p>${esc(s.text)}</p>`; };
+    setFold(readText(game.foldKey) !== 'folded'); tell(next ?? steps.find((s) => !done[s.id]));
+    fold.onclick = () => { const open = fold.getAttribute('aria-expanded') !== 'true'; setFold(open); writeText(game.foldKey, open ? 'open' : 'folded'); };
+    $('.steps').onclick = (e) => { const b = e.target.closest('[data-step]'); if (b) tell(steps.find((s) => s.id === b.dataset.step)); };
   }
 
-  function drawSpot() {
-    const a = chosen, { km, runway } = facts.get(a.iata), isHome = a === home, missing = '<span class="dim">Not recorded</span>';
-    const tile = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
-    const pill = (ok, yes, no, none) => `<span class="pill ${ok === null ? '' : ok ? 'is-good' : 'is-bad'}">${icon(ok === null ? 'info' : ok ? 'check' : 'x')}${ok === null ? none : ok ? yes : no}</span>`;
-    $('.spot').innerHTML = `<header class="card-head"><div><h2>${esc(placeName(a))}</h2><p>${esc(a.name)}</p></div>${isHome ? `<span class="pill is-accent">${icon('house')}Home</span>` : `<button type="button" class="button" data-home>${icon('house')}Show home</button>`}</header>
-      <div class="spot-body"><p class="chips"><span class="chip">${esc(a.iata)}</span>${a.icao ? `<span class="chip">${esc(a.icao)}</span>` : ''}<span>${esc(country(a))}</span></p>
-      <p class="spot-clock"><b data-spot-time></b><span data-spot-day></span></p>
-      <dl class="tiles">${isHome ? '' : tile('Distance from home', fmt.km(km)) + tile('Flight time, estimate', inReach(a) ? hoursTo(a) : 'Too far')}${tile('Longest runway', runway === null ? missing : fmt.m(runway))}${tile('Height above sea', a.elevationM === null || a.elevationM === undefined ? missing : fmt.m(a.elevationM))}</dl>
-      <h3>${esc(aircraft.name)}</h3><p class="chips">${isHome ? '' : pill(inReach(a), 'In reach', `${fmt.km(km - aircraft.rangeKm)} too far`)}${pill(canLand(a), 'Runway is long enough', 'Runway is too short', 'Runway length not recorded')}</p>
-      <p class="hint">Flies up to ${fmt.km(aircraft.rangeKm)} and needs ${fmt.m(aircraft.runwayM)} of runway. Both are estimates.</p></div>`;
-    tick();
+  function drawFigures(now) {
+    const cash = cashLately(save, now, ui.lookBackDays, ui.cashPoints), day = today(save, now, home.zone, rules.lateAfterMinutes), up = new Set(flyingNow(save, now).map((f) => f.aircraft)).size, fleet = save.fleet.length;
+    const low = Math.min(...cash.line), high = Math.max(...cash.line), { widthPx: w, heightPx: h, padPx: pad } = cashLine;
+    const line = cash.line.map((v, i) => `${(i / (cash.line.length - 1)) * w} ${h - pad - ((v - low) / (high - low)) * (h - 2 * pad)}`).join('L');
+    const share = (v) => `<span class="meter"><i style="--v:${v}"></i></span>`, none = fig('-', 'None yet');
+    const figure = (name, value, foot, cls = '') => `<div class="${cls}"><dt>${name}</dt><dd>${value}</dd>${foot}</div>`;
+    setHtml($('.strip'), figure('Cash', fig(fmt.money(save.cash)), `<p>${cash.change ? `<b class="${cash.change < 0 ? 'bad' : ''}">${fmt.change(cash.change)}</b> in ${fmt.whole(ui.lookBackDays)} Days` : save.cash === world.economy.startingCash ? 'Starting Money' : `No Change in ${fmt.whole(ui.lookBackDays)} Days`}</p>${line ? `<svg class="cash-line" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="M${line}"/></svg>` : ''}`, 'is-cash')
+      + figure('Profit Today', fig(fmt.money(day.profit)), `<p>${day.landed ? fmt.count(day.landed, 'Flight Landed', 'Flights Landed') : 'No Flights Landed'}</p>`)
+      + figure('Aircraft Flying', `${fig(fmt.whole(up))}${fleet ? `of ${fmt.whole(fleet)}` : ''}`, !fleet ? '<p>No Aircraft Yet</p>' : fleet > ui.maxPips ? share(up / fleet) : `<div class="pips">${save.fleet.map((_, i) => `<i class="${i < up ? 'is-on' : ''}"></i>`).join('')}</div>`)
+      + figure('On-Time Performance', day.left ? fig(fmt.percent(day.onTime)) : none, `<p>${day.left ? `${fmt.whole(day.late)} of ${fmt.count(day.left, 'Flight', 'Flights')} Late` : 'No Flights Today'}</p>`)
+      + figure('Load Factor', day.load === null ? none : `${fig(fmt.percent(day.load))}of Seats Filled`, day.load === null ? '<p>No Flights Today</p>' : share(day.load)));
   }
 
-  function choose(a, move = false) {
-    chosen = a; map.select(a.iata, { move }); drawSpot();
-    root.querySelectorAll('.near [data-iata]').forEach((row) => row.classList.toggle('is-on', row.dataset.iata === a.iata));
+  const wrong = { length: (p) => `Its rows are ${fmt.whole(p.byM * world.cabin.cmPerM)} cm too long for the cabin`, seats: (p) => `It has ${fmt.count(p.by, 'seat', 'seats')} more than the aircraft may carry`, width: () => 'Its seats leave no room for the aisle', empty: () => 'It has no seats' };
+  function drawProblems() {
+    const list = problemsToFix(save, ctx.planOf);
+    setHtml($('[data-problems]'), list.length ? `<ul class="problems">${list.map(({ cabin, problem }) => `<li><div><b>${esc(cabin.name)} Does Not Fit</b><small>${wrong[problem.kind](problem)}</small></div><a class="button" href="#cabins/${cabin.id}">Edit Cabin</a></li>`).join('')}</ul>`
+      : empty('Nothing to Fix', 'Late flights, idle aircraft and cabins that do not fit will be listed here.'));
   }
 
-  const button = (a) => `<button type="button" class="row-button">${esc(placeName(a))}</button>`, clock = (a) => `<span data-zone="${esc(a.zone)}"></span>`;
-  $('.near').innerHTML = phone
-    ? `<ul class="near-phone">${nearest.map((a) => `<li data-iata="${esc(a.iata)}"><span class="chip">${esc(a.iata)}</span><div>${button(a)}<small>${esc(country(a))}, ${clock(a)}</small></div><div><b>${fmt.km(facts.get(a.iata).km)}</b><small>${hoursTo(a)}</small></div></li>`).join('')}</ul>`
-    : `<table><thead><tr><th scope="col">Airport</th><th scope="col">Code</th><th scope="col">Country</th><th scope="col" class="num">Distance</th><th scope="col" class="num">Flight time</th><th scope="col" class="num">Local time</th><th scope="col" class="num">Runway</th></tr></thead><tbody>${nearest.map((a) => `<tr data-iata="${esc(a.iata)}"><td>${button(a)}</td><td><span class="chip">${esc(a.iata)}</span></td><td>${esc(country(a))}</td><td class="num">${fmt.km(facts.get(a.iata).km)}</td><td class="num">${hoursTo(a)}</td><td class="num">${clock(a)}</td><td class="num">${fmt.m(facts.get(a.iata).runway)}</td></tr>`).join('')}</tbody></table>`;
-  if (!nearest.length) $('.near').innerHTML = `<p class="empty">No other airport is close enough for an ${esc(aircraft.short)}.</p>`;
-
-  root.firstElementChild.addEventListener('click', (e) => {
-    const view = e.target.closest('[data-view]'), row = e.target.closest('.near [data-iata]');
-    if (view) { satellite = view.dataset.view === 'satellite'; drawView(); }
-    if (row) choose(airport(row.dataset.iata), true);
-    if (e.target.closest('[data-home]')) choose(home, true);
-  });
-
-  const setText = (el, text) => { if (el && el.textContent !== text) el.textContent = text; };
-  function tick() {
-    const now = ctx.now();
-    setText($('[data-spot-time]'), fmt.time(now, chosen.zone));
-    setText($('[data-spot-day]'), `${fmt.day(now, chosen.zone)}, ${isDaylight(chosen, sun) ? 'daylight' : 'night'}`);
-    root.querySelectorAll('[data-zone]').forEach((el) => setText(el, fmt.time(now, el.dataset.zone)));
+  function drawProfit(now) {
+    const days = profitByDay(save, now, home.zone, ui.lookBackDays), most = Math.max(1, ...days.map((d) => Math.abs(d.profit)));
+    $('[data-week]').textContent = days.length ? fmt.money(days.reduce((total, d) => total + d.profit, 0)) : '';
+    setHtml($('[data-profit]'), days.length ? `<ol class="chart">${days.map((d) => `<li class="${d.profit < 0 ? 'is-loss' : ''}" style="--v:${Math.abs(d.profit) / most}"><b>${fmt.short(d.profit)}</b><i></i>${fmt.dayName(Date.parse(d.day), 'UTC')}</li>`).join('')}</ol>`
+      : empty('No Full Day of Flying Yet', 'Each day your aircraft fly adds a bar here.'));
   }
-  function moveSun() { sun = sunAt(ctx.now(), astro); map.setSun(sun); tick(); }
 
-  map.setReach(aircraft.rangeKm, inReach);
-  drawView(); choose(airport(focus) ?? home); moveSun();
-  const wake = focus ? requestAnimationFrame(() => requestAnimationFrame(() => choose(chosen, true))) : 0;
-  const timers = [setInterval(tick, settings.ui.clockRefreshMs), setInterval(moveSun, settings.ui.daylightRefreshMs)];
-  return () => { timers.forEach(clearInterval); cancelAnimationFrame(wake); map.destroy(); };
+  function drawFlights(now) {
+    const status = (f) => (f.lateMinutes >= rules.lateAfterMinutes ? pill(`${fmt.whole(f.lateMinutes)} Min Late`, 'is-bad') : f.leavesAt > now && f.leavesAt - now < rules.boardingMinutes * 60 * 1000 ? pill('Boarding') : pill('On Time', 'is-good'));
+    const row = (f) => {
+      const air = f.leavesAt <= now, at = air ? f.landsAt : f.leavesAt, there = airport(air ? f.to : f.from);
+      return `<tr title="${esc(city(f.from))} to ${esc(city(f.to))}"><td>${esc(save.airline.iata)} ${esc(f.number)}</td><td><span class="track">${esc(f.from)}<i>${air ? `<u style="--v:${(now - f.leavesAt) / (f.landsAt - f.leavesAt)}"></u>` : ''}</i>${esc(f.to)}</span></td><td class="when">${air ? 'Lands' : 'Leaves'} <b>${fmt.time(at, there.zone)}</b> <span>in ${fmt.lasts(at - now)}</span></td><td>${status(f)}</td></tr>`;
+    };
+    const list = flightBoard(save, now, ui.boardRows);
+    setHtml($('.board'), list.length ? `<table><thead><tr><th scope="col">Flight</th><th scope="col">Route</th><th scope="col">Local Time</th><th scope="col">Status</th></tr></thead><tbody>${list.map(row).join('')}</tbody></table>`
+      : empty('No Flights Right Now', 'Flights in the air and the next to leave will be listed here.'));
+  }
+
+  function drawMap(now) {
+    const pairs = new Map(save.flights.map((f) => [[f.from, f.to].sort().join(), [f.from, f.to].sort().map(airport)])), up = flyingNow(save, now);
+    const places = [...new Set([home, ...save.fleet.map((a) => airport(a.at)), ...[...pairs.values()].flat()])];
+    map.draw({ places, routes: [...pairs.values()], flying: up.map((f) => ({ from: airport(f.from), to: airport(f.to), share: (now - f.leavesAt) / (f.landsAt - f.leavesAt) })), label: `Map with ${fmt.count(places.length, 'airport', 'airports')} and ${fmt.count(up.length, 'flight', 'flights')} in the air` });
+  }
+
+  function drawBills(now) {
+    const bills = billsAhead(save, now, ui.lookAheadDays, world.leases.rentEveryDays), colour = (b) => `--c:var(--bill-${esc(b.kind)})`;
+    $('[data-owed]').textContent = bills.length ? fmt.money(bills.reduce((total, b) => total + b.amount, 0)) : '';
+    setHtml($('[data-bills]'), bills.length ? `<div class="bill-split">${bills.map((b) => `<i style="--v:${b.amount};${colour(b)}"></i>`).join('')}</div><ul class="bills">${bills.map((b) => `<li style="${colour(b)}">${esc(world.bills.find((x) => x.id === b.kind).name)}<b>${fmt.money(b.amount)}</b><small>${dayOf(b.at, home.zone) === dayOf(now, home.zone) ? 'Due Today' : `Due ${fmt.dayName(b.at, home.zone)}`}</small></li>`).join('')}</ul>`
+      : empty('No Bills Due', 'Rent on an aircraft starts with its first flight.'));
+  }
+
+  const draw = () => { const now = ctx.now(); drawFigures(now); drawProblems(); drawProfit(now); drawFlights(now); drawMap(now); drawBills(now); };
+  draw();
+  const timer = setInterval(draw, ui.dashboardRefreshMs);
+  return () => { clearInterval(timer); map.destroy(); };
 }

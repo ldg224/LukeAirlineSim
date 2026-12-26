@@ -1,0 +1,68 @@
+{
+ "about": "The game's own numerals, drawn to match the wordmark. stroke is drawn thick, thin is drawn finer, fill is solid. step moves to the next numeral, back tucks it towards the one before.",
+ "top": -140,
+ "height": 140,
+ "start": 14,
+ "after": 4,
+ "leanDeg": -11,
+ "glyphs": {
+  "0": {
+   "stroke": "M0 -43V-97A30 30 0 0 1 60 -97V-43A30 30 0 0 1 0 -43Z",
+   "step": 100
+  },
+  "1": {
+   "stroke": "M0 -126H28V0",
+   "step": 69,
+   "back": 9
+  },
+  "2": {
+   "stroke": "M1 -96A29 29 0 1 1 53 -79L10 -14H64",
+   "step": 102
+  },
+  "3": {
+   "stroke": "M4 -110A28 28 0 1 1 30 -70A28 28 0 1 1 3 -32",
+   "step": 98
+  },
+  "4": {
+   "stroke": "M48 0V-122L4 -36H70",
+   "step": 99
+  },
+  "5": {
+   "stroke": "M58 -126H10V-78Q18 -83 29 -83A34.5 34.5 0 0 1 29 -14Q12 -14 0 -27",
+   "step": 103
+  },
+  "6": {
+   "stroke": "M0 -44A30 30 0 1 0 60 -44A30 30 0 1 0 0 -44C0 -78 18 -104 40 -131",
+   "step": 100
+  },
+  "7": {
+   "stroke": "M0 -126H56L16 0",
+   "step": 96
+  },
+  "8": {
+   "stroke": "M2 -98A28 28 0 1 0 58 -98A28 28 0 1 0 2 -98M0 -43A30 29 0 1 0 60 -43A30 29 0 1 0 0 -43",
+   "step": 100
+  },
+  "9": {
+   "stroke": "M60 -96A30 30 0 1 0 0 -96A30 30 0 1 0 60 -96C60 -62 42 -36 20 -9",
+   "step": 100
+  },
+  "$": {
+   "stroke": "M57 -98C54 -116 44 -126 29 -126C12 -126 2 -115 2 -100C2 -82 16 -76 30 -70C45 -64 58 -57 58 -40C58 -24 46 -14 29 -14C13 -14 3 -23 0 -41",
+   "step": 98,
+   "thin": "M30 -154V-124M30 -16V14"
+  },
+  ",": {
+   "fill": "M-12 -28H16V-8L3 20H-13L-5 0H-12Z",
+   "step": 30
+  },
+  "%": {
+   "thin": "M-4 -106A20 20 0 1 0 36 -106A20 20 0 1 0 -4 -106M62 -34A20 20 0 1 0 102 -34A20 20 0 1 0 62 -34M84 -138L14 -2",
+   "step": 136
+  },
+  "-": {
+   "stroke": "M0 -62H44",
+   "step": 84
+  }
+ }
+}

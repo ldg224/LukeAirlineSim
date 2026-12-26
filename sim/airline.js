@@ -22,14 +22,20 @@ export function foundAirline(input, now, { economy, version }) {
     cabins: [],
     nextAircraftId: 1,
     fleet: [],
+    flights: [],
+    ledger: [{ at: now, kind: 'founding', amount: economy.startingCash }],
   };
 }
 
-// Saves made before aircraft could be leased have no fleet yet.
-export const bringForward = (save) => ({ nextAircraftId: 1, fleet: [], ...save });
+// Older saves have no fleet, flights or list of payments. The payments can be worked out: the starting money, then each deposit.
+export function bringForward(save) {
+  const fleet = save.fleet ?? [], paid = fleet.reduce((total, a) => total + a.deposit, 0);
+  const ledger = [{ at: save.foundedAt, kind: 'founding', amount: save.cash + paid }, ...fleet.map((a) => ({ at: a.leasedAt, kind: 'deposit', amount: -a.deposit, aircraft: a.id }))];
+  return { nextAircraftId: 1, fleet, flights: [], ledger, ...save };
+}
 
 // Is this something we saved? Used when a backup file is brought back.
 export function isUsableSave(save, version, airports) {
   return Boolean(save && save.version === version && save.airline?.name && Number.isFinite(save.cash) && Number.isFinite(save.foundedAt)
-    && Array.isArray(save.cabins) && (save.fleet === undefined || Array.isArray(save.fleet)) && Number.isInteger(save.nextCabinId) && /^#[0-9a-f]{6}$/i.test(save.airline.colour ?? '') && airports.some((a) => a.iata === save.airline.home));
+    && Array.isArray(save.cabins) && ['fleet', 'flights', 'ledger'].every((k) => save[k] === undefined || Array.isArray(save[k])) && Number.isInteger(save.nextCabinId) && /^#[0-9a-f]{6}$/i.test(save.airline.colour ?? '') && airports.some((a) => a.iata === save.airline.home));
 }

@@ -77,8 +77,8 @@ function costOf(design, cabins, front, rear, catalog) {
   const perSeat = (list, key) => sum(design.cabins.map((c, i) => cabins[i].seats * find(list, c[key]).price));
   const lines = [
     { id: 'seats', name: 'Seats', amount: sum(cabins.map((c) => c.seats * c.seat.price)) },
-    { id: 'equipment', name: 'Screens and power', amount: perSeat(catalog.screens, 'screens') + perSeat(catalog.power, 'power') },
-    { id: 'facilities', name: 'Toilets and food space', amount: front.price + rear.price },
+    { id: 'equipment', name: 'Screens and Power', amount: perSeat(catalog.screens, 'screens') + perSeat(catalog.power, 'power') },
+    { id: 'facilities', name: 'Toilets and Food Space', amount: front.price + rear.price },
     { id: 'wifi', name: 'Wi-Fi', amount: find(catalog.wifi, design.wifi).price },
     { id: 'labour', name: 'Fitting', amount: catalog.fittingLabour },
   ];
@@ -96,10 +96,10 @@ export function rateCabins(design, plan, hours, catalog) {
     const parts = [
       { name: 'Seat', value: seat.comfort - rules.neutral },
       { name: 'Legroom', value: cm * (cm < 0 ? rules.tighterPerCm : rules.roomierPerCm) },
-      { name: 'Screens and power', value: find(catalog.screens, cabin.screens).comfort + find(catalog.power, cabin.power).comfort },
+      { name: 'Screens and Power', value: find(catalog.screens, cabin.screens).comfort + find(catalog.power, cabin.power).comfort },
       { name: 'Wi-Fi', value: find(catalog.wifi, design.wifi).comfort },
       { name: 'Toilets', value: curve(rules.seatsPerToilet, plan.toilets ? plan.seats / plan.toilets : Infinity) },
-      { name: 'Food space', value: curve(rules.mealCover, plan.meals / plan.seats) },
+      { name: 'Food Space', value: curve(rules.mealCover, plan.meals / plan.seats) },
       { name: 'Wardrobe', value: plan.front.wardrobe && rules.wardrobe.classes.includes(cabin.class) ? rules.wardrobe.comfort : 0 },
     ].map((p) => ({ ...p, value: p.value * weight }));
     return { score: clamp(rules.neutral + sum(parts.map((p) => p.value)), rules.min, rules.max), parts };

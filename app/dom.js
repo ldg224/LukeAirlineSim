@@ -1,25 +1,39 @@
 // Small helpers for putting things on screen.
 export const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="assets/icons.svg#${name}"/></svg>`;
+export const logo = (name) => `<svg class="logo" role="img" aria-label="${esc(name)}"><use href="assets/logo.svg#full"/></svg>`;
 export const placeName = (airport) => airport.city || airport.name;
+// A small leaning label, such as a flight's status.
+export const pill = (text, look = '', mark = '') => `<span class="pill ${look}"><span>${mark ? icon(mark) : ''}${text}</span></span>`;
 
-export function formats(locale, currency) {
+export function formats(locale, currency, shortMoney) {
   const whole = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   const one = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const signed = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'exceptZero' });
   const money = new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 0 });
+  const change = new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 0, signDisplay: 'exceptZero' });
+  const short = new Intl.NumberFormat(locale, { style: 'currency', currency, ...shortMoney });
+  const share = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 });
+  const minutes = (ms) => Math.max(0, Math.round(ms / (60 * 1000)));
+  const count = (n, single, many) => `${whole.format(n)} ${n === 1 ? single : many}`;
+  const lasts = (ms) => { const all = minutes(ms), h = Math.floor(all / 60); return h ? `${h} h ${String(all % 60).padStart(2, '0')} min` : `${all} min`; };
   const zoned = (options) => (ms, timeZone) => new Intl.DateTimeFormat(locale, { ...options, timeZone }).format(ms);
   return {
     whole: (n) => whole.format(n), one: (n) => one.format(n), signed: (n) => signed.format(n), money: (n) => money.format(n),
-    km: (n) => `${whole.format(n)} km`, m: (n) => `${whole.format(n)} m`, count: (n, single, many) => `${whole.format(n)} ${n === 1 ? single : many}`,
+    km: (n) => `${whole.format(n)} km`, m: (n) => `${whole.format(n)} m`, count,
+    change: (n) => change.format(n), short: (n) => short.format(n), percent: (n) => share.format(n),
+    // How long something takes, in brief for tables and in full for sentences.
+    lasts,
+    lastsFull: (ms) => { const all = minutes(ms), d = Math.floor(all / (24 * 60)), h = Math.floor(all / 60) % 24, m = all % 60; return [d && count(d, 'day', 'days'), h && count(h, 'hour', 'hours'), !d && m && count(m, 'minute', 'minutes')].filter(Boolean).join(' '); },
     time: zoned({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
+    weekday: zoned({ weekday: 'long' }), dayName: zoned({ weekday: 'short' }),
     day: zoned({ weekday: 'short', day: 'numeric', month: 'short' }),
     date: zoned({ day: 'numeric', month: 'long', year: 'numeric' }),
-    hours: (h) => { const total = Math.round(h * 60); return `${Math.floor(total / 60)} h ${String(total % 60).padStart(2, '0')} min`; },
+    hours: (h) => lasts(h * 60 * 60 * 1000),
   };
 }
 
 // A photo never appears without its photographer and licence.
-export const photo = (p, cls = '', over = '') => `<figure class="photo ${cls}"><img src="${esc(p.file)}" alt="${esc(p.alt)}">${over}
-  <figcaption>Photo: <a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.by)}</a>, <a href="${esc(p.licenceUrl)}" target="_blank" rel="noopener">${esc(p.licence)}</a>, ${esc(p.changes)}</figcaption></figure>`;
-export const pageHead = (title, text, actions = '') => `<header class="card page-head"><div><h1>${title}</h1><p>${text}</p></div><div class="actions">${actions}</div></header>`;
+export const photo = (p, cls = '', over = '') => `<figure class="photo ${cls}" style="--focus:${esc(p.focus ?? 'center')}"><img src="${esc(p.file)}" alt="${esc(p.alt)}">${over}
+  <figcaption>${p.shows ? `${esc(p.shows)}. ` : ''}Photo: <a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.by)}</a>, <a href="${esc(p.licenceUrl)}" target="_blank" rel="noopener">${esc(p.licence)}</a>, ${esc(p.changes)}</figcaption></figure>`;
+export const pageHead = (title, text, actions = '') => `<header class="page-head"><div><h1>${title}</h1><p>${text}</p></div><div class="actions">${actions}</div></header>`;
