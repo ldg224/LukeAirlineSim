@@ -26,7 +26,8 @@ function showList(root, ctx) {
   const on = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const { start, copy, ask, delete: remove } = b.dataset;
-    if (start) { const { id: _, ...from } = find(world.cabin.starts, start); go(`#cabins/${add(from).id}`); return; }
+    // One design for each press, even when it is pressed twice before the editor opens.
+    if (start) { root.removeEventListener('click', on); const { id: _, ...from } = find(world.cabin.starts, start); go(`#cabins/${add(from).id}`); return; }
     // Where the keyboard goes next, because the button that was pressed is drawn again.
     let next = '[data-cancel]';
     if (copy) next = `[data-copy="${add(save.cabins.find((d) => d.id === Number(copy))).id}"]`;
