@@ -1,16 +1,18 @@
-// Used Market: aircraft other airlines have finished with, to lease or buy. #used-market is the list, #used-market/<id> opens one aircraft and #used-market/several-<type> takes more than one of a type.
+// Used Market: aircraft other airlines have finished with, to lease or buy. #used-market is the list, #used-market/<id> opens one aircraft, #used-market/auctions and anything under it is app/views/auctions.js, and #used-market/several-<type> takes more than one of a type.
 import { esc, icon, photo, placeName, pageHead } from '../dom.js';
 import { distanceKm } from '../../sim/geo.js';
 import { find } from '../../sim/cabin.js';
 import { marketOf, rentOver, stillMade, usedOn, usedTerms, yearMs } from '../../sim/aircraft-market.js';
 import { checkCost } from '../../sim/maintenance.js';
+import { showAuctions } from './auctions.js';
 import { checkRegistration, nextLetters, planeFrom, takeSeveral, takeUsed } from '../../sim/systems/orders.js';
 
 export const styles = ['aircraft-market.tokens', 'aircraft-market'];
 const nothing = () => ({ words: '', body: '', age: '', condition: '', maker: '', away: '' }), asked = { ...nothing(), finance: 'lease', years: null, sort: 'type' }, SEVERAL = 'several-', HOURS = 24, unfolded = new Set();
 const SORTS = { type: ['Type', (a, b) => a.facts.name.localeCompare(b.facts.name)], price: ['Lowest Price', null], age: ['Newest', (a, b) => a.years - b.years], condition: ['Best Condition', (a, b) => b.condition - a.condition], close: ['Closest', (a, b) => a.awayKm - b.awayKm] };
 
-export function show(root, ctx, id) {
+export function show(root, ctx, id, ...rest) {
+  if (id === 'auctions') return showAuctions(root, ctx, rest, (finance) => { asked.finance = finance; ctx.go('#used-market'); });
   const { world, save, fmt, home } = ctx, rules = world.orders; asked.years ??= rules.leaseUsed.usual;
   const at = (iata) => world.airports.find((a) => a.iata === iata), stations = [...new Set([home.iata, ...save.routes.flatMap((r) => r.ends)])].map(at);
   // Each listing with the closest airport the airline already flies to, and whether its big check is close.
@@ -26,7 +28,7 @@ export function show(root, ctx, id) {
   function makerOf(x) { return find(world.aircraftTypes.types, x.type).maker; }
   function showList() {
     const bodies = Object.entries(rules.bodies).filter(([key]) => all.some((x) => x.facts.body === key)), makers = [...new Set(all.map((x) => makerOf(x)))].sort((a, b) => a.localeCompare(b)), pick = (key, name, any, list) => `<label class="field is-inline"><span>${name}</span><select data-pick="${key}"><option value="">${any}</option>${list.map(([v, text]) => `<option value="${esc(v)}" ${String(v) === asked[key] ? 'selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
-    root.innerHTML = `<div class="page am">${pageHead('Used Market', 'Aircraft other airlines have finished with. They cost less than new ones and are ready today.', `<div class="segment" role="group" aria-label="Lease or buy"><button type="button" data-finance="lease">Lease</button><button type="button" data-finance="buy">Buy</button></div>`)}
+    root.innerHTML = `<div class="page am">${pageHead('Used Market', 'Aircraft other airlines have finished with. They cost less than new ones and are ready today.', `<div class="segment" role="group" aria-label="Lease or buy"><button type="button" data-finance="lease">Lease</button><button type="button" data-finance="buy">Buy</button><button type="button" data-auctions aria-pressed="false">Auctions</button></div>`)}
       ${id ? `<p class="problem-box">${icon('circle-alert')}<span>That aircraft is no longer for sale.</span></p>` : ''}
       <section class="card am-ask"><div class="picker search am-find">${icon('search')}<input type="search" data-words value="${esc(asked.words)}" placeholder="Find a type or place" aria-label="Find a type or place" autocomplete="off"></div>
         <div class="segment" role="group" aria-label="Size">${[['', { name: 'All' }], ...bodies].map(([key, b]) => `<button type="button" data-body="${key}">${esc(b.name)}<small data-n="${key}"></small></button>`).join('')}</div>
@@ -49,6 +51,7 @@ export function show(root, ctx, id) {
       root.querySelectorAll('details').forEach((d) => { d.ontoggle = () => { if (d.open) unfolded.add(d.dataset.type); else unfolded.delete(d.dataset.type); }; });
     }
     $('[data-words]').oninput = (e) => { asked.words = e.target.value; draw(); }; root.querySelectorAll('[data-pick]').forEach((box) => { box.onchange = () => { asked[box.dataset.pick] = box.value; draw(); }; }); $('[data-sort]').onchange = (e) => { asked.sort = e.target.value; draw(); }; $('[data-clear]').onclick = () => { Object.assign(asked, nothing()); $('[data-words]').value = ''; root.querySelectorAll('[data-pick]').forEach((box) => { box.value = ''; }); draw(); $('[data-words]').focus(); };
+    root.querySelector('[data-auctions]').onclick = () => ctx.go('#used-market/auctions');
     root.querySelectorAll('[data-finance], [data-body], [data-years]').forEach((b) => { b.onclick = () => { const { finance, body, years: long } = b.dataset; if (finance) asked.finance = finance; if (body !== undefined) asked.body = body; if (long) asked.years = Number(long); draw(); }; });
     draw();
   }
