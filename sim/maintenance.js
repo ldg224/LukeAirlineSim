@@ -9,7 +9,9 @@ import { marketOf, stateOf, yearMs } from './aircraft-market.js';
 const HOUR = 60 * 60 * 1000, DAY = 24 * HOUR;
 export const KINDS = ['big', 'medium', 'small'];
 const between = ([from, to], share) => from + (to - from) * share, luck = (world, save, key) => chance(`${save.seed}:maintenance:${key}`, world.chance);
-export const recordOf = (save, plane) => save.maintenance.planes[plane.id], ruleOf = (world, save, key) => find(world.maintenance[key], save.maintenance.rules[key]);
+export const recordOf = (save, plane) => save.maintenance.planes[plane.id], ownRule = (world, save, key, plane) => (plane ? save.maintenance.families?.[familyOfType(world, typeOf(world, plane))]?.[key] : undefined);
+// The rule an aircraft follows: its family's own, or else the airline's.
+export const ruleOf = (world, save, key, plane = null) => find(world.maintenance[key], ownRule(world, save, key, plane) ?? save.maintenance.rules[key]);
 
 // A used aircraft arrives part way through the time between its checks, and a new one at the start.
 export function newRecord(world, save, plane, at) {
@@ -31,13 +33,13 @@ export function dueAt(world, save, plane, kind, at, week) {
 }
 // How good an aircraft is: its age and big check, less what it has lost since its other checks.
 export function healthOf(world, save, plane, at) {
-  const base = stateOf(world, plane, at).condition, shares = sharesOf(world, save, plane, at), { wear } = world.maintenance, times = ruleOf(world, save, 'care').wear;
+  const base = stateOf(world, plane, at).condition, shares = sharesOf(world, save, plane, at), { wear } = world.maintenance, times = ruleOf(world, save, 'care', plane).wear;
   return Math.max(world.orders.wear.worst, base - times * (wear.small * shares.small + wear.medium * shares.medium));
 }
 export const faultChance = (world, health) => curve(world.maintenance.faults.chance, health);
 // The fault a flight has, if it has one. The same flight always has the same one.
 export function faultOn(world, save, plane, flight) {
-  const { faults } = world.maintenance, key = `${flight.id}:fault`; if (luck(world, save, key) >= faultChance(world, healthOf(world, save, plane, flight.plannedLeavesAt))) return null;
+  const { faults } = world.maintenance, key = `${flight.id}:fault${flight.instead ? ':spare' : ''}`; if (luck(world, save, key) >= faultChance(world, healthOf(world, save, plane, flight.plannedLeavesAt))) return null;
   let at = luck(world, save, `${key}:kind`); const kind = faults.kinds.find((k) => { if (at < k.share) return true; at -= k.share; return false; }) ?? faults.kinds[0]; return { minutes: Math.round(between(kind.minutes, luck(world, save, `${key}:long`))), grounds: Boolean(kind.grounds) };
 }
 
@@ -45,7 +47,7 @@ export function faultOn(world, save, plane, flight) {
 export function hourlyUpkeep(world, craft) { const { flightCosts: costs, economy } = world; return (costs.upkeepPerHour + costs.upkeepPerSeatHour * craft.seats) * economy.costTimes.upkeep * (craft.engineUpkeep ?? 1); }
 export function checkCost(world, save, plane, kind, at) {
   const { shares, limits, ageing } = world.maintenance, body = bodyOf(world, plane), { years } = stateOf(world, plane, at), old = Math.min(Math.max(years - ageing.from, 0), ageing.until - ageing.from);
-  const hours = kind === 'big' ? world.orders.heavyCheck[body] * world.orders.used.hoursAYear[body] : limits[body][kind].hours; return hourlyUpkeep(world, craftOf(world, plane)) * shares[kind] * hours * (1 + ageing.eachYear * old) * ruleOf(world, save, 'care').cost;
+  const hours = kind === 'big' ? world.orders.heavyCheck[body] * world.orders.used.hoursAYear[body] : limits[body][kind].hours; return hourlyUpkeep(world, craftOf(world, plane)) * shares[kind] * hours * (1 + ageing.eachYear * old) * ruleOf(world, save, 'care', plane).cost;
 }
 export const hangarOf = (world, h) => ({ ...world.maintenance.hangars[h.kind], ...h });
 // How many bays of a workshop other airlines are using on a day.
@@ -67,7 +69,7 @@ export function placesFor(world, save, plane, kind, from, at) {
 // Finds the best time and place for a check. stops are where the aircraft stands and between which times: [{ at: airport, from, until }], the last one open ended.
 // A check that fits between two flights is best. A long one starts after the last flight already on sale, so nobody's booking is lost. only picks one place.
 export function planCheck(world, save, plane, kind, stops, soldUntil, only = null) {
-  const quick = save.maintenance.rules.prefer === 'quick', all = stops.flatMap((s) => placesFor(world, save, plane, kind, s.at, s.from).filter((p) => p.free && (!only || p.id === only)).map((p) => ({ ...p, stop: s, fits: s.from + p.ms <= s.until }))), better = (a, b) => (quick ? a.ms - b.ms || a.cost - b.cost : a.cost - b.cost || a.ms - b.ms) || a.stop.from - b.stop.from;
+  const quick = ruleOf(world, save, 'prefer', plane).id === 'quick', all = stops.flatMap((s) => placesFor(world, save, plane, kind, s.at, s.from).filter((p) => p.free && (!only || p.id === only)).map((p) => ({ ...p, stop: s, fits: s.from + p.ms <= s.until }))), better = (a, b) => (quick ? a.ms - b.ms || a.cost - b.cost : a.cost - b.cost || a.ms - b.ms) || a.stop.from - b.stop.from;
   const best = all.filter((p) => p.fits).sort(better)[0] ?? all.filter((p) => p.stop.from >= soldUntil).sort(better)[0] ?? null; if (!best) return null;
   const startsAt = best.stop.from, until = startsAt + best.ms, resumesAt = best.fits ? until : (stops.find((s) => s.at === best.stop.at && s.until >= until)?.until ?? until);
   return { kind, place: best.id, name: best.name, iata: best.iata, cost: best.cost, startsAt, until, resumesAt };

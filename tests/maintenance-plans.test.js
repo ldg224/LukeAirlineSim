@@ -1,0 +1,48 @@
+// Choosing a night for a check, spare aircraft, rules for one family, and keeping, restoring or replacing.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { world } from './load.js';
+import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
+import { fillAll } from '../sim/systems.js';
+import { act, advance, marketOf, planFor, startWeek } from '../sim/live.js';
+import { airportOf } from '../sim/demand.js';
+import { fillWeek } from '../sim/timetable.js';
+import { typeOf } from '../sim/fleet.js';
+import { usedOn } from '../sim/aircraft-market.js';
+import { takeUsed, nextLetters } from '../sim/systems/orders.js';
+import { familyOfType, faultOn, healthOf } from '../sim/maintenance.js';
+import { setRule, soldUntil } from '../sim/systems/maintenance.js';
+import { bookNight, dropCheck, flightsOut, mayCover, nightsFor, setSpare, waysOn } from '../sim/maintenance-plans.js';
+const startIt = (save, plan) => { const done = startWeek(save, plan, now, world); assert.equal(done.problem, undefined); return done.save; };
+const DAY = 24 * 60 * 60 * 1000, now = Date.UTC(2026, 11, 28, 2), rules = world.maintenance;
+const blank = () => fillAll(world, bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, now, { economy: { ...world.economy, startingCash: 5e8 }, version: 1 }), world));
+const take = (save, pick = (x) => x.offer?.id === 'a220-asp', finance = 'lease') => { const x = usedOn(world, save, now).find(pick), done = act(save, now, world, 'orders', (_, copy, out) => takeUsed(world, copy, out, { id: x.id, finance, years: 5, letters: nextLetters(world, copy) }, now)); assert.equal(done.problem, undefined); return done.save; };
+const fly = (save, to = 'HBA') => { const [plane] = save.fleet; plane.at = 'MEL'; const id = ['MEL', to].sort().join('-'), ends = id.split('-'), done = act(save, now, world, 'maintenance', () => {}).save, legs = fillWeek(planFor(world, plane, save), 'MEL', to, new Set(), now); return startIt(done, { aircraft: plane.id, legs, fares: { [id]: { ends, fares: ends.map((c) => marketOf(world, ...ends).fare(airportOf(world, c), now)) } } }); };
+// Two of the same aircraft, one with a week and one standing by at home.
+const pair = () => { const one = take(blank()); one.fleet = [...one.fleet, { ...structuredClone(one.fleet[0]), id: 99, registration: 'VH-SPR' }]; const save = fillAll(world, one); save.fleet[1].at = 'MEL'; assert.equal(setSpare(save, 99, 'MEL').problem, undefined); return fly(save); };
+
+test('every night offered can be booked, and the best one takes out the fewest flights', () => {
+  const save = fly(take(blank())), [plane] = save.fleet, small = nightsFor(world, save, plane, 'small', now); assert.ok(small.length > 1); assert.equal(small.filter((n) => n.best).length, 1); assert.ok(small.every((n) => !n.fits || !n.out.length));
+  const big = nightsFor(world, save, plane, 'medium', now), least = Math.min(...big.filter((n) => !n.late).map((n) => n.out.length)); assert.ok(big.every((n) => n.fits || n.job.startsAt >= soldUntil(world, save, now))); assert.equal(big.find((n) => n.best).out.length, least);
+  for (const n of [small.at(-1), big[0]]) { const s = structuredClone(save), done = bookNight(world, s, plane.id, { kind: n.job.kind, day: n.day }, now); assert.deepEqual(done.job, n.job); assert.ok(isUsableSave(s, 1, world)); assert.equal(flightsOut(world, s, s.fleet[0], done.job).length, n.out.length); assert.equal(dropCheck(world, s, plane.id, now).problem, undefined); assert.equal(s.maintenance.planes[plane.id].job, null); }
+  assert.equal(bookNight(world, structuredClone(save), plane.id, { kind: 'small', day: 1 }, now).problem.kind, 'full');
+});
+test('a spare flies instead of an aircraft in the workshop, there and back, and nobody is cancelled', () => {
+  const save = pair(), first = save.flights.filter((f) => f.aircraft === save.fleet[0].id && f.from === 'MEL').sort((a, b) => a.plannedLeavesAt - b.plannedLeavesAt)[2], job = { kind: 'repair', place: 'call-out', name: 'Test', iata: 'MEL', cost: 1000, startsAt: first.plannedLeavesAt - 1, until: first.plannedLeavesAt + DAY, resumesAt: first.plannedLeavesAt }; save.maintenance.planes[save.fleet[0].id].job = job;
+  const until = first.plannedLeavesAt + 2 * DAY, end = advance(save, until, world), alone = structuredClone(save); alone.maintenance.spares = []; const without = advance(alone, until, world);
+  assert.ok(without.cancelled.length > end.cancelled.length, `${without.cancelled.length} without a spare, ${end.cancelled.length} with one`); assert.ok(end.maintenance.covers.length >= 2); assert.ok(end.flights.filter((f) => f.instead).every((f) => f.aircraft === 99));
+  let live = save; for (let at = now; at < until; at += 5.3 * 60 * 60 * 1000) live = JSON.parse(JSON.stringify(advance(live, at, world))); assert.deepEqual(advance(live, until, world), JSON.parse(JSON.stringify(end))); assert.ok(isUsableSave(end, 1, world));
+  const home = advance(end, until + 3 * DAY, world); assert.equal(home.fleet[1].at, 'MEL', 'the spare is back at its base');
+});
+test('a spare only covers what its family’s rule allows, and one with a week is not a spare', () => {
+  const save = pair(), [plane, spare] = save.fleet, family = familyOfType(world, typeOf(world, plane)); assert.ok(mayCover(world, save, spare, plane)); setRule(save.maintenance, 'cover', 'none', family); assert.ok(!mayCover(world, save, spare, plane));
+  assert.equal(setSpare(save, plane.id, 'MEL').problem.kind, 'week'); setSpare(save, 99, null); assert.equal(save.maintenance.spares.length, 0);
+});
+test('one family can have its own care, and goes back to the airline’s', () => {
+  const save = take(blank()), [plane] = save.fleet, family = familyOfType(world, typeOf(world, plane)), at = now + 60 * DAY, was = healthOf(world, save, plane, at); setRule(save.maintenance, 'care', 'best', family); assert.ok(healthOf(world, save, plane, at) > was); assert.ok(isUsableSave(save, 1, world));
+  setRule(save.maintenance, 'care', null, family); assert.deepEqual(save.maintenance.families, {}); assert.equal(healthOf(world, save, plane, at), was); assert.ok(!isUsableSave({ ...save, maintenance: { ...save.maintenance, families: { [family]: { care: 'nonsense' } } } }, 1, world));
+});
+test('keeping, restoring and replacing add up, and a big check means fewer faults', () => {
+  for (const finance of ['lease', 'buy']) { const save = fly(take(blank(), undefined, finance)), { ways, years } = waysOn(world, save, save.fleet[0], now); assert.equal(years, rules.compare.years); for (const w of ways) { assert.ok(w.lines.every((l) => Number.isFinite(l.amount) && l.amount >= 0), JSON.stringify(w)); assert.equal(w.total, w.lines.reduce((n, l) => n + l.amount, 0)); } assert.ok(ways[1].faults <= ways[0].faults); console.log(finance, JSON.stringify(ways)); }
+});
+test('a spare has its own luck with faults', () => { const save = pair(), f = save.flights[0]; assert.doesNotThrow(() => faultOn(world, save, save.fleet[1], { ...f, instead: 1 })); });

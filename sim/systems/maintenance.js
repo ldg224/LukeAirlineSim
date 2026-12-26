@@ -6,18 +6,20 @@ import { chance } from '../chance.js';
 import { airportOf } from '../demand.js';
 import { KINDS, checkCost, enginePrice, familyOfType, faultOn, hourlyUpkeep, isInCheck, makesFor, newRecord, planCheck, recordOf, ruleOf, sharesOf } from '../maintenance.js';
 import { stateOf } from '../aircraft-market.js';
+import { coverFor } from '../maintenance-plans.js';
 import { planFor } from '../live.js';
 import { flightsBetween } from '../timetable.js';
-const MINUTE = 60 * 1000, windowMs = (world) => world.bookings.openDaysAhead * DAY;
+const RULES = ['care', 'early', 'prefer', 'cover'], MINUTE = 60 * 1000, windowMs = (world) => world.bookings.openDaysAhead * DAY;
 
 // The save keeps planes: for each aircraft its hours and flights, when its small and medium checks were, and job, the check that is booked. Then the rules the player set, hangars, contracts, stored engines and a log of what was done.
 export const maintenance = {
   data: ['maintenance'], replaces: ['upkeep'],
   fill(world, save, mine) {
-    const made = { rules: { ...world.maintenance.start }, hangars: [], contracts: [], engines: [], log: [], nextId: 1, ...mine, planes: { ...mine?.planes } }, seen = { ...save, maintenance: made };
+    const made = { rules: { ...world.maintenance.start }, hangars: [], contracts: [], engines: [], log: [], spares: [], covers: [], families: {}, nextId: 1, ...mine, planes: { ...mine?.planes } }, seen = { ...save, maintenance: made }; made.rules = { ...world.maintenance.start, ...made.rules };
     for (const plane of save.fleet) if (!made.planes[plane.id]) join(world, seen, plane, save.advancedTo ?? plane.leasedAt); return made;
   },
-  usable: (world, mine) => typeof mine.planes === 'object' && ['hangars', 'contracts', 'engines', 'log'].every((key) => mine[key] === undefined || Array.isArray(mine[key])) && Object.values(mine.planes).every((r) => [r.hours, r.cycles, r.small?.at, r.medium?.at].every(Number.isFinite)) && ['care', 'early', 'prefer'].every((key) => !mine.rules || world.maintenance[key].some((x) => x.id === mine.rules[key]))
+  usable: (world, mine) => typeof mine.planes === 'object' && ['hangars', 'contracts', 'engines', 'log'].every((key) => mine[key] === undefined || Array.isArray(mine[key])) && Object.values(mine.planes).every((r) => [r.hours, r.cycles, r.small?.at, r.medium?.at].every(Number.isFinite)) && RULES.every((key) => !mine.rules || (key === 'cover' && mine.rules.cover === undefined) || world.maintenance[key].some((x) => x.id === mine.rules[key])) && Object.values(mine.families ?? {}).every((own) => Object.entries(own).every(([key, id]) => RULES.includes(key) && world.maintenance[key].some((x) => x.id === id)))
+    && (mine.spares ?? []).every((s) => Number.isInteger(s.aircraft) && world.airports.some((a) => a.iata === s.iata))
     && (mine.hangars ?? []).every((h) => world.maintenance.hangars[h.kind]?.checks && Number.isInteger(h.bays)) && (mine.contracts ?? []).every((c) => world.maintenance.workshops.some((w) => w.id === c.shop)),
   daily(world, save, at, out) {
     const mine = (save.maintenance ??= maintenance.fill(world, save));
@@ -26,18 +28,23 @@ export const maintenance = {
       if (r.job && r.job.until <= at) finish(world, save, plane, r, at, out);
       if (!r.job) book(world, save, plane, at, out);
     }
+    // A spare that has been given a week isn't one any more, and one that ended up somewhere else flies back.
+    mine.spares = mine.spares.filter((s) => save.fleet.some((a) => a.id === s.aircraft) && !save.timetables.some((t) => t.aircraft === s.aircraft && t.legs.length));
+    for (const s of mine.spares) { const plane = save.fleet.find((a) => a.id === s.aircraft), { job } = mine.planes[s.aircraft]; if (plane.at !== s.iata && !job && !(plane.readyAt > at) && !save.flights.some((f) => f.aircraft === s.aircraft && !f.landed)) out.fly(s.aircraft, s.iata, at + world.flying.noticeMinutes * MINUTE); }
   },
   // Work is paid for at the midnight after it ends: from the log once it is done, and from the bookings while it is still to come.
   bills: (world, save, at, day) => [...workDue(save, at), ...(day > 0 && day % world.leases.rentEveryDays === 0 && save.maintenance ? [...save.maintenance.hangars.map((h) => ({ bill: 'maintenance', amount: hangarWeekly(world, h) })), ...save.maintenance.contracts.map((c) => ({ bill: 'maintenance', amount: contractWeekly(world, c) }))] : [])],
   landed(world, save, flight) { const r = save.maintenance?.planes[flight.aircraft]; if (r) { r.hours += (flight.landsAt - flight.leavesAt) / DAY * 24; r.cycles += 1; } },
   changed(world, save, what, out) {
     const mine = save.maintenance; if (!mine) return;
-    if (what.kind === 'aircraft-left') delete mine.planes[what.aircraft ?? what.id];
+    if (what.kind === 'aircraft-left') delete mine.planes[what.aircraft?.id ?? what.aircraft ?? what.id];
     for (const plane of save.fleet) if (!mine.planes[plane.id]) join(world, save, plane, out.at);
-    // A bad fault keeps the aircraft on the ground until it is mended.
-    const f = what.kind === 'cancelled' ? what.flight : null, r = f && mine.planes[f.aircraft]; if (!r || f.why !== world.maintenance.faults.why) return;
-    const plane = save.fleet.find((a) => a.id === f.aircraft), fault = faultOn(world, save, plane, f); if (!fault) return; const until = f.plannedLeavesAt + fault.minutes * MINUTE, cost = Math.round(checkCost(world, save, plane, 'small', out.at) * world.maintenance.faults.repairShare * world.maintenance.callOut.price.small);
-    r.job = { kind: 'repair', place: 'call-out', name: world.maintenance.callOut.name, iata: f.from, cost, startsAt: f.plannedLeavesAt, until, resumesAt: f.plannedLeavesAt }; out.tell('fault', { registration: plane.registration, iata: f.from, until, cost });
+    if (what.kind === 'cancelled') breakDown(world, save, what.flight, what.flight.why, out);
+  },
+  // A spare flies instead of an aircraft that broke down, is in a check, or is stuck somewhere else because of it.
+  standIn(world, save, flight, why, out) {
+    const { faults, inCheck } = world.maintenance; if (![faults.why, inCheck, world.flying.cancelled.away].includes(why)) return null; const spare = coverFor(world, save, flight, out.at); if (!spare) return null;
+    const plane = save.fleet.find((a) => a.id === flight.aircraft), mine = save.maintenance; breakDown(world, save, flight, why, out); mine.covers = [{ at: out.at, spare: spare.registration, plane: plane.registration, number: flight.number, from: flight.from, to: flight.to, why }, ...mine.covers].slice(0, world.maintenance.keepLog); return spare.id;
   },
   costs: (world, save, flight) => ({ upkeep: hourlyUpkeep(world, flight.craft) * flight.hours * world.maintenance.shares.everyday }),
   grounded: (world, save, plane, flight) => isInCheck(save, plane, flight),
@@ -53,6 +60,12 @@ export const maintenance = {
   },
 };
 
+// A bad fault keeps the aircraft on the ground until it is mended.
+function breakDown(world, save, f, why, out) {
+  const r = save.maintenance.planes[f.aircraft]; if (!r || why !== world.maintenance.faults.why) return;
+  const plane = save.fleet.find((a) => a.id === f.aircraft), fault = faultOn(world, save, plane, f); if (!fault) return; const until = f.plannedLeavesAt + fault.minutes * MINUTE, cost = Math.round(checkCost(world, save, plane, 'small', out.at) * world.maintenance.faults.repairShare * world.maintenance.callOut.price.small);
+  r.job = { kind: 'repair', place: 'call-out', name: world.maintenance.callOut.name, iata: f.from, cost, startsAt: f.plannedLeavesAt, until, resumesAt: f.plannedLeavesAt }; out.tell('fault', { registration: plane.registration, iata: f.from, until, cost });
+}
 const workDue = (save, at) => (save.maintenance ? [...save.maintenance.log.filter((x) => x.paidAt === at), ...Object.entries(save.maintenance.planes).filter(([, r]) => r.job && r.job.until <= at && r.job.until > at - DAY).map(([id, r]) => ({ aircraft: Number(id), cost: r.job.cost }))].map((x) => ({ bill: 'maintenance', amount: x.cost, aircraft: x.aircraft })) : []);
 // Starts keeping count for an aircraft. One leased before this page existed is never close to its big check on the first day.
 function join(world, save, plane, at) {
@@ -70,7 +83,7 @@ export function stopsOf(world, save, plane, from, until) {
 export const soldUntil = (world, save, at) => save.onSaleUntil ?? at + windowMs(world);
 export const weekOf = (world, save, plane, at) => { const t = save.timetables.find((x) => x.aircraft === plane.id); if (!t?.legs.length) return { hours: 0, cycles: 0 }; const list = flightsBetween(planFor(world, plane, save), t.legs, Math.max(at, t.since), Math.max(at, t.since) + world.leases.rentEveryDays * DAY); return { hours: list.reduce((n, f) => n + f.hours, 0), cycles: list.length }; };
 // Which check comes next, if one is close enough to look for a time.
-export function nextCheck(world, save, plane, at) { const shares = sharesOf(world, save, plane, at), from = 1 - ruleOf(world, save, 'early').share; return KINDS.find((kind) => shares[kind] >= from) ?? null; }
+export function nextCheck(world, save, plane, at) { const shares = sharesOf(world, save, plane, at), from = 1 - ruleOf(world, save, 'early', plane).share; return KINDS.find((kind) => shares[kind] >= from) ?? null; }
 function book(world, save, plane, at, out, only = null) {
   const kind = nextCheck(world, save, plane, at); if (!kind) return null; const r = recordOf(save, plane), long = world.maintenance.limits[typeFacts(world, typeOf(world, plane)).body][kind].takesHours * world.maintenance.callOut.takes[kind], sold = soldUntil(world, save, at);
   const job = planCheck(world, save, plane, kind, stopsOf(world, save, plane, at, sold + world.maintenance.planDays * DAY + 2 * long * 60 * MINUTE), sold, only); if (!job) return null;
@@ -84,7 +97,11 @@ function finish(world, save, plane, r, at, out) {
 }
 
 // For ctx.act('maintenance', ...).
-export const setRule = (mine, key, value) => { mine.rules = { ...mine.rules, [key]: value }; };
+// A family without a rule of its own follows the airline's. value null takes its own rule away.
+export function setRule(mine, key, value, family = null) {
+  if (!family) { mine.rules = { ...mine.rules, [key]: value }; return; }
+  const { [key]: _, ...rest } = mine.families[family] ?? {}, own = value ? { ...rest, [key]: value } : rest, { [family]: __, ...others } = mine.families; mine.families = Object.keys(own).length ? { ...others, [family]: own } : others;
+}
 // Books the next check now, or moves one that hasn't started to another place.
 export function moveCheck(world, save, out, planeId, place, now) {
   const plane = save.fleet.find((a) => a.id === planeId), r = recordOf(save, plane), was = r.job; if (was && (was.startsAt <= now || was.kind === 'repair')) return { problem: { kind: 'started' } };
