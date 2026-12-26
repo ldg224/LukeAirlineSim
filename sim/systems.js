@@ -15,6 +15,7 @@
 //   earns     (world, save, flight, sold) => { freight: 900 }, and costs (the same) => { crew: 700 }: money for one flight, both above zero.
 //   replaces  names of money the shared rules only estimate, and this part really works out: ['freight'].
 //   holds     (world, save, plane, flight) => null, { until, why } if the aircraft isn't free yet, or { cancel: why }. why is shown to the player: 'No Pilots'.
+//   grounded  (world, save, plane, { from, leavesAt, landsAt }) => true if this flight of the week should never go on sale, such as one inside a long check. Fix its dates before flights go on sale.
 //   problems  (world, save, { aircraft, legs }, now) => [{ title, text }] that stop a week from starting.
 //   notices   (world, save, now) => [{ title, text, page }] the player should fix.
 //   owns      (world, save, now) => [{ bill, cost, at, kind, name, aircraft }] for everything bought that can be sold again. bill is what it was paid as, kind is how it loses value in data/accounts.json. When it is sold,
@@ -70,6 +71,7 @@ export function swayOf(world, save, flight) {
 }
 export const marketWith = (world, save, market, flight) => having('market').reduce((m, [, s]) => s.market(world, save, m, flight) ?? m, market);
 export const fareWith = (world, save, route, from, day, fare) => having('fare').reduce((f, [, s]) => s.fare(world, save, route, from, day, f) ?? f, fare);
+export const isGrounded = (world, save, plane, flight) => having('grounded').some(([, s]) => s.grounded(world, save, plane, flight));
 // The first reason to cancel, or the latest time the aircraft is free.
 export function holdOn(world, save, plane, flight) {
   let held = null;

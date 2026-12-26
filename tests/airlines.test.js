@@ -61,11 +61,11 @@ test('the player hears when an airline joins, leaves or has a sale on a route of
 });
 
 test('every airline has a tail that can be read', () => {
-  const drawn = readFileSync(new URL('../assets/tails.svg', import.meta.url), 'utf8'), light = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const light = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   for (const x of airlinesIn(world)) {
     assert.match(x.colour, /^#[0-9a-f]{6}$/, x.name);
     if (!x.symbol) continue;
-    assert.ok(drawn.includes(`<symbol id="${x.symbol}"`), x.name); assert.ok(1.05 / (light(x.colour) + 0.05) >= 3, `${x.name}: white on ${x.colour}`);
+    assert.match(readFileSync(new URL(`../assets/tails/${x.symbol}.svg`, import.meta.url), 'utf8'), /^<svg /, x.name); assert.ok(1.05 / (light(x.colour) + 0.05) >= 3, `${x.name}: white on ${x.colour}`);
   }
   assert.equal(airlinesIn(world).filter((x) => x.symbol).length, airlinesIn(world).filter((x) => x.nations.includes('AU')).length, 'every Australian airline has a symbol');
 });

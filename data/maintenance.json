@@ -1,0 +1,75 @@
+{
+  "about": "Checks, workshops, hangars and engines. shares say how the upkeep of an hour's flying is split: everyday is paid with each flight, and each check costs its share of the upkeep over the hours between two of them. Together they come to the same as the old estimate.",
+  "shares": { "everyday": 0.75, "small": 0.05, "medium": 0.08, "big": 0.12 },
+  "checks": {
+    "small": { "name": "Small Check", "real": "A Check", "text": "An overnight look over the aircraft: oil, filters, brakes and tests." },
+    "medium": { "name": "Medium Check", "real": "C Check", "text": "Panels come off and every system is tested. It takes days." },
+    "big": { "name": "Big Check", "real": "D Check", "text": "The aircraft is taken apart, inspected for rust and cracks, and put back together. It takes weeks." }
+  },
+  "limits": {
+    "turboprop": { "small": { "hours": 750, "cycles": 750, "days": 120, "takesHours": 8 }, "medium": { "hours": 8000, "cycles": 8000, "days": 730, "takesHours": 120 }, "big": { "takesHours": 336 } },
+    "regional": { "small": { "hours": 750, "cycles": 600, "days": 120, "takesHours": 8 }, "medium": { "hours": 7500, "cycles": 5000, "days": 730, "takesHours": 120 }, "big": { "takesHours": 432 } },
+    "narrow": { "small": { "hours": 750, "cycles": 750, "days": 120, "takesHours": 8 }, "medium": { "hours": 7500, "cycles": 5000, "days": 730, "takesHours": 120 }, "big": { "takesHours": 504 } },
+    "wide": { "small": { "hours": 900, "cycles": 350, "days": 90, "takesHours": 10 }, "medium": { "hours": 9000, "cycles": 3500, "days": 910, "takesHours": 144 }, "big": { "takesHours": 672 } }
+  },
+  "ageing": { "about": "Checks cost this much more for each year from one age to another", "eachYear": 0.035, "from": 6, "until": 12 },
+  "startsUsed": { "about": "The most of a check's time a used aircraft, or one from before this page existed, has already used", "share": 0.6 },
+  "wear": { "about": "How much condition an aircraft loses by the end of the time between two checks. It keeps falling if a check is late", "small": 0.03, "medium": 0.07 },
+  "care": [
+    { "id": "basic", "name": "Only What the Law Asks", "cost": 0.85, "wear": 1.6, "text": "Cheaper checks, but condition falls faster." },
+    { "id": "usual", "name": "Balanced", "cost": 1, "wear": 1, "text": "What most airlines do." },
+    { "id": "best", "name": "Extra Care", "cost": 1.25, "wear": 0.4, "text": "Dearer checks, and fewer faults." }
+  ],
+  "early": [
+    { "id": "late", "name": "As Late as Allowed", "share": 0.03, "text": "Fewer checks, but one may not find a free night in time." },
+    { "id": "usual", "name": "A Little Early", "share": 0.1, "text": "Starts looking for a free night in the last tenth." },
+    { "id": "early", "name": "Early", "share": 0.25, "text": "Easy to fit in, but you pay for more checks." }
+  ],
+  "prefer": [
+    { "id": "cheap", "name": "The Cheapest Place", "text": "Your own hangars, then the lowest price with the trip there counted." },
+    { "id": "quick", "name": "The Quickest Place", "text": "The aircraft is back soonest." }
+  ],
+  "start": { "care": "usual", "early": "usual", "prefer": "cheap" },
+  "planDays": 14,
+  "faults": {
+    "about": "The chance that a flight has a fault, by the condition of the aircraft, on top of the small faults already counted in lateness.json. Then how bad it is: share of faults, and minutes of delay. The last kind grounds the aircraft for a repair",
+    "chance": [[0.3, 0.012], [0.5, 0.006], [0.6, 0.0035], [0.7, 0.002], [0.8, 0.0005], [1, 0]],
+    "kinds": [ { "share": 0.75, "minutes": [20, 90] }, { "share": 0.2, "minutes": [120, 240] }, { "share": 0.05, "minutes": [720, 2880], "grounds": true } ],
+    "why": "Technical Fault", "repairShare": 1
+  },
+  "inCheck": "In Maintenance",
+  "callOut": { "name": "Call-Out Mechanics", "about": "Mechanics sent to wherever the aircraft is, when no workshop can take it", "price": { "small": 1.6, "medium": 2, "big": 2 }, "takes": { "small": 1, "medium": 1.5, "big": 1.5 } },
+  "contract": { "about": "A reserved place at a workshop. It is always free for you and costs less for each check", "priceTimes": 0.88, "weekly": { "turboprop": 2500, "regional": 4000, "narrow": 6000, "wide": 14000 }, "mostBays": 4 },
+  "busy": { "about": "How many of a workshop's bays other airlines use on a day, from the first share to the second", "share": [0.2, 1.05] },
+  "ferry": { "about": "Flying an empty aircraft to a workshop and back: times the fuel it burns, and hours lost each way on top of the flight", "costTimes": 1.6, "extraHours": 1, "farthestKm": 6500 },
+  "workshops": [
+    { "id": "sausage", "name": "Sausage Sizzle Aero", "iata": "BNE", "bays": 6, "heavy": true, "bodies": ["turboprop", "regional", "narrow", "wide"], "price": 1.28, "takes": 1 },
+    { "id": "tram", "name": "Flinders Street Wingworks", "iata": "MEL", "bays": 5, "heavy": true, "bodies": ["regional", "narrow", "wide"], "price": 1.3, "takes": 0.95 },
+    { "id": "ibis", "name": "Bin Chicken Line Maintenance", "iata": "SYD", "bays": 6, "heavy": false, "bodies": ["turboprop", "regional", "narrow", "wide"], "price": 1.3, "takes": 0.9 },
+    { "id": "quokka", "name": "Quokka Aero Services", "iata": "PER", "bays": 4, "heavy": false, "bodies": ["turboprop", "regional", "narrow", "wide"], "price": 1.27, "takes": 1 },
+    { "id": "outback", "name": "Red Dust Aircraft Care", "iata": "ASP", "bays": 6, "heavy": true, "bodies": ["narrow", "wide"], "price": 1.15, "takes": 1.25 },
+    { "id": "wagga", "name": "So Nice Engineering", "iata": "WGA", "bays": 3, "heavy": true, "bodies": ["turboprop"], "price": 1.08, "takes": 1.05 },
+    { "id": "beef", "name": "Beef Capital Aviation", "iata": "ROK", "bays": 3, "heavy": true, "bodies": ["regional"], "price": 1.1, "takes": 1.05 },
+    { "id": "kea", "name": "Cheeky Kea Engineering", "iata": "CHC", "bays": 4, "heavy": true, "bodies": ["turboprop", "regional", "narrow"], "price": 1.18, "takes": 1 },
+    { "id": "jandal", "name": "Jandal Aero", "iata": "AKL", "bays": 4, "heavy": false, "bodies": ["turboprop", "narrow", "wide"], "price": 1.25, "takes": 1 },
+    { "id": "bula", "name": "Bula Line Services", "iata": "NAN", "bays": 2, "heavy": false, "bodies": ["turboprop", "narrow", "wide"], "price": 1.22, "takes": 1.1 },
+    { "id": "kumul", "name": "Kumul Wings", "iata": "POM", "bays": 2, "heavy": true, "bodies": ["turboprop", "regional"], "price": 1.12, "takes": 1.2 },
+    { "id": "merlion", "name": "Chilli Crab Aerospace", "iata": "SIN", "bays": 8, "heavy": true, "bodies": ["narrow", "wide"], "price": 1.25, "takes": 0.8 },
+    { "id": "roti", "name": "Roti Canai Aircraft Engineering", "iata": "KUL", "bays": 6, "heavy": true, "bodies": ["turboprop", "narrow", "wide"], "price": 1.05, "takes": 0.95 },
+    { "id": "nasi", "name": "Nasi Goreng Aero", "iata": "CGK", "bays": 6, "heavy": true, "bodies": ["turboprop", "regional", "narrow", "wide"], "price": 1.02, "takes": 1.05 },
+    { "id": "batam", "name": "Ferry Terminal Technic", "iata": "BTH", "bays": 5, "heavy": true, "bodies": ["turboprop", "narrow"], "price": 0.98, "takes": 1.1 },
+    { "id": "jeepney", "name": "Jeepney Jet Works", "iata": "MNL", "bays": 5, "heavy": true, "bodies": ["wide"], "price": 1.04, "takes": 0.95 }
+  ],
+  "hangars": {
+    "line": { "name": "Overnight Hangar", "text": "Small checks and repairs", "checks": ["small"], "bay": 1200000, "weekly": 9000 },
+    "heavy": { "name": "Full Hangar", "text": "Every check and repair", "checks": ["small", "medium", "big"], "bay": 5500000, "weekly": 32000 },
+    "sizes": { "turboprop": 0.5, "regional": 0.7, "narrow": 1, "wide": 2.6 }, "price": 0.8, "buildDays": [5, 14], "mostBays": 4, "sellShare": 0.4
+  },
+  "engines": {
+    "about": "An engine set is every engine an aircraft needs, as a share of the price of a new aircraft. fuel and upkeep compare a make with the first one the type is offered with, which is what the figures for the type were made for",
+    "smallest": 0.002, "setShare": 0.22, "sellShare": 0.5, "swapDays": 2,
+    "makes": { "IAE V2500-A5": { "fuel": 0.985, "upkeep": 1.05 }, "Pratt & Whitney PW1100G": { "fuel": 0.99, "upkeep": 1.08 }, "Pratt & Whitney PW4000": { "fuel": 1.01, "upkeep": 1.02 }, "Rolls-Royce Trent 700": { "fuel": 0.99, "upkeep": 1.04 }, "General Electric CF6": { "fuel": 0.995, "upkeep": 0.98 }, "Rolls-Royce RB211": { "fuel": 1.015, "upkeep": 1.05 }, "Rolls-Royce Trent 800": { "fuel": 0.99, "upkeep": 1.03 }, "General Electric GE90": { "fuel": 0.985, "upkeep": 1.05 }, "Rolls-Royce Trent 1000": { "fuel": 0.985, "upkeep": 1.1 }, "Engine Alliance GP7200": { "fuel": 0.99, "upkeep": 1 } }
+  },
+  "keepLog": 60,
+  "estimate": ["shares", "limits", "ageing", "wear", "care", "faults", "workshops", "hangars", "engines", "callOut", "contract", "busy", "ferry"]
+}
