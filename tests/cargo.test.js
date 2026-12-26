@@ -21,8 +21,8 @@ function flying() {
 const save = flying(), at = (percent) => act(save, now, world, 'cargo', (mine) => { mine.rates[id] = percent; }).save, week = (s) => freightByRoute(world, s, weekByRoute(world, s, now))[0];
 
 test('people and bags leave less room for freight, and never less than none', () => {
-  const craft = craftOf(world, save.fleet[0]); assert.ok(roomFor(world, craft, 0) > roomFor(world, craft, craft.seats) && roomFor(world, craft, craft.seats) > 0); assert.equal(roomFor(world, craft, 10000), 0);
-  for (const seats of [9, 180, 480]) assert.ok(roomFor(world, { type: 'something-else', seats }, seats) >= 0);
+  const craft = craftOf(world, save.fleet[0]); assert.ok(roomFor(world, craft, 0, 600) > roomFor(world, craft, craft.seats, 600) && roomFor(world, craft, craft.seats, 600) > 0); assert.ok(roomFor(world, craft, craft.seats, 600) >= roomFor(world, craft, craft.seats, craft.rangeKm)); assert.equal(roomFor(world, craft, 10000, 600), 0);
+  for (const t of world.aircraftTypes.types) for (const km of [300, t.rangeKm]) assert.ok(roomFor(world, { type: t.id, seats: t.typicalSeats, fuelKgPerKm: t.fuelKgPerKm }, t.typicalSeats, km) >= 0);
 });
 test('a lower rate brings in more freight but no more than fits', () => {
   const [low, usual, high] = [60, 100, 160].map((p) => week(at(p))); assert.ok(low.kg > usual.kg && usual.kg > high.kg); assert.ok(low.share > usual.share); for (const w of [low, usual, high]) assert.ok(w.kg <= w.room + 1e-6 && w.sales > 0); assert.ok(freightShare(world, save, 'MEL', 'HBA') < 1);
