@@ -49,7 +49,7 @@ export function commissionTo(world, save, d, day) {
   return Math.round((sales * d.commission) / 100);
 }
 // A normal week's price for a route a small airline flies, or that we fly for a bigger one.
-export function flyingPrice({ partnerships: { regional: r } }, { seats, hours, flights, pay = 100 }) { return (2 * flights * (r.perFlight + r.perHour * hours + r.perSeatHour * seats * hours + r.landingEach) * pay) / 100; }
+export function flyingPrice({ partnerships: { regional: r } }, { seats, hours, flights, pay = 100, ours }) { return ((ours ? r.oursTimes : 1) * 2 * flights * (r.perFlight + r.perHour * hours + r.perSeatHour * seats * hours + r.landingEach) * pay) / 100; }
 
 // What a gate is worth: some weeks of its rent, more with a bridge.
 export const gateWorth = (world, iata, id) => { const g = gatesAt(world, iata).find((x) => x.id === id), { weeks } = world.partnerships.swaps; return rentOf(world, g) * (weeks[g.boarding] ?? weeks.other); };
@@ -105,7 +105,7 @@ export const flyingFor = (save, id) => dealsOf(save, 'flying').find((d) => route
 // What the other airline pays for one of our flights. Flights past the number agreed bring nothing, shared across the week.
 export function flightPay(world, save, d, craft) {
   const id = routeId(d.from, d.to), flown = add(save.timetables, (t) => add(t.legs, (x) => (routeId(x.from, x.to) === id ? x.days.length : 0))), { km } = marketFor(world, ...[d.from, d.to].map((x) => airportOf(world, x)));
-  return Math.round((flyingPrice(world, { seats: craft.seats, hours: flightHours(km, craft, world.flying), flights: 1, pay: d.pay }) / 2) * Math.min(1, flown ? (2 * d.flights) / flown : 1));
+  return Math.round((flyingPrice(world, { seats: craft.seats, hours: flightHours(km, craft, world.flying), flights: 1, pay: d.pay, ours: true }) / 2) * Math.min(1, flown ? (2 * d.flights) / flown : 1));
 }
 export const fleetSize = (world, save, airline, day) => add(fleetOf(world, save, airline, day), (x) => x.aircraft);
 export const isWeekDay = (since, day) => day > since && !((day - since) % WEEK.length);
