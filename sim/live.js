@@ -19,7 +19,8 @@ export function planFor(world, plane, save) {
 }
 export const marketOf = (world, from, to) => remember(markets, world, routeId(from, to), () => marketFor(world, ...routeId(from, to).split('-').map((c) => airportOf(world, c))));
 // The market on a route as this airline finds it: today's figures, and whatever the other airlines have done since.
-export const marketAt = (world, save, from, to, at, day) => marketWith(world, save, marketOf(world, from, to), { from, to, at, day });
+// normal asks for a usual week, without anything that only happens on some dates.
+export const marketAt = (world, save, from, to, at, day, normal = false) => marketWith(world, save, marketOf(world, from, to), { from, to, at, day, normal });
 // The fare one way. byDay holds how many percent more or less a weekday costs than the others.
 export const fareOn = (route, from, day) => { const fare = route.fares[route.ends[0] === from ? 0 : 1], more = route.byDay?.[day]; return more ? Math.round(fare * (1 + more / 100)) : fare; };
 // The same for one date. day counts whole days, and is the date the flight leaves.

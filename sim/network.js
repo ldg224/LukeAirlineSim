@@ -45,12 +45,12 @@ export const isLate = (world, f) => !isCancelled(f) && f.lateMinutes >= world.fl
 export function outlook(world, save, f) {
   if (isCancelled(f)) return { sold: 0, sales: 0, money: {}, profit: 0, sure: true };
   if (f.left) return { sold: f.sold, sales: f.sales, money: f.money ?? {}, profit: f.profit, sure: true };
-  const { sold, sales } = bookedBy(world, f, f.plannedLeavesAt), money = moneyWith(world, save, f, sold, sales);
+  const { sold, sales, by } = bookedBy(world, f, f.plannedLeavesAt), money = moneyWith(world, save, f, sold, sales, by);
   return { sold, sales, money, profit: add(Object.values(money), (x) => x), sure: false };
 }
-function moneyWith(world, save, f, sold, sales) {
+function moneyWith(world, save, f, sold, sales, by) {
   const plane = planeOf(save, f.aircraft), { craft, ...plan } = planFor(world, plane, save), { km, abroad, hours } = plan.trip(f.from, f.to);
-  const { made, spent } = flightMoney(world, save, { plane, craft, number: f.number, from: f.from, to: f.to, km, abroad, hours, leavesAt: f.leavesAt, day: f.day }, sold, sales);
+  const { made, spent } = flightMoney(world, save, { plane, craft, number: f.number, from: f.from, to: f.to, km, abroad, hours, leavesAt: f.leavesAt, day: f.day, by }, sold, sales);
   return Object.fromEntries([...Object.entries(made), ...Object.entries(spent).map(([kind, cost]) => [kind, -cost])].map(([kind, x]) => [kind, Math.round(x)]).filter(([, x]) => x));
 }
 
@@ -81,7 +81,8 @@ export function flagsOf(world, save, f, now) {
 
 // How a flight sold, from the day it went on sale until it left, as [moment, share of the seats].
 export function sellingOf(world, f, points) {
-  const open = { ...f, left: false }; return Array.from({ length: points + 1 }, (_, i) => f.onSaleAt + ((f.plannedLeavesAt - f.onSaleAt) * i) / points).map((ms) => [ms, bookedBy(world, open, ms).sold / f.seats]);
+  // Once it has left, the way it sold is worked out again, and ends at the number who really flew.
+  const open = { ...f, left: false }, end = f.left ? f.sold : f.seats; return Array.from({ length: points + 1 }, (_, i) => [f.onSaleAt + ((f.plannedLeavesAt - f.onSaleAt) * i) / points, i]).map(([ms, i]) => [ms, (f.left && i === points ? end : Math.min(end, bookedBy(world, open, ms).sold)) / f.seats]);
 }
 
 // The flights its aircraft makes just before and after, with the time on the ground between them.

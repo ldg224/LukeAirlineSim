@@ -3,7 +3,8 @@
 import { esc, icon, pill, placeName } from '../dom.js';
 import { createLiveMap } from '../livemap.js';
 import { MINUTE, DAY, WEEK, weekday, localAt, momentOf, minutesOf } from '../../sim/clock.js';
-import { airportOf, routeId, rivalsOn } from '../../sim/demand.js';
+import { airportOf, routeId } from '../../sim/demand.js';
+import { airlinesOn, airlineOf } from '../../sim/airlines.js';
 import { settle, canFollow, flightsBetween, refMonday, partnerOf, fillWeek, setDays, hoursByDay } from '../../sim/timetable.js';
 import { tripAt, roomFor } from '../../sim/placing.js';
 import { planFor, marketAt, startWeek, startOf, bookedBy, fareOn, hoursLeftAt, homeZone } from '../../sim/live.js';
@@ -223,9 +224,9 @@ export function showRoute(root, ctx, id) {
   function drawMoney() {
     const f = forecast(world, save, draft, key, now), flying = f.flights > 0; drawDays(f.days);
     for (const i of [0, 1]) { const v = fares().fares[i], off = Math.round((v / usual[i] - 1) * 100), r = $(`[data-fare="${i}"]`); $(`[data-price="${i}"]`).textContent = fmt.money(v); r.value = v; r.style.setProperty('--v', (v - r.min) / (r.max - r.min)); $(`[data-against="${i}"]`).textContent = off ? `${Math.abs(off)}% ${off > 0 ? 'Above' : 'Below'} the Usual Fare` : 'Same as the Usual Fare'; }
-    const colours = ['one', 'two', 'three'], parts = [{ name: save.airline.name, share: f.share, colour: 'var(--accent)', flights: f.flights }, ...rivalsOn(world, A, B, market).map((r, i) => ({ ...r, share: (1 - f.share) * r.share, colour: `var(--rival-${colours[i]})` }))];
+    const colours = ['one', 'two', 'three', 'four', 'five'], others = airlinesOn(world, save, key, localAt(now, zone).day), parts = [{ name: save.airline.name, share: f.share, colour: 'var(--accent)', flights: f.flights }, ...others.map((r, i) => ({ name: airlineOf(world, r.airline).name, fare: r.fareTimes * usual[0], flights: 2 * r.flights, share: (1 - f.share) * r.share, colour: `var(--rival-${colours[i % colours.length]})` }))];
     $('.choice-bar').innerHTML = parts.map((p) => `<i style="--v:${p.share};--c:${p.colour}"></i>`).join('');
-    $('.rivals').innerHTML = parts.map((p) => `<li style="--c:${p.colour}"><b>${esc(p.name)}</b><span>${fmt.count(p.flights, 'Flight', 'Flights')} a Week</span><b>${fmt.percent(p.share)}</b></li>`).join('');
+    $('.rivals').innerHTML = parts.map((p) => `<li style="--c:${p.colour}"><b>${esc(p.name)}</b><span>${fmt.count(p.flights, 'Flight', 'Flights')} a Week${p.fare ? `, About ${fmt.money(Math.round(p.fare))}` : ''}</span><b>${p.share && !Math.round(p.share * 100) ? '&lt;1%' : fmt.percent(p.share)}</b></li>`).join('');
     const say = (x) => { const n = Math.round((x - 1) * 100); return n && flying ? `<b class="${n > 0 ? 'good' : 'bad'}">${Math.abs(n)}% ${n > 0 ? 'More' : 'Fewer'} Passengers</b>` : '<b>No Change</b>'; }, served = profileOn(world, save, ...ends);
     $('.reasons').innerHTML = `<div><dt>Effect of Your Fares</dt><dd>${say(f.fareEffect)}</dd></div><div><dt>Effect of Your Times</dt><dd>${say(f.timeEffect)}</dd></div><div><dt>Effect of Your Service: ${esc(served.name)}</dt><dd>${say(f.serviceEffect)}</dd></div>`;
     roll(flying ? [f.low, f.high] : null);
