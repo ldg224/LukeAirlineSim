@@ -1,5 +1,5 @@
 {
-  "game": { "name": "LukeAirlineSim", "saveKey": "lukeairlinesim.save", "themeKey": "lukeairlinesim.look", "foldKey": "lukeairlinesim.checklist", "seenKey": "lukeairlinesim.lastSeen", "saveVersion": 1, "backupName": "lukeairlinesim-backup" },
+  "game": { "name": "LukeAirlineSim", "saveKey": "lukeairlinesim.save", "themeKey": "lukeairlinesim.look", "foldKey": "lukeairlinesim.checklist", "menuKey": "lukeairlinesim.menu", "seenKey": "lukeairlinesim.lastSeen", "saveVersion": 1, "backupName": "lukeairlinesim-backup" },
   "locale": "en-AU",
   "shortMoney": { "notation": "compact", "maximumFractionDigits": 0 },
   "figures": "assets/figures.json",

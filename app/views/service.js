@@ -9,7 +9,7 @@ import { newProfile, profileOn, profileEffect, cabinOn, routeHours, stepAt, band
 // work is what the player has changed and not saved yet. It lasts while the game is open, so looking at another page loses nothing.
 let work = null, cabin = null;
 
-export function showService(root, ctx, id) {
+export function show(root, ctx, id) {
   const { world, save, fmt, fig, home } = ctx, { ui } = world.settings, rules = world.service, { classes } = world.cabin, { hours, bands, items } = rules, find = (list, key) => list.find((x) => x.id === key);
   // The same airline can be read again from the browser, for example when another tab is open, so this compares what was saved and not the object.
   const saved = JSON.stringify([save.foundedAt, save.airline.iata, save.service]); if (work?.saved !== saved) work = { saved, service: save.service, match: true };

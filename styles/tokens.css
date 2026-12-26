@@ -10,7 +10,7 @@
   --s1: .25rem; --s2: .5rem; --s3: .75rem; --s4: 1rem; --s5: 1.25rem; --s6: 1.625rem; --s7: 2.75rem; --s8: 4.5rem;
   --line-w: 1px; --mark-w: 3px; --focus-w: 2px; --round-s: .25rem; --round: .375rem; --round-l: .625rem; --full: 999px; --lean: -11deg; --unlean: 11deg; --turn: 90deg; --figure-thick: 28; --figure-thin: 19; --figure-corner: 3;
   --cols: 12; --wide-span: 7; --narrow-span: 5; --cash-span: 4; --stat-span: 2;
-  --menu-w: 14.25rem; --menu-pad: 1.375rem; --logo-w: 11.625rem; --logo-ratio: 5.69; --side-w: 22rem; --control-h: 2.5rem; --small-h: 1.875rem; --icon: 1.125rem; --icon-l: 1.3125rem; --icon-s: .9375rem; --step: 1.625rem; --search-h: 3.125rem; --tab-h: 4rem; --top-h: 3.5rem;
+  --menu-w: 14.25rem; --menu-pad: 1.375rem; --logo-w: 11.625rem; --logo-ratio: 5.69; --side-w: 22rem; --menu-more: linear-gradient(var(--green) 40%, transparent) top / 100% 2.5rem no-repeat local, linear-gradient(transparent, var(--green) 60%) bottom / 100% 2.5rem no-repeat local, linear-gradient(rgb(0 0 0 / .32), transparent) top / 100% .875rem no-repeat scroll, linear-gradient(transparent, rgb(0 0 0 / .32)) bottom / 100% .875rem no-repeat scroll; --menu-row: 2.375rem; --menu-row-in: 2.0625rem; --control-h: 2.5rem; --small-h: 1.875rem; --icon: 1.125rem; --icon-l: 1.3125rem; --icon-s: .9375rem; --step: 1.625rem; --search-h: 3.125rem; --tab-h: 4rem; --top-h: 3.5rem;
   --page-x: 2rem; --page-top: 1.375rem; --page-end: 3rem; --gap: 1.5rem; --card-x: 1.625rem; --card-y: 1.375rem; --page-max: 125rem;
   --strip-h: 9.25rem; --strip-pad: 1.25rem; --strip-gap: .5rem; --figure-h: 2rem; --figure-cash-h: 2.5rem; --cash-line-w: 34%; --cash-line-h: 3.75rem; --cash-line-mark: 5px; --bar-h: .4375rem; --bar-w: 8rem; --bar-gap: .25rem; --live-h: 27.875rem; --row-h: 3.4375rem; --problem-h: 4.25rem; --problem-button-w: 8.375rem; --chart-h: 15.625rem; --chart-bar: 66%; --chart-gap: .875rem; --split-h: 1rem; --track-code: 2.5rem; --track-line: 9.375rem; --track-h: .25rem; --track-dot: .6875rem; --step-bar-h: .5625rem; --mini-w: 1.375rem; --mini-h: .5rem; --next-w: 20.625rem; --next-h: 8.375rem;
   --away-w: 40rem; --away-label: 6.5rem; --away-first: 1.25fr; --away-second: .9fr; --away-third: 1.1fr;
@@ -44,7 +44,7 @@
   --shadow: 0 1px 2px rgb(14 28 23 / .06); --shadow-l: 0 18px 50px rgb(14 28 23 / .25);
 }
 :root[data-layout="laptop"] { --day-fare-w: 9.2rem; --day-fare: "money says" auto "tank tank" auto / auto 1fr; --day-fare-x: var(--s2);
-  --menu-w: 12.5rem; --menu-pad: 1.125rem; --logo-w: 9.375rem; --text-airline: 1.03rem;
+  --menu-w: 13.75rem; --menu-pad: 1.125rem; --logo-w: 9.375rem; --text-airline: 1.03rem;
   --page-x: 1.375rem; --page-top: 1.125rem; --page-end: 2.5rem; --gap: 1.125rem; --card-x: 1.25rem; --card-y: 1.125rem;
   --text-beside: .875rem; --strip-h: 8.625rem; --figure-h: 1.625rem; --figure-cash-h: 2rem; --cash-line-w: 28%; --live-h: 26.875rem; --track-code: 2.375rem; --track-line: 4.875rem; --problem-button-w: 7.625rem; --chart-gap: .5rem; --next-w: 16.875rem; --next-h: 8rem; --side-w: 20rem;
   --sv-row: 2.5rem minmax(7rem, 1fr) 14.5rem 9rem 6.2rem; --route-strip-h: 7.5rem; --ends-gap: 6.5rem; --ends-line-h: 1.65rem; --forecast-figure: 1.4rem; --forecast-loss: 1.2rem; --begin-w: 12rem; --craft-photo: 5.25rem; --craft-bars-w: 3rem;

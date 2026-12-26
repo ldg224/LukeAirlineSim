@@ -1,8 +1,12 @@
 // The list of cabin designs, and the layouts to start from.
 import { esc, icon, photo, pill, pageHead } from '../dom.js';
+import { showEditor } from './editor.js';
 import { find, freeName } from '../../sim/cabin.js';
 
-export function showCabins(root, ctx) {
+// #cabins is the list, and #cabins/3 is design 3 in the editor.
+export const show = (root, ctx, id) => { const design = ctx.save.cabins.find((c) => String(c.id) === id); return design ? showEditor(root, ctx, design) : showList(root, ctx); };
+
+function showList(root, ctx) {
   const { world, save, fmt, keep, go, planOf } = ctx, aircraft = world.aircraft[0];
   const add = (from) => { const design = structuredClone({ ...from, id: save.nextCabinId++, name: freeName(from.name, save.cabins.map((d) => d.name), world.founding.name.max), aircraft: from.aircraft ?? aircraft.id }); save.cabins.push(design); keep(); return design; };
   let asking = null;
@@ -11,7 +15,7 @@ export function showCabins(root, ctx) {
   const card = (d, plan, title, actions) => `<li class="card design">${ctx.cabinPlan(d)}<div class="design-text"><div class="design-title"><h3>${title}</h3>${plan.problems.length ? pill('Does Not Fit', 'is-bad') : ''}</div>${mix(d, plan)}
     <dl class="design-facts"><div><dt>Seats</dt><dd>${fmt.whole(plan.seats)}</dd></div><div><dt>Cabin Crew</dt><dd>${fmt.whole(plan.crew)}</dd></div><div><dt>Cost to Fit</dt><dd>${fmt.money(plan.cost.total)}</dd></div></dl><p class="actions">${actions}</p></div></li>`;
   const draw = () => {
-    root.innerHTML = `<div class="page">${pageHead('Cabins', 'Decide what flying with you feels like. Designing is free: you pay when an aircraft is fitted.')}
+    root.innerHTML = `<div class="page">${pageHead('Cabin Configuration', 'Decide what flying with you feels like. Designing is free: you pay when an aircraft is fitted.')}
     ${save.cabins.length ? `<h2 class="section-title">Your Designs</h2><ul class="designs">${save.cabins.map((d) => card(d, planOf(d), esc(d.name), asking === d.id
       ? `<span>Delete this design?</span><button type="button" class="button is-bad" data-delete="${d.id}">Delete Design</button><button type="button" class="button" data-cancel>Keep It</button>`
       : `<a class="button" href="#cabins/${d.id}">${icon('pencil')}Edit</a><button type="button" class="button" data-copy="${d.id}">${icon('copy')}Duplicate</button><button type="button" class="button" data-ask="${d.id}">${icon('trash')}Delete</button>`)).join('')}</ul>` : ''}

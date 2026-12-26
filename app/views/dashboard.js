@@ -7,7 +7,7 @@ import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, pro
 
 const setHtml = (el, html) => { if (el.dataset.was !== html) { el.innerHTML = html; el.dataset.was = html; } };
 
-export function showDashboard(root, ctx) {
+export function show(root, ctx) {
   const { world, save, fmt, fig, home } = ctx, { ui, game, cashLine } = world.settings, { flying: rules } = world;
   const airport = (iata) => world.airports.find((a) => a.iata === iata), city = (iata) => placeName(airport(iata));
 
@@ -15,7 +15,7 @@ export function showDashboard(root, ctx) {
 
   const block = (title, side, body, note = '') => `<section class="card"><header class="card-head"><div><h2>${title}</h2>${note && `<p>${note}</p>`}</div>${side}</header>${body}</section>`;
   const problems = block('Problems to Fix', '', '<div data-problems></div>'), profit = block(`Flight Profit, Last ${fmt.whole(ui.lookBackDays)} Days`, '<span data-week></span>', '<div data-profit></div>', 'Before Rent and Airport Bills');
-  const flights = block('Flights', '', '<div class="board"></div>'), live = block('Live Map', '<a href="#map">Open Map</a>', '<div class="live-map"></div>'), bills = block(`Bills, Next ${fmt.whole(ui.lookAheadDays)} Days`, '<span data-owed></span>', '<div data-bills></div>');
+  const flights = block('Flights', '', '<div class="board"></div>'), live = block('Live Map', '', '<div class="live-map"></div>'), bills = block(`Bills, Next ${fmt.whole(ui.lookAheadDays)} Days`, '<span data-owed></span>', '<div data-bills></div>');
   // Before the first flight four of the blocks have little to say, so they sit together beside the map.
   root.innerHTML = `<div class="page"><h1 class="only-read">Dashboard</h1>${checklist}<dl class="card strip"></dl>${save.flights.length
     ? `<div class="split">${problems}${profit}</div><div class="split live">${flights}${live}</div>${bills}`

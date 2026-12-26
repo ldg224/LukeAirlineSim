@@ -1,6 +1,6 @@
-[ {"id": "leased", "name": "Lease Your First Aircraft", "text": "You need an aircraft before you can sell a seat. Look in the menu under Aircraft."},
-  {"id": "designed", "name": "Design Your Own Cabin", "text": "Pick the seats, legroom and layout your passengers get. Look in the menu under Cabins."},
-  {"id": "route", "name": "Open Your First Route", "text": "Pick two airports, then set the times and fares. Look in the menu under Routes."},
+[ {"id": "leased", "name": "Lease Your First Aircraft", "text": "You need an aircraft before you can sell a seat. Look in the menu under Fleet, in Fleet Overview."},
+  {"id": "designed", "name": "Design Your Own Cabin", "text": "Pick the seats, legroom and layout your passengers get. Look in the menu under Fleet, in Cabin Configuration."},
+  {"id": "route", "name": "Open Your First Route", "text": "Pick two airports, then set the times and fares. Look in the menu under Network, in Routes."},
   {"id": "landed", "name": "Land Your First Flight", "text": "You get paid when the flight lands."},
   {"id": "abroad", "name": "Fly to Another Country", "text": "Longer flights, and passengers who want more comfort."},
   {"id": "base", "name": "Open a Second Base", "text": "Keep aircraft and crew at another airport, so more flights can start there.", "notBuilt": true} ]

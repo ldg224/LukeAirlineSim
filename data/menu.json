@@ -1,0 +1,78 @@
+[
+  { "page": "dashboard", "name": "Dashboard", "icon": "gauge", "tab": true },
+  { "page": "inbox", "name": "Inbox", "icon": "mail" },
+  { "page": "news", "name": "News", "icon": "newspaper" },
+  { "page": "airlines", "name": "Airlines", "icon": "building" },
+  { "page": "airline-history", "name": "Airline History", "icon": "history" },
+  { "page": "guide", "name": "Guide", "icon": "book" },
+  { "folder": "fleet", "name": "Fleet", "icon": "plane", "tab": true, "holds": [
+    { "page": "aircraft", "name": "Fleet Overview" },
+    { "page": "engine-storage", "name": "Engine Storage" },
+    { "folder": "acquire", "name": "Acquire Aircraft", "holds": [
+      { "page": "order-new", "name": "Order New" },
+      { "page": "used-market", "name": "Used Market" }
+    ] },
+    { "folder": "cabins-and-sub-fleets", "name": "Cabins & Sub-Fleets", "holds": [
+      { "page": "sub-fleets", "name": "Sub-Fleets" },
+      { "page": "cabins", "name": "Cabin Configuration" },
+      { "page": "seat-inventory", "name": "Seat Inventory" },
+      { "page": "seat-explorer", "name": "Seat Explorer" }
+    ] }
+  ] },
+  { "folder": "network", "name": "Network", "icon": "route", "tab": true, "holds": [
+    { "page": "routes", "name": "Routes" },
+    { "page": "route-map", "name": "Route Map" },
+    { "page": "schedules", "name": "Schedules" },
+    { "page": "flight-numbers", "name": "Flight Numbers" },
+    { "page": "operating-flights", "name": "Operating Flights" },
+    { "page": "stations", "name": "Stations" },
+    { "page": "lounges", "name": "Lounges" },
+    { "page": "slot-holdings", "name": "Slot Holdings" }
+  ] },
+  { "folder": "operations", "name": "Operations", "icon": "wrench", "holds": [
+    { "page": "maintenance", "name": "Maintenance" },
+    { "page": "personnel", "name": "Personnel" }
+  ] },
+  { "folder": "commercial", "name": "Commercial", "icon": "briefcase", "tab": true, "holds": [
+    { "folder": "markets", "name": "Markets", "holds": [
+      { "page": "market-overview", "name": "Market Overview" },
+      { "page": "passenger-ratings", "name": "Passenger Ratings" }
+    ] },
+    { "folder": "partners", "name": "Partnerships", "holds": [
+      { "page": "partnerships", "name": "Overview", "title": "Partnerships Overview" },
+      { "page": "codeshares", "name": "Codeshares" },
+      { "page": "regional", "name": "Regional", "title": "Regional Partnerships" },
+      { "page": "lounge-deals", "name": "Lounges", "title": "Lounge Partnerships" },
+      { "page": "gate-deals", "name": "Gates", "title": "Gate Partnerships" }
+    ] },
+    { "page": "pricing", "name": "Pricing" },
+    { "page": "cargo", "name": "Cargo" },
+    { "page": "service", "name": "Service Profiles" },
+    { "page": "marketing", "name": "Marketing" }
+  ] },
+  { "folder": "alliance", "name": "Alliance", "icon": "handshake", "holds": [
+    { "page": "alliance", "name": "Overview", "title": "Alliance Overview" },
+    { "page": "alliance-members", "name": "Members", "title": "Alliance Members" },
+    { "page": "alliance-lounges", "name": "Shared Lounges" },
+    { "page": "alliance-settings", "name": "Settings", "title": "Alliance Settings" }
+  ] },
+  { "folder": "finance", "name": "Finance", "icon": "wallet", "holds": [
+    { "page": "finance", "name": "Overview", "title": "Finance Overview" },
+    { "page": "profit-and-loss", "name": "Profit & Loss" },
+    { "page": "flight-results", "name": "Flights", "title": "Flight Results" },
+    { "page": "ledger", "name": "Ledger" },
+    { "page": "loans", "name": "Loans & Credit" },
+    { "page": "statements", "name": "Statements" }
+  ] },
+  { "folder": "world", "name": "World Data", "icon": "globe", "holds": [
+    { "page": "countries", "name": "Countries" },
+    { "page": "airports", "name": "Airports" },
+    { "page": "map", "name": "Airport Map" },
+    { "page": "flight-map", "name": "Flight Map" },
+    { "page": "alliances", "name": "Alliances" },
+    { "page": "manufacturers", "name": "Aircraft Manufacturers" },
+    { "page": "world-overview", "name": "World Overview" },
+    { "page": "flight-search", "name": "Flight Search" }
+  ] },
+  { "page": "settings", "name": "Settings", "icon": "settings", "end": true }
+]

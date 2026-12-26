@@ -3,29 +3,22 @@ import { loadWorld, readText, writeText } from './store.js';
 import { formats, esc, icon, logo, placeName } from './dom.js';
 import { drawFigures } from './figures.js';
 import { bindPicker, searchAll } from './picker.js';
+import { pagesIn, pageReady, loadPage } from './pages.js';
+import { drawMenu } from './menu.js';
 import { drawPlan } from './plan.js';
 import { planCabin, find } from '../sim/cabin.js';
 import { isUsableSave, bringForward } from '../sim/airline.js';
 import { countriesIn } from '../sim/geo.js';
 import { problemsToFix, whileAway } from '../sim/summary.js';
 import { advance } from '../sim/live.js';
-import { showDashboard } from './views/dashboard.js';
 import { showAway } from './views/away.js';
 import { takeOff } from './takeoff.js';
 import { loadFilm, playFilm } from './film.js';
-import { showMap } from './views/map.js';
-import { showRoutes } from './views/routes.js';
-import { showRoute } from './views/route.js';
-import { showService } from './views/service.js';
 import { showFounding } from './views/found.js';
-import { showCabins } from './views/cabins.js';
-import { showEditor } from './views/editor.js';
-import { showAircraft } from './views/aircraft.js';
-import { showSettings } from './views/settings.js';
 
 const app = document.getElementById('app'), root = document.documentElement, noticeBox = document.getElementById('notice');
 const now = () => Date.now();
-let world, save, fmt, fig, clock, film, screen = {}, leave = () => {}, noticeTimer;
+let world, save, fmt, fig, clock, film, shown = '#', screen = {}, leave = () => {}, noticeTimer;
 
 function notice(message) {
   clearTimeout(noticeTimer);
@@ -69,10 +62,10 @@ function showCount() {
 const isPhone = () => root.dataset.layout === 'phone', searchHint = () => (isPhone() ? 'Search' : 'Search Airports, Routes, Aircraft and Cabins');
 
 function shell(home) {
-  const a = save.airline, link = (page, name, mark, extra = '') => `<a href="#${page}">${icon(mark)}<span>${name}</span>${extra}</a>`;
+  const a = save.airline;
   app.innerHTML = `<a class="skip" href="#main">Skip to the Page</a>
   <aside class="menu">${logo(world.settings.game.name)}<div class="airline"><b>${esc(a.name)}</b><span>${esc(homeLine(home))}</span></div>
-    <nav aria-label="Main">${link('dashboard', 'Dashboard', 'gauge', '<em class="count" data-count-problems hidden></em>')}${link('routes', 'Routes', 'route')}${link('service', 'Service', 'utensils')}${link('aircraft', 'Aircraft', 'plane')}${link('cabins', 'Cabins', 'armchair')}${link('settings', 'Settings', 'settings')}</nav></aside>
+    <nav aria-label="Main"></nav></aside>
   <header class="bar"><div class="picker search">${icon('search')}<input id="find" type="search" autocomplete="off" spellcheck="false" placeholder="${searchHint()}" aria-label="Search airports, routes, aircraft and cabins" role="combobox" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list"><ul id="find-list" role="listbox" aria-label="Results" hidden></ul></div>
     <p class="clocks"><b data-clock-home></b><span data-clock-utc></span></p></header>
   <main id="main" tabindex="-1"></main>`;
@@ -81,8 +74,9 @@ function shell(home) {
   app.querySelector('.skip').onclick = (e) => { e.preventDefault(); document.getElementById('main').focus(); };
   const tick = () => { app.querySelector('[data-clock-home]').textContent = `${fmt.time(now(), home.zone)} ${placeName(home)}`; app.querySelector('[data-clock-utc]').textContent = `${fmt.time(now(), 'UTC')} UTC`; };
   tick(); clock = setInterval(tick, world.settings.ui.clockRefreshMs);
-  showCount();
+  showMenu();
 }
+function showMenu() { drawMenu(app.querySelector('.menu nav'), { menu: world.menu, key: world.settings.game.menuKey, page: address()[0].page, isPhone: isPhone() }); showCount(); }
 
 const homeLine = (at) => `${save.airline.iata} · ${placeName(at)} (${at.iata})`;
 // Swaps in another airline, or none at all.
@@ -106,19 +100,24 @@ function context() {
     cabinPlan: (design, options = {}) => { const aircraft = find(world.aircraft, design.aircraft); return drawPlan(planOf(design), design, aircraft, world.cabin, world.settings.drawing, { detail: false, label: `Seat plan: ${design.name}`, ...options }); } };
 }
 
+// The page in the address and what follows it: #aircraft/2 is that page and '2'. Any address the game doesn't know is the first page.
+function address() { const [name, ...rest] = location.hash.slice(1).split('/'), pages = pagesIn(world.menu), page = pages.find((p) => p.page === name); return page ? [page, ...rest] : [pages[0]]; }
+// Goes to the page in the address. Each page's file is only fetched the first time it is opened.
+async function visit() {
+  const { page } = address()[0];
+  try { await loadPage(world, page); } catch (error) { console.error(error); history.replaceState(null, '', shown); notice('That page could not be loaded. Check your connection, then try again.'); return; }
+  if (address()[0].page === page) draw(true);
+}
+
 // moved is true when the player has gone somewhere, so the keyboard should carry on from the new page.
 function draw(moved = false) {
+  const [page, ...rest] = address(); if (save && !pageReady(page.page)) { visit(); return; }
   leave(); leave = () => {}; clearInterval(clock); catchUp();
-  const ctx = context(); screen = ctx;
+  const ctx = { ...context(), page }; screen = ctx;
   if (!save) { document.title = world.settings.game.name; film = loadFilm(world); leave = showFounding(app, ctx) ?? leave; scrollTo(0, 0); return; }
   shell(ctx.home);
-  const main = document.getElementById('main'), [page, id] = location.hash.slice(1).split('/'), design = save.cabins.find((c) => String(c.id) === id);
-  const pair = (id ?? '').split('-'), isPair = pair.length === 2 && pair[0] !== pair[1] && pair.every((c) => world.airports.some((a) => a.iata === c));
-  const screens = { routes: () => (isPair ? showRoute(main, ctx, id) : showRoutes(main, ctx)), service: () => showService(main, ctx, id), map: () => showMap(main, ctx, id), aircraft: () => showAircraft(main, ctx, id), cabins: () => (design ? showEditor(main, ctx, design) : showCabins(main, ctx)), settings: () => showSettings(main, ctx) };
-  leave = (screens[page] ?? (() => showDashboard(main, ctx)))() ?? leave;
-  // The map opens from the dashboard, so Dashboard stays marked in the menu.
-  (app.querySelector(`.menu nav a[href="#${page}"]`) ?? app.querySelector('.menu nav a')).setAttribute('aria-current', 'page');
-  document.title = `${main.querySelector('h1').textContent} - ${world.settings.game.name}`;
+  const main = document.getElementById('main'); leave = pageReady(page.page).show(main, ctx, ...rest) ?? leave;
+  shown = location.hash || '#'; document.title = `${main.querySelector('h1').textContent} - ${world.settings.game.name}`;
   scrollTo(0, 0); if (moved) main.focus({ preventScroll: true });
 }
 
@@ -127,7 +126,7 @@ function watchSize() {
   const set = () => { root.dataset.layout = phone.matches ? 'phone' : laptop.matches ? 'laptop' : 'desktop'; root.dataset.size = tablet.matches ? 'tablet' : small.matches ? 'small' : 'full'; };
   set(); for (const query of [phone, laptop, small, tablet]) query.addEventListener('change', () => { set(); if (query === phone) relayout(); });
   // Pages keep what the player has typed and only redraw the parts that are different on a phone.
-  function relayout() { const box = document.getElementById('find'); if (box) box.placeholder = searchHint(); screen.relayout?.(); }
+  function relayout() { const box = document.getElementById('find'); if (box) { box.placeholder = searchHint(); showMenu(); } screen.relayout?.(); }
 }
 
 try {
@@ -136,11 +135,12 @@ try {
   save = readSave();
   root.dataset.theme = readText(world.settings.game.themeKey) === 'dark' ? 'dark' : 'light';
   watchSize();
-  addEventListener('hashchange', () => draw(true));
+  addEventListener('hashchange', visit);
   // The same airline open in another tab: follow what was done there.
   addEventListener('storage', (e) => { if (e.key !== world.settings.game.saveKey) return; const at = scrollY; save = readSave(); draw(); scrollTo(0, at); });
   const since = save && (Number(readText(world.settings.game.seenKey)) || save.lastOpenedAt), opened = now(), isAway = save && opened - since >= world.settings.ui.awayMinMinutes * 60 * 1000;
   if (save) { catchUp(); keep(); markSeen(); }
+  await Promise.all([pagesIn(world.menu)[0], address()[0]].map((p) => loadPage(world, p.page)));
   const report = isAway && whileAway(save, since, opened, world.flying.lateAfterMinutes);
   draw();
   if (report) showAway(context(), report, since, opened);

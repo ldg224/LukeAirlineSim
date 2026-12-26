@@ -3,7 +3,7 @@ import { esc, photo, placeName } from '../dom.js';
 import { offersLeft, depositFor, checkLetters, suggestLetters, leaseAircraft } from '../../sim/fleet.js';
 import { distanceKm } from '../../sim/geo.js';
 
-export function showAircraft(root, ctx, id) {
+export function show(root, ctx, id) {
   const { world, save, fmt, home, go } = ctx, { leases, registrations: rules } = world;
   const airport = (iata) => world.airports.find((a) => a.iata === iata), offerOf = (key) => leases.offers.find((o) => o.id === key);
   const left = offersLeft(save, leases), mine = save.fleet.find((a) => String(a.id) === id) ?? (id ? undefined : save.fleet[0]);

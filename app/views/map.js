@@ -5,7 +5,7 @@ import { distanceKm, flightHours, isDaylight, sunAt } from '../../sim/geo.js';
 
 let satellite = false, chosenType = null;
 
-export function showMap(root, ctx, focus = null) {
+export function show(root, ctx, focus = null) {
   const { world, save, fmt, home, isPhone } = ctx, { astronomy: astro, flying, settings, region, leases } = world;
   const country = (a) => region.countries[a.country], airport = (iata) => world.airports.find((a) => a.iata === iata);
   // Your own aircraft come first, then the ones you could lease.
@@ -19,7 +19,7 @@ export function showMap(root, ctx, focus = null) {
   const canLand = (a) => { const { runway } = facts.get(a.iata); return runway === null ? null : runway >= aircraft.runwayM; };
   const hoursTo = (a) => fmt.hours(flightHours(facts.get(a.iata).km, aircraft, flying));
 
-  root.innerHTML = `<div class="page">${pageHead('Map', `${fmt.whole(world.airports.length)} airports. The dashed line shows how far the aircraft can fly from ${esc(placeName(home))}, and darker areas are in night.`)}
+  root.innerHTML = `<div class="page">${pageHead('Airport Map', `${fmt.whole(world.airports.length)} airports. The dashed line shows how far the aircraft can fly from ${esc(placeName(home))}, and darker areas are in night.`)}
     <div class="split"><section class="card map-card"><header class="card-head"><p class="field is-inline"><label for="reach">Range Of</label><select id="reach">${types.map((t) => `<option value="${esc(t.id)}" ${t === aircraft ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></p>
         <div class="segment" role="group" aria-label="Map style"><button type="button" data-view="map">Map</button><button type="button" data-view="satellite">Satellite</button></div></header>
         <div class="map"><div class="map-host"></div><p class="map-credit"></p></div></section>

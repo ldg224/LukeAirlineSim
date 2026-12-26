@@ -1,16 +1,19 @@
 // Reads the data files, and keeps the player's airline in this browser.
-const read = async (path) => {
+export const read = async (path) => {
   const reply = await fetch(path);
   if (!reply.ok) throw new Error(`Could not load ${path}`);
   return reply.json();
 };
 
+// A data file's name as the code says it: gate-maps is world.gateMaps.
+export const camel = (name) => name.replace(/-(.)/g, (_, letter) => letter.toUpperCase());
+
 export async function loadWorld() {
-  const names = ['airports', 'region', 'aircraft', 'cabin', 'economy', 'founding', 'flying', 'astronomy', 'photos', 'credits', 'leases', 'registrations', 'checklist', 'bills', 'intro',
+  const names = ['menu', 'airports', 'region', 'aircraft', 'cabin', 'economy', 'founding', 'flying', 'astronomy', 'photos', 'credits', 'leases', 'registrations', 'checklist', 'bills', 'intro',
     'routes', 'routes-overseas', 'overseas-flown-today', 'flown-today', 'airport-traffic', 'airport-traffic-world', 'demand', 'rivals', 'appeal', 'bookings', 'fares', 'service', 'travellers', 'flight-costs', 'charges', 'curfews', 'lateness', 'aircraft-running', 'turnaround', 'chance', 'rights', 'rights-estimates', 'international-airports'];
   const [settings, ...parts] = await Promise.all([read('config/settings.json'), ...names.map((n) => read(`data/${n}.json`))]);
   const [outline, figures] = await Promise.all([read(settings.map.outline), read(settings.figures)]);
-  return { settings, outline, figures, ...Object.fromEntries(names.map((n, i) => [n.replace(/-(.)/g, (_, letter) => letter.toUpperCase()), parts[i]])) };
+  return { settings, outline, figures, ...Object.fromEntries(names.map((n, i) => [camel(n), parts[i]])) };
 }
 
 export const readText = (key) => { try { return localStorage.getItem(key); } catch { return null; } };

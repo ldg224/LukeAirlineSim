@@ -1,13 +1,20 @@
 // All routes: the ones the airline has, then where else an aircraft could go.
 import { esc, icon, placeName, pageHead } from '../dom.js';
 import { bindPicker, searchAirports } from '../picker.js';
+import { showRoute } from './route.js';
 import { airportOf, routeId } from '../../sim/demand.js';
 import { planFor } from '../../sim/live.js';
 import { placesFrom, dailySeats, routeResults } from '../../sim/routes.js';
 
 let chosenFrom = null, chosenType = null;
 
-export function showRoutes(root, ctx) {
+// #routes is the list, and two different airports after it open the route between them.
+export function show(root, ctx, id = '') {
+  const pair = id.split('-'), isPair = pair.length === 2 && pair[0] !== pair[1] && pair.every((c) => ctx.world.airports.some((a) => a.iata === c));
+  return isPair ? showRoute(root, ctx, id) : showList(root, ctx);
+}
+
+function showList(root, ctx) {
   const { world, save, fmt, home, go, isPhone } = ctx, { ui } = world.settings, city = (iata) => esc(placeName(airportOf(world, iata))), now = ctx.now();
   // The player's own aircraft, or the ones for lease before they have any.
   const craft = save.fleet.length ? save.fleet.map((a) => ({ id: String(a.id), name: `${a.registration}, ${planFor(world, a).craft.name}`, craft: planFor(world, a).craft })) : world.leases.offers.map((o) => ({ id: o.id, name: o.name, craft: planFor(world, { offer: o.id }).craft }));

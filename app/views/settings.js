@@ -2,7 +2,7 @@
 import { esc, icon, pageHead, placeName } from '../dom.js';
 import { checkFounding, isUsableSave } from '../../sim/airline.js';
 
-export function showSettings(root, ctx) {
+export function show(root, ctx) {
   const { world, save, fmt, keep, notice, replaceSave, now, home, redraw, theme, setTheme } = ctx, a = save.airline, rules = world.founding, game = world.settings.game;
   const credit = (c) => `<tr><th scope="row">${esc(c.what)}</th><td><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.who)}</a></td><td>${esc(c.licence)}</td></tr>`;
   root.innerHTML = `<div class="page">${pageHead('Settings', `${esc(a.name)} started on ${fmt.date(save.foundedAt, home.zone)} in ${esc(placeName(home))}.`)}

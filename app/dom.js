@@ -40,4 +40,4 @@ export function formats(locale, currency, shortMoney) {
 // A photo never appears without its photographer and licence.
 export const photo = (p, cls = '', over = '') => `<figure class="photo ${cls}" style="--focus:${esc(p.focus ?? 'center')}"><img src="${esc(p.file)}" alt="${esc(p.alt)}">${over}
   <figcaption>${p.shows ? `${esc(p.shows)}. ` : ''}Photo: <a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.by)}</a>, <a href="${esc(p.licenceUrl)}" target="_blank" rel="noopener">${esc(p.licence)}</a>, ${esc(p.changes)}</figcaption></figure>`;
-export const pageHead = (title, text, actions = '') => `<header class="page-head"><div><h1>${title}</h1><p>${text}</p></div><div class="actions">${actions}</div></header>`;
+export const pageHead = (title, text = '', actions = '') => `<header class="page-head"><div><h1>${title}</h1>${text ? `<p>${text}</p>` : ''}</div><div class="actions">${actions}</div></header>`;

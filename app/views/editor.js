@@ -14,7 +14,7 @@ export function showEditor(root, ctx, design) {
   const priced = (each) => (x) => (x.price ? `${x.name}, ${fmt.money(x.price)}${each}` : x.name);
   const type = (c) => find(cat.classes, c.class), color = (c) => `--c:var(--class-${esc(c.class)});--c-ink:var(--class-${esc(c.class)}-ink)`;
 
-  root.innerHTML = `<div class="page editor"><p class="crumb"><a href="#cabins">Cabins</a>${icon('chevron-right')}<span data-crumb></span></p>
+  root.innerHTML = `<div class="page editor"><p class="crumb"><a href="#cabins">Cabin Configuration</a>${icon('chevron-right')}<span data-crumb></span></p>
     <div class="editor-body"><div class="editor-main">
       <section class="card stage"><header class="card-head"><div class="title-edit"><h1 class="only-read"></h1><input id="design-name" class="title-input" aria-label="Design name" maxlength="${world.founding.name.max}"><p>${esc(aircraft.name)}, drawn to scale</p></div><div class="actions"><span class="saved">${icon('check')}Saved</span><button type="button" class="button" data-undo>${icon('undo-2')}Undo</button></div></header><div data-plan></div></section>
       <div data-problems aria-live="polite"></div>
