@@ -1,4 +1,5 @@
 // What aircraft cost: new ones from the maker, used ones on the market, and what one of yours is worth. The figures are in data/orders.json and data/aircraft-market.json.
+import { equipmentOf, equipmentPrice } from './equipment.js';
 import { curve, find } from './cabin.js';
 import { chance } from './chance.js';
 import { quoteFitting, storeAfter } from './fitting.js';
@@ -59,12 +60,13 @@ export const usedTerms = (world, x) => world.orders.leaseUsed.terms.map((t) => {
 
 // Every cent of one order for new aircraft. finance is 'lease' or 'buy', and years only counts for a lease.
 // store is the airline's stored seats: each aircraft uses what the ones before it left. cabins has the fitting of each aircraft, and leaves is the storage afterwards.
-export function newQuote(world, { type, count, finance, years, design }, store = []) {
+// winglets and tanks are fitted by the maker, so they cost the same as in a workshop but take no extra days.
+export function newQuote(world, { type, count, finance, years, design, winglets = false, tanks = 0 }, store = []) {
   const rules = world.orders, [, off = 0] = rules.discounts.filter(([from]) => count >= from).at(-1) ?? [], price = marketOf(world, type).newPrice, each = hundreds(price * (1 - off));
   const weekly = finance === 'lease' ? rentOf(world, type, each, 0, curve(rules.leaseNew.byYears, years)) : 0, deposit = weekly * rules.leaseNew.depositWeeks, cabins = []; let leaves = store;
   for (let i = 0; design && i < count; i++) { const job = quoteFitting(world, leaves, null, design, {}); cabins.push(job); leaves = storeAfter(leaves, job); }
-  const add = (value) => cabins.reduce((n, job) => n + value(job), 0), fitting = add((job) => job.total);
-  return { price, off, each, weekly, deposit, cabins, leaves, fitting, saved: add((job) => job.saved), stored: add((job) => job.seats.reduce((n, s) => n + s.stored, 0)), dueNow: (weekly ? deposit : each) * count + fitting, whole: Math.round((weekly * years * yearMs(world)) / weekMs(world)) };
+  const add = (value) => cabins.reduce((n, job) => n + value(job), 0), fitting = add((job) => job.total), equipment = equipmentPrice(world, type, equipmentOf({}), { winglets, tanks }).cost;
+  return { price, off, each, weekly, deposit, cabins, leaves, fitting, equipment, saved: add((job) => job.saved), stored: add((job) => job.seats.reduce((n, s) => n + s.stored, 0)), dueNow: ((weekly ? deposit : each) + equipment) * count + fitting, whole: Math.round((weekly * years * yearMs(world)) / weekMs(world)) };
 }
 // When the next aircraft of a type would be handed over. A few are ready at once, then the maker sends one every so many days. line is when the maker catches up with what was ordered.
 export function deliveriesOf(world, save, type, count, at) {
