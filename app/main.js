@@ -138,7 +138,12 @@ function address() { const [name, ...rest] = location.hash.slice(1).split('/'), 
 async function visit() {
   const { page } = address()[0];
   try { await loadPage(world, page); } catch (error) { console.error(error); history.replaceState(null, '', shown); notice('That page could not be loaded. Check your connection, then try again.'); return; }
-  if (address()[0].page === page) draw(true);
+  if (address()[0].page === page) glide(() => draw(true));
+}
+// Changes the page with a short, soft move, where the browser can and the player hasn't asked for less motion.
+function glide(change) {
+  if (!document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { change(); return; }
+  root.dataset.moving = ''; const move = document.startViewTransition(change), over = () => { if (glide.last === move) delete root.dataset.moving; }; glide.last = move; move.ready.catch(() => {}); move.finished.then(over, over);
 }
 
 // moved is true when the player has gone somewhere, so the keyboard should carry on from the new page.
@@ -165,7 +170,7 @@ function watchSize() {
 
 try {
   world = await loadWorld();
-  fmt = formats(world.settings.locale, world.economy.currency, world.settings.shortMoney); fig = drawFigures(world.figures);
+  fmt = formats(world.settings.locale, world.economy.currency, world.settings.shortMoney); fig = drawFigures();
   root.dataset.theme = readText(world.settings.game.themeKey) === 'dark' ? 'dark' : 'light';
   watchSize();
   // Signs in first, when accounts are on, and puts the right airline in the browser.

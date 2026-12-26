@@ -6,7 +6,7 @@ import { mark, markAllRead, messages, turn, unread } from '../../sim/story.js';
 
 export const styles = ['story.tokens', 'story'];
 export const needs = ['story'];
-let topic = '', only = 'all';
+let topic = '', only = 'all', wants = false;
 
 export function show(root, ctx, id) {
   const { world, save, fmt, home } = ctx, { rows, topics, otherTopic } = world.story, kinds = [...topics, otherTopic], nameOf = (key) => kinds.find((t) => t.id === key).name; let most = rows;
@@ -21,11 +21,12 @@ export function show(root, ctx, id) {
     root.querySelector('[data-unread]').onclick = () => { change(m.id, false); ctx.go('#inbox'); };
   }
 
-  root.innerHTML = `<div class="page">${pageHead('Inbox', 'What has happened while you were running your airline.')}<div class="split"><section class="card"><header class="card-head story-tools"><div data-only></div><span class="choose"><select data-topic aria-label="Kind"></select>${icon('chevron-right')}</span><button type="button" class="button" data-all>Mark All as Read</button></header><div data-list></div></section>
-    <section class="card"><header class="card-head"><div><h2>Messages You Want</h2><p>Untick a kind to stop seeing it.</p></div></header><div class="story-topics">${kinds.map((t) => `<label class="tick"><input type="checkbox" data-turn="${t.id}" ${save.inbox?.off?.includes(t.id) ? '' : 'checked'}><span><b>${esc(t.name)}</b><small>${esc(t.about)}. For example, "${esc(t.example)}"</small></span></label>`).join('')}</div></section></div></div>`;
+  root.innerHTML = `<div class="page">${pageHead('Inbox', 'What has happened while you were running your airline.')}<section class="card"><header class="card-head story-tools"><div data-only></div><span class="choose"><select data-topic aria-label="Kind"></select>${icon('chevron-right')}</span><button type="button" class="button" data-all>Mark All as Read</button></header><div data-list></div></section>
+    <details class="card story-kinds" ${wants ? 'open' : ''}><summary><h2>Messages You Want</h2>${icon('chevron-right')}</summary><p>Untick a kind to stop seeing it.</p><div class="story-topics">${kinds.map((t) => `<label class="tick"><input type="checkbox" data-turn="${t.id}" ${save.inbox?.off?.includes(t.id) ? '' : 'checked'}><span><b>${esc(t.name)}</b><small>${esc(t.about)}. For example, "${esc(t.example)}"</small></span></label>`).join('')}</div></details></div>`;
   const $ = (s) => root.querySelector(s), box = $('[data-list]'), pick = $('[data-topic]');
   function draw() {
     const all = messages(world, save, fmt), fresh = all.filter((m) => m.fresh).length, there = kinds.filter((t) => all.some((m) => m.topic === t.id)); if (!there.some((t) => t.id === topic)) topic = '';
+    $('.story-tools').hidden = !all.length;
     $('[data-only]').innerHTML = segment('only', [['all', 'All'], ['unread', `Unread (${fmt.whole(fresh)})`]], only, 'Messages'); $('[data-all]').disabled = !unread(world, save);
     pick.innerHTML = `<option value="">Every Kind</option>${there.map((t) => `<option value="${t.id}" ${t.id === topic ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}`; pick.closest('.choose').hidden = there.length < 2;
     const list = all.filter((m) => (!topic || m.topic === topic) && (only === 'all' || m.fresh));
@@ -34,8 +35,9 @@ export function show(root, ctx, id) {
       : `<ul class="story-list">${list.slice(0, most).map((m) => `<li class="${m.fresh ? 'is-fresh' : ''}"><time>${fmt.shortDay(m.at, home.zone)}<small>${fmt.time(m.at, home.zone)}</small></time><div><a class="row-button" href="#inbox/${m.id}">${esc(m.title)}</a>${m.fresh ? '<em>Unread</em>' : ''}<p>${esc(m.text)}</p></div><button type="button" class="text-button" data-mark="${m.id}" aria-label="Mark ${esc(m.title)} as ${m.fresh ? 'read' : 'unread'}">Mark as ${m.fresh ? 'Read' : 'Unread'}</button></li>`).join('')}</ul>${list.length > most ? `<p class="story-more"><button type="button" class="button" data-more>Show More</button><span>${fmt.whole(most)} of ${fmt.whole(list.length)}</span></p>` : ''}`;
   }
   pick.onchange = (e) => { topic = e.target.value; most = rows; draw(); };
+  $('.story-kinds').ontoggle = (e) => { wants = e.target.open; };
   $('.story-topics').onchange = (e) => { turn(save, e.target.dataset.turn, e.target.checked); ctx.keep(); ctx.refreshMenu(); draw(); };
-  $('.split').onclick = (e) => {
+  $('.page').onclick = (e) => {
     const d = e.target.closest('button')?.dataset; if (!d) return;
     if (d.only) { only = d.only; most = rows; draw(); $(`[data-only="${only}"]`).focus(); } else if (d.more !== undefined) { most += rows; draw(); }
     else if (d.all !== undefined) { markAllRead(save); ctx.keep(true); ctx.refreshMenu(); draw(); }
