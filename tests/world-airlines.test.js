@@ -13,7 +13,7 @@ import { act, advance, billsDue, marketOf, planFor, startWeek } from '../sim/liv
 import { billsAhead, problemsToFix } from '../sim/summary.js';
 import { borrow } from '../sim/systems/loans.js';
 import { fillWeek } from '../sim/timetable.js';
-import { everyAirline } from '../sim/world.js';
+import { MEASURES, everyAirline, freightWanted, rankingOf } from '../sim/world.js';
 
 const now = Date.UTC(2026, 11, 28, 3), save = { seed: 'world-test', airline: { iata: '9C', home: 'SYD', name: 'New' }, fleet: [], timetables: [], routes: [], flights: [], cancelled: [] };
 test('every airline is listed once, and together they fly every flight', () => {
@@ -21,6 +21,17 @@ test('every airline is listed once, and together they fly every flight', () => {
   assert.deepEqual([mine.aircraft, mine.routes, mine.flights, mine.passengers, mine.filled, mine.liked, mine.onTime], [0, 0, 0, null, null, null, null]);
   const flown = [...weekOf(world, save, Math.floor(now / 864e5)).routes.values()].flat().reduce((n, r) => n + 2 * r.flights, 0); assert.equal(others.reduce((n, x) => n + x.flights, 0), flown);
   for (const x of others) assert.ok(x.passengers <= x.seats && x.aircraft > 0 && x.routes > 0, x.airline.name);
+});
+
+test('airlines are ranked best first by any measure, and places moved match the week before', () => {
+  const week = 7 * 864e5;
+  for (const { id } of MEASURES) {
+    const list = rankingOf(world, save, now, id), old = new Map(rankingOf(world, save, now - week, id).map((x) => [x.airline.id, x.place]));
+    list.forEach((x, i) => { assert.equal(x.place, i + 1); if (i) assert.ok(list[i - 1].value >= x.value); if (!x.own) assert.equal(x.moved, old.get(x.airline.id) - x.place, `${id} ${x.airline.name}`); });
+  }
+  assert.ok(rankingOf(world, save, now, 'passengers').some((x) => x.moved), 'somebody moves in a week'); assert.ok(!rankingOf(world, save, now, 'liked').some((x) => x.own));
+  const flight = { landsAt: now - 1000, seats: 100, sold: 80, lateMinutes: 0 }, me = rankingOf(world, { ...save, flights: [flight] }, now, 'filled').find((x) => x.own); assert.equal(me.moved, 'new'); assert.equal(me.value, 0.8);
+  assert.ok(freightWanted(world, new Set(['MEL-SYD'])) > freightWanted(world, ['HBA-MEL']));
 });
 
 test('an airline is in one alliance at most, some are in none, and shared routes count once', () => {
