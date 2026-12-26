@@ -133,11 +133,13 @@ function learn(world, save, f, before) {
 }
 // A cancelled flight isn't a flight any more, so it is kept in a list of its own. Everyone who had booked is looked after and flown by someone else.
 function cancel(world, save, f, why, at) {
-  const { sold } = bookedBy(world, f, at), { id, number, aircraft, route, from, to, day, seats, plannedLeavesAt, plannedLandsAt } = f, gone = { id, number, aircraft, route, from, to, day, seats, plannedLeavesAt, plannedLandsAt, at, sold, why };
+  const { sold } = bookedBy(world, f, at), { id, number, aircraft, route, from, to, day, seats, plannedLeavesAt, plannedLandsAt } = f, gone = { id, number, aircraft, route, from, to, day, seats, plannedLeavesAt, plannedLandsAt, at, sold, why, ...(f.instead ? { instead: f.instead } : {}) };
   save.flights = save.flights.filter((x) => x !== f); save.cancelled.push(gone);
   if (sold) enter(save, { at, kind: 'bill', bill: 'cancelled', amount: -Math.round(sold * world.flying.cancelled.perPassenger), flight: id });
   return tellAll(world, save, at, [{ kind: 'cancelled', flight: gone }]);
 }
+// An aircraft standing by that flies a flight its own aircraft can't, or null.
+function spareFor(world, save, f, why, at) { for (const [id, s] of having('standIn')) { const spare = s.standIn(world, save, f, why, handFor(world, save, at, id)); if (spare) return spare; } return null; }
 const enter = (save, line) => { save.ledger.push(line); save.cash += line.amount; };
 
 function leave(world, save, f) {
@@ -240,7 +242,7 @@ function runEvents(world, save, until) {
   const again = (e) => { if (!due(e)) return; const i = queue.findIndex((q) => soonest(e, q) < 0); queue.splice(i < 0 ? queue.length : i, 0, e); };
   while (queue.length) {
     const { at, step, x } = queue.shift(); let flew = false;
-    if (step === STEPS.learn) { const list = flown.get(x.aircraft), i = list.indexOf(x), why = learn(world, save, x, list[i - 1]); if (why) { list.splice(i, 1); flew = cancel(world, save, x, why, at); } else again(next(x)); }
+    if (step === STEPS.learn) { const list = flown.get(x.aircraft), i = list.indexOf(x), why = learn(world, save, x, list[i - 1]); if (why) { const spare = spareFor(world, save, x, why, at); if (spare) { Object.assign(x, { instead: x.aircraft, aircraft: spare }); return true; } list.splice(i, 1); flew = cancel(world, save, x, why, at); } else again(next(x)); }
     else if (step === STEPS.leave) { leave(world, save, x); flew = eachTurn('left', world, save, at, x); again(next(x)); }
     else if (step === STEPS.land) { land(world, save, x); flew = eachTurn('landed', world, save, at, x); }
     else { payBill(world, save, x); if (x.billAt <= until) again({ at: x.billAt, step, x }); }
