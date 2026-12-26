@@ -1,2 +1,2 @@
 /* Sizes for Cargo. Colours are always in tokens.css. */
-:root { --ca-cols: 4; --ca-build: minmax(0, 1.9fr) minmax(20rem, 1fr); --ca-field: 8.5rem; --ca-who: minmax(0, 1fr) 3.6rem 4rem 3.2rem; --ca-days: 2.4rem minmax(0, 1fr) 5rem; --ca-number: 5rem; --ca-tick: 1.15rem; --ca-tick-w: 3rem; }
+:root { --ca-cols: 4; --ca-build: minmax(0, 1fr) clamp(20rem, 26vw, 25rem); --ca-field: 8.5rem; --ca-who: minmax(0, 1fr) 3.6rem 4rem 3.2rem; --ca-days: 2.4rem minmax(0, 1fr) 5rem; --ca-number: 5rem; --ca-tick: 1.15rem; --ca-tick-w: 3rem; }
