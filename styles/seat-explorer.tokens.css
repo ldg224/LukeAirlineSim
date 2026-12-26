@@ -1,4 +1,4 @@
 /* Sizes for the Seat Explorer. --sx-m is how long one metre is drawn: the same for every seat in a list, so a wider seat looks wider. */
 :root { --sx-m: 3.7rem; --sx-m-one: 8.6rem; --sx-m-compare: 4.6rem; --sx-side: 25rem; --sx-find: 12rem; --sx-drawn: 8rem; --sx-row: 4.6rem; --sx-bar: 4.5rem; --sx-tray-end: 1rem; --sx-compare-w: 62rem; --sx-compare-h: 86dvh; --sx-col: 9.5rem; --sx-name-col: 9rem; --sx-line: 2; --sx-text: 600; --sx-bed: 45%; --sx-floor: 3 3; --sx-seat-h: 4.75rem; --sx-lift: 3; }
-:root[data-layout="laptop"] { --sx-side: 20.5rem; --sx-find: 10rem; --sx-bar: 3rem; --sx-m-one: 7rem; --sx-m: 3.3rem; --sx-drawn: 7.2rem; }
+:root[data-layout="laptop"] { --sx-side: 19.5rem; --sx-find: 10rem; --sx-bar: 3rem; --sx-m-one: 7rem; --sx-m: 2.5rem; --sx-drawn: 5.4rem; }
 :root[data-layout="phone"] { --sx-m: 2.1rem; --sx-m-one: 8rem; --sx-m-compare: 3.2rem; --sx-drawn: 4.4rem; --sx-tray-end: 4.75rem; --sx-col: 7.5rem; --sx-name-col: 6.5rem; --sx-compare-h: 92dvh; }

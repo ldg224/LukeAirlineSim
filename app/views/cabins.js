@@ -3,6 +3,7 @@ import { esc, icon, photo, pill, pageHead } from '../dom.js';
 import { showEditor } from './editor.js';
 import { find, freeName } from '../../sim/cabin.js';
 
+export const styles = ['cabins'];
 // The aircraft the player last picked to design for, kept while they look at other pages.
 let lastAircraft = null;
 // #cabins is the list, and #cabins/3 is design 3 in the editor.
