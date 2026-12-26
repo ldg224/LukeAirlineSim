@@ -6,7 +6,7 @@
  "aboutKinds": "packed is how far an airline of this kind goes from the usual number of seats (0) to the most an aircraft can have (1). cargo is what an airline of this kind offers for freight: its price against the usual one, and how good it is out of 100",
  "kinds": {
   "full": {
-   "name": "Full Service",
+   "name": "Full Service", "cabins": ["business,premium,economy", "business,economy", "economy"],
    "packed": 0,
    "cargo": {
     "ratePercent": 110,
@@ -14,7 +14,7 @@
    }
   },
   "value": {
-   "name": "Mid-Price",
+   "name": "Mid-Price", "cabins": ["business,economy", "plus,economy", "economy"],
    "packed": 0.35,
    "cargo": {
     "ratePercent": 98,
@@ -22,7 +22,7 @@
    }
   },
   "lowCost": {
-   "name": "Low Cost",
+   "name": "Low Cost", "cabins": ["economy", "plus,economy"],
    "packed": 0.8,
    "cargo": {
     "ratePercent": 85,
@@ -30,7 +30,7 @@
    }
   },
   "regional": {
-   "name": "Regional",
+   "name": "Regional", "cabins": ["economy", "plus,economy"],
    "packed": 0,
    "cargo": {
     "ratePercent": 118,
@@ -136,6 +136,8 @@
   "mostFull": 0.96,
   "routeFareEitherWayPercent": 4,
   "aboutFleet": "Aircraft needed are the hours flown and on the ground each week, over what one aircraft manages, and a few spare",
+  "aboutPlanes": "Each airline's own aircraft: the oldest one could be, when in its year it was built, and a number that spreads registrations out. Cabins, in kinds, are the ready-made layouts it would choose, best first",
+  "planes": { "oldestYears": 16, "builtWithinDays": 360, "scatter": 7919, "start": 5381 },
   "aircraftWeek": {
    "turboprop": {
     "hours": 75,
