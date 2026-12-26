@@ -107,14 +107,6 @@ export function headCharges(world, from, abroad, leavesAt) {
   return 2 * p.internationalEachEnd + p.securityWhenLeaving + p.internationalScreeningWhenLeaving + (leaving?.perPassenger ?? 0);
 }
 
-// The rivals on a route: the real airlines' flights, shared out between invented names.
-export function rivalsOn(world, a, b, market) {
-  const { shares, flightsPerRival, groups } = world.rivals, flights = Math.round(market.rivalFlightsAWeek);
-  if (!flights) return [];
-  const group = groups.find((g) => g.countries.includes(b.country)) ?? groups.at(-1), some = shares.slice(0, Math.ceil(flights / flightsPerRival)), all = add(some, (x) => x);
-  return some.map((x, i) => ({ name: group.names[i], share: x / all, flights: Math.round((flights * x) / all) }));
-}
-
 // How many people board on average once luck is counted, when luck can move the number up or down by a share but nobody can have a full seat.
 export function likelySold(world, seats, want) {
   const by = world.demand.flightVariationPercent / 100, low = want * (1 - by), high = want * (1 + by);

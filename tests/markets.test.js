@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { world } from './load.js';
 import { marketsFrom, pickMarkets, myShares, whoFlies, peopleByDay, craftsFor, limitLeft } from '../sim/markets.js';
 import { airportOf, airportPeople } from '../sim/demand.js';
+import { marketOf } from '../sim/live.js';
 import { limitFor } from '../sim/rights.js';
 import { foundAirline } from '../sim/airline.js';
 const now = Date.UTC(2026, 11, 26), at = (iata) => airportOf(world, iata), usual = { show: 'all', allowed: false, sort: 'people', down: true };
@@ -30,6 +31,7 @@ test('my share counts landed flights only, and shares always add up to everyone'
   const save = airline(), f = (landed) => ({ route: 'HBA-MEL', landed, landsAt: now - 1000, sold: 700 }); save.flights = [f(true), f(false)];
   const share = myShares(world, save, now, 7).get('HBA-MEL'), who = whoFlies(world, save, at('MEL'), at('HBA'), now, 7);
   assert.ok(share > 0 && share < 0.2); assert.equal(who.share, share); assert.ok(Math.abs(who.share + who.rivals.reduce((n, r) => n + r.share, 0) - 1) < 1e-9); assert.equal(whoFlies(world, airline(), at('MEL'), at('HBA'), now, 7).share, 0);
+  const flown = marketOf(world, 'MEL', 'HBA').rivalFlightsAWeek; assert.ok(Math.abs(who.rivals.reduce((n, r) => n + r.flights, 0) - flown) <= 2 && who.rivals.every((r) => r.airline.name && r.type.name && r.fareTimes > 0)); assert.deepEqual(whoFlies(world, save, at('DBO'), at('WGA'), now, 7).rivals, []);
 });
 test('a week of days adds up to about the week, and an airport figure says if it is known', () => {
   const [x] = marketsFrom(world, 'MEL', 'MEL'), sum = peopleByDay(world, x.market).reduce((n, d) => n + d.people, 0); assert.ok(Math.abs(sum / x.market.peopleAWeek - 1) < 0.02);

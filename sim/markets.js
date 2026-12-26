@@ -1,6 +1,7 @@
 // Every route in the region, to look into before choosing an aircraft: who travels, who flies it already and whether this airline may.
-import { DAY, WEEK } from './clock.js';
-import { airportOf, routeId, yearlyPassengers, rivalsOn } from './demand.js';
+import { DAY, WEEK, localAt } from './clock.js';
+import { airportOf, routeId, yearlyPassengers } from './demand.js';
+import { airlinesOn, airlineOf, typeOf } from './airlines.js';
 import { limitFor } from './rights.js';
 import { planFor, marketOf } from './live.js';
 import { routeChecks, rightsLeft } from './routes.js';
@@ -46,7 +47,7 @@ export function limitLeft(world, save, limit) { const [t] = save.timetables; ret
 // Who carries the passengers, with this airline first. The other airlines share what it leaves.
 export function whoFlies(world, save, a, b, now, days) {
   const id = routeId(a.iata, b.iata), share = myShares(world, save, now, days).get(id) ?? 0, flights = save.timetables.reduce((n, t) => n + t.legs.filter((x) => routeId(x.from, x.to) === id).reduce((m, x) => m + x.days.length, 0), 0);
-  return { share, flights, rivals: rivalsOn(world, a, b, marketOf(world, a.iata, b.iata)).map((r) => ({ ...r, share: r.share * (1 - share) })) };
+  return { share, flights, rivals: airlinesOn(world, save, id, localAt(now, a.zone).day).map((r) => ({ airline: airlineOf(world, r.airline), type: typeOf(world, r.type), flights: 2 * r.flights, fareTimes: r.fareTimes, share: r.share * (1 - share) })).sort((x, y) => y.share - x.share) };
 }
 
 // Passengers on each day of a normal week, both ways together.
