@@ -44,6 +44,6 @@ test('swapped weeks keep every booking that fits, and both aircraft carry on wit
   assert.deepEqual(advance(advance(next, now + 3 * DAY, world), now + 10 * DAY, world), later);
 });
 test('a swap that an aircraft is too far away for says where it is and where it had to be', () => {
-  const far = { ...save, fleet: [...save.fleet, { ...planeOne, id: 9, registration: 'VH-TSZ', at: 'SIN' }] }, { save: same, problem } = swapWeeks(far, 1, 9, now, world); assert.equal(same, far);
-  assert.equal(problem.aircraft, 9); assert.equal(problem.problems[0].kind, 'start'); assert.equal(problem.problems[0].place, 'SIN'); if (problem.problems[0].problem === 'range') assert.ok(airportOf(world, problem.problems[0].to));
+  const away = world.airports.map((a) => a.iata).filter(Boolean).find((iata) => plan.trip(iata, 'MEL').km > plan.craft.rangeKm), far = { ...save, fleet: [...save.fleet, { ...planeOne, id: 9, registration: 'VH-TSZ', at: away }] };
+  const { save: same, problem } = swapWeeks(far, 1, 9, now, world), [first] = problem.problems; assert.equal(same, far); assert.deepEqual([problem.aircraft, first.kind, first.problem, first.place], [9, 'start', 'range', away]); assert.ok(airportOf(world, first.to));
 });

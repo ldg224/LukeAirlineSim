@@ -15,3 +15,5 @@ section.forecast[hidden] { display: none; } .sc-change small { display: block; c
 
 [data-size="tablet"] .sc-strip { grid-template-columns: 1fr 1fr; } [data-size="tablet"] .sc-pair { grid-template-columns: minmax(0, 1fr); } [data-size="tablet"] .sc-table .sc-to { display: none; }
 [data-layout="phone"] .sc-list a { grid-template-columns: minmax(0, 1fr) auto; } [data-layout="phone"] .sc-list a > :is(.sc-days, .sc-ribbon, small) { grid-column: 1 / -1; } [data-layout="phone"] .sc-list .sc-days { margin-bottom: calc(-1 * var(--s1)); } [data-layout="phone"] .sc-group { padding-inline: var(--card-x); } [data-layout="phone"] .sc-picked .actions { margin-left: 0; width: 100%; } [data-layout="phone"] .sc-change { display: none; }
+[data-layout="phone"] .sc-list .pill { align-self: start; } [data-layout="phone"] .net-tools .choose { flex: 1 1 0; min-width: 0; } [data-layout="phone"] .net-tools .choose select:not([hidden]) { width: 100%; min-width: 0; }
+.sc-board .hop.is-other { --c: var(--sc-between); color: var(--ink); } .hop-list .is-other i { background: var(--sc-between); }
