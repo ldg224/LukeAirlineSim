@@ -11,11 +11,20 @@ export function checkLetters(letters, prefix, rules, fleet) {
   return fleet.some((a) => a.registration === prefix + letters) ? 'You already have an aircraft with those letters.' : '';
 }
 
-// The airline's radio code if it is free, then the next letters along.
+// The airline's radio code if it is free, then the next letters along. Every last letter comes first, and a big airline that uses those up moves on the letter before it.
 export function suggestLetters(start, prefix, rules, fleet) {
-  const all = rules.alphabet, stem = start.slice(0, -1), from = all.indexOf(start.slice(-1));
-  for (let i = 0; i < all.length; i++) { const letters = stem + all[(from + i) % all.length]; if (!checkLetters(letters, prefix, rules, fleet)) return letters; }
+  const all = rules.alphabet, size = all.length, stem = start.slice(0, -1), from = all.indexOf(start.slice(-1)), stems = size ** stem.length, place = [...stem].reduce((sum, x) => sum * size + all.indexOf(x), 0);
+  for (let n = 0; n < stems; n++) {
+    const next = Array.from(stem, (_, i) => all[Math.floor(((place + n) % stems) / size ** (stem.length - 1 - i)) % size]).join('');
+    for (let i = 0; i < size; i++) { const letters = next + all[(from + i) % size]; if (!checkLetters(letters, prefix, rules, fleet)) return letters; }
+  }
   return '';
+}
+// Aircraft past the 26th were once registered with no letters at all, such as VH-. Gives them, and any on order, letters of their own.
+export function giveLetters(save, rules) {
+  const bare = new Set(Object.values(rules.prefixes)), waiting = save.orders?.waiting ?? [], taken = [...save.fleet, ...waiting]; if (!taken.some((a) => bare.has(a.registration))) return save;
+  const mend = (list) => list.map((a) => { if (!bare.has(a.registration)) return a; const now = { ...a, registration: a.registration + suggestLetters(save.airline.icao, a.registration, rules, taken) }; taken.push(now); return now; });
+  return { ...save, fleet: mend(save.fleet), ...(save.orders?.waiting ? { orders: { ...save.orders, waiting: mend(waiting) } } : {}) };
 }
 
 export function leaseAircraft(save, offer, registration, now, leases) {
@@ -46,7 +55,7 @@ export function craftOf(world, plane) {
   const { makes } = world.maintenance.engines, facts = listingOf(world, plane), base = plane.engines && makes[world.aircraftMarket.types.find((t) => t.id === typeOf(world, plane)).engines[0]], now = makes[plane.engines], times = (key) => (plane.engines ? (now?.[key] ?? 1) / (base?.[key] ?? 1) : 1);
   const craft = { ...world.aircraftRunning.aircraft.find((a) => a.id === plane.offer), ...facts, ...(plane.engines ? { engines: plane.engines } : {}), fuelKgPerKm: (world.aircraftRunning.aircraft.find((a) => a.id === plane.offer)?.fuelKgPerKm ?? facts.fuelKgPerKm) * times('fuel'), engineUpkeep: times('upkeep'), ...(cabin && !plane.freighter ? cabinFacts(world, cabin) : {}), plane: plane.id, registration: plane.registration };
   // A freighter has no seats, whatever cabin it had. Its upkeep still goes by how many its type usually has.
-  if (plane.freighter) Object.assign(craft, { freight: true, seats: 0, cabins: [], typicalSeats: world.aircraftTypes.types.find((t) => t.id === typeOf(world, plane)).typicalSeats });
+  if (plane.freighter) Object.assign(craft, { freight: true, name: `${craft.name} Freighter`, m3: world.freighters.types[typeOf(world, plane)].m3, seats: 0, cabins: [], typicalSeats: world.aircraftTypes.types.find((t) => t.id === typeOf(world, plane)).typicalSeats });
   return withEquipment(world, craft, typeOf(world, plane), plane);
 }
 // Two aircraft with the same key are flown, filled and turned round in the same way, so what is worked out for one is kept for the other. Put in anything craftOf reads.

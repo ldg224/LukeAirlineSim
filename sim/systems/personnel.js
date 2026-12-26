@@ -3,7 +3,7 @@ import { DAY, WEEK } from '../clock.js';
 import { chance } from '../chance.js';
 import { airportOf } from '../demand.js';
 import { daysSince } from '../live.js';
-import { GROUPS, contractTurn, courseFor, flyingPay, headcount, hotelsWeekly, inTraining, isBase, joiningCost, keptNeed, marketFor, moodOf, moodTarget, nameFor, needOf, pilotWeekly, pilotsFor, placesFree, ratingOf, roomIn, schoolOf, servingMood, shortOf, tallyOf, wagesWeekly, wantedBy, weeklyEach } from '../personnel.js';
+import { GROUPS, contractTurn, courseFor, flyingPay, handledSeats, headcount, hotelsWeekly, inTraining, isBase, joiningCost, keptNeed, marketFor, moodOf, moodTarget, nameFor, needOf, pilotWeekly, pilotsFor, placesFree, ratingOf, roomIn, schoolOf, servingMood, shortOf, tallyOf, wagesWeekly, wantedBy, weeklyEach } from '../personnel.js';
 
 const MINUTE = 60 * 1000, whole = (n) => Number.isInteger(n) && n >= 0, counts = (x) => x && typeof x === 'object' && Object.values(x).every(whole), cityOf = (world, iata) => airportOf(world, iata).city, add = (list) => list.reduce((n, x) => n + x, 0);
 const isRating = (world, r) => world.aircraftTypes.types.some((t) => (world.personnel.sameRating[t.family] ?? t.family) === r), isPay = ({ personnel: { pay } }, x) => (typeof x === 'string' ? pay.was[x] !== undefined : Number.isFinite(x) && x > 0);
@@ -42,11 +42,11 @@ export const personnel = {
     const hotels = hotelsWeekly(world, save, mine.need.away), more = [['wages', wagesWeekly(world, mine)], ['crew', hotels + mine.bases.length * world.personnel.bases.weekly], ['training', schoolOf(world, mine).weekly]]; return [...list, ...more.filter(([, amount]) => amount > 0).map(([bill, amount]) => ({ bill, amount: Math.round(amount) }))];
   },
   // Flying pay goes with each flight, and so does a contractor on the ground.
-  costs: (world, save, f) => ({ crew: flyingPay(world, save, f.craft, f.plane, f.hours), ...(save.personnel?.ground[f.from] === undefined ? { ground: contractTurn(world, f.craft.seats) } : {}) }),
+  costs: (world, save, f) => ({ crew: flyingPay(world, save, f.craft, f.plane, f.hours), ...(save.personnel?.ground[f.from] === undefined ? { ground: contractTurn(world, handledSeats(f.craft)) } : {}) }),
   sway: (world, save) => { const { mood } = world.personnel; return { pay: 0, times: save.personnel ? 1 + ((Math.round(servingMood(save.personnel) / mood.tellEvery) * mood.tellEvery - mood.start) / mood.start) * mood.sway : 1 }; },
   holds(world, save, plane, f) {
-    const mine = save.personnel, rules = world.personnel; if (!mine?.need || !f.seats) return null; const rating = ratingOf(world, plane), missing = (key, have, need) => chance(`${save.seed}:${key}:${f.id}`, world.chance) < shortOf(have, need);
-    if (missing('pilots', pilotsFor(mine, rating), mine.need.pilots[rating])) return { cancel: rules.why.pilots }; if (missing('crew', mine.crew, mine.need.crew)) return { cancel: rules.why.crew };
+    const mine = save.personnel, rules = world.personnel; if (!mine?.need || !(f.seats || f.freight)) return null; const rating = ratingOf(world, plane), missing = (key, have, need) => chance(`${save.seed}:${key}:${f.id}`, world.chance) < shortOf(have, need);
+    if (missing('pilots', pilotsFor(mine, rating), mine.need.pilots[rating])) return { cancel: rules.why.pilots }; if (f.seats && missing('crew', mine.crew, mine.need.crew)) return { cancel: rules.why.crew };
     const short = shortOf(mine.ground[f.from] ?? 0, mine.need.ground[f.from]); return short > 0 ? { until: f.leavesAt + Math.round(Math.min(rules.delay.most, short * rules.delay.perShortage)) * MINUTE, why: rules.why.ground } : null;
   },
   // Only for players who hire for themselves: a new week has to have the people to fly it.

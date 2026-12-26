@@ -43,15 +43,16 @@ export function profitAWeek(world, save, now, weeks) {
 export function flightResults(world, save, now, days) {
   const from = now - days * DAY, hours = (f) => (f.plannedLandsAt - f.plannedLeavesAt) / HOUR, all = save.flights.filter((f) => f.landed), known = new Map();
   const kept = now - world.accounts.routeDays * DAY, fixed = world.accounts.groups.find((g) => g.id === 'fixed'), others = -add(save.ledger.filter((x) => x.at > kept && x.kind !== 'flight' && x.kind !== 'founding' && groupOf(world, { side: 'other', bill: billOf(x) }) === fixed.id && !['leases', 'airports'].includes(billOf(x))), (x) => x.amount), flown = add(all.filter((f) => f.landsAt > kept), hours);
-  const shares = (f) => { const key = `${f.aircraft}|${f.from}|${f.to}|${Boolean(f.seats)}`; if (!known.has(key)) known.set(key, sharesOf(world, save, f)); return known.get(key); };
+  const shares = (f) => { const key = `${f.aircraft}|${f.from}|${f.to}|${Boolean(f.seats || f.freight)}`; if (!known.has(key)) known.set(key, sharesOf(world, save, f)); return known.get(key); };
   return all.filter((f) => f.landsAt > from).map((f) => { const { leases, airports } = shares(f), more = flown ? (others * hours(f)) / flown : 0, revenue = add(Object.values(f.money ?? {}).filter((x) => x > 0), (x) => x), cost = revenue - f.profit; return { f, revenue, cost, shared: Math.round(leases + airports + more), leases, airports, others: Math.round(more), profit: f.profit }; });
 }
 export function byRoute(rows) {
   const routes = new Map(); for (const x of rows) { const key = x.f.route ?? ''; if (!routes.has(key)) routes.set(key, { route: key, flights: 0, seats: 0, sold: 0, revenue: 0, cost: 0, shared: 0, profit: 0, seatKm: 0, filledKm: 0 }); const r = routes.get(key); r.flights += 1; r.seats += x.f.seats; r.sold += x.f.sold; r.seatKm += x.f.seats * x.f.km; r.filledKm += x.f.sold * x.f.km; for (const k of ['revenue', 'cost', 'shared', 'profit']) r[k] += x[k]; }
   return [...routes.values()];
 }
-// What one seat earns and costs for each kilometre it flies, and how full flights must be to pay for everything.
-export function perSeat(rows) {
+// What one seat earns and costs for each kilometre it flies, freight-only flights left out, and how full flights must be to pay for everything.
+export function perSeat(all) {
+  const rows = all.filter((x) => !x.f.freight);
   const seatKm = add(rows, ({ f }) => f.seats * f.km), filledKm = add(rows, ({ f }) => f.sold * f.km), revenue = add(rows, (x) => x.revenue), cost = add(rows, (x) => x.cost + x.shared); if (!seatKm || !filledKm || !revenue) return null;
   const load = filledKm / seatKm; return { earns: revenue / seatKm, costs: cost / seatKm, ticket: add(rows, ({ f }) => f.sales ?? 0) / filledKm, load, flying: add(rows, (x) => x.cost) / seatKm, needs: (load * cost) / revenue };
 }

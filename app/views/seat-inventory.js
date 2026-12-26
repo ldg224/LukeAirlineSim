@@ -2,6 +2,7 @@
 import { esc, pageHead } from '../dom.js';
 import { seatPicture } from '../seat.js';
 import { find, layoutsFor } from '../../sim/cabin.js';
+import { stillHere } from '../../sim/aircraft-market.js';
 import { resaleOf } from '../../sim/fitting.js';
 import { sellSeats } from '../../sim/systems/seats.js';
 
@@ -10,7 +11,7 @@ export const styles = ['seat-explorer.tokens', 'seat-explorer', 'seat-inventory.
 export function show(root, ctx) {
   const { world, save, fmt } = ctx, cat = world.cabin; let selling = null;
   const rows = () => save.seats.store.map(({ seat, count }) => ({ ...find(cat.seats, seat), count })).sort((a, b) => b.price * b.count - a.price * a.count);
-  const fits = (s) => world.aircraft.filter((a) => layoutsFor(s, a, cat).length).map((a) => esc(a.short)).join(', ') || 'None';
+  const fits = (s) => world.aircraft.filter(stillHere(world, ctx.save)).filter((a) => layoutsFor(s, a, cat).length).map((a) => esc(a.short)).join(', ') || 'None';
   const sell = (s) => (selling !== s.id ? `<button type="button" class="button" data-ask="${esc(s.id)}">Sell<span class="only-read"> ${esc(s.name)}</span></button>`
     : `<form class="si-sell" data-form="${esc(s.id)}" novalidate><label class="only-read" for="si-count">How many to sell</label><input id="si-count" type="number" inputmode="numeric" min="1" max="${s.count}" value="${s.count}"><button type="submit" class="button">Sell for <span data-worth>${fmt.money(resaleOf(world, s.id, s.count))}</span></button><button type="button" class="button" data-keep>Keep</button></form>`);
   function draw() {

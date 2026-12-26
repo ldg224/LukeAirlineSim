@@ -3,7 +3,7 @@ import { esc, icon, pill, placeName, pageHead } from '../dom.js';
 import { DAY, HOUR, WEEK, minutesOf, momentOf } from '../../sim/clock.js';
 import { airportOf, routeId } from '../../sim/demand.js';
 import { refMonday } from '../../sim/timetable.js';
-import { homeZone, planFor } from '../../sim/live.js';
+import { carries, homeZone, planFor } from '../../sim/live.js';
 import { routeResults } from '../../sim/routes.js';
 import { sortedTable } from '../sorted.js';
 import { named } from '../tail.js';
@@ -23,7 +23,7 @@ const boards = { bridge: 'By Bridge', bus: 'By Bus', walk: 'Walk Out', '': '' };
 
 export function show(root, ctx, id, tab, gate) {
   const { world, fmt, fig } = ctx, city = (iata) => esc(placeName(airportOf(world, iata))), monday = () => refMonday(ctx.now()), week = () => monday() * DAY, sum = (list, of) => list.reduce((n, x) => n + of(x), 0), hours = (iata) => world.curfews.curfews.find((c) => c.iata === iata);
-  const legsAt = (iata) => sum(ctx.save.timetables, (t) => sum(t.legs.filter((x) => x.from === iata || x.to === iata), (x) => x.days.length)), lately = (iata) => ctx.save.flights.filter((f) => f.landed && f.seats && (f.from === iata || f.to === iata) && f.landsAt > ctx.now() - WEEK.length * DAY), plural = (n, a, b) => `<b>${fmt.whole(n)}</b> <small>${n === 1 ? a : b}</small>`;
+  const legsAt = (iata) => sum(ctx.save.timetables, (t) => sum(t.legs.filter((x) => x.from === iata || x.to === iata), (x) => x.days.length)), lately = (iata) => ctx.save.flights.filter((f) => f.landed && carries(f) && (f.from === iata || f.to === iata) && f.landsAt > ctx.now() - WEEK.length * DAY), plural = (n, a, b) => `<b>${fmt.whole(n)}</b> <small>${n === 1 ? a : b}</small>`;
 
   const picker = (key, name, options, now) => `<div class="field"><label for="st-${key}">${name}</label><select id="st-${key}" data-set="${key}">${options.map(([v, text]) => `<option value="${v}" ${String(now) === String(v) ? 'selected' : ''}>${text}</option>`).join('')}</select></div>`;
   // Opening one ahead of time: every airport we don't have yet.

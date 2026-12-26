@@ -69,7 +69,7 @@ export function coverFor(world, save, flight, at) {
   for (const { aircraft } of save.maintenance.spares) {
     const spare = save.fleet.find((a) => a.id === aircraft); if (!spare || !mayCover(world, save, spare, plane)) continue;
     const last = save.flights.filter((f) => f.aircraft === aircraft && !f.landed).sort((a, b) => a.plannedLeavesAt - b.plannedLeavesAt).at(-1), craft = craftOf(world, spare), job = recordOf(save, spare)?.job, ready = Math.max(at, last ? last.landsAt + world.flying.boardingMinutes * MINUTE : 0, spare.readyAt ?? 0);
-    if ((last?.to ?? spare.at) !== flight.from || ready > latest || craft.seats < sold || craft.rangeKm < flight.km || (job && job.startsAt < flight.plannedLandsAt && job.until > flight.plannedLeavesAt)) continue;
+    if ((last?.to ?? spare.at) !== flight.from || ready > latest || craft.freight || craft.seats < sold || craft.rangeKm < flight.km || (job && job.startsAt < flight.plannedLandsAt && job.until > flight.plannedLeavesAt)) continue;
     if ([flight.from, flight.to].every((iata) => airportOf(world, iata).runways.some((r) => r.lengthM >= craft.runwayM))) return spare;
   }
   return null;
