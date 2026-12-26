@@ -65,7 +65,7 @@ export function gatesToUse(world, save, iata) {
 export function turnsAt(world, save, iata, from) {
   const out = [], until = from + WEEK.length * DAY;
   for (const t of save.timetables) {
-    const plane = save.fleet.find((a) => a.id === t.aircraft); if (!plane || !t.legs.some((x) => x.to === iata && x.days.length)) continue;
+    const plane = save.fleet.find((a) => a.id === t.aircraft); if (!plane || !t.legs.some((x) => x.to === iata && x.days.length) || plane.freighter) continue; // A freighter parks at the cargo stands.
     const list = flightsBetween(planFor(world, plane, save), t.legs, from - DAY, until + WEEK.length * DAY), craft = craftOf(world, plane), size = sizeFor(world, world.aircraftTypes.types.find((x) => x.id === typeOf(world, plane)).wingspanM);
     list.forEach((f, i) => { const next = list[i + 1]; if (f.to === iata && next && f.landsAt >= from && f.landsAt < until) out.push({ aircraft: plane.id, n: f.n, next: next.n, from: f.from, to: next.to, landsAt: f.landsAt, leavesAt: next.leavesAt, abroad: f.abroad || next.abroad, size, seats: craft.seats }); });
   }

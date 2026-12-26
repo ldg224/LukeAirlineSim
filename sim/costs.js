@@ -23,7 +23,7 @@ export const total = (costs) => Object.values(costs).reduce((sum, x) => sum + x,
 // Everything one flight brings in and costs, by its name in data/bills.json. flight: { plane, craft, number, from, to, km, abroad, hours, leavesAt, day, by }, with airport codes. by is how many people sit in each cabin.
 // Forecasts and real flights both come here, so they can never disagree. Anything a part of the airline really works out takes the place of the estimate.
 export function flightMoney(world, save, flight, sold, tickets) {
-  const { craft, from, to } = flight, service = servedTo(effectOn(world, save, craft, from, to), flight.by), real = (all) => Object.fromEntries(Object.entries(all).filter(([kind]) => isEstimated(kind)));
+  const { craft, from, to } = flight, service = craft.freight ? { sold: 0, fees: 0, food: 0, other: 0 } : servedTo(effectOn(world, save, craft, from, to), flight.by), real = (all) => Object.fromEntries(Object.entries(all).filter(([kind]) => isEstimated(kind)));
   const made = real({ tickets, extras: sold * (service.sold + service.fees), freight: sold * world.fares.freight.perPassenger });
   const spent = real({ ...flightCosts(world, craft, { fuelAt: Math.min(flight.leavesAt, save.advancedTo), ...flight, from: airportOf(world, from), to: airportOf(world, to) }, sold), service: sold * (service.food + service.other) });
   const join = (all, more) => { for (const [kind, amount] of Object.entries(more)) all[kind] = (all[kind] ?? 0) + amount; return all; };

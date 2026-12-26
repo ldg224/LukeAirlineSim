@@ -17,6 +17,7 @@ import { availabilityOf, canRefit, extendLease, ferry, historyOf, longerLease, r
 import { STATES } from './operating-flights.js';
 import { conversionFor, convert, freighterOf } from '../../sim/freighters.js';
 import { showCabin } from './aircraft-cabin.js';
+import { fuelStops } from '../week.js';
 import { conditionBar } from './aircraft.js';
 import { stuck, waysOn } from '../../sim/maintenance-plans.js';
 
@@ -33,7 +34,7 @@ export function showOne(root, ctx, plane, tab = 'overview') {
   root.innerHTML = `<div class="page fo"><a class="am-back" href="#aircraft">${icon('arrow-left')}Fleet Overview</a>${pageHead(esc(plane.registration), `${esc(craft.name)}${plane.freighter ? ' Freighter' : ''}${plane.number ? `, ${esc(plane.number)}` : ''}`, state)}<nav class="mt-tabs" aria-label="Parts of this page">${Object.entries(TABS).filter(([key]) => key !== 'cabin' || !plane.freighter).map(([key, name]) => `<a href="#aircraft/${id}/${key}" ${key === open ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</nav><div class="fo-body" data-body></div></div>`;
   root.querySelector('.mt-tabs [aria-current]').scrollIntoView({ block: 'nearest', inline: 'center' });
   const body = root.querySelector('[data-body]'), $ = (s) => body.querySelector(s);
-  const problems = (p) => ({ cash: `You are ${fmt.money(p.short ?? 0)} short.`, long: `A lease can run up to ${fmt.count(rules.mostYearsAhead, 'year', 'years')} ahead.`, week: 'It has a week to fly. Stop its week in Schedules first.', reach: 'It can’t fly there: it is already there, too far away, or the runway is too short.', letters: p.text, length: `Use up to ${fmt.whole(rules.numberMax)} characters.`, used: 'Another aircraft has that number.', busy: 'It is already being worked on.', leased: 'Only aircraft you own can change engines.', flying: 'It is in the air. Wait until it lands.' })[p.kind] ?? 'That could not be done.';
+  const problems = (p) => ({ cash: `You are ${fmt.money(p.short ?? 0)} short.`, long: `A lease can run up to ${fmt.count(rules.mostYearsAhead, 'year', 'years')} ahead.`, week: 'It has a week to fly. Stop its week in Schedules first.', reach: 'It can’t fly there: it is already there, the runway is too short, or there is no way there even with fuel stops.', letters: p.text, length: `Use up to ${fmt.whole(rules.numberMax)} characters.`, used: 'Another aircraft has that number.', busy: 'It is already being worked on.', leased: 'Only aircraft you own can change engines.', flying: 'It is in the air. Wait until it lands.' })[p.kind] ?? 'That could not be done.';
 
   function flightTable(list) {
     const link = (f) => `#operating-flights/${encodeURIComponent(f.id)}`, at = (f, key) => (isCancelled(f) ? f[key === 'leavesAt' ? 'plannedLeavesAt' : 'plannedLandsAt'] : f[key]);
@@ -103,7 +104,7 @@ export function showOne(root, ctx, plane, tab = 'overview') {
   }
   function ferryBox() {
     const box = $('[data-ferry]'), input = box.querySelector('input'), says = box.querySelector('[data-says]'), send = box.querySelector('button'); let to = null; const run = (_, copy, out) => ferry(world, copy, out, id, to.iata, now());
-    bindPicker(input, box.querySelector('ul'), { find: (text) => searchAirports(world, text), nothing: 'No airport matches', onType: () => { to = null; send.disabled = true; says.textContent = ''; }, onPick: (x) => { to = x.value; input.value = placeName(to); const tried = act(save, now(), world, 'orders', run); send.disabled = Boolean(tried.problem); says.innerHTML = tried.problem ? `<span class="bad">${problems(tried.problem)}</span>` : `Leaves ${when(tried.answer.flight.leavesAt)} and lands ${when(tried.answer.flight.landsAt)}. Costs about ${fmt.money(tried.answer.cost)}.`; } });
+    bindPicker(input, box.querySelector('ul'), { find: (text) => searchAirports(world, text), nothing: 'No airport matches', onType: () => { to = null; send.disabled = true; says.textContent = ''; }, onPick: (x) => { to = x.value; input.value = placeName(to); const tried = act(save, now(), world, 'orders', run); send.disabled = Boolean(tried.problem); says.innerHTML = tried.problem ? `<span class="bad">${problems(tried.problem)}</span>` : `Leaves ${when(tried.answer.flight.leavesAt)} and lands ${when(tried.answer.flight.landsAt)}${fuelStops(world, tried.answer.flight)}. Costs about ${fmt.money(tried.answer.cost)}.`; } });
     box.querySelector('form').onsubmit = (e) => { e.preventDefault(); if (!to) return; const done = ctx.act('orders', run); if (done.problem) { says.innerHTML = `<span class="bad">${problems(done.problem)}</span>`; return; } ctx.notice(`${plane.registration} is off to ${placeName(to)}.`); ctx.redraw(); };
   }
 

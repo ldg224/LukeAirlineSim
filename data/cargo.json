@@ -1,5 +1,5 @@
 {
- "about": "Freight in the holds of passenger aircraft. holds is the space under the floor in cubic metres and the most weight an aircraft can carry in people, bags and freight together, by type. Other types go by their seats. usualRate is dollars a kilogram before GST. kgPerPerson is how much freight there is on a route for each person who flies it. bookedBy is the share of a flight's freight booked by some hours before it leaves",
+ "about": "Freight in the holds of passenger aircraft and on freighters. freighters says how much room the hold of a usual passenger flight has, because a freighter counts for as many flights as it has times that room, and how many hours before a freighter leaves its bookings close. onlyTimes is how much freight goes by freighter only, against what goes under passenger flights: big pallets and overnight parcels. Other freight airlines carry it too. holds is the space under the floor in cubic metres and the most weight an aircraft can carry in people, bags and freight together, by type. Other types go by their seats. usualRate is dollars a kilogram before GST. kgPerPerson is how much freight there is on a route for each person who flies it. bookedBy is the share of a flight's freight booked by some hours before it leaves",
  "holds": {
   "a220-300": {"m3": 31.6, "payloadKg": 18700},
   "a321neo": {"m3": 51.7, "payloadKg": 25500},
@@ -7,6 +7,7 @@
   "saab340b": {"m3": 8.2, "payloadKg": 3800}, "b787-8": {"m3": 136.7, "payloadKg": 41100}, "a330-800": {"m3": 136, "payloadKg": 45800},
   "e175": {"m3": 17.1, "payloadKg": 10094}, "c909": {"m3": 20.1, "payloadKg": 10000}
  },
+ "freighters": {"usualHoldM3": 40, "closesHours": 2, "onlyTimes": 1.38},
  "otherTypes": [{"upToSeats": 80, "m3PerSeat": 0.15, "kgPerSeat": 108}, {"upToSeats": 245, "m3PerSeat": 0.23, "kgPerSeat": 125}, {"upToSeats": 1000, "m3PerSeat": 0.42, "kgPerSeat": 160}],
  "personKg": 90,
  "bagsPerPerson": 0.8,
@@ -30,5 +31,5 @@
  "competition": [[0, "Nobody"], [1, "1 or 2 Airlines"], [3, "3 or More"]],
  "nearlyFull": 0.9,
  "mostlyEmpty": 0.25,
- "estimate": ["holds", "otherTypes", "personKg", "bagsPerPerson", "bagKg", "bagM3", "kgPerM3", "fillsShare", "usualRate", "handlingPerKg", "kgPerPerson", "ratePower", "weekday", "months", "bookedBy", "flightLuck", "othersFull", "connect"]
+ "estimate": ["holds", "freighters", "otherTypes", "personKg", "bagsPerPerson", "bagKg", "bagM3", "kgPerM3", "fillsShare", "usualRate", "handlingPerKg", "kgPerPerson", "ratePower", "weekday", "months", "bookedBy", "flightLuck", "othersFull", "connect"]
 }
