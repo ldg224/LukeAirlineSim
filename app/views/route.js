@@ -8,7 +8,7 @@ import { settle, canFollow, flightsBetween, refMonday, partnerOf, fillWeek, setD
 import { tripAt, roomFor } from '../../sim/placing.js';
 import { planFor, marketAt, startWeek, startOf, bookedBy, fareOn, hoursLeftAt, homeZone } from '../../sim/live.js';
 import { workShare, profileOn } from '../../sim/service.js';
-import { wayForward } from '../../sim/rights.js';
+import { limitFor, wayForward } from '../../sim/rights.js';
 import { routeChecks, canReach, rightsLeft, isFull, weekProblems, forecast, groundAfter } from '../../sim/routes.js';
 
 const allDay = 24 * 60, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -41,12 +41,12 @@ export function showRoute(root, ctx, id) {
     <div><dt>Rival Flights a Week</dt><dd>${market.rivalFlightsAWeek ? fig(fmt.whole(Math.round(market.rivalFlightsAWeek))) : fig('0')}</dd><p>${market.seatsFilled ? `${fmt.percent(market.seatsFilled)} of Seats Filled` : market.flown ? 'Both Ways, Estimate' : 'Nobody Flies It'}</p></div>
     <div><dt>Usual Fare</dt><dd>${fig(fmt.money(usual[0]))}</dd><p>One Way, Estimate</p></div>
     <div><dt>Flight Time</dt><dd data-flight-time></dd><p>${fmt.km(market.km)}</p></div></dl>
-  ${none ? `<section class="card"><header class="card-head"><h2>A Week of Flights</h2></header><p class="empty"><b>You Need an Aircraft First</b>Lease one that can fly ${fmt.km(market.km)}, then plan its week here. Look in the menu under Fleet, in Fleet Overview.</p></section>` : `<section class="card"><header class="card-head week-head"><div><h2>A Week of Flights</h2><ul class="key"></ul></div><div class="week-tools"><button class="button" type="button" data-clear>${icon('trash')}Clear the Week</button></div></header>
+  ${none ? `<section class="card"><header class="card-head"><h2>A Week of Flights</h2></header><p class="empty">${limitFor(world, home.country, A, B).allowed ? `<b>You Need an Aircraft First</b>Lease one that can fly ${fmt.km(market.km)}, then plan its week here. Look in the menu under Fleet, in Fleet Overview.` : '<b>Your Airline Can\'t Fly This Route</b>Choose one that starts or ends in your own country.'}</p></section>` : `<section class="card"><header class="card-head week-head"><div><h2>A Week of Flights</h2><ul class="key"></ul></div><div class="week-tools"><button class="button" type="button" data-clear>${icon('trash')}Clear the Week</button></div></header>
     <div class="crafts" role="group" aria-label="Aircraft"></div><div data-empty></div><div class="segment day-tabs" role="group" aria-label="Day">${WEEK.map((d) => `<button type="button" data-tab="${d}">${d[0]}<span class="only-read">${fullDay(d).slice(1)}</span></button>`).join('')}</div><div class="phone-fare"></div><ul class="hop-list"></ul><div class="next-trip"></div>
     <div class="week has-fares"></div><div data-clash></div></section>
   <div class="thirds"><section class="card"><header class="card-head"><h2>Fares</h2><label class="tick"><input type="checkbox" data-same>Same Both Ways</label></header><div class="fares">${[0, 1].map((i) => { const low = Math.round((usual[i] * world.fares.lowestPercent) / 100), high = Math.round((usual[i] * world.fares.highestPercent) / 100), mark = ((usual[i] - low) / (high - low)) * 100; return `<div class="fare"><label for="fare${i}">${esc(placeName(i ? B : A))} to ${esc(placeName(i ? A : B))}<small data-against="${i}"></small></label><output class="price" data-price="${i}"></output><div class="rail"><input type="range" id="fare${i}" data-fare="${i}" min="${low}" max="${high}"><u style="left:${mark}%"></u><span style="left:${mark}%">Usual Fare</span></div></div>`; }).join('')}</div></section>
     <section class="card"><header class="card-head"><div><h2>Who Passengers Choose</h2><p>About ${fmt.percent(workShare(world, ...ends))} fly for work, the rest for holidays and family.</p></div></header><div class="choice-bar"></div><ul class="rivals"></ul><dl class="reasons"></dl></section>
-    <section class="card money"><header class="card-head"><h2>Money in a Normal Week</h2></header><div class="filled"></div><table class="sums"><tbody></tbody></table></section></div>
+    <section class="card money"><header class="card-head"><h2>Money in a Normal Week</h2></header><p class="empty no-money"><b>No Flights Yet</b>Add a flight to see what this route would make.</p><div class="filled"></div><table class="sums"><tbody></tbody></table></section></div>
   <section class="card forecast" aria-label="Forecast"><div class="likely"></div><div class="filled"></div><div class="begin"></div></section>`}</div><section class="pop" role="dialog" aria-label="Details" hidden></section>`;
   const $ = (s) => root.querySelector(s), all = (s) => root.querySelectorAll(s);
   const map = createLiveMap($('.live-map'), { ...world, settings: { ...world.settings, liveMap: { ...world.settings.liveMap, ...routeMap } } });
@@ -90,7 +90,7 @@ export function showRoute(root, ctx, id) {
 
   function drawWeek() {
     const air = upNow(), flying = (f) => air.get(f.n) === weekday(f.day), wrong = (f) => problems.some((p) => p.f?.n === f.n && p.day === weekday(f.day) && !(p.has > 0)), box = $('.week'), wide = laneWide(box), shift = localAt(now, zone), others = week.some((f) => !f.own), abroad = week.some((f) => [[f.leavesAt, f.zones[0]], [f.landsAt, f.zones[1]]].some(([ms, at]) => localAt(ms, at).minutes !== localAt(ms, zone).minutes));
-    const least = (wide * share(Math.min(...week.map((f) => (f.landsAt - f.leavesAt) / MINUTE)))) / 100; box.classList.toggle('is-tight', least < ui.tightHopPx); box.classList.toggle('is-tiny', least < ui.tinyHopPx); box.classList.toggle('is-bare', least < ui.bareHopPx);
+    const least = (wide * share(Math.min(...week.map((f) => (f.landsAt - f.leavesAt) / MINUTE), plan().trip(...ends).minutes))) / 100; box.classList.toggle('is-tight', least < ui.tightHopPx); box.classList.toggle('is-tiny', least < ui.tinyHopPx); box.classList.toggle('is-bare', least < ui.bareHopPx);
     const looks = (f) => `${!f.own ? 'is-other' : f.back ? 'is-back' : ''} ${flying(f) ? 'is-flying-now' : ''} ${wrong(f) ? 'is-wrong' : ''}`;
     $('.key').innerHTML = `<li style="--c:var(--accent)">Departing Flight</li><li style="--c:var(--class-premium)">Arriving Flight</li>${others ? '<li style="--c:var(--wait)">Other Routes</li>' : ''}<li class="is-turn">Turnaround, in Minutes</li>${air.size ? '<li style="--c:var(--orange)">Flying Now</li>' : ''}${abroad ? `<li class="is-note">Grid in ${esc(placeName(home))} Time, Blocks in Local Time</li>` : ''}`;
     const rows = WEEK.map(() => []);
@@ -201,13 +201,13 @@ export function showRoute(root, ctx, id) {
   }
   // Where else to fly from when an agreement is full.
   const elsewhere = () => { const a = wayForward(world, home.country, A, B); return a ? ` There is no limit from ${esc(placeName(a))}.` : ''; };
-  const refused = { 'between-foreign-countries': 'Your airline may only sell flights to and from its own country, not between two others.', 'no-international-airport': 'One of these airports takes no overseas flights.', other: 'The agreement between the two countries does not allow this route.' };
+  const refused = { 'between-foreign-countries': 'Your airline may only sell flights to and from its own country.', 'no-international-airport': 'One of these airports takes no overseas flights.', other: 'The agreement between the two countries does not allow this route.' };
 
   function drawChecks() {
     const craft = plane ? plan().craft : null, some = craft ?? { rangeKm: Infinity, runwayM: 0 }, c = routeChecks(world, save, some, ...ends), full = Boolean(craft) && isFull(world, save, craft, plane.id, c.limit), good = (ok, yes, no, unsure) => pill(ok === null ? unsure : ok ? yes : no, ok === null ? '' : ok ? 'is-good' : 'is-bad', ok === null ? 'info' : ok ? 'check' : 'x');
     $('.route-checks').innerHTML = `${craft ? good(c.range.ok, 'In Range', `${fmt.km(c.range.over)} Too Far`) + good(c.runway.ok, 'Runways Long Enough', 'Runway Too Short', 'Runway Not Recorded') : ''}${c.curfews.length ? c.curfews.map((x) => pill(`${esc(city(x.iata))} Closed ${x.from} to ${x.until}`, '', 'moon')).join('') : pill('No Curfew', 'is-good', 'check')}${good(c.rights.ok && !full, 'Allowed to Fly', full ? 'Route Full' : 'Not Allowed to Fly')}`;
     const { limit } = c, left = !limit.allowed || limit.unlimited ? 0 : craft ? rightsLeft(world, save, plane.id, draft.legs, limit) : limit.left, unit = { seats: ['Seat', 'Seats'], flights: ['Flight', 'Flights'], b747: ['Large Aircraft', 'Large Aircraft'] }[limit.unit], guess = limit.source === 'estimate' ? ', Estimate' : '';
-    $('.rights').textContent = !market.abroad ? '' : !limit.allowed ? refused[limit.why] ?? refused.other : limit.unlimited ? 'No limit on flights between the two countries.' : full ? `Other airlines use all the flights the two countries allow.${elsewhere()}` : `${fmt.count(Math.max(0, Math.floor(left)), ...unit)} a Week Left Between the Two Countries${guess}`;
+    $('.rights').textContent = !limit.allowed ? refused[limit.why] ?? refused.other : !market.abroad ? '' : limit.unlimited ? 'No limit on flights between the two countries.' : full ? `Other airlines use all the flights the two countries allow.${elsewhere()}` : `${fmt.count(Math.max(0, Math.floor(left)), ...unit)} a Week Left Between the Two Countries${guess}`;
     const long = craft ? plan().trip(...ends).minutes : Math.round(market.rivalHours * 60);
     $('[data-flight-time]').innerHTML = long < 2 * 60 ? `${fig(fmt.whole(long))}Minutes` : `${fig(fmt.whole(Math.floor(long / 60)))}h ${fig(fmt.whole(long % 60))}min`;
   }
@@ -230,7 +230,7 @@ export function showRoute(root, ctx, id) {
     $('.reasons').innerHTML = `<div><dt>Effect of Your Fares</dt><dd>${say(f.fareEffect)}</dd></div><div><dt>Effect of Your Times</dt><dd>${say(f.timeEffect)}</dd></div><div><dt>Effect of Your Service: ${esc(served.name)}</dt><dd>${say(f.serviceEffect)}</dd></div>`;
     roll(flying ? [f.low, f.high] : null);
     all('.filled').forEach((e) => { e.hidden = !flying; e.innerHTML = `<p><span>Seats Filled <b>${fmt.percent(f.load)}</b></span><span>${f.even === null || f.even > 1 ? 'No Break Even at This Fare' : `Break Even at ${fmt.percent(f.even)}`}</span></p><div class="gauge-line"><span class="meter ${f.load > (f.even ?? 1) ? '' : 'is-bad'}"><i style="--v:${f.load}"></i></span><u style="left:${Math.min(1, f.even ?? 1) * 100}%"></u></div>`; });
-    const { sums } = f, row = (n, v) => `<tr><th scope="row">${n}</th><td>${money(v)}</td></tr>`; $('.sums').hidden = !flying;
+    const { sums } = f, row = (n, v) => `<tr><th scope="row">${n}</th><td>${money(v)}</td></tr>`; $('.sums').hidden = !flying; $('.no-money').hidden = flying;
     const named = (sign) => ([kind, v]) => { const b = world.bills.find((x) => x.id === kind); return row(esc(b.long ?? b.name), sign * v); };
     $('.sums tbody').innerHTML = [...Object.entries(f.made).map(named(1)), ...Object.entries(sums).map(named(-1))].join('') + row('Middle of the Range', f.profit);
     const running = runs(plane), dirty = changed(), empty = !draft.legs.some((x) => x.days.length), ready = !problems.length && dirty && (!empty || running), next = running && save.flights.filter((x) => x.aircraft === plane.id && !x.left).sort((a, b) => a.leavesAt - b.leavesAt)[0], date = (ms, at) => `${fmt.weekday(ms, at)} at ${fmt.time(ms, at)}`;
@@ -311,7 +311,7 @@ export function showRoute(root, ctx, id) {
   function onChange(e) {
     const leg = open && legOf(open.n), t = e.target;
     if (t.matches('[data-asap]')) { const f = week.find((x) => x.n === leg.n && weekday(x.day) === open.day), before = earlier(f); if (t.checked && before) edit(leg.n, { follows: before.n }); else edit(leg.n, { follows: null, shift: 0 }); }
-    else if (t.matches('[data-time]')) { const m = t.value.trim().match(/^(\d{1,2})[:. ]?(\d{2})$/); if (m && m[1] < 24 && m[2] < 60) setTime(leg, minutesOf(`${m[1]}:${m[2]}`)); else draw(); }
+    else if (t.matches('[data-time]')) { const m = t.value.trim().match(/^(\d{1,2})[:. ]?(\d{2})$/); if (m && m[1] < 24 && m[2] < 60) setTime(leg, minutesOf(`${m[1]}:${m[2]}`)); else { draw(); ctx.notice('That is not a time. Use hours and minutes, such as 14:30.'); $('[data-time]')?.focus({ preventScroll: true }); } }
     else if (t.matches('[data-fare]')) { keepDraft(); drawMoney(); } else if (t.matches('[data-one]')) { keepDraft(); draw(); }
   }
   const same = $('[data-same]'); if (same) same.checked = Math.abs(fares().fares[0] / usual[0] - fares().fares[1] / usual[1]) * 100 < 1;
