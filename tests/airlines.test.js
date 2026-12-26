@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { world } from './load.js';
-import { airlinesIn, airlinesOn, airlinesAt, networkOf, fleetOf, flightsOn, changesIn, weekOf, typeOf } from '../sim/airlines.js';
+import { airlinesIn, airlinesOn, airlinesAt, networkOf, fleetOf, flightsOn, changesIn, weekOf, typeOf, whoHasCode } from '../sim/airlines.js';
 import { rivals } from '../sim/systems/rivals.js';
 import { airportOf, marketFor } from '../sim/demand.js';
 import { distanceKm } from '../sim/geo.js';
@@ -11,6 +11,12 @@ import { mondayOf } from '../sim/clock.js';
 
 const save = { seed: 'airlines-test' }, day = 20813, add = (list, value) => list.reduce((n, x) => n + value(x), 0), list = airlinesIn(world), { rules } = world.airlines;
 const reach = (id) => id.split('-').map((x) => airportOf(world, x));
+
+test('a code belongs to one airline only, and anyone can ask whose it is', () => {
+  const codes = list.flatMap((x) => [x.iata, x.icao]); assert.equal(new Set(codes).size, codes.length);
+  for (const x of list) { assert.equal(whoHasCode(world, x.iata), x); assert.equal(whoHasCode(world, ` ${x.icao.toLowerCase()} `), x); }
+  for (const free of ['', null, undefined, '--']) assert.equal(whoHasCode(world, free), null);
+});
 
 test('every airline has its own name, codes and real airports and aircraft', () => {
   for (const key of ['id', 'name', 'iata', 'icao']) assert.equal(new Set(list.map((x) => x[key])).size, list.length, key);
