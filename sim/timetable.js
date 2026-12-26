@@ -139,6 +139,17 @@ export function check(plan, legs, now) {
 export function nextNumbers(world, used) { let n = world.flying.firstNumber; while (used.has(n) || used.has(n + 1)) n += 2; return [n, n + 1]; }
 export const newLeg = (n, from, to, more = {}) => ({ n, from, to, at: 0, days: [...WEEK], follows: null, shift: 0, extra: 0, ...more });
 
+// Adds a flight there and the flight back. It starts after the last flight of the day, from whichever end of the route the aircraft is at by then.
+export function addTrip(plan, legs, ends, used, day) {
+  const { from: start, extraMinutes: extra } = plan.world.flying.fill, last = legs.reduce((most, x) => (!most || x.at + x.shift * 24 * 60 > most.at + most.shift * 24 * 60 ? x : most), null);
+  const from = last && ends.includes(last.to) ? last.to : ends[0], to = ends.find((x) => x !== from), [out, back] = nextNumbers(plan.world, used), waits = last?.to === from;
+  // Flights out of the first end keep the odd number, whichever goes first.
+  const [first, second] = from === ends[0] ? [out, back] : [back, out], days = waits ? [...last.days] : [...WEEK];
+  return { first, second, legs: settle(plan, [...legs, newLeg(first, from, to, { extra, days, ...(waits ? { follows: last.n } : { at: last?.at ?? minutesOf(start) }) }), newLeg(second, to, from, { extra, days, follows: first })], day) };
+}
+// The flight the other way that belongs with this one: added with it, on the same days.
+export const partnerOf = (legs, leg) => legs.find((x) => x !== leg && Math.floor((x.n - 1) / 2) === Math.floor((leg.n - 1) / 2) && x.from === leg.to && x.to === leg.from) ?? null;
+
 // A full week of return trips between two airports: each one leaves as soon as the aircraft is ready, until the last would land too late.
 export function fillWeek(plan, from, to, used, now) {
   const { world } = plan, day = refMonday(now), { from: start, until, extraMinutes: spare } = world.flying.fill, zone = airportOf(world, from).zone, taken = new Set(used), works = (legs) => !check(plan, legs, now).length;

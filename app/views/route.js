@@ -4,7 +4,7 @@ import { esc, icon, pill, placeName } from '../dom.js';
 import { createLiveMap } from '../livemap.js';
 import { MINUTE, DAY, WEEK, weekday, localAt, momentOf, minutesOf } from '../../sim/clock.js';
 import { airportOf, routeId, rivalsOn } from '../../sim/demand.js';
-import { settle, canFollow, flightsBetween, refMonday, nextNumbers, newLeg, fillWeek } from '../../sim/timetable.js';
+import { settle, canFollow, flightsBetween, refMonday, addTrip, partnerOf, fillWeek } from '../../sim/timetable.js';
 import { planFor, marketOf, startWeek, startOf, bookedBy, homeZone } from '../../sim/live.js';
 import { wayForward } from '../../sim/rights.js';
 import { routeChecks, rightsLeft, isFull, weekProblems, forecast, groundAfter } from '../../sim/routes.js';
@@ -136,7 +136,7 @@ export function showRoute(root, ctx, id) {
       const real = save.flights.filter((x) => x.number === f.n && x.aircraft === plane.id && !x.landed && weekday(x.day) === open.day)[0], booked = real && bookedBy(world, real, ctx.now()).sold;
       e.innerHTML = `${head(`${esc(code)} ${f.n}`, `${esc(city(f.from))} to ${esc(city(f.to))}`)}<div class="pop-row"><div><label for="leaves">Leaves</label>${step('move', `<input id="leaves" data-time value="${clock(f.leg.at)}" inputmode="numeric" autocomplete="off">`)}</div><dl><dt>Lands</dt><dd>${fmt.time(f.landsAt, f.zones[1])}</dd></dl></div>
         ${f.leg.follows !== null || earlier(f) ? `<label class="tick"><input type="checkbox" data-asap ${f.leg.follows !== null ? 'checked' : ''}>Leave as Soon as the Aircraft Is Ready</label>` : ''}<div><span class="label">Flies On</span><div class="days">${WEEK.map((d) => `<button type="button" data-day="${d}" aria-label="${fullDay(d)}" aria-pressed="${f.leg.days.includes(d)}">${d.slice(0, 2)}</button>`).join('')}</div></div>
-        ${real ? `<p class="verdict">${icon('users')}<span>${fmt.whole(booked)} of ${fmt.whole(real.seats)} seats booked for ${fmt.day(real.leavesAt, f.zones[0])}.</span></p>` : ''}<button type="button" class="button is-bad" data-remove>Remove Flight</button>`;
+        ${real ? `<p class="verdict">${icon('users')}<span>${fmt.whole(booked)} of ${fmt.whole(real.seats)} seats booked for ${fmt.day(real.leavesAt, f.zones[0])}.</span></p>` : ''}<div class="actions">${partnerOf(draft.legs, f.leg) ? `<button type="button" class="button is-bad" data-remove="both">Remove Both Ways</button><button type="button" class="button is-bad" data-remove="one">Remove Only This</button>` : '<button type="button" class="button is-bad" data-remove="one">Remove Flight</button>'}</div>`;
     } else {
       const { work, next } = f, total = work.minutes, then = `${esc(code)} ${next.n}`, away = next.from !== f.to, sameRow = next.leavesAt - f.landsAt < DAY && localAt(next.leavesAt, zone).day === localAt(f.landsAt, zone).day;
       const verdict = away ? `The aircraft stays in ${esc(city(f.to))}, but its next flight leaves from ${esc(city(next.from))}.` : work.short ? `${then} leaves ${fmt.whole(total - work.gap)} minutes too soon.` : !sameRow ? `The aircraft stays in ${esc(city(f.to))} overnight.` : f.follows ? `${then} leaves as soon as it's ready.` : `${lasts(work.gap - total)} to spare before ${then}.`;
@@ -171,9 +171,8 @@ export function showRoute(root, ctx, id) {
   const change = (legs) => { draft.legs = settle(plan(), legs, monday); keepDraft(); draw(); }, edit = (n, more) => change(draft.legs.map((x) => (x.n === n ? { ...x, ...more } : x)));
   const setTime = (leg, minutes) => edit(leg.n, { at: Math.max(0, Math.min(allDay - rules.stepMinutes, Math.round(minutes / rules.stepMinutes) * rules.stepMinutes)), follows: null, shift: 0 });
   function addFlight() {
-    const before = week.filter((f) => f.row === week.at(-1)?.row).at(-1)?.leg, from = before && ends.includes(before.to) ? before.to : ends[0], to = ends.find((x) => x !== from), [out, back] = nextNumbers(world, usedNumbers()), n = from === ends[0] ? out : back;
-    const leg = before && before.to === from ? newLeg(n, from, to, { follows: before.n, days: [...before.days], extra: rules.fill.extraMinutes }) : newLeg(n, from, to, { at: before ? before.at : minutesOf(rules.fill.from), extra: rules.fill.extraMinutes });
-    draft.legs = settle(plan(), [...draft.legs, leg], monday); lay(); const f = week.find((x) => x.n === n); if (f) { open = { kind: 'flight', n, day: weekday(f.day) }; today = WEEK[f.row]; } keepDraft(); draw();
+    const added = addTrip(plan(), draft.legs, ends, usedNumbers(), monday); draft.legs = added.legs; lay();
+    const f = week.find((x) => x.n === added.first); if (f) { open = { kind: 'flight', n: f.n, day: weekday(f.day) }; today = WEEK[f.row]; } keepDraft(); draw();
   }
   function start() {
     const starting = !runs(plane), done = startWeek(save, draft, ctx.now(), world); if (done.problem) { draw(); return; }
@@ -186,7 +185,7 @@ export function showRoute(root, ctx, id) {
     if (d.hop) { open = { kind: 'flight', n: Number(d.hop), day: d.on }; draw(); } else if (d.turn) { open = { kind: 'turn', n: Number(d.turn), day: d.on }; draw(); }
     else if (d.shut !== undefined) { close(); draw(); } else if (d.move) setTime(leg, leg.at + Number(d.move)); else if (d.extra) edit(leg.n, { extra: Math.max(0, Math.min(rules.mostExtraMinutes, leg.extra + Number(d.extra))) });
     else if (d.day) { const days = leg.days.includes(d.day) ? leg.days.filter((x) => x !== d.day) : WEEK.filter((x) => x === d.day || leg.days.includes(x)); if (days.length) { if (!days.includes(open.day)) open.day = days[0]; edit(leg.n, { days }); } else ctx.notice('A flight needs at least one day. Remove it instead.'); }
-    else if (d.tab) { today = d.tab; close(); draw(); } else if (d.remove !== undefined) { close(); change(draft.legs.filter((x) => x !== leg)); } else if (d.clear !== undefined) { close(); change([]); }
+    else if (d.tab) { today = d.tab; close(); draw(); } else if (d.remove !== undefined) { const other = d.remove === 'both' ? partnerOf(draft.legs, leg) : null; close(); change(draft.legs.filter((x) => x !== leg && x !== other)); } else if (d.clear !== undefined) { close(); change([]); }
     else if (d.fill !== undefined) change(fillWeek(plan(), ...ends, usedNumbers(), now)); else if (d.add !== undefined) addFlight(); else if (d.start !== undefined) start();
     else if (d.undo !== undefined) { close(); draft = { aircraft: plane.id, ...fresh() }; keepDraft(); draw(); }
     else if (open && !e.target.closest('.pop, .forecast, .fares')) { close(); draw(); }
