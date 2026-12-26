@@ -45,17 +45,40 @@ function unlistedRoutes(world) {
     const open = links.get(iata).filter((p) => !found.has(p)), all = add(open, (p) => p.guess), mine = left.get(iata);
     for (const p of open) { const other = p.pair.find((x) => x !== iata), people = Math.min((mine * p.guess) / all, left.get(other)); found.set(p, people); left.set(iata, left.get(iata) - people); left.set(other, left.get(other) - people); }
   }
-  const people = new Map(pairs.map((p) => [routeId(...p.pair), Math.max(found.get(p), p.guess * world.demand.notFlownTodayTimes)]));
+  const people = new Map([...pairs.map((p) => [routeId(...p.pair), Math.max(found.get(p), p.guess * world.demand.notFlownTodayTimes)]), ...routesAbroad(world)]);
   unlisted.set(world.demand, people); return people;
+}
+// Routes inside every other country, where nobody lists which pairs are flown: the pairs the formula gives enough people, and the best one from every airport,
+// because each of them has a scheduled flight to somewhere. The formula's people are then moved up and down until each airport's routes come to its own total.
+function routesAbroad(world) {
+  const { abroadInside: rules, assumedFlownAbove } = world.demand, countries = new Map(), total = new Map(), pairs = [];
+  for (const a of world.airports) if (a.country !== world.airportTraffic.country) { countries.set(a.country, [...(countries.get(a.country) ?? []), a]); total.set(a.iata, 1000 * traffic(world, a, true)); }
+  for (const list of countries.values()) {
+    const best = new Map(), all = list.flatMap((a, i) => list.slice(i + 1).filter((b) => distanceKm(a, b, world.astronomy) >= rules.tooCloseKm).map((b) => ({ ends: [a.iata, b.iata], people: guessFor(world, a, b) })));
+    for (const p of all) for (const iata of p.ends) if (!(best.get(iata)?.people >= p.people)) best.set(iata, p);
+    pairs.push(...all.filter((p) => p.people > assumedFlownAbove || p.ends.some((x) => best.get(x) === p)));
+  }
+  const off = () => { const sums = new Map(); for (const p of pairs) for (const x of p.ends) sums.set(x, (sums.get(x) ?? 0) + p.people); return (x) => total.get(x) / sums.get(x); };
+  for (let round = 0; round < rules.rounds; round++) { const by = off(); for (const p of pairs) p.people *= Math.sqrt(by(p.ends[0]) * by(p.ends[1])); }
+  const by = off(); return pairs.map((p) => [routeId(...p.ends), p.people * Math.min(1, ...p.ends.map(by))]);
+}
+
+// The usual size of the airlines' aircraft on a route inside another country.
+function seatsAbroad({ demand: { abroadInside: rules, unlisted: { seatsAFlight } } }, a, b, km, people) {
+  const usual = people > rules.busyAbovePeople ? rules.busySeats : seatsAFlight.find((x) => km <= x.upToKm).seats, jets = [a, b].every((x) => x.runways.some((r) => r.lengthM >= rules.jetRunwayM));
+  return jets ? usual : Math.min(usual, rules.shortRunwaySeats);
 }
 
 // Passengers a year, both ways together. flown says whether other airlines fly it today; a guess for a pair nobody flies is already cut down for that.
 export function yearlyPassengers(world, a, b) {
   const rules = world.demand, official = pairOf(world.routes, world.routes.routes, a, b) ?? pairOf(world.routesOverseas, world.routesOverseas.routes, a, b);
   if (official) return { people: official.passengersAYear, source: 'official', flown: true, flights: official.flightsAYear, seats: official.seatsAYear };
-  const domestic = !isAbroad(world, a, b), quiet = domestic ? unlistedRoutes(world).get(routeId(a.iata, b.iata)) : 0, people = guessFor(world, a, b);
-  if (quiet) return { people: quiet, source: 'estimate', flown: true, aircraftSeats: rules.unlisted.seatsAFlight.find((x) => distanceKm(a, b, world.astronomy) <= x.upToKm).seats };
-  const flown = domestic ? a.country !== world.airportTraffic.country && people > rules.assumedFlownAbove : Boolean(pairOf(world.overseasFlownToday, world.overseasFlownToday.pairs, a, b));
+  const domestic = !isAbroad(world, a, b), quiet = domestic ? unlistedRoutes(world).get(routeId(a.iata, b.iata)) : 0, away = domestic && [a, b].every((x) => x.country !== world.airportTraffic.country), km = distanceKm(a, b, world.astronomy);
+  if (quiet) return { people: quiet, source: 'estimate', flown: true, aircraftSeats: away ? seatsAbroad(world, a, b, km, quiet) : rules.unlisted.seatsAFlight.find((x) => km <= x.upToKm).seats };
+  // Two airports for the same city.
+  if (away && km < rules.abroadInside.tooCloseKm) return { people: 0, source: 'estimate', flown: false };
+  // What is left inside a country is flights to its islands that have a country code of their own. They go by the formula alone.
+  const people = guessFor(world, a, b), flown = domestic ? a.country !== b.country && people > rules.assumedFlownAbove : Boolean(pairOf(world.overseasFlownToday, world.overseasFlownToday.pairs, a, b));
   return { people: people * (flown ? 1 : rules.notFlownTodayTimes), source: domestic ? 'estimate' : 'overseas', flown };
 }
 
@@ -97,10 +120,10 @@ export const leavingAppeal = ({ appeal }, minutes) => appeal.departures.find((p)
 const landingAppeal = ({ appeal }, minutes) => appeal.arrivals.find((p) => isWithin(minutes, p))?.times ?? appeal.otherTimes;
 
 // One day, one direction: shares the people out between the player's flights and the other airlines.
-// mine: { leaves, lands, fare, pay, seats, hours } with local times in minutes. pay is how much more than usual its service is worth to people, so the fare feels that much lower. Gives back how many want each flight, never more than its seats.
+// mine: { leaves, lands, fare, pay, seats, hours } with local times in minutes. pay is how much more than usual its service is worth to people, so the fare feels that much lower. times is how many times likelier they are to choose it for other reasons. Gives back how many want each flight, never more than its seats.
 export function shareOut(world, market, usualFare, day, mine) {
   const { appeal, demand } = world, people = (market.peopleAWeek / 2 / WEEK.length) * demand.weekdayTimes[day], them = (market.rivalFlightsAWeek / 2 / WEEK.length) * demand.rivals.usualTimes;
-  const feels = (f) => Math.max(f.fare - (f.pay ?? 0), f.fare * demand.leastFeltShare), weights = mine.map((f) => appeal.baselineTimes * leavingAppeal(world, f.leaves) * landingAppeal(world, f.lands) * (usualFare / feels(f)) ** appeal.farePower * (them ? Math.min(1, market.rivalHours / f.hours) ** appeal.travelTimePower : 1));
+  const feels = (f) => Math.max(f.fare - (f.pay ?? 0), f.fare * demand.leastFeltShare), weights = mine.map((f) => (f.times ?? 1) * appeal.baselineTimes * leavingAppeal(world, f.leaves) * landingAppeal(world, f.lands) * (usualFare / feels(f)) ** appeal.farePower * (them ? Math.min(1, market.rivalHours / f.hours) ** appeal.travelTimePower : 1));
   const us = add(weights, (w) => w); if (!us) return { want: [], asked: [], us, them };
   // Fares also change how many people travel at all, as far as this airline carries them.
   const mood = add(mine.map((f, i) => weights[i] * (usualFare / feels(f)) ** demand.totalDemandFarePower), (x) => x) / us, all = people * (1 + (us / (us + them)) * (mood - 1));

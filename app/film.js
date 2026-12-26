@@ -8,7 +8,7 @@ export const loadFilm = ({ intro, photos }) => Promise.all(intro.shots.map(async
 // Plays the film and leaves its last shot up, so the next effect can cover it. Gives back the film to take away, or nothing if it could not be shown.
 export async function playFilm(app, { world, loading, words, mostWaitMs }) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
-  app.inert = true;
+  app.inert = true; let onKey;
   try {
     const images = await Promise.race([loading, new Promise((r) => { setTimeout(r, mostWaitMs, null); })]);
     if (!images) return null;
@@ -17,11 +17,13 @@ export async function playFilm(app, { world, loading, words, mostWaitMs }) {
     film.innerHTML = `${shots.map(({ photo, line }, n) => { const p = world.photos[photo]; return `<figure style="--n:${n};--focus:${esc(p.focus)}"><p>${esc(fill(line))}</p><figcaption>${esc(p.shows)}. Photo: ${esc(p.by)}, ${esc(p.licence)}</figcaption></figure>`; }).join('')}${logo(world.settings.game.name)}<button type="button">Skip</button><i></i>`;
     film.querySelectorAll('figure').forEach((figure, n) => { images[n].alt = ''; figure.prepend(images[n]); });
     document.body.append(film);
-    const skip = film.querySelector('button'), skipped = new Promise((done) => { skip.onclick = done; film.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(); } }; });
+    const skip = film.querySelector('button'), skipped = new Promise((done) => { skip.onclick = done; onKey = (e) => { if (e.key === 'Escape') done(); }; });
+    // Listens to the whole page, because a click on the picture takes the keyboard away from Skip.
+    addEventListener('keydown', onKey);
     skip.focus({ preventScroll: true });
     await Promise.race([skipped, Promise.all(film.getAnimations({ subtree: true }).map((run) => run.finished.catch(() => {})))]);
     for (const run of film.getAnimations({ subtree: true })) run.pause();
     skip.remove();
     return film;
-  } catch (error) { console.error(error); document.querySelector('.film')?.remove(); return null; } finally { app.inert = false; }
+  } catch (error) { console.error(error); document.querySelector('.film')?.remove(); return null; } finally { app.inert = false; removeEventListener('keydown', onKey); }
 }
