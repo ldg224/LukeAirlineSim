@@ -1,6 +1,6 @@
 [
-  { "page": "dashboard", "name": "Dashboard", "icon": "gauge", "tab": true },
-  { "page": "inbox", "name": "Inbox", "icon": "mail" },
+  { "page": "dashboard", "count": "problems", "name": "Dashboard", "icon": "gauge", "tab": true },
+  { "page": "inbox", "count": "messages", "name": "Inbox", "icon": "mail" },
   { "page": "news", "name": "News", "icon": "newspaper" },
   { "page": "airlines", "name": "Airlines", "icon": "building" },
   { "page": "airline-history", "name": "Airline History", "icon": "history" },

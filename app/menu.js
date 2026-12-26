@@ -8,7 +8,7 @@ let scrolled = 0;
 export function drawMenu(nav, { menu, key, page, isPhone }) {
   // What the player opened or closed. A folder nobody has touched starts closed, and the folders inside it start open.
   const chosen = (() => { try { return JSON.parse(readText(key)) ?? {}; } catch { return {}; } })(), holds = (x) => pagesIn([x]).some((p) => p.page === page), id = (x) => `menu-${esc(x.folder)}`;
-  const link = (x) => `<a href="#${esc(x.page)}" ${x.page === page ? 'aria-current="page"' : ''}>${x.icon ? icon(x.icon) : ''}<span>${esc(x.name)}</span>${x === menu[0] ? '<em class="count" data-count-problems hidden></em>' : ''}</a>`;
+  const link = (x) => `<a href="#${esc(x.page)}" ${x.page === page ? 'aria-current="page"' : ''}>${x.icon ? icon(x.icon) : ''}<span>${esc(x.name)}</span>${x.count ? `<em class="count" data-count="${esc(x.count)}" hidden></em>` : ''}</a>`;
   const button = (x, open, mark) => `<button type="button" data-folder="${esc(x.folder)}" class="${holds(x) ? 'has-page' : ''}" aria-expanded="${open}" aria-controls="${id(x)}">${x.icon ? icon(x.icon) : ''}<span>${esc(x.name)}</span>${mark}</button>`;
   const list = (items, inside) => `<ul>${items.map((x) => `<li>${x.holds ? `${button(x, holds(x) || (chosen[x.folder] ?? Boolean(inside)), icon('chevron-right'))}<div class="folder" id="${id(x)}">${list(x.holds, true)}</div>` : link(x)}</li>`).join('')}</ul>`;
   const sheet = (x) => `${button(x, false, '')}<div class="sheet" id="${id(x)}">${list(x.holds, x.tab)}</div>`;

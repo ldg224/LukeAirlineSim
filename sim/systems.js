@@ -8,7 +8,7 @@
 //   daily     (world, save, at, out) => what changes with time. Midnight at home, also while the game is closed. out.day counts whole days since founding.
 //   bills     (world, save, at, day) => [{ bill, amount }] due at one midnight. The same list pays them and shows what is coming up.
 //   left      (world, save, flight, out), landed (the same): as each flight leaves and lands, in time order.
-//   changed   (world, save, what, out): what.kind is aircraft-joined, aircraft-left, week-stopped, route-opened, route-closed or cancelled.
+//   changed   (world, save, what, out): what.kind is aircraft-joined, aircraft-left, week-started, week-stopped, route-opened, route-closed or cancelled.
 //   sway      (world, save, { from, to, day, at, craft }) => { pay, times }: dollars more a passenger would pay, and how many times likelier they are to choose us.
 //   market    (world, save, market, { from, to, at, day, normal }) => the route's market, changed. When normal is true, leave out anything that only happens on some dates. Asked for often, so remember what is slow to work out.
 //   fare      (world, save, route, from, day, fare) => the fare for one day.
@@ -16,7 +16,7 @@
 //   replaces  names of money the shared rules only estimate, and this part really works out: ['freight'].
 //   holds     (world, save, plane, flight) => null, { until, why } if the aircraft isn't free yet, or { cancel: why }. why is shown to the player: 'No Pilots'.
 //   grounded  (world, save, plane, { from, leavesAt, landsAt }) => true if this flight of the week should never go on sale, such as one inside a long check. Fix its dates before flights go on sale.
-//   problems  (world, save, { aircraft, legs }, now) => [{ title, text }] that stop a week from starting.
+//   problems  (world, save, { aircraft, legs }, now) => [{ title, text }] that stop a week from starting. swapFree: true lets two aircraft swap weeks all the same.
 //   notices   (world, save, now) => [{ title, text, page }] the player should fix.
 //   owns      (world, save, now) => [{ bill, cost, at, kind, name, aircraft }] for everything bought that can be sold again. bill is what it was paid as, kind is how it loses value in data/accounts.json. When it is sold,
 //             give out.receive the details { cost, boughtAt } so the accounts know what was made on it.

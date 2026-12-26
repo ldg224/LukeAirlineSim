@@ -300,6 +300,7 @@ export function startWeek(before, week, clock, world) {
   // Nothing new can be started while the airline owes money, but what already flies can still be changed.
   if (save.cash < 0 && week.legs.some((x) => x.days.length && !was.routes.has(routeId(x.from, x.to)))) return { save: before, problem: 'money' };
   const start = layWeek(world, save, week, now); if (start.problem) return { save: before, problem: start.problem };
+  tellAll(world, save, now, [{ kind: 'week-started', aircraft: week.aircraft }]);
   tellChanges(world, save, now, was); return { save, start };
 }
 function layWeek(world, save, { aircraft, legs, fares, from }, now, kept = new Map()) {
@@ -331,6 +332,7 @@ export function layWeeks(before, weeks, clock, world) {
   const kept = new Map(save.flights.filter((f) => mine.has(f.aircraft) && f.seats && waiting(f)).map((f) => [f.id, { ...bookedBy(world, f, now), onSaleAt: f.onSaleAt }]));
   for (const { aircraft } of weeks) layWeek(world, save, { aircraft, legs: [], fares: {} }, now);
   for (const week of weeks) { const start = layWeek(world, save, week, now, kept); if (start.problem) return { save: before, ...start, aircraft: week.aircraft }; if (week.legs.length) starts.set(week.aircraft, start.at); }
+  tellAll(world, save, now, weeks.map((w) => ({ kind: 'week-started', aircraft: w.aircraft, swapped: true })));
   tellChanges(world, save, now, was); return { save, starts, lost: Math.max(0, had - booked()) };
 }
 

@@ -1,0 +1,62 @@
+// Slots: a new airline gets its first ones free, full times say so, slots move with their flights, and unused ones go back.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { world } from './load.js';
+import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
+import { leaseAircraft } from '../sim/fleet.js';
+import { fillWeek, refMonday } from '../sim/timetable.js';
+import { advance, startWeek, act, planFor, marketOf } from '../sim/live.js';
+import { weekProblems } from '../sim/routes.js';
+import { airportOf, routeId } from '../sim/demand.js';
+import { DAY, WEEK } from '../sim/clock.js';
+import { slotsLeft, slotPrice, othersPrice, boxClosed, boxesADay, slotsNeeded, matchSlots, slotsInUse, slotsFor, getSlots } from '../sim/slots.js';
+import { takeSlots, fromOthers, swapsFor, giveBack } from '../sim/systems/slots.js';
+
+const start = Date.parse('2026-12-07T00:00:00Z'), { idle, newAirline } = world.slots, add = (list, of) => list.reduce((n, x) => n + of(x), 0);
+const found = (home = 'MEL') => { let s = bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home, colour: '#07402f' }, start, { economy: { ...world.economy, startingCash: 1e8 }, version: 1 }), world); world.leases.offers.slice(0, 2).forEach((o, i) => { s = leaseAircraft(s, o, `VH-TS${'AB'[i]}`, start, world.leases); }); return bringForward(s, world); };
+function weekOf(save, aircraft, to, trips) {
+  const home = save.airline.home, plan = planFor(world, save.fleet.find((a) => a.id === aircraft), save), used = new Set(save.timetables.flatMap((t) => t.legs.map((x) => x.n))), legs = fillWeek(plan, home, to, used, start).slice(0, trips), market = marketOf(world, home, to);
+  return { aircraft, legs, fares: { [routeId(home, to)]: { ends: [home, to], fares: [home, to].map((c) => Math.round(market.fare(airportOf(world, c), start))) } } };
+}
+const fly = (save, ...rest) => startWeek(save, weekOf(save, ...rest), start, world).save, covered = (save, at) => matchSlots(save.slots.list, slotsNeeded(world, save, save.timetables, at)).missing.length === 0;
+const hand = (save, change, at = save.advancedTo) => act(save, at, world, 'slots', (mine, copy, out) => change(copy, mine, out)), boxes = [...Array(boxesADay(world)).keys()], cells = (iata) => WEEK.flatMap((_, day) => boxes.map((box) => ({ at: iata, day, box })));
+const full = cells('SYD').find((c) => !boxClosed(world, 'SYD', c.box) && slotsLeft(world, [], c.at, c.day, c.box) === 0), open = cells('SYD').find((c) => slotsLeft(world, [], c.at, c.day, c.box) > 2);
+
+test('the busy times fill up, the night is closed, and busy times cost more', () => {
+  assert.ok(full && open); for (const { iata } of world.slots.airports) { assert.ok(airportOf(world, iata), iata); const left = cells(iata).filter((c) => !boxClosed(world, iata, c.box)).map((c) => slotsLeft(world, [], c.at, c.day, c.box)); assert.ok(left.filter((n) => n > 0).length > left.length / 2, `${iata} has room most of the time`); }
+  assert.equal(slotsLeft(world, [], 'SYD', 0, 2), 0); assert.ok(boxClosed(world, 'SYD', 2)); assert.ok(slotPrice(world, 'SYD', full.day, full.box) > slotPrice(world, 'SYD', open.day, open.box)); assert.ok(othersPrice(world, 'SYD', full.day, full.box) > slotPrice(world, 'SYD', full.day, full.box));
+});
+test('a first aircraft into Sydney pays nothing for slots, and every flight has one', () => {
+  const s = found(), next = fly(s, 1, 'SYD', 2); assert.ok(next.slots.list.length); assert.ok(covered(next, refMonday(start) * DAY)); assert.equal(add(next.ledger.filter((x) => x.bill === 'slots'), (x) => x.amount), 0); assert.ok(isUsableSave(next, 1, world));
+  assert.equal(fly(s, 1, 'HBA', 4).slots.list.length, 0, 'Melbourne only needs them between countries');
+});
+test('more than the free ones a day cost what the page says, once', () => {
+  const one = fly(found(), 1, 'SYD', 6), week = weekOf(one, 2, 'SYD', 6), quote = slotsFor(world, one, week, start), next = startWeek(one, week, start, world).save; assert.ok(quote.cost > 0); assert.equal(one.cash - next.cash, quote.cost); assert.equal(-next.ledger.filter((x) => x.bill === 'slots').at(-1).amount, quote.cost);
+  for (const day of WEEK.keys()) assert.ok(next.slots.list.filter((x) => x.day === day && !x.paid).length <= newAirline.freeADay + quote.full.length);
+});
+test('a week at a full time says which day and the nearest free time', () => {
+  const s = found(), week = weekOf(s, 1, 'SYD', 2), taken = { ...s, slots: { list: [], nextId: 1 } }, need = slotsNeeded(world, { ...taken, timetables: [week] }, [week], refMonday(start) * DAY)[0], tight = { ...world, slots: { ...world.slots, airports: world.slots.airports.map((a) => (a.iata === 'SYD' ? { ...a, busy: 9 } : a)) } };
+  const problems = weekProblems(tight, taken, week, start); assert.ok(problems.length && problems.every((p) => p.slot && p.f && p.title && p.text)); assert.equal(need.at, 'SYD'); assert.deepEqual(weekProblems(world, taken, week, start).filter((p) => p.slot && slotsLeft(world, [], p.slot.at, p.slot.day, p.slot.box) > 0), []);
+});
+test('an airline from before slots keeps flying and gets the slots it uses, with no bill', () => {
+  const s = advance(fly(found(), 1, 'SYD', 4), start + 3 * DAY, world), { slots, ...old } = s, back = bringForward(old, world); assert.ok(covered(back, back.advancedTo)); assert.equal(back.cash, s.cash); assert.equal(advance(back, start + 20 * DAY, world).cash, advance(s, start + 20 * DAY, world).cash);
+});
+test('slots nobody uses go back after a warning, the same live or closed, and ones in use never do', () => {
+  let s = fly(found(), 1, 'SYD', 4); s = hand(s, (copy, mine, out) => takeSlots(world, copy, mine, out, { at: 'SYD', box: open.box, days: [open.day] })).save; const kept = s.slots.list.length, end = start + (idle.loseDays + 5) * DAY, later = advance(s, end, world);
+  assert.equal(later.slots.list.length, kept - 1); assert.deepEqual(later.notes.filter((n) => n.system === 'slots').map((n) => n.kind), ['idle', 'lost']); assert.ok(covered(later, end));
+  let live = s; for (let at = start; at < end; at += 7 * 3600000) live = advance(live, at, world); assert.deepEqual(advance(live, end, world).slots, later.slots);
+});
+test('when the clocks change, slots move with the flights', () => {
+  const s = fly(found('BNE'), 1, 'SYD', 4), at = Date.parse('2027-04-20T00:00:00Z'), later = advance(s, at, world); assert.ok(covered(later, at)); assert.ok(covered(s, refMonday(start) * DAY)); assert.equal(later.ledger.filter((x) => x.bill === 'slots').length, s.ledger.filter((x) => x.bill === 'slots').length);
+});
+test('a slot moves by one half hour into a full time, and no further', () => {
+  const slot = (box) => ({ id: 1, at: 'SYD', day: full.day, box, since: 0, paid: 0 }), move = (box) => getSlots(world, [slot(box)], [full], 1), near = [full.box - 1, full.box + 1].find((b) => !boxClosed(world, 'SYD', b)), far = boxes.find((b) => Math.abs(b - full.box) > 1 && !boxClosed(world, 'SYD', b));
+  assert.deepEqual(move(near).takes.map((t) => t.how), ['moved']); assert.equal(move(near).held.length, 1); assert.equal(move(near).held[0].box, full.box); assert.equal(move(far).full.length, 1);
+});
+test('a full time can be bought from another airline or swapped for, and only spare slots can go', () => {
+  let s = found(); const cost = othersPrice(world, 'SYD', full.day, full.box); assert.equal(hand(s, (c, m, out) => takeSlots(world, c, m, out, { at: 'SYD', box: full.box, days: [full.day] })).problem.kind, 'full');
+  const bought = hand(s, (c, m, out) => fromOthers(world, c, m, out, full)); assert.equal(s.cash - bought.save.cash, cost); assert.equal(bought.save.slots.list.length, 1); assert.equal(hand(s, (c, m, out) => fromOthers(world, c, m, out, open)).problem.kind, 'free');
+  const other = cells('SYD').find((c) => c.box !== full.box && slotsLeft(world, [], c.at, c.day, c.box) > 0 && slotPrice(world, 'SYD', c.day, c.box) >= world.slots.others.swapFrom * slotPrice(world, 'SYD', full.day, full.box)); assert.ok(other); s = hand(s, (c, m, out) => takeSlots(world, c, m, out, { at: 'SYD', box: other.box, days: [other.day] })).save;
+  const [offer] = swapsFor(world, s, full, s.advancedTo); assert.ok(offer.fair); const swapped = hand(s, (c, m, out) => fromOthers(world, c, m, out, { ...full, give: offer.slot.id })).save; assert.equal(swapped.cash, s.cash); assert.deepEqual(swapped.slots.list.map((x) => [x.day, x.box]), [[full.day, full.box]]);
+  const flying = fly(found(), 1, 'SYD', 4), busy = [...slotsInUse(world, flying, start).used.keys()][0]; assert.equal(hand(flying, (c, m, out) => giveBack(world, c, m, out, [busy.id])).problem.kind, 'used'); assert.equal(hand(swapped, (c, m, out) => giveBack(world, c, m, out, [swapped.slots.list[0].id])).save.slots.list.length, 0);
+});
