@@ -1,0 +1,2 @@
+/* Sizes only the Stations and Slot Holdings pages use */
+:root { --sl-day: 3rem; --sl-cell-h: 2rem; --sl-gap: 2px; --sl-hours-h: 1.5rem; --sl-buy: 16rem; --sl-phone-cells: 4; --sl-swatch: .875rem; --gate-name: 7rem; --gate-row-h: 2.5rem; --gate-block-min: .25rem; --sl-half: 48; }
