@@ -68,6 +68,7 @@ test('inside other countries, no airport has more passengers than it really does
   for (const iata of ['CGK', 'SUB', 'MNL', 'CEB', 'SGN', 'HAN', 'KUL', 'AKL', 'CHC', 'WLG']) assert.ok(sums.get(iata) > listed.get(iata).domesticAYear * 0.97, iata);
   for (const [a, b] of [['CGK', 'HLP'], ['BKK', 'DMK'], ['SIN', 'XSP']]) assert.deepEqual([year(a, b).people, year(a, b).flown], [0, false], `${a}-${b} is one city`);
   assert.ok(served.size > abroad.length * 0.9, 'almost every airport has a flight to somewhere in its country');
+  assert.ok(year('GUM', 'ROP').flown && !year('GUM', 'PPG').flown, 'islands with a code of their own go by the formula alone');
 });
 test('the share-out abroad never touches Australia, published routes or flights between countries', () => {
   const plain = { ...world, demand: { ...world.demand, abroadInside: { ...world.demand.abroadInside, rounds: 0, tooCloseKm: 0 } } }, home = world.airportTraffic.country, some = world.airports.filter((_, i) => i % 5 === 0);
