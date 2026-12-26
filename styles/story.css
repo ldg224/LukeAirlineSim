@@ -14,3 +14,4 @@
 [data-layout="phone"] .story-list li { grid-template-columns: var(--story-when) minmax(0, 1fr); } [data-layout="phone"] .story-list .text-button { grid-column: 2; justify-self: start; margin: calc(-1 * var(--s2)) 0; } [data-layout="phone"] .story-news li { grid-template-columns: 1fr; gap: var(--s2); }
 .story-topics input { flex: none; } [data-layout="phone"] .story-tools > .button { margin-left: 0; }
 .story-goals span > small { display: block; }
+.story-about { max-width: var(--story-about); padding: 0 var(--card-x) var(--s5); white-space: pre-line; overflow-wrap: anywhere; }
