@@ -58,6 +58,8 @@ function priced(world, x, at) {
 // The three ways to lease a used aircraft: short and dear, or long and cheap with a bigger deposit.
 export const usedTerms = (world, x) => world.orders.leaseUsed.terms.map((t) => { const weekly = hundreds(x.weekly * t.times); return { ...t, weekly, deposit: weekly * t.depositWeeks }; });
 
+// What a rent comes to over some years.
+export const rentOver = (world, weekly, years) => Math.round((weekly * years * yearMs(world)) / weekMs(world));
 // Every cent of one order for new aircraft. finance is 'lease' or 'buy', and years only counts for a lease.
 // store is the airline's stored seats: each aircraft uses what the ones before it left. cabins has the fitting of each aircraft, and leaves is the storage afterwards.
 // winglets and tanks are fitted by the maker, so they cost the same as in a workshop but take no extra days.
@@ -66,7 +68,7 @@ export function newQuote(world, { type, count, finance, years, design, winglets 
   const weekly = finance === 'lease' ? rentOf(world, type, each, 0, curve(rules.leaseNew.byYears, years)) : 0, deposit = weekly * rules.leaseNew.depositWeeks, cabins = []; let leaves = store;
   for (let i = 0; design && i < count; i++) { const job = quoteFitting(world, leaves, null, design, {}); cabins.push(job); leaves = storeAfter(leaves, job); }
   const add = (value) => cabins.reduce((n, job) => n + value(job), 0), fitting = add((job) => job.total), equipment = equipmentPrice(world, type, equipmentOf({}), { winglets, tanks }).cost;
-  return { price, off, each, weekly, deposit, cabins, leaves, fitting, equipment, saved: add((job) => job.saved), stored: add((job) => job.seats.reduce((n, s) => n + s.stored, 0)), dueNow: ((weekly ? deposit : each) + equipment) * count + fitting, whole: Math.round((weekly * years * yearMs(world)) / weekMs(world)) };
+  return { price, off, each, weekly, deposit, cabins, leaves, fitting, equipment, saved: add((job) => job.saved), stored: add((job) => job.seats.reduce((n, s) => n + s.stored, 0)), dueNow: ((weekly ? deposit : each) + equipment) * count + fitting, whole: weekly ? rentOver(world, weekly, years) : 0 };
 }
 // When the next aircraft of a type would be handed over. A few are ready at once, then the maker sends one every so many days. line is when the maker catches up with what was ordered.
 export function deliveriesOf(world, save, type, count, at) {
