@@ -62,11 +62,11 @@ test('everything a part does shows up in the save, and the money adds up', () =>
   for (const f of once.flights.filter((x) => x.landed)) assert.equal(add(Object.values(f.money), (x) => x), f.profit, f.id);
   assert.equal(add(Object.values(once.books).flatMap((b) => Object.values(b)), (x) => x), add(once.ledger.filter((x) => x.kind === 'flight'), (x) => x.amount), 'the books hold every flight');
   const flight = once.flights.find((f) => f.landed && f.sold); assert.equal(flight.money.extras, 5 * flight.sold, 'the estimate has gone'); assert.equal(flight.money.marketing, -3);
-  const [note] = once.notes; assert.deepEqual(wordsFor(world, once, note, (x) => x.toFixed(2)), { title: 'Launched', text: note.pull.toFixed(2), page: 'marketing' });
+  const note = once.notes.find((x) => x.kind === 'launch'); assert.deepEqual(wordsFor(world, once, note, (x) => x.toFixed(2)), { title: 'Launched', text: note.pull.toFixed(2), page: 'marketing' });
 });
 test('bills to come are the bills that get paid', () => {
-  const now = once.advancedTo, due = billsDue(world, once, now, now + 7 * DAY); assert.equal(due.length, 1); const [{ at, bill }] = due;
-  assert.equal(nextMidnight(world, once, at - 1), at); assert.ok(advance(once, at, world).ledger.some((x) => x.at === at && x.bill === bill));
+  const now = once.advancedTo, due = billsDue(world, once, now, now + 7 * DAY); assert.ok(due.some((x) => x.system === 'marketing' || x.bill === 'wages'));
+  for (const { at, bill } of due) { assert.equal(nextMidnight(world, once, at - 1), at); assert.ok(advance(once, at, world).ledger.some((x) => x.at === at && x.bill === bill), bill); }
 });
 test('forecasts use the same money and the same passengers as real flights', () => {
   const { save } = { save: once }, [t] = save.timetables, id = save.routes[0].id, f = forecast(world, save, { aircraft: 1, legs: t.legs, fares: { [id]: save.routes[0] } }, id, save.advancedTo);

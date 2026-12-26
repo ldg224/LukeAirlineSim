@@ -30,7 +30,7 @@ test('every dollar is on the Finance pages once', () => {
 });
 test('flights and routes add up to the same money, and the shared costs come close to the bills', () => {
   const rows = flightResults(world, save, now, 28), routes = byRoute(rows); assert.equal(rows.length, save.flights.filter((f) => f.landed).length); assert.equal(add(routes, (r) => r.profit), add(rows, (r) => r.profit));
-  const week = flightResults(world, save, now, 7), bills = -add(save.ledger.filter((x) => x.kind === 'bill' && x.at > now - 7 * DAY && ['leases', 'airports'].includes(billOf(x))), (x) => x.amount), shared = add(week, (x) => x.shared); assert.ok(Math.abs(shared - bills) < bills / 10, `${shared} against ${bills}`);
+  const week = flightResults(world, save, now, 7), bills = -add(save.ledger.filter((x) => x.kind === 'bill' && x.at > now - 7 * DAY && ['leases', 'airports'].includes(billOf(x))), (x) => x.amount), shared = add(week, (x) => x.leases + x.airports); assert.ok(Math.abs(shared - bills) < bills / 10, `${shared} against ${bills}`);
   const seat = perSeat(rows); assert.ok(seat.earns > seat.costs && seat.needs < seat.load);
 });
 test('the bills to come are the bills that are paid, and cash is guessed closely', () => {
