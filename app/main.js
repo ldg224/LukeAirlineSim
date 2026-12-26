@@ -1,6 +1,7 @@
 // Starts the game, draws the menu and chooses which screen to show.
 import { loadWorld, readText, writeText } from './store.js';
-import { formats, esc } from './dom.js';
+import { formats, esc, icon, placeName } from './dom.js';
+import { bindPicker } from './picker.js';
 import { applyAccent } from './colour.js';
 import { drawPlan } from './plan.js';
 import { planCabin, find } from '../sim/cabin.js';
@@ -14,12 +15,6 @@ import { showSettings } from './views/settings.js';
 const app = document.getElementById('app'), root = document.documentElement, noticeBox = document.getElementById('notice');
 const now = () => Date.now();
 let world, save, fmt, clock, leave = () => {}, noticeTimer;
-
-export const menu = [
-  { group: 'Overview', items: [{ hash: '#dashboard', name: 'Dashboard' }] },
-  { group: 'Fleet', items: [{ hash: '#cabins', name: 'Cabin designs' }] },
-  { group: 'Airline', items: [{ hash: '#settings', name: 'Settings' }] },
-];
 
 function notice(message) {
   clearTimeout(noticeTimer);
@@ -48,28 +43,37 @@ function readSave() {
 }
 
 function shell() {
-  const home = world.airports.find((a) => a.iata === save.airline.home);
+  const home = world.airports.find((a) => a.iata === save.airline.home), a = save.airline;
+  const link = (hash, name, mark) => `<a href="${hash}">${icon(mark)}<span>${name}</span></a>`;
   app.innerHTML = `<a class="skip" href="#main">Skip to the page</a>
-  <aside class="menu"><a class="brand" href="#dashboard"><span class="code">${esc(save.airline.iata)}</span><strong>${esc(save.airline.name)}</strong></a>
-    <nav aria-label="Main">${menu.map((g) => `<div class="menu-group"><h2>${g.group}</h2>${g.items.map((i) => `<a href="${i.hash}">${i.name}</a>`).join('')}</div>`).join('')}</nav>
-    <p class="menu-foot"><button type="button" class="text-button" data-theme-switch></button><span>${esc(world.settings.game.name)}</span></p></aside>
-  <header class="bar"><dl><div><dt>Cash</dt><dd>${fmt.money(save.cash)}</dd></div><div><dt>${esc(home.city || home.name)}</dt><dd data-clock="home"></dd></div><div><dt>UTC</dt><dd data-clock="utc"></dd></div></dl></header>
+  <aside class="menu"><a class="brand" href="#dashboard"><span class="badge">${esc(a.iata)}</span><span><strong>${esc(a.name)}</strong><small>${esc(a.icao)}, based in ${esc(placeName(home))}</small></span></a>
+    <nav aria-label="Main">${link('#dashboard', 'Dashboard', 'gauge')}${link('#cabins', 'Cabin designs', 'armchair')}
+      <div class="menu-tree">${save.cabins.slice(0, world.settings.ui.menuDesigns).map((c) => `<a href="#cabins/${c.id}"><span>${esc(c.name)}</span></a>`).join('')}</div>
+      ${link('#settings', 'Settings', 'settings')}</nav>
+    <div class="menu-foot"><span>${esc(world.settings.game.name)}</span><button type="button" class="button is-quiet" data-theme-switch></button></div></aside>
+  <header class="bar"><dl><div><dt>Cash</dt><dd>${fmt.money(save.cash)}</dd></div></dl>
+    <div class="picker search">${icon('search')}<input id="find" type="search" autocomplete="off" spellcheck="false" placeholder="Search airports" aria-label="Search airports" role="combobox" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list"><ul id="find-list" role="listbox" aria-label="Matching airports" hidden></ul></div>
+    <dl class="clocks"><div><dt>${esc(home.iata)}</dt><dd data-clock="home"></dd></div><div><dt>UTC</dt><dd data-clock="utc"></dd></div></dl>
+    <button type="button" class="button is-quiet bar-theme" data-theme-switch></button><a class="badge is-round" href="#settings" aria-label="Airline settings">${esc(a.iata)}</a></header>
   <main id="main" tabindex="-1"></main>`;
+  const find = document.getElementById('find');
+  bindPicker(find, document.getElementById('find-list'), world, { onPick: (x) => { find.value = ''; find.blur(); location.hash = `#dashboard/${x.iata}`; } });
   const tick = () => {
-    app.querySelector('[data-clock="home"]').textContent = `${fmt.day(now(), home.zone)}, ${fmt.time(now(), home.zone)}`;
+    app.querySelector('[data-clock="home"]').textContent = fmt.time(now(), home.zone);
     app.querySelector('[data-clock="utc"]').textContent = fmt.time(now(), 'UTC');
   };
   tick(); clock = setInterval(tick, world.settings.ui.clockRefreshMs);
-  const switcher = app.querySelector('[data-theme-switch]');
-  const name = () => { switcher.textContent = root.dataset.theme === 'dark' ? 'Use light mode' : 'Use dark mode'; };
-  switcher.onclick = () => { setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark'); name(); };
-  name();
+  const switches = app.querySelectorAll('[data-theme-switch]');
+  const label = () => switches.forEach((b) => { const dark = root.dataset.theme === 'dark'; b.innerHTML = `${icon(dark ? 'moon' : 'sun')}<span>${dark ? 'Dark' : 'Light'}</span>`; b.setAttribute('aria-label', dark ? 'Use light mode' : 'Use dark mode'); });
+  switches.forEach((b) => { b.onclick = () => { setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark'); label(); }; });
+  label();
 }
 
 function draw() {
   leave(); leave = () => {}; clearInterval(clock);
   const ctx = { world, save, fmt, now, notice, keep, go: (hash) => { location.hash = hash; }, phone: root.dataset.layout === 'phone', redraw: draw,
-    replaceSave: (next) => { save = next; if (save) { applyAccent(save.airline.colour, world.settings.contrast); keep(); } else writeText(world.settings.game.saveKey, null); if (location.hash === '#dashboard') draw(); else location.hash = '#dashboard'; } };
+    replaceSave: (next) => { save = next; if (save) { applyAccent(save.airline.colour, world.settings.contrast); keep(); } else writeText(world.settings.game.saveKey, null); if (location.hash === '#dashboard') draw(); else location.hash = '#dashboard'; },
+    refreshMenu: () => { app.querySelectorAll('.menu-tree a').forEach((a) => { const c = save.cabins.find((x) => a.hash === `#cabins/${x.id}`); if (c) a.firstElementChild.textContent = c.name; }); } };
   if (!save) { document.title = world.settings.game.name; leave = showFounding(app, ctx) ?? leave; scrollTo(0, 0); return; }
   shell();
   ctx.home = world.airports.find((a) => a.iata === save.airline.home);
@@ -80,9 +84,10 @@ function draw() {
   const main = document.getElementById('main'), [page, id] = location.hash.slice(1).split('/');
   const design = save.cabins.find((c) => String(c.id) === id);
   const screens = { cabins: () => (design ? showEditor(main, ctx, design) : showCabins(main, ctx)), settings: () => showSettings(main, ctx) };
-  leave = (screens[page] ?? (() => showDashboard(main, ctx)))() ?? leave;
-  const here = screens[page] ? `#${page}` : '#dashboard';
-  app.querySelectorAll('.menu nav a').forEach((a) => { if (a.getAttribute('href') === here) a.setAttribute('aria-current', 'page'); });
+  leave = (screens[page] ?? (() => showDashboard(main, ctx, page === 'dashboard' ? id : null)))() ?? leave;
+  const here = design && page === 'cabins' ? `#cabins/${id}` : screens[page] ? `#${page}` : '#dashboard';
+  const links = [...app.querySelectorAll('.menu nav a')], shown = links.some((a) => a.getAttribute('href') === here) && root.dataset.layout !== 'phone' ? here : `#${here.slice(1).split('/')[0]}`;
+  links.forEach((a) => { if (a.getAttribute('href') === shown) a.setAttribute('aria-current', 'page'); });
   document.title = `${main.querySelector('h1')?.textContent ?? save.airline.name} - ${world.settings.game.name}`;
   scrollTo(0, 0);
 }

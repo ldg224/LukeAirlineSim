@@ -1,6 +1,6 @@
 // The map: satellite picture, night shade, airports, and how far an aircraft reaches.
 // It only draws. Distances and the Sun come from sim/geo.js.
-import { esc } from './dom.js';
+import { esc, icon } from './dom.js';
 import { pointAt, duskLatitude } from '../sim/geo.js';
 
 const SIZES = ['large', 'medium', 'small'];
@@ -24,7 +24,7 @@ function projection(map) {
   };
 }
 
-export function createMap(host, { settings, astro, airports, home, onSelect }) {
+export function createMap(host, { settings, outline, astro, airports, home, onSelect }) {
   const map = settings.map, to = projection(map);
   const spots = airports.map((airport) => ({ airport, x: to.x(to.unwrap(airport.lon)), y: to.y(airport.lat), name: shortName(airport), inReach: true }));
   // Labels go to the biggest airports first, and to those in reach before those that are not.
@@ -36,12 +36,13 @@ export function createMap(host, { settings, astro, airports, home, onSelect }) {
 
   host.innerHTML = `<svg class="map-svg" tabindex="0" role="application" aria-label="Map of airports. Arrow keys move it, plus and minus zoom, Home returns to your home airport. Use the airport search to choose an airport.">
       <g class="map-world">
-        <image href="${esc(map.image)}" width="${map.widthPx}" height="${map.heightPx}" preserveAspectRatio="none"/>
-        <path class="map-night"/><path class="map-reach-edge"/><path class="map-reach"/>
+        <g class="map-drawn"><path class="map-land" d="${outline.land}"/><path class="map-state" d="${outline.states}"/><path class="map-border" d="${outline.countries}"/></g>
+        <image class="map-photo" width="${map.widthPx}" height="${map.heightPx}" preserveAspectRatio="none"/>
+        <path class="map-night"/><path class="map-reach"/>
         ${DOT_GROUPS.map((g) => `<path class="map-dot edge ${g}"/><path class="map-dot ${g}"/>`).join('')}
         <path class="map-pick edge"/><path class="map-pick"/><path class="map-home edge"/><path class="map-home"/><path class="map-home core"/>
       </g><g class="map-labels" aria-hidden="true"></g></svg>
-    <div class="map-buttons"><button type="button" data-do="in" aria-label="Zoom in" title="Zoom in">+</button><button type="button" data-do="out" aria-label="Zoom out" title="Zoom out">−</button><button type="button" data-do="home">Home</button></div>`;
+    <div class="map-buttons"><button type="button" data-do="in" aria-label="Zoom in" title="Zoom in">${icon('add')}</button><button type="button" data-do="out" aria-label="Zoom out" title="Zoom out">${icon('minus')}</button><button type="button" data-do="home" aria-label="Go to home airport" title="Go to home airport">${icon('locate-fixed')}</button></div>`;
   const svg = host.querySelector('svg'), world = host.querySelector('.map-world'), labels = host.querySelector('.map-labels');
   const put = (selector, d) => host.querySelectorAll(selector).forEach((path) => path.setAttribute('d', d));
   const dot = (s) => `M${s.x} ${s.y}h0`;
@@ -211,6 +212,11 @@ export function createMap(host, { settings, astro, airports, home, onSelect }) {
 
   return {
     select,
+    setSatellite(on) {
+      const picture = host.querySelector('.map-photo');
+      if (on && !picture.hasAttribute('href')) picture.setAttribute('href', map.image);
+      host.classList.toggle('is-satellite', on);
+    },
     // Shades every place where the Sun is down.
     setSun(sun) {
       const pad = map.startSpanDeg, points = [], dark = sun.lat > 0 ? 2 * map.heightPx : -map.heightPx;
@@ -227,7 +233,7 @@ export function createMap(host, { settings, astro, airports, home, onSelect }) {
         line.push(p);
       }
       const d = [-360, 0, 360].map((shift) => `M${line.map((p) => `${to.x(p.lon + shift)} ${to.y(p.lat)}`).join('L')}`).join('');
-      put('.map-reach', d); put('.map-reach-edge', d);
+      put('.map-reach', d);
       for (const s of spots) s.inReach = canReach(s.airport);
       spots.sort(byImportance);
       for (const group of DOT_GROUPS) {

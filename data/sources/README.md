@@ -2,7 +2,8 @@
 | File | Source | State |
 |---|---|---|
 | airports.json | OurAirports (public domain), airports with scheduled service in the 36 countries and territories in region.json. Time zones from tz-lookup by position. 22 untidy city names were rewritten by hand to the names travellers use, such as Bali (Denpasar) | 673 airports; 56 have no runway length recorded and say so on screen |
-| map image | Sentinel-2 cloudless 2016 by EOX, CC BY 4.0 | Web Mercator, edges in config/settings.json |
+| map/outline.json | Natural Earth 1:50m land, country borders and Australian states (public domain), cut to our map and put in its projection | Published |
+| satellite image | Sentinel-2 cloudless 2016 by EOX, CC BY 4.0 | Web Mercator, edges in config/settings.json |
 | aircraft.json | Body and cabin length and width, wingspan: Airbus A320 family page. The neo shares the older A320's body | Fields named in "estimate" are not yet confirmed from Airbus |
 | aircraft.json runwayM | Set to 1,700 m for a normal regional trip, because A320s are flown to Hamilton Island (1,704 m in our data) and Queenstown (1,891 m). A full, long flight needs more; that comes with the flying rules | Estimate |
 | cabin.json | Game estimates: seat prices, comfort scores, facility sizes | Estimates |

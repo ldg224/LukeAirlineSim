@@ -1,192 +1,106 @@
-// The dashboard: live map, airport facts, nearest airports and cabin designs.
-import { esc } from '../dom.js';
+// The dashboard: first steps, key figures, live map, airport facts, nearest airports and cabin designs.
+import { esc, icon, placeName, pageHead } from '../dom.js';
 import { createMap } from '../map.js';
 import { distanceKm, flightHours, isDaylight, sunAt } from '../../sim/geo.js';
 import { planCabin } from '../../sim/cabin.js';
 
-// Without a city, the airport's own name does, minus the word "Airport".
-const placeName = (a) => a.city || a.name.replace(/ airport$/i, '');
+let satellite = false;
 
-export function showDashboard(root, ctx) {
+export function showDashboard(root, ctx, focus = null) {
   const { world, save, fmt, home, phone } = ctx;
   const { astronomy: astro, flying, settings, region } = world;
-  const country = (a) => region.countries[a.country];
-  const countLabel = (n, one, many) => `${fmt.whole(n)} ${n === 1 ? one : many}`;
-  let aircraft = world.aircraft[0], chosen = home, sun = sunAt(ctx.now(), astro), matches = [], active = -1;
+  const country = (a) => region.countries[a.country], airport = (iata) => world.airports.find((a) => a.iata === iata);
+  const aircraft = world.aircraft[0];
+  let chosen = home, sun = sunAt(ctx.now(), astro);
 
-  // Facts about one airport for the chosen aircraft. null means nobody recorded it.
+  // Facts about one airport for the aircraft. null means nobody recorded it.
   const runwayOf = (a) => a.runways.reduce((most, r) => (r.lengthM > (most ?? 0) ? r.lengthM : most), null);
   const facts = new Map(world.airports.map((a) => [a.iata, { km: distanceKm(home, a, astro), runway: runwayOf(a) }]));
   const inReach = (a) => facts.get(a.iata).km <= aircraft.rangeKm;
   const canLand = (a) => { const { runway } = facts.get(a.iata); return runway === null ? null : runway >= aircraft.runwayM; };
-  const estimated = (field) => (aircraft.estimate.includes(field) ? ' (estimate)' : '');
   const hoursTo = (a) => fmt.hours(flightHours(facts.get(a.iata).km, aircraft, flying));
-  const unknown = '<span class="dim">Not recorded</span>';
-  const landClass = (a) => ({ true: 'good', false: 'bad', null: 'dim' })[canLand(a)];
+  const others = world.airports.filter((a) => a !== home), usable = others.filter((a) => inReach(a) && canLand(a));
+  const nearest = [...usable].sort((a, b) => facts.get(a.iata).km - facts.get(b.iata).km).slice(0, settings.ui.nearestAirports);
+  const designs = save.cabins.map((d) => ({ d, plan: planCabin(d, world.aircraft.find((a) => a.id === d.aircraft), world.cabin) }));
 
-  const others = world.airports.filter((a) => a !== home);
-  const usable = () => others.filter((a) => inReach(a) && canLand(a));
-  const credit = world.credits.find((c) => c.what === 'Satellite map');
+  const steps = [['Found your airline', true], ['Choose your home airport', true], ['Design your first cabin', designs.length > 0]], done = steps.filter(([, ok]) => ok).length;
+  const launch = done === steps.length ? '' : `<section class="card launch"><header class="card-head">${icon('plane-takeoff')}<h2>Launch your airline</h2><span class="launch-count">${done} of ${steps.length} steps completed<span class="meter"><i style="--v:${done / steps.length}"></i></span></span></header>
+    <div class="launch-body"><ol>${steps.map(([name, ok], i) => `<li class="${ok ? 'is-done' : 'is-next'}"><span>${ok ? icon('check') : i + 1}</span>${name}</li>`).join('')}</ol>
+    <div class="launch-next"><h3>Design your first cabin</h3><p>Choose the classes, seats, legroom, food and Wi-Fi your passengers will have. Start from a ready layout and change anything.</p><a class="button is-main" href="#cabins">Design a cabin ${icon('arrow-right')}</a></div></div></section>`;
+  const stat = (name, value, note, extra = '') => `<div><dt>${name}</dt><dd>${value}</dd><p>${note}</p>${extra}</div>`;
+  const biggest = designs.reduce((most, x) => (x.plan.seats > (most?.plan.seats ?? 0) ? x : most), null);
 
-  root.innerHTML = `<div class="dash">
-    <h1 class="dash-title">Dashboard</h1>
-    <section class="dash-top" aria-label="Map and airport">
-      <div class="map">
-        <div class="map-host"></div>
-        <div class="map-key"></div>
-        ${credit ? `<p class="map-credit">Map: <a href="${esc(credit.url)}" target="_blank" rel="noopener">${esc(credit.who)}</a>, ${esc(credit.licence)}</p>` : ''}
-      </div>
-      <aside class="spot" aria-label="Airport">
-        <div class="find">
-          <label for="find-airport">Find an airport</label>
-          <input id="find-airport" type="search" autocomplete="off" spellcheck="false" placeholder="City, airport or code" role="combobox" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list">
-          <ul id="find-list" role="listbox" aria-label="Matching airports" hidden></ul>
-        </div>
-        <div class="spot-facts" aria-live="polite"></div>
-      </aside>
-    </section>
-    <div class="dash-below">
-      <section class="near"><h2></h2><div class="near-list"></div></section>
-      <section class="dash-designs"></section>
+  root.innerHTML = `<div class="page">
+    ${pageHead('Dashboard', `${esc(save.airline.name)}, based in ${esc(placeName(home))}, ${esc(country(home))}`, `<a class="button" href="#settings">${icon('settings')}Settings</a><a class="button is-main" href="#cabins">${icon('add')}New cabin design</a>`)}
+    ${launch}
+    <dl class="card stats">${stat('Cash', fmt.money(save.cash), save.cash === world.economy.startingCash ? 'Your starting money, nothing spent yet' : 'Available to spend')}
+      ${stat('Airports you can reach', fmt.whole(usable.length), `of ${fmt.whole(others.length)}, flying an ${esc(aircraft.short)}`, `<span class="meter"><i style="--v:${usable.length / others.length}"></i></span>`)}
+      ${stat('Countries and territories in reach', fmt.whole(new Set(usable.map((a) => a.country)).size), `of ${fmt.whole(Object.keys(region.countries).length)} on the map`)}
+      ${stat('Cabin designs', fmt.whole(designs.length), biggest ? `Largest has ${fmt.count(biggest.plan.seats, 'seat', 'seats')}` : 'None yet')}</dl>
+    <div class="split">
+      <section class="card map-card"><header class="card-head"><div><h2>Live map</h2><p>Shaded where it is night. The line shows how far an ${esc(aircraft.short)} can fly from home.</p></div>
+        <div class="segment" role="group" aria-label="Map style"><button type="button" data-view="map" aria-pressed="${!satellite}">Map</button><button type="button" data-view="satellite" aria-pressed="${satellite}">Satellite</button></div></header>
+        <div class="map"><div class="map-host"></div><p class="map-credit"></p></div></section>
+      <section class="card spot" aria-label="Airport" aria-live="polite"></section>
+    </div>
+    <div class="split">
+      <section class="card"><header class="card-head"><div><h2>Nearest airports</h2><p>Within reach, with a runway long enough for an ${esc(aircraft.short)}</p></div></header><div class="near"></div></section>
+      <section class="card"><header class="card-head"><div><h2>Cabin designs</h2><p>${designs.length ? 'Seats and the cost to fit each aircraft' : 'Layouts you can start from'}</p></div>${designs.length ? '<a class="button" href="#cabins">All designs</a>' : ''}</header>
+        <ul class="mini-designs">${(designs.length ? designs : world.cabin.starts.map((s) => { const d = { ...s, aircraft: aircraft.id }; return { d, plan: planCabin(d, aircraft, world.cabin) }; })).slice(0, settings.ui.menuDesigns).map(({ d, plan }) => `<li><a href="#cabins${designs.length ? `/${d.id}` : ''}"><span class="mini-head"><b>${esc(d.name)}</b>${plan.problems.length ? '<span class="pill is-bad">Doesn’t fit yet</span>' : ''}</span>${ctx.cabinPlan(d)}<span class="mini-foot"><span><b>${fmt.whole(plan.seats)}</b> seats</span><span><b>${fmt.money(plan.cost.total)}</b></span></span></a></li>`).join('')}</ul></section>
     </div></div>`;
-  const $ = (selector) => root.querySelector(selector);
-  const input = $('#find-airport'), list = $('#find-list');
-  const map = createMap($('.map-host'), { settings, astro, airports: world.airports, home, onSelect: (a) => choose(a) });
+  const $ = (s) => root.querySelector(s);
+  const map = createMap($('.map-host'), { settings, outline: world.outline, astro, airports: world.airports, home, onSelect: (a) => choose(a) });
 
-  // ---- Map key ----
-  function drawKey() {
-    const reached = others.filter(inReach);
-    const name = world.aircraft.length > 1
-      ? `<label>Aircraft <select class="key-aircraft">${world.aircraft.map((a) => `<option value="${esc(a.id)}"${a === aircraft ? ' selected' : ''}>${esc(a.short)}</option>`).join('')}</select></label>`
-      : `<b>${esc(aircraft.short)}</b>`;
-    $('.map-key').innerHTML = `<p>${name} reach: ${fmt.km(aircraft.rangeKm)}${estimated('rangeKm')}</p>
-      <p>${fmt.whole(reached.length)} of ${countLabel(others.length, 'other airport', 'other airports')} in reach, ${fmt.whole(usable().length)} with a long enough runway</p>`;
+  function drawView() {
+    map.setSatellite(satellite);
+    const credit = world.credits.find((c) => c.use === (satellite ? 'satellite' : 'map'));
+    $('.map-credit').innerHTML = `<a href="${esc(credit.url)}" target="_blank" rel="noopener">${esc(credit.who)}</a>, ${esc(credit.licence)}`;
+    root.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.view === 'satellite') === satellite)));
   }
 
-  // ---- Airport panel ----
   function drawSpot() {
-    const a = chosen, { km, runway } = facts.get(a.iata), isHome = a === home;
-    const row = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
-    const title = placeName(a);
-    const lines = [row('Local time', '<span class="spot-time"></span>')];
-    if (!isHome) {
-      lines.push(row(`From ${esc(placeName(home))}`, fmt.km(km)));
-      lines.push(row('Flight time', inReach(a) ? `${hoursTo(a)}<small>Estimate</small>` : 'Too far for a nonstop flight'));
-    }
-    lines.push(row('Longest runway', runway === null ? unknown : fmt.m(runway)));
-    lines.push(row('Height above sea', a.elevationM === null || a.elevationM === undefined ? unknown : fmt.m(a.elevationM)));
-    const reach = isHome ? '' : `<li class="${inReach(a) ? 'good' : 'bad'}">${inReach(a) ? `In reach, with ${fmt.km(aircraft.rangeKm - km)} to spare` : `Out of reach by ${fmt.km(km - aircraft.rangeKm)}`}</li>`;
-    const land = { true: 'Runway is long enough', false: `Runway is ${fmt.m(aircraft.runwayM - runway)} too short`, null: 'Runway length not recorded' }[canLand(a)];
-    $('.spot-facts').innerHTML = `<p class="spot-kind">${isHome ? 'Your home airport' : esc(country(a))}</p>
-      <h2>${esc(title)}</h2>
-      <p class="spot-name">${title === a.name ? '' : esc(a.name)}</p>
-      <p class="spot-codes">${esc(a.iata)}${a.icao ? ` / ${esc(a.icao)}` : ''}${isHome ? `, ${esc(country(a))}` : ''}</p>
-      <dl>${lines.join('')}</dl>
-      <div class="spot-fit"><h3>${esc(aircraft.name)}</h3><ul>${reach}<li class="${landClass(a)}">${land}</li></ul>
-      <p>Needs ${fmt.m(aircraft.runwayM)} of runway${estimated('runwayM')}</p></div>`;
+    const a = chosen, { km, runway } = facts.get(a.iata), isHome = a === home, missing = '<span class="dim">Not recorded</span>';
+    const tile = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
+    const pill = (ok, yes, no, none) => `<span class="pill ${ok === null ? '' : ok ? 'is-good' : 'is-bad'}">${icon(ok === null ? 'info' : ok ? 'check' : 'x')}${ok === null ? none : ok ? yes : no}</span>`;
+    $('.spot').innerHTML = `<header class="card-head"><div><h2>${esc(placeName(a))}</h2><p>${esc(a.name)}</p></div>${isHome ? `<span class="pill is-accent">${icon('house')}Home</span>` : `<button type="button" class="button" data-home>${icon('house')}Show home</button>`}</header>
+      <div class="spot-body"><p class="chips"><span class="chip">${esc(a.iata)}</span>${a.icao ? `<span class="chip">${esc(a.icao)}</span>` : ''}<span>${esc(country(a))}</span></p>
+      <p class="spot-clock"><b data-spot-time></b><span data-spot-day></span></p>
+      <dl class="tiles">${isHome ? '' : tile('Distance from home', fmt.km(km)) + tile('Flight time, estimate', inReach(a) ? hoursTo(a) : 'Too far')}${tile('Longest runway', runway === null ? missing : fmt.m(runway))}${tile('Height above sea', a.elevationM === null || a.elevationM === undefined ? missing : fmt.m(a.elevationM))}</dl>
+      <h3>${esc(aircraft.name)}</h3><p class="chips">${isHome ? '' : pill(inReach(a), 'In reach', `${fmt.km(km - aircraft.rangeKm)} too far`)}${pill(canLand(a), 'Runway is long enough', 'Runway is too short', 'Runway length not recorded')}</p>
+      <p class="hint">Flies up to ${fmt.km(aircraft.rangeKm)} and needs ${fmt.m(aircraft.runwayM)} of runway. Both are estimates.</p></div>`;
     tick();
   }
 
   function choose(a, move = false) {
-    chosen = a;
-    map.select(a.iata, { move });
-    drawSpot();
-    markRow();
+    chosen = a; map.select(a.iata, { move }); drawSpot();
+    root.querySelectorAll('.near [data-iata]').forEach((row) => row.classList.toggle('is-on', row.dataset.iata === a.iata));
   }
 
-  // ---- Nearest airports ----
-  function drawNearest() {
-    const button = (a) => `<button type="button" class="pick" data-iata="${esc(a.iata)}">${esc(placeName(a))}</button>`;
-    const clock = (a) => `<span data-zone="${esc(a.zone)}"></span>`;
-    const runway = (a) => fmt.m(facts.get(a.iata).runway);
-    const nearest = usable().sort((a, b) => facts.get(a.iata).km - facts.get(b.iata).km).slice(0, settings.ui.nearestAirports);
-    const note = `<p class="note">In reach, with at least ${fmt.m(aircraft.runwayM)} of runway${estimated('runwayM')}. Airports with no recorded runway length are left out. Flight times are estimates.</p>`;
-    $('.near h2').textContent = `Nearest airports the ${aircraft.short} can use`;
-    if (!nearest.length) { $('.near-list').innerHTML = `<p>No airport in reach of ${esc(placeName(home))} has a long enough runway on record.</p>${note}`; return; }
-    if (phone) {
-      $('.near-list').innerHTML = `<ul class="near-phone">${nearest.map((a) => `<li data-iata="${esc(a.iata)}"><div>${button(a)}<b>${fmt.km(facts.get(a.iata).km)}</b></div>
-        <p>${esc(a.iata)}, ${esc(country(a))}, ${clock(a)}</p><p>Flight ${hoursTo(a)}, runway ${runway(a)}</p></li>`).join('')}</ul>${note}`;
-    } else {
-      $('.near-list').innerHTML = `<table><thead><tr><th scope="col">Airport</th><th scope="col">Code</th><th scope="col">Country</th><th scope="col" class="num">Distance</th><th scope="col" class="num">Flight time</th><th scope="col" class="num">Local time</th><th scope="col" class="num">Longest runway</th></tr></thead>
-        <tbody>${nearest.map((a) => `<tr data-iata="${esc(a.iata)}"><td>${button(a)}</td><td>${esc(a.iata)}</td><td>${esc(country(a))}</td><td class="num">${fmt.km(facts.get(a.iata).km)}</td><td class="num">${hoursTo(a)}</td><td class="num">${clock(a)}</td><td class="num">${runway(a)}</td></tr>`).join('')}</tbody></table>${note}`;
-    }
-    markRow();
-  }
-  function markRow() {
-    root.querySelectorAll('.near [data-iata]:not(button)').forEach((row) => {
-      const on = row.dataset.iata === chosen.iata;
-      row.classList.toggle('on', on);
-      row.querySelector('button').setAttribute('aria-pressed', on);
-    });
-  }
+  const button = (a) => `<button type="button" class="row-button">${esc(placeName(a))}</button>`, clock = (a) => `<span data-zone="${esc(a.zone)}"></span>`;
+  $('.near').innerHTML = phone
+    ? `<ul class="near-phone">${nearest.map((a) => `<li data-iata="${esc(a.iata)}"><span class="chip">${esc(a.iata)}</span><div>${button(a)}<small>${esc(country(a))}, ${clock(a)}</small></div><div><b>${fmt.km(facts.get(a.iata).km)}</b><small>${hoursTo(a)}</small></div></li>`).join('')}</ul>`
+    : `<table><thead><tr><th scope="col">Airport</th><th scope="col">Code</th><th scope="col">Country</th><th scope="col" class="num">Distance</th><th scope="col" class="num">Flight time</th><th scope="col" class="num">Local time</th><th scope="col" class="num">Runway</th></tr></thead><tbody>${nearest.map((a) => `<tr data-iata="${esc(a.iata)}"><td>${button(a)}</td><td><span class="chip">${esc(a.iata)}</span></td><td>${esc(country(a))}</td><td class="num">${fmt.km(facts.get(a.iata).km)}</td><td class="num">${hoursTo(a)}</td><td class="num">${clock(a)}</td><td class="num">${fmt.m(facts.get(a.iata).runway)}</td></tr>`).join('')}</tbody></table>`;
+  if (!nearest.length) $('.near').innerHTML = `<p class="empty">No other airport is close enough for an ${esc(aircraft.short)}.</p>`;
 
-  // ---- Cabin designs, or a way in when there are none ----
-  function design(item, link) {
-    const plane = world.aircraft.find((a) => a.id === item.aircraft) ?? aircraft, plan = planCabin(item, plane, world.cabin);
-    const name = link ? `<a href="${esc(link)}">${esc(item.name)}</a>` : esc(item.name);
-    return `<li><div class="design-head"><h3>${name}</h3><span>${esc(plane.short)}</span></div><div class="design-plan">${ctx.cabinPlan({ ...item, aircraft: plane.id })}</div>
-      <p><b>${fmt.whole(plan.seats)}</b> ${plan.seats === 1 ? 'seat' : 'seats'}<span><b>${fmt.money(plan.cost.total)}</b> to fit</span>${plan.problems.length ? '<strong class="bad">Needs fixing</strong>' : ''}</p></li>`;
-  }
-  function drawDesigns() {
-    const costs = world.cabin.estimate.includes('prices') ? '<p class="note">Costs are estimates.</p>' : '';
-    $('.dash-designs').innerHTML = save.cabins.length
-      ? `<div class="dash-designs-head"><h2>Cabin designs</h2><a href="#cabins">All designs</a></div><ul>${save.cabins.map((c) => design(c, `#cabins/${encodeURIComponent(c.id)}`)).join('')}</ul>${costs}`
-      : `<h2>Start here</h2><p>Design the cabin your passengers will sit in: classes, seats, legroom, food and Wi-Fi. Begin with one of these layouts and change anything.</p>
-        <p><a class="design-go" href="#cabins">Design a cabin</a></p><ul>${world.cabin.starts.map((s) => design(s)).join('')}</ul>${costs}`;
-  }
-
-  // ---- Airport search ----
-  const plain = (text) => String(text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-  const index = world.airports.map((a) => ({ a, codes: [plain(a.iata), plain(a.icao)], city: plain(a.city), all: plain(`${a.city} ${a.name} ${country(a)}`) }));
-  function search(text) {
-    const q = plain(text).trim();
-    if (!q) return [];
-    const rank = (x) => [x.codes.includes(q), x.city.startsWith(q), x.codes.some((c) => c.startsWith(q)), x.all.includes(q)].indexOf(true);
-    return index.map((x) => ({ a: x.a, rank: rank(x) })).filter((x) => x.rank >= 0)
-      .sort((x, y) => x.rank - y.rank || (facts.get(y.a.iata).runway ?? 0) - (facts.get(x.a.iata).runway ?? 0)).slice(0, settings.ui.searchResults).map((x) => x.a);
-  }
-  function drawMatches() {
-    const open = Boolean(input.value.trim());
-    list.hidden = !open;
-    input.setAttribute('aria-expanded', open);
-    list.innerHTML = matches.length
-      ? matches.map((a, i) => `<li role="option" id="find-${i}" data-iata="${esc(a.iata)}" aria-selected="${i === active}"><b>${esc(placeName(a))}</b> <span>${esc(a.iata)}, ${esc(country(a))}</span></li>`).join('')
-      : '<li class="none">No airport matches. Try a city or a code.</li>';
-    if (active >= 0) { input.setAttribute('aria-activedescendant', `find-${active}`); list.children[active].scrollIntoView({ block: 'nearest' }); } else input.removeAttribute('aria-activedescendant');
-  }
-  const closeSearch = () => { input.value = ''; matches = []; active = -1; drawMatches(); };
-  const pickMatch = (a) => { if (a) { closeSearch(); choose(a, true); } };
-  input.addEventListener('input', () => { matches = search(input.value); active = matches.length ? 0 : -1; drawMatches(); });
-  input.addEventListener('keydown', (e) => {
-    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (step && matches.length) { active = (active + step + matches.length) % matches.length; drawMatches(); e.preventDefault(); }
-    else if (e.key === 'Enter') pickMatch(matches[active]);
-    else if (e.key === 'Escape') closeSearch();
+  root.firstElementChild.addEventListener('click', (e) => {
+    const view = e.target.closest('[data-view]'), row = e.target.closest('.near [data-iata]');
+    if (view) { satellite = view.dataset.view === 'satellite'; drawView(); }
+    if (row) choose(airport(row.dataset.iata), true);
+    if (e.target.closest('[data-home]')) choose(home, true);
   });
-  input.addEventListener('blur', () => { list.hidden = true; input.setAttribute('aria-expanded', false); });
-  input.addEventListener('focus', () => { if (input.value) drawMatches(); });
-  list.addEventListener('pointerdown', (e) => e.preventDefault());
 
-  const airport = (iata) => world.airports.find((a) => a.iata === iata);
-  $('.dash').addEventListener('click', (e) => {
-    const row = e.target.closest('[data-iata]');
-    if (row) { if (list.contains(row)) pickMatch(airport(row.dataset.iata)); else choose(airport(row.dataset.iata), true); }
-  });
-  $('.map-key').addEventListener('change', (e) => { aircraft = world.aircraft.find((a) => a.id === e.target.value) ?? aircraft; drawAircraft(); });
-
-  // ---- Time ----
   const setText = (el, text) => { if (el && el.textContent !== text) el.textContent = text; };
   function tick() {
     const now = ctx.now();
-    setText($('.spot-time'), `${fmt.time(now, chosen.zone)}, ${fmt.day(now, chosen.zone)}, ${isDaylight(chosen, sun) ? 'daylight' : 'night'}`);
+    setText($('[data-spot-time]'), fmt.time(now, chosen.zone));
+    setText($('[data-spot-day]'), `${fmt.day(now, chosen.zone)}, ${isDaylight(chosen, sun) ? 'daylight' : 'night'}`);
     root.querySelectorAll('[data-zone]').forEach((el) => setText(el, fmt.time(now, el.dataset.zone)));
   }
   function moveSun() { sun = sunAt(ctx.now(), astro); map.setSun(sun); tick(); }
-  function drawAircraft() { map.setReach(aircraft.rangeKm, inReach); drawKey(); drawSpot(); drawNearest(); tick(); }
 
-  drawAircraft();
-  drawDesigns();
-  moveSun();
+  map.setReach(aircraft.rangeKm, inReach);
+  drawView(); choose(airport(focus) ?? home); moveSun();
+  const wake = focus ? requestAnimationFrame(() => requestAnimationFrame(() => choose(chosen, true))) : 0;
   const timers = [setInterval(tick, settings.ui.clockRefreshMs), setInterval(moveSun, settings.ui.daylightRefreshMs)];
-  return () => { timers.forEach(clearInterval); map.destroy(); };
+  return () => { timers.forEach(clearInterval); cancelAnimationFrame(wake); map.destroy(); };
 }

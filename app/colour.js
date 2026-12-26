@@ -23,9 +23,9 @@ export function applyAccent(colour, rules) {
   const root = document.documentElement;
   const token = (name) => getComputedStyle(root).getPropertyValue(name).trim();
   const { contrast, readable } = colourTools(rules);
-  const [white, black] = [rules.white, token('--ocean-900')];
+  const [white, black] = [rules.white, token('--ink-dark')];
   root.style.setProperty('--accent', colour);
   root.style.setProperty('--accent-ink', contrast(white, colour) >= contrast(black, colour) ? white : black);
   root.style.setProperty('--accent-text', readable(colour, token('--panel'), white, black));
-  root.style.setProperty('--accent-map', readable(colour, black, white, black));
+
 }

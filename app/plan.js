@@ -19,7 +19,9 @@ export function drawPlan(plan, design, aircraft, catalog, drawing, { upright = f
   const block = (b, zoneX) => {
     const y = b.side === 'right' ? aircraft.cabinWidthM - b.widthM : b.side === 'left' ? 0 : (aircraft.cabinWidthM - b.widthM) / 2;
     const name = catalog.blockNames[b.kind];
-    return `<g class="block block-${esc(b.kind)}">${rect(inX(zoneX + b.atM), inY(y), b.lengthM, b.widthM, `><title>${esc(name)}</title></rect>`, drawing.gapM)}</g>`;
+    const x = inX(zoneX + b.atM), size = Math.min(b.lengthM, b.widthM, drawing.iconM), cx = x + (b.lengthM - size) / 2, cy = inY(y) + (b.widthM - size) / 2;
+    const mark = `<use href="assets/icons.svg#${esc(catalog.blockIcons[b.kind])}" x="${n(upright ? cy : cx)}" y="${n(upright ? cx : cy)}" width="${n(size)}" height="${n(size)}"/>`;
+    return `<g class="block block-${esc(b.kind)}">${rect(x, inY(y), b.lengthM, b.widthM, `><title>${esc(name)}</title></rect>`, drawing.gapM * 2)}${detail ? mark : ''}</g>`;
   };
   out.push(...plan.front.blocks.map((b) => block(b, 0)), ...plan.rear.blocks.map((b) => block(b, plan.rearStartM)));
   plan.dividers.forEach((x) => out.push(rect(inX(x), wall, drawing.armM, aircraft.cabinWidthM, 'class="divider"/>')));

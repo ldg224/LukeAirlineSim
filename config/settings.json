@@ -1,8 +1,8 @@
 {
   "game": { "name": "LukeAirlineSim", "saveKey": "lukeairlinesim.save", "themeKey": "lukeairlinesim.theme", "saveVersion": 1, "backupName": "lukeairlinesim-backup" },
   "locale": "en-AU",
-  "drawing": { "unitsPerM": 40, "gapM": 0.05, "marginM": 0.5, "seatRoundM": 0.09, "headrestShare": 0.24, "armM": 0.03, "numberSizeM": 0.24, "doorWidthM": 0.82, "exitWidthM": 0.55, "exitDepthM": 0.14, "undoSteps": 60 },
-  "ui": { "phoneMaxPx": 820, "clockRefreshMs": 1000, "daylightRefreshMs": 60000, "searchResults": 8, "nearestAirports": 12, "noticeMs": 5000 },
+  "drawing": { "unitsPerM": 40, "gapM": 0.05, "iconM": 0.55, "marginM": 0.5, "seatRoundM": 0.09, "headrestShare": 0.24, "armM": 0.03, "numberSizeM": 0.24, "doorWidthM": 0.82, "exitWidthM": 0.55, "exitDepthM": 0.14, "undoSteps": 60 },
+  "ui": { "phoneMaxPx": 820, "clockRefreshMs": 1000, "daylightRefreshMs": 60000, "searchResults": 8, "nearestAirports": 8, "menuDesigns": 5, "noticeMs": 5000 },
   "contrast": { "source": "WCAG 2.2 relative luminance and contrast ratio", "minimum": 4.5, "step": 0.04, "weights": [0.2126, 0.7152, 0.0722], "linearBelow": 0.04045, "linearDivide": 12.92, "offset": 0.055, "power": 2.4, "floor": 0.05, "fullChannel": 255, "hexBase": 16, "white": "#ffffff" },
-  "map": { "image": "assets/map/region.webp", "widthPx": 3094, "heightPx": 2008, "west": 92, "east": 228, "south": -50, "north": 29, "startSpanDeg": 62, "minSpanDeg": 5, "zoomStep": 1.5, "wheelStep": 1.18, "labelPx": 12, "labelPaddingPx": 9, "labelCharPx": 7, "maxLabels": 26, "phoneLabels": 10, "nightStepDeg": 2, "ringPoints": 120, "dragThresholdPx": 4, "hitPx": 12, "touchHitPx": 24, "panShare": 0.15 }
+  "map": { "image": "assets/map/region.webp", "outline": "assets/map/outline.json", "widthPx": 3094, "heightPx": 2008, "west": 92, "east": 228, "south": -50, "north": 29, "startSpanDeg": 52, "minSpanDeg": 8, "zoomStep": 1.5, "wheelStep": 1.18, "labelPx": 12, "labelPaddingPx": 9, "labelCharPx": 7, "maxLabels": 20, "phoneLabels": 10, "nightStepDeg": 2, "ringPoints": 120, "dragThresholdPx": 4, "hitPx": 12, "touchHitPx": 24, "panShare": 0.15 }
 }

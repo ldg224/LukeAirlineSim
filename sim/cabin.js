@@ -114,3 +114,13 @@ export function rowsThatFit(design, index, aircraft, catalog) {
   while (rows < catalog.maxRows && fits(rows + 1)) rows++;
   return rows;
 }
+
+// How well toilets and food space serve everyone on board. share is how full its bar should be.
+export function serviceLevels(plan, catalog) {
+  const rules = catalog.comfort, perToilet = plan.toilets ? plan.seats / plan.toilets : Infinity, cover = plan.seats ? plan.meals / plan.seats : 0;
+  const enough = rules.seatsPerToilet.find(([, effect]) => effect === 0)[0];
+  return {
+    toilets: { perToilet, effect: curve(rules.seatsPerToilet, perToilet), share: clamp(enough / perToilet, 0, 1) },
+    meals: { cover, effect: curve(rules.mealCover, cover), share: clamp(cover, 0, 1) },
+  };
+}
