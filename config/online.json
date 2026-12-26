@@ -1,0 +1,21 @@
+{
+  "note": "Accounts and saving online, through Firebase. While on is false the game never asks anyone to sign in and never contacts Firebase. The key is the public one Firebase means to be seen: config/firestore.rules is what keeps each airline private.",
+  "on": false,
+  "project": "",
+  "key": "",
+  "addresses": { "accounts": "https://identitytoolkit.googleapis.com/v1/accounts", "tokens": "https://securetoken.googleapis.com/v1/token", "store": "https://firestore.googleapis.com/v1" },
+  "keys": { "account": "lukeairlinesim.account", "sync": "lukeairlinesim.online", "held": "lukeairlinesim.held" },
+  "passwordMin": 8,
+  "partLetters": 1200000,
+  "mostParts": 8,
+  "mostPasses": 6,
+  "photo": "jet-sunset",
+  "startWaitMs": 5000,
+  "waitMs": 10000,
+  "sendWaitMs": 60000,
+  "saveAfterMs": 8000,
+  "retryMs": 60000,
+  "checkEveryMs": 300000,
+  "flownEveryMs": 3600000,
+  "renewEarlyMs": 120000
+}
