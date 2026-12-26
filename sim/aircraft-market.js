@@ -3,7 +3,7 @@ import { equipmentOf, equipmentPrice } from './equipment.js';
 import { curve, find } from './cabin.js';
 import { chance } from './chance.js';
 import { quoteFitting, storeAfter } from './fitting.js';
-import { offersLeft, typeFacts } from './fleet.js';
+import { offersLeft, typeFacts, typeOf } from './fleet.js';
 const DAY = 24 * 60 * 60 * 1000;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n)), hundreds = (n) => Math.round(n / 100) * 100;
 export const yearMs = (world) => world.orders.yearDays * DAY;
@@ -16,6 +16,8 @@ export const ageOf = (world, built, at) => Math.max(0, (at - built) / yearMs(wor
 export const stillMade = (type) => !type.noLongerMade && !type.left;
 // Types that have left the game can't be ordered, bought or found in a list. One the player already has keeps flying.
 export const typesNow = (world) => world.aircraftTypes.types.filter((t) => !t.left);
+// Sorts any list of types on a page: true for those in the game now, and for one that has left if the player still has it.
+export function stillHere(world, save) { const have = new Set(save.fleet.map((plane) => typeOf(world, plane))), gone = new Set(world.aircraftTypes.types.filter((t) => t.left && !have.has(t.id)).map((t) => t.id)); return ({ id }) => !gone.has(id); }
 
 // How good an aircraft is, from 0 to 1. It wears with age, and with the time since its last heavy check.
 export function conditionOf({ orders: { wear, heavyCheck } }, body, years, sinceCheck) {
