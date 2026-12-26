@@ -1,17 +1,10 @@
 {
- "about": "Aircraft that can be turned into freighters, because someone really converts that type. m3 is all the room for freight, main deck and under the floor together. payloadKg is the most freight it can carry. An aircraft that isn't listed can't be converted",
+ "about": "Aircraft that can be turned into freighters. The user chose only the ones with a freighter picture by Norebbo. m3 is all the room for freight, main deck and under the floor together. payloadKg is the most freight it can carry. An aircraft that isn't listed can't be converted",
  "types": {
-  "saab340b": {"m3": 36, "payloadKg": 4230},
-  "atr72-500": {"m3": 75.5, "payloadKg": 8500},
-  "atr72-600": {"m3": 75.5, "payloadKg": 8500},
-  "e190": {"m3": 102.8, "payloadKg": 13500},
-  "e195": {"m3": 118.1, "payloadKg": 14300},
-  "a320-200": {"m3": 158, "payloadKg": 21400},
   "a321-200": {"m3": 208, "payloadKg": 27900},
   "b737-800": {"m3": 185.2, "payloadKg": 23900},
   "b767-300er": {"m3": 445.2, "payloadKg": 56500},
   "a330-200": {"m3": 453, "payloadKg": 60000},
-  "a330-300": {"m3": 526, "payloadKg": 61000},
-  "b777-300er": {"m3": 819, "payloadKg": 100700}
+  "b747-400": {"m3": 710.7, "payloadKg": 113700}
  }
 }
