@@ -6,7 +6,7 @@ import { localAt, weekday, WEEK } from '../clock.js';
 const real = Number.isFinite, whole = Number.isInteger, ends = (c, day) => day > c.from && !((day - c.from) % WEEK.length);
 export const nameOf = (world, c) => (c.at ? airportOf(world, c.at).city : world.region.countries[c.country]);
 export const marketing = {
-  data: ['marketing'],
+  data: ['marketing', 'countries'],
   // An airline from before this is known the usual amount wherever it flies, so it goes on making the same money.
   fill: (world, save, mine) => ({ ...newMarketing(world, save), ...mine }),
   usable: (world, mine) => Boolean(mine.image) && Object.values(mine.image).every(real) && Array.isArray(mine.history) && mine.history.every((h) => real(h.day) && real(h.whole)) && Boolean(mine.known) && Object.values(mine.known).every((x) => real(x.points) && whole(x.idle)) && whole(mine.nextId)

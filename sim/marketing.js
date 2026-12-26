@@ -54,7 +54,7 @@ export function advertise(world, mine, c) {
   for (const { iata } of places) { const was = mine.known[iata]; mine.known[iata] = { points: tidy((was?.points ?? 0) + gainFrom(world, was?.points ?? 0, times)), idle: 0 }; }
 }
 // How many times a week the airline's aircraft leave each airport.
-export const flightsFrom = (save) => { const all = new Map(); for (const t of save.timetables) for (const x of t.legs) if (x.from) all.set(x.from, (all.get(x.from) ?? 0) + 1); return all; };
+export const flightsFrom = (save) => { const all = new Map(); for (const t of save.timetables) for (const x of t.legs) if (x.from) all.set(x.from, (all.get(x.from) ?? 0) + x.days.length); return all; };
 // The end of a week: image follows the ratings, places with flights get to know the airline, and the others forget it.
 export function endWeek(world, save, day) {
   const rules = world.marketing, mine = save.marketing, flights = flightsFrom(save), move = (from, to, share) => tidy(from + (to - from) * share);
