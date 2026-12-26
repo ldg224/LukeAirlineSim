@@ -5,7 +5,7 @@ export const equipmentOf = (plane) => ({ winglets: Boolean(plane.winglets), tank
 // The facts of a type with these fitted: how far it goes and how much it burns.
 export function withEquipment(world, facts, type, { winglets = false, tanks = 0 }) {
   const can = equipmentFor(world, type), burn = (winglets && can.winglets ? 1 - can.winglets.saves : 1) * (1 + (can.tanks ? tanks * world.equipment.tanks.burns : 0));
-  return burn === 1 && !tanks ? facts : { ...facts, fuelKgPerKm: facts.fuelKgPerKm * burn, rangeKm: Math.round(facts.rangeKm / burn + (can.tanks ? tanks * can.tanks.rangeKm : 0)) };
+  return burn === 1 && !tanks ? facts : { ...facts, ...(can.tanks && tanks ? { tanks } : {}), fuelKgPerKm: facts.fuelKgPerKm * burn, rangeKm: Math.round(facts.rangeKm / burn + (can.tanks ? tanks * can.tanks.rangeKm : 0)) };
 }
 // What going from one set to another costs, and how many days it takes. Winglets stay on for good, and taking a tank out is only the work.
 export function equipmentPrice(world, type, from, to) {

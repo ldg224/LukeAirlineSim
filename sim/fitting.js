@@ -1,6 +1,6 @@
 // Fitting a cabin design to an aircraft: what has to be bought, what comes out of storage, what goes into it, what it costs and how long it takes.
 // An aircraft with no cabin of its own still has the seats it came with. Those belong to the company it is leased from, so they never go into the player's storage.
-import { planCabin, feelOf, find } from './cabin.js';
+import { planCabin, feelOf, find, spacePrices } from './cabin.js';
 const HOUR = 60 * 60 * 1000;
 const add = (list) => list.reduce((total, n) => total + n, 0), count = (map, key, n) => map.set(key, (map.get(key) ?? 0) + n);
 
@@ -20,23 +20,26 @@ export function quoteFitting(world, store, mine, design, came = null) {
   // Screens and power stay with a seat that stays. Any other seat gets new ones.
   const extras = add([...next.extras].map(([key, need]) => { const [seat, screens, power] = key.split(','), fresh = need - Math.min(need, now.extras.get(key) ?? 0); return fresh * (price(cat.screens, screens) + price(cat.power, power)); }));
   const had = mine ?? came ?? rules.cameWith[design.aircraft], changed = (key, list) => (had?.[key] === design[key] ? 0 : price(list, design[key])), touched = add(seats.map((s) => s.need - s.stays)) + add(out.map((s) => s.count)) || plan.seats;
+  // A toilet or food space that is already there stays. Every other one is built new.
+  const there = had?.front ? spacePrices({ cabins: [], ...had }, cat).map((x) => x.id) : [], built = add(spacePrices(design, cat).map(({ id, price: cost }) => { const at = there.indexOf(id); if (at < 0) return cost; there.splice(at, 1); return 0; }));
   const lines = [
     { id: 'seats', name: 'New Seats', amount: add(seats.map((s) => s.buy * price(cat.seats, s.seat))) },
     { id: 'equipment', name: 'Screens and Power', amount: extras },
-    { id: 'facilities', name: 'Toilets and Food Space', amount: changed('front', cat.front) + changed('rear', cat.rear) },
+    { id: 'facilities', name: 'Toilets and Food Space', amount: built },
     { id: 'wifi', name: 'Wi-Fi', amount: changed('wifi', cat.wifi) },
     { id: 'labour', name: 'Fitting', amount: cat.fittingLabour.base + cat.fittingLabour.perSeat * Math.min(touched, plan.seats) },
   ];
   return { plan, seats, out, lines, total: add(lines.map((l) => l.amount)), saved: add(seats.map((s) => s.stored * price(cat.seats, s.seat))), ms: (rules.hoursBase + rules.hoursPerSeat * plan.seats) * HOUR, same: Boolean(mine) && sameCabin(mine, design) };
 }
 // Everything about a design except what it is called. Two designs with the same key are the same cabin.
-export const cabinKey = ({ front, rear, wifi, cabins }) => JSON.stringify([front, rear, wifi, cabins.map((c) => [c.class, c.seat, c.layout, c.rows, c.pitchM, c.screens, c.power])]);
+export const cabinKey = ({ front, rear, wifi, cabins, upper }) => JSON.stringify([front, rear, wifi, cabins.map((c) => [c.class, c.seat, c.layout, c.rows, c.pitchM, c.screens, c.power, ...(c.deck || c.before ? [c.deck ?? 0, c.before ?? ''] : [])]), ...(upper ? [upper.front, upper.rear] : [])]);
 export const sameCabin = (a, b) => cabinKey(a) === cabinKey(b);
 // Is this a cabin the game could have fitted?
 export function isUsableCabin({ aircraft, cabin: cat }, d) {
   const known = (list, id) => list.some((x) => x.id === id);
   return typeof d.name === 'string' && known(aircraft, d.aircraft) && known(cat.front, d.front) && known(cat.rear, d.rear) && known(cat.wifi, d.wifi) && Array.isArray(d.cabins) && d.cabins.length > 0
-    && d.cabins.every((c) => known(cat.classes, c.class) && known(cat.seats, c.seat) && known(cat.layouts, c.layout) && known(cat.screens, c.screens) && known(cat.power, c.power) && Number.isInteger(c.rows) && c.rows >= 0 && c.pitchM > 0);
+    && d.cabins.every((c) => known(cat.classes, c.class) && known(cat.seats, c.seat) && known(cat.layouts, c.layout) && known(cat.screens, c.screens) && known(cat.power, c.power) && Number.isInteger(c.rows) && c.rows >= 0 && c.pitchM > 0 && (!c.before || known(cat.between, c.before)) && (!c.deck || (c.deck === 1 && Boolean(d.upper))))
+    && (!d.upper || (known(cat.front, d.upper.front) && known(cat.rear, d.upper.rear) && Boolean(find(aircraft, d.aircraft).upper)));
 }
 
 // The storage after a fitting: used seats gone, seats taken out added.
