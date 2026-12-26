@@ -3,29 +3,35 @@ import { esc, icon, photo, pill, pageHead } from '../dom.js';
 import { showEditor } from './editor.js';
 import { find, freeName } from '../../sim/cabin.js';
 
+// The aircraft the player last picked to design for, kept while they look at other pages.
+let lastAircraft = null;
 // #cabins is the list, and #cabins/3 is design 3 in the editor.
 export const show = (root, ctx, id) => { const design = ctx.save.cabins.find((c) => String(c.id) === id); return design ? showEditor(root, ctx, design) : showList(root, ctx); };
 
 function showList(root, ctx) {
-  const { world, save, fmt, keep, go, planOf } = ctx, aircraft = world.aircraft[0];
-  const add = (from) => { const design = structuredClone({ ...from, id: save.nextCabinId++, name: freeName(from.name, save.cabins.map((d) => d.name), world.founding.name.max), aircraft: from.aircraft ?? aircraft.id }); save.cabins.push(design); keep(); return design; };
+  const { world, save, fmt, keep, go, planOf } = ctx, typeOf = (plane) => world.leases.offers.find((o) => o.id === plane.offer)?.type;
+  let aircraft = world.aircraft.find((a) => a.id === (lastAircraft ?? typeOf(save.fleet[0] ?? {}))) ?? world.aircraft[0];
+  const add = (from) => { const design = structuredClone({ ...from, id: save.nextCabinId++, name: freeName(from.name, save.cabins.map((d) => d.name), world.founding.name.max), aircraft: from.aircraft }); save.cabins.push(design); keep(); return design; };
   let asking = null;
+  const yours = (a) => { const n = save.fleet.filter((p) => typeOf(p) === a.id).length; return n ? `You Have ${fmt.whole(n)}` : 'None in Your Fleet'; };
   const row = (name, value) => `<tr><th scope="row">${name}</th><td>${value}</td></tr>`;
   const mix = (d, plan) => `<ul class="mix">${d.cabins.map((c, i) => `<li style="--c:var(--class-${esc(c.class)})">${esc(find(world.cabin.classes, c.class).name)} <b>${fmt.whole(plan.cabins[i].seats)}</b></li>`).join('')}</ul>`;
-  const card = (d, plan, title, actions) => `<li class="card design">${ctx.cabinPlan(d)}<div class="design-text"><div class="design-title"><h3>${title}</h3>${plan.problems.length ? pill('Does Not Fit', 'is-bad') : ''}</div>${mix(d, plan)}
+  const card = (d, plan, title, actions, saved = false) => `<li class="card design">${ctx.cabinPlan(d)}<div class="design-text"><div class="design-title"><h3>${title}</h3>${plan.problems.length ? pill('Does Not Fit', 'is-bad') : ''}</div>${saved ? `<p class="dim">${esc(find(world.aircraft, d.aircraft).name)}</p>` : ''}${mix(d, plan)}
     <dl class="design-facts"><div><dt>Seats</dt><dd>${fmt.whole(plan.seats)}</dd></div><div><dt>Cabin Crew</dt><dd>${fmt.whole(plan.crew)}</dd></div><div><dt>Cost to Fit</dt><dd>${fmt.money(plan.cost.total)}</dd></div></dl><p class="actions">${actions}</p></div></li>`;
   const draw = () => {
     root.innerHTML = `<div class="page">${pageHead('Cabin Configuration', 'Decide what flying with you feels like. Designing is free: you pay when an aircraft is fitted.')}
     ${save.cabins.length ? `<h2 class="section-title">Your Designs</h2><ul class="designs">${save.cabins.map((d) => card(d, planOf(d), esc(d.name), asking === d.id
       ? `<span>Delete this design?</span><button type="button" class="button is-bad" data-delete="${d.id}">Delete Design</button><button type="button" class="button" data-cancel>Keep It</button>`
-      : `<a class="button" href="#cabins/${d.id}">${icon('pencil')}Edit</a><button type="button" class="button" data-copy="${d.id}">${icon('copy')}Duplicate</button><button type="button" class="button" data-ask="${d.id}">${icon('trash')}Delete</button>`)).join('')}</ul>` : ''}
-    <h2 class="section-title">Start a New Design</h2><ul class="designs is-starts">${world.cabin.starts.map((s) => { const d = { ...s, aircraft: aircraft.id }; return card(d, planOf(d), esc(s.name), `<button type="button" class="button" data-start="${s.id}">${icon('add')}Start with This Layout</button>`); }).join('')}</ul>
-    <div class="split">${photo(world.photos[aircraft.photo], 'lease-photo')}<section class="card lease"><header><h2>${esc(aircraft.name)}</h2><p class="dim">Every design is for this aircraft for now.</p></header>
+      : `<a class="button" href="#cabins/${d.id}">${icon('pencil')}Edit</a><button type="button" class="button" data-copy="${d.id}">${icon('copy')}Duplicate</button><button type="button" class="button" data-ask="${d.id}">${icon('trash')}Delete</button>`, true)).join('')}</ul>` : ''}
+    <h2 class="section-title">Start a New Design</h2><div class="crafts cabin-crafts" role="group" aria-label="Aircraft to design for">${world.aircraft.map((a) => `<button type="button" class="craft" data-aircraft="${esc(a.id)}" aria-pressed="${a === aircraft}"><img src="${esc(world.photos[a.photo].file)}" alt="" style="--focus:${esc(world.photos[a.photo].focus ?? 'center')}"><span class="craft-text"><b>${esc(a.short)}</b><small class="craft-state">${yours(a)}</small></span></button>`).join('')}</div>
+    <ul class="designs is-starts">${world.cabin.starts.filter((s) => s.aircraft === aircraft.id).map((s) => { return card(s, planOf(s), esc(s.name), `<button type="button" class="button" data-start="${s.id}">${icon('add')}Start with This Layout</button>`); }).join('')}</ul>
+    <div class="split">${photo(world.photos[aircraft.photo], 'lease-photo')}<section class="card lease"><header><h2>${esc(aircraft.name)}</h2><p class="dim">${yours(aircraft)}</p></header>
       <table class="facts"><tbody>${row('Most Seats Allowed', fmt.whole(aircraft.maxSeats))}${row('Cabin Length', `${fmt.one(aircraft.cabinLengthM)} m`)}${row('Cabin Width', `${fmt.one(aircraft.cabinWidthM)} m`)}${row('Range', fmt.km(aircraft.rangeKm))}${row('Cruise Speed', `${fmt.whole(aircraft.cruiseKmh)} km/h`)}</tbody></table><p class="hint">The photo shows the aircraft type, not your airline’s colours.</p></section></div></div>`;
   };
   const on = (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    const { start, copy, ask, delete: remove } = b.dataset;
+    const { start, copy, ask, delete: remove, aircraft: chosen } = b.dataset;
+    if (chosen) { aircraft = find(world.aircraft, chosen); lastAircraft = chosen; draw(); root.querySelector(`[data-aircraft="${chosen}"]`).focus({ preventScroll: true }); return; }
     // One design for each press, even when it is pressed twice before the editor opens.
     if (start) { root.removeEventListener('click', on); const { id: _, ...from } = find(world.cabin.starts, start); go(`#cabins/${add(from).id}`); return; }
     // Where the keyboard goes next, because the button that was pressed is drawn again.
