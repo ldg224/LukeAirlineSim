@@ -31,6 +31,7 @@
 // A page changes something with ctx.act('marketing', (mine, save, out) => { ... }). Return { problem } to change nothing.
 import { company } from './systems/company.js';
 import { orders } from './systems/orders.js';
+import { auctions } from './systems/auctions.js';
 import { subFleets } from './systems/sub-fleets.js';
 import { seats } from './systems/seats.js';
 import { maintenance } from './systems/maintenance.js';
@@ -52,7 +53,7 @@ import { history } from './systems/history.js';
 
 // In the order they are asked. The ones that only report what happened come last.
 let list; const asked = new Map();
-export const systems = () => (list ??= Object.entries({ company, orders, subFleets, seats, maintenance, personnel, gates, slots, loans, lounges, marketing, cargo, pricing, partnerships, alliance, ratings, rivals, news, inbox, history }));
+export const systems = () => (list ??= Object.entries({ company, orders, auctions, subFleets, seats, maintenance, personnel, gates, slots, loans, lounges, marketing, cargo, pricing, partnerships, alliance, ratings, rivals, news, inbox, history }));
 export function having(hook) { if (!asked.has(hook)) asked.set(hook, systems().filter(([, s]) => s[hook])); return asked.get(hook); }
 
 export const dataNames = () => having('data').flatMap(([, s]) => s.data);

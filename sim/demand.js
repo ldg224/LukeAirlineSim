@@ -117,13 +117,15 @@ export const leavingAppeal = ({ appeal }, minutes) => appeal.departures.find((p)
 export const landingAppeal = ({ appeal }, minutes) => appeal.arrivals.find((p) => isWithin(minutes, p))?.times ?? appeal.otherTimes;
 
 // One day, one direction: shares the people out between the player's flights and the other airlines.
-// mine: { leaves, lands, fare, pay, seats, hours } with local times in minutes. pay is how much more than usual its service is worth to people, so the fare feels that much lower. times is how many times likelier they are to choose it for other reasons. cabins is its cabins from the front, { id, seats, share }, for an aircraft with more than one. Gives back how many want each flight, never more than its seats, and by is the same for each cabin.
+// mine: { leaves, lands, fare, pay, seats, hours } with local times in minutes. pay is how much more than usual its service is worth to people, so the fare feels that much lower. times is how many times likelier they are to choose it for other reasons. directHours is only for a trip with a change: how long a nonstop flight would take. cabins is its cabins from the front, { id, seats, share }, for an aircraft with more than one. Gives back how many want each flight, never more than its seats, and by is the same for each cabin.
 export function shareOut(world, market, usualFare, day, mine) {
   const { appeal, demand } = world, people = (market.peopleAWeek / 2 / WEEK.length) * demand.weekdayTimes[day], them = (market.rivalFlightsAWeek / 2 / WEEK.length) * demand.rivals.usualTimes;
-  const feels = (f) => Math.max(f.fare - (f.pay ?? 0), f.fare * demand.leastFeltShare), weights = mine.map((f) => (f.times ?? 1) * appeal.baselineTimes * leavingAppeal(world, f.leaves) * landingAppeal(world, f.lands) * (usualFare / feels(f)) ** appeal.farePower * (them ? Math.min(1, market.rivalHours / f.hours) ** appeal.travelTimePower : 1));
+  // A slower trip is worth less, beside the other airlines or, when nobody else flies, beside a nonstop flight for a trip with a change (directHours).
+  const slow = (f) => { const quick = them ? market.rivalHours : f.directHours; return quick ? Math.min(1, quick / f.hours) ** appeal.travelTimePower : 1; };
+  const feels = (f) => Math.max(f.fare - (f.pay ?? 0), f.fare * demand.leastFeltShare), weights = mine.map((f) => (f.times ?? 1) * appeal.baselineTimes * leavingAppeal(world, f.leaves) * landingAppeal(world, f.lands) * (usualFare / feels(f)) ** appeal.farePower * slow(f));
   const us = add(weights, (w) => w); if (!us) return { want: [], by: [], asked: [], us, them };
-  // Fares also change how many people travel at all, as far as this airline carries them.
-  const mood = add(mine.map((f, i) => weights[i] * (usualFare / feels(f)) ** demand.totalDemandFarePower), (x) => x) / us, all = people * (1 + (us / (us + them)) * (mood - 1));
+  // Fares also change how many people travel at all, as far as this airline carries them. Where only trips with a change exist, some people stay at home.
+  const mood = add(mine.map((f, i) => weights[i] * (usualFare / feels(f)) ** demand.totalDemandFarePower), (x) => x) / us, all = people * (them ? 1 : Math.max(...mine.map(slow))) * (1 + (us / (us + them)) * (mood - 1));
   const asked = weights.map((w) => (all * w) / (us + them)), kinds = world.cabin.classes.map((c) => c.id), rows = mine.map((f) => f.cabins ?? [{ id: kinds.at(-1), seats: f.seats, share: 1 }]), down = mine.map(() => 0), by = mine.map(() => ({}));
   // One cabin at a time, from the front. Some people who can't get a seat in it take the next one back. The others try the airline's other flights that day, then other airlines.
   for (const kind of kinds) {
