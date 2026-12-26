@@ -329,7 +329,7 @@ export function layWeeks(before, weeks, clock, world) {
   const now = Math.max(clock, before.advancedTo), save = copy(world, advance(before, now, world)), was = outline(save), mine = new Set(weeks.map((w) => w.aircraft)), starts = new Map(), booked = () => save.flights.filter((f) => mine.has(f.aircraft) && f.seats && waiting(f)).reduce((sum, f) => sum + bookedBy(world, f, now).sold, 0), had = booked();
   const kept = new Map(save.flights.filter((f) => mine.has(f.aircraft) && f.seats && waiting(f)).map((f) => [f.id, { ...bookedBy(world, f, now), onSaleAt: f.onSaleAt }]));
   for (const { aircraft } of weeks) layWeek(world, save, { aircraft, legs: [], fares: {} }, now);
-  for (const week of weeks) { const start = layWeek(world, save, week, now, kept); if (start.problem) return { save: before, problem: start.problem, aircraft: week.aircraft }; if (week.legs.length) starts.set(week.aircraft, start.at); }
+  for (const week of weeks) { const start = layWeek(world, save, week, now, kept); if (start.problem) return { save: before, ...start, aircraft: week.aircraft }; if (week.legs.length) starts.set(week.aircraft, start.at); }
   tellChanges(world, save, now, was); return { save, starts, lost: Math.max(0, had - booked()) };
 }
 

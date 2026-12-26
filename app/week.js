@@ -40,7 +40,7 @@ export function problemText({ world, save, fmt }, plane, problems, elsewhere = (
     full: () => `This week is too full. After one long delay, for example to ${name} ${when}, the aircraft would still be late ${fmt.count(world.flying.catchUpDays, 'day', 'days')} later. Take away a flight.`,
     range: () => `${esc(p.route)} is ${fmt.km(p.over)} too far for the ${craftName}.`, runway: () => (p.known ? `The runway in ${esc(city(p.at))} is too short for the ${craftName}, which needs ${fmt.m(craft.runwayM)}.` : `Nobody has recorded how long the runway in ${esc(city(p.at))} is, so it can't be used yet.`),
     rights: () => refused[p.why] ?? refused.other, limit: () => (isFull(world, save, craft, plane.id, p.limit) ? `No more flights are allowed on this route.${elsewhere()}` : `This week goes over the limit between the two countries. Take away ${fmt.count(Math.ceil(p.limit.unit === 'seats' ? p.over / craft.seats : p.over), 'return trip', 'return trips')}.`),
-    start: () => (p.problem === 'range' ? `${esc(plane.registration)} is in ${esc(city(p.place))} and can't reach ${esc(city(p.to))} without passengers to start this week.` : `${esc(plane.registration)} is in ${esc(city(p.place))} and can't get there in time for this week.`) };
+    start: () => (p.problem === 'range' ? `${esc(plane.registration)} is in ${esc(city(p.place))}, which is too far from ${esc(city(p.to))} to fly there and start this week.` : `${esc(plane.registration)} is in ${esc(city(p.place))} and can't get there in time for this week.`) };
   return say[p.kind]();
 }
 
