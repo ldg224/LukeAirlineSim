@@ -38,17 +38,21 @@ export function tidyTimes({ times, ...leg }) {
 }
 
 // The flight a leg makes on one local day, or null if it doesn't fly then. Set plan to ignore which days it flies.
-function flightOn(plan, legs, leg, day, always = false) {
+function flightOn(plan, legs, leg, day, always = false, done = new Map()) {
   if (!always && !leg.days.includes(weekday(day))) return null;
-  const { ms, from, to, km, abroad, hours } = plan.trip(leg.from, leg.to), before = leg.follows === null ? null : legs.find((x) => x.n === leg.follows), first = before && flightOn(plan, legs, before, day - leg.shift, always);
+  const { ms, from, to, km, abroad, hours } = plan.trip(leg.from, leg.to), before = leg.follows === null ? null : legs.find((x) => x.n === leg.follows), first = before && onceOn(plan, legs, before, day - leg.shift, always, done);
   const leavesAt = first ? first.landsAt + (plan.ground(before, leg).minutes + before.extra) * MINUTE : momentOf(day, timeOn(leg, weekday(day)), from.zone);
   return { leg, n: leg.n, day, from: leg.from, to: leg.to, km, abroad, hours, leavesAt, landsAt: leavesAt + ms, zones: [from.zone, to.zone] };
+}
+// The same, worked out once: every flight of a day waits for the one before it, so the first would be asked for again and again.
+function onceOn(plan, legs, leg, day, always, done) {
+  if (!done.has(leg)) done.set(leg, new Map()); const known = done.get(leg); if (!known.has(day)) known.set(day, flightOn(plan, legs, leg, day, always, done)); return known.get(day);
 }
 const inOrder = (a, b) => a.leavesAt - b.leavesAt || a.n - b.n;
 // Every flight whose local day at the airport it leaves is in this stretch of days, first to last.
 export function flightsOn(plan, legs, firstDay, lastDay) {
-  const list = [];
-  for (let day = firstDay; day <= lastDay; day++) for (const leg of legs) { const f = flightOn(plan, legs, leg, day); if (f) list.push(f); }
+  const list = [], done = new Map();
+  for (let day = firstDay; day <= lastDay; day++) for (const leg of legs) { const f = onceOn(plan, legs, leg, day, false, done); if (f) list.push(f); }
   return list.sort(inOrder);
 }
 // Every flight that leaves from one moment until another.
