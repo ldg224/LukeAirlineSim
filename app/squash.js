@@ -1,4 +1,4 @@
-// Makes a save small enough to send or to keep aside, and brings it back exactly as it was.
+// Makes a save about a fifth of its size, to send or to keep, and brings it back exactly as it was.
 const through = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 export async function squash(text) {
   const bytes = await through(new TextEncoder().encode(text), new CompressionStream('gzip'));

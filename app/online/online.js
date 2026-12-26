@@ -6,7 +6,8 @@ import { unpack } from '../pack.js';
 import { isUsableSave } from '../../sim/airline.js';
 import { makeCloud } from './cloud.js';
 import { freshNote, isWaiting, makeSync } from './sync.js';
-import { squash, unsquash } from './squash.js';
+import { squash, unsquash } from '../squash.js';
+import { makeBundle } from './bundle.js';
 import { makeScreens } from './screens.js';
 import { drawCard } from './card.js';
 
@@ -21,10 +22,15 @@ export async function openOnline(root, { world, fmt, now, notice, newer }) {
   const stored = (key) => { try { return JSON.parse(readText(key)); } catch { return null; } }, store = (key, value) => writeText(key, value && JSON.stringify(value));
   const lock = (job) => (navigator.locks ? navigator.locks.request(keys.sync, job) : job());
   const open = (text) => { try { const s = unpack(text); return isUsableSave(s, game.saveVersion, world) ? s : null; } catch { return null; } };
-  const facts = (text, at) => { const s = text && open(text); return s ? { name: s.airline.name, iata: s.airline.iata, home: s.airline.home, cash: s.cash, fleet: (s.fleet ?? []).length, at: at || s.lastOpenedAt || s.foundedAt, text } : null; };
+  const airlines = makeBundle({ saveKey, others: keys.others, squashFrom: game.squashFromLetters, read: readText });
+  // Every airline in a bundle, the first one first, or null if any of them can't be read.
+  const openAll = (text) => { try { const parts = airlines.partsOf(text), all = Object.entries(parts).filter(([key, value]) => key === saveKey || JSON.parse(value).airline).map(([, value]) => open(value)); return all.length && all.every(Boolean) ? all : null; } catch { return null; } };
+  const facts = (text, at) => { const all = text && openAll(text); if (!all) return null; const [s, ...more] = all, sum = (value) => all.reduce((total, x) => total + value(x), 0);
+    return { name: s.airline.name + (more.length ? ` and ${fmt.whole(more.length)} More` : ''), iata: s.airline.iata, home: s.airline.home, cash: sum((x) => x.cash), fleet: sum((x) => (x.fleet ?? []).length), at: at || s.lastOpenedAt || s.foundedAt, text: more.length ? text : airlines.partsOf(text)[saveKey] }; };
+  const inBrowser = async () => facts(await airlines.text());
   const download = ({ text, iata }) => { const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: `${game.backupName}-${iata}-${new Date(now()).toISOString().split('T')[0]}.json` }); link.click(); URL.revokeObjectURL(link.href); };
   const cloud = makeCloud({ rules, now, renewed: (account) => store(keys.account, account) });
-  const screens = makeScreens(root, { world, fmt, rules, cloud, download, factsOf: () => facts(readText(saveKey)) });
+  const screens = makeScreens(root, { world, fmt, rules, cloud, download, factsOf: inBrowser });
   let sync, playing = false, problem = '', ended = false, told = false, timer;
   const show = () => { for (const look of watchers) look(); };
 
@@ -32,20 +38,20 @@ export async function openOnline(root, { world, fmt, now, notice, newer }) {
   const heldKey = (who) => `${keys.held}.${who}`;
   async function aside(who, note) {
     let key = heldKey(who); while (readText(key)) key += '+';
-    if (!store(key, { note, save: await squash(readText(saveKey)) })) throw Object.assign(new Error('This browser has no room to keep the airline that is already in it. Download a backup of it first, then clear some space.'), { kind: 'full' });
-    writeText(saveKey, null); store(keys.sync, null);
+    if (!store(key, { note, save: await squash(await airlines.text()) })) throw Object.assign(new Error('This browser has no room to keep the airline that is already in it. Download a backup of it first, then clear some space.'), { kind: 'full' });
+    airlines.place(new Map()); store(keys.sync, null);
   }
   async function bringBack(who) {
     let key = heldKey(who); while (readText(`${key}+`)) key += '+';
-    const held = stored(key); if (!held || readText(saveKey)) return;
-    if (writeText(saveKey, await unsquash(held.save))) { store(keys.sync, held.note); writeText(key, null); }
+    const held = stored(key); if (!held || airlines.has()) return;
+    if (airlines.place(await airlines.prepare(await unsquash(held.save)))) { store(keys.sync, held.note); writeText(key, null); }
   }
   // Signing out finishes here, after the page has reloaded, so nothing can still be playing the airline that is being put away.
   async function leave() {
     const account = stored(keys.account); if (!account?.leaving) return '';
-    const note = stored(keys.sync), mine = note?.uid === account.uid, unsent = mine && account.leaving === OUT && isWaiting(note) && Boolean(readText(saveKey));
+    const note = stored(keys.sync), mine = note?.uid === account.uid, unsent = mine && account.leaving === OUT && isWaiting(note) && airlines.has();
     if (unsent) await aside(account.uid, note);
-    else if (mine) { writeText(saveKey, null); store(keys.sync, null); }
+    else if (mine) { airlines.place(new Map()); store(keys.sync, null); }
     if (account.leaving === GONE) for (let key = heldKey(account.uid); readText(key); key += '+') writeText(key, null);
     for (const key of [game.seenKey, game.foldKey]) writeText(key, null);
     store(keys.account, null); await bringBack(BROWSER);
@@ -61,18 +67,18 @@ export async function openOnline(root, { world, fmt, now, notice, newer }) {
   // Whose airline is in this browser? Another account's is put aside. One with no account yet can be moved into this one.
   async function claim(uid) {
     const note = stored(keys.sync);
-    if (readText(saveKey) && note && note.uid !== uid) await aside(note.uid, note); else if (note && note.uid !== uid) store(keys.sync, null);
-    if (!readText(saveKey)) await bringBack(uid);
-    if (!readText(saveKey) || stored(keys.sync)) return;
-    const here = facts(readText(saveKey)); if (!here) { await aside(BROWSER, null); return; }
+    if (airlines.has() && note && note.uid !== uid) await aside(note.uid, note); else if (note && note.uid !== uid) store(keys.sync, null);
+    if (!airlines.has()) await bringBack(uid);
+    if (!airlines.has() || stored(keys.sync)) return;
+    const here = await inBrowser(); if (!here) { await aside(BROWSER, null); return; }
     const head = await cloud.head(uid), got = head && await cloud.load(uid, head), there = got && facts(got.text, got.head.at);
     if (got && !there) throw Object.assign(new Error('Your online airline was saved by a newer version of the game. Reload the page to get it.'), { kind: 'unreadable' });
-    if (await screens.move(here, there) === 'here') store(keys.sync, { ...freshNote(uid), base: head?.time ?? null, changes: 1, changedAt: here.at }); else await aside(BROWSER, null);
+    if (await screens.move(here, there) === 'here') store(keys.sync, { ...freshNote(uid), base: head?.time ?? null, parts: head?.parts ?? 0, root: head?.root ?? '', changes: 1, changedAt: here.at }); else await aside(BROWSER, null);
   }
   const ask = ({ here, there }) => { const mine = facts(here.text, here.at); return !there ? screens.removed(mine) : screens.two(mine, facts(there.text, there.at)); };
-  const syncFor = (uid) => makeSync({ cloud, uid, rules, saveKey, read: readText, write: writeText, now, lock, ask, tell: notice, usable: (text) => Boolean(open(text)), nameOf: (text) => unpack(text).airline.name,
+  const syncFor = (uid) => makeSync({ cloud, uid, rules, airlines, read: readText, write: writeText, now, lock, ask, tell: notice, usable: (text) => Boolean(openAll(text)), nameOf: (text) => unpack(airlines.partsOf(text)[saveKey]).airline.name,
     // The new copy may have been played more recently than this browser was: While You Were Away starts from there.
-    newer: (text) => { writeText(game.seenKey, text && String(open(text).lastOpenedAt)); if (playing) newer(); } });
+    newer: (text) => { writeText(game.seenKey, text && String(openAll(text)[0].lastOpenedAt)); if (playing) newer(); } });
 
   function plan(ms) { clearTimeout(timer); timer = setTimeout(settle, ms); }
   function trouble(error) {
@@ -95,7 +101,7 @@ export async function openOnline(root, { world, fmt, now, notice, newer }) {
       cloud.use(account); said = '';
       try {
         await lock(() => claim(account.uid)); sync = syncFor(account.uid);
-        const first = sync.settle(), here = Boolean(readText(saveKey)); let done = false;
+        const first = sync.settle(), here = airlines.has(); let done = false;
         const watched = first.then(() => { done = true; }, (error) => { if (done === null) trouble(error); else throw error; });
         // A slow connection doesn't hold up an airline that is already here.
         await (here ? Promise.race([watched, wait(rules.startWaitMs)]) : watched);
@@ -103,16 +109,18 @@ export async function openOnline(root, { world, fmt, now, notice, newer }) {
         return;
       } catch (error) {
         if (error.kind === 'signed-out') { store(keys.account, null); said = error.message; continue; }
-        if (sync && readText(saveKey) && ['offline', 'busy', 'broken', 'refused'].includes(error.kind)) { trouble(error); return; }
+        if (sync && airlines.has() && ['offline', 'busy', 'broken', 'refused'].includes(error.kind)) { trouble(error); return; }
         if (!error.kind) console.error(error);
-        if (await screens.blocked(error.kind ? error : new Error('Something went wrong while opening your airline.'), facts(readText(saveKey))) === 'out') { store(keys.account, { ...account, leaving: OUT }); said = await lock(leave); }
+        if (await screens.blocked(error.kind ? error : new Error('Something went wrong while opening your airline.'), await inBrowser()) === 'out') { store(keys.account, { ...account, leaving: OUT }); said = await lock(leave); }
       }
     }
   }
   await enter(); playing = true;
 
-  const run = () => { if (!document.hidden) settle(); };
+  // Looks for a newer copy now and then, and at once when the player comes back to this window, so they carry on from where the other device got to.
+  let looked = now(); const run = () => { if (!document.hidden) { looked = now(); settle(); } }, back = () => { if (now() - looked > rules.lookAgainMs) run(); };
   setInterval(run, rules.checkEveryMs); addEventListener('online', run);
+  for (const what of ['focus', 'pageshow', 'pointermove', 'pointerdown', 'keydown']) addEventListener(what, back, { passive: true, capture: true });
   document.addEventListener('visibilitychange', () => { if (!document.hidden || isWaiting(sync.note())) settle(); });
   // Signed out, or in as someone else, in another tab.
   addEventListener('storage', (e) => { if (e.key !== keys.account) return; const account = stored(keys.account); if (account?.uid !== cloud.account()?.uid || account.leaving) location.reload(); else cloud.use(account); });
