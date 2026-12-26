@@ -1,7 +1,7 @@
 // The cabin editor. Every change shows its effect at once and is saved.
 import { esc, icon, pill } from '../dom.js';
 import { drawPlan } from '../plan.js';
-import { planCabin, rateCabins, rowsThatFit, layoutsFor, serviceLevels, find } from '../../sim/cabin.js';
+import { planCabin, rateCabins, rowsThatFit, layoutsFor, spacesFor, seatsFor, classesFor, serviceLevels, find } from '../../sim/cabin.js';
 
 export function showEditor(root, ctx, design) {
   const { world, fmt, keep, isPhone } = ctx, cat = world.cabin, aircraft = find(world.aircraft, design.aircraft), hourRule = cat.comfort.flightHours;
@@ -33,10 +33,10 @@ export function showEditor(root, ctx, design) {
     return `<li class="cabin-card ${i === open ? 'is-open' : ''}" style="${color(c)}" data-card="${i}"><header><span class="class-code">${esc(type(c).code)}</span><h3>${esc(type(c).name)}</h3>
       <p class="cabin-sum"><b>${fmt.whole(plan.cabins[i].seats)}</b> seats<span>Comfort <b>${rating ? fmt.one(rating.score) : '0'}</b> / ${cat.comfort.max}</span></p>
       <span class="icon-buttons"><button type="button" data-move="-1" data-i="${i}" aria-label="Move towards the front" title="Move towards the front" ${i ? '' : 'disabled'}>${icon('arrow-left')}</button><button type="button" data-move="1" data-i="${i}" aria-label="Move towards the back" title="Move towards the back" ${i < lastOne ? '' : 'disabled'}>${icon('arrow-right')}</button><button type="button" data-remove data-i="${i}" aria-label="Remove cabin" title="Remove cabin" ${lastOne ? '' : 'disabled'}>${icon('trash')}</button></span></header>
-      <div class="cabin-fields">${pick('class', i, 'Class', options(cat.classes, c.class))}${pick('seat', i, 'Seat', options(type(c).seats.map((id) => find(cat.seats, id)), c.seat, priced(' each')), 'is-wide')}${pick('layout', i, 'Seats Across', options(layoutsFor(seat, aircraft, cat), c.layout, (l) => l.id))}
+      <div class="cabin-fields">${pick('class', i, 'Class', options(classesFor(aircraft, cat, c.class), c.class))}${pick('seat', i, 'Seat', options(seatsFor(c.class, aircraft, cat, c.seat), c.seat, (s) => `${s.maker ? `${s.maker} ` : ''}${s.name}, ${fmt.money(s.price)} each`), 'is-wide')}${pick('layout', i, 'Seats Across', options(layoutsFor(seat, aircraft, cat), c.layout, (l) => l.id))}
         <div class="field"><label for="rows-${i}">Rows</label>${stepper('rows', i, c.rows, 0, cat.maxRows, 'One row fewer', 'One row more')}<span class="hint">${room === c.rows ? 'Full' : `Room for ${fmt.whole(room)}. <button type="button" class="text-button" data-fit="${i}">Use ${fmt.whole(room)}</button>`}</span></div>
         <div class="field"><label for="pitchM-${i}">Spacing, cm</label>${stepper('pitchM', i, cm(c.pitchM), cm(seat.minPitchM), cm(seat.maxPitchM), 'Less space', 'More space')}<span class="hint">${inches(c.pitchM)} inches</span></div>
-        ${pick('screens', i, 'Screens', options(cat.screens, c.screens, priced(' a seat')), 'is-wide')}${pick('power', i, 'Power', options(cat.power, c.power, priced(' a seat')), 'is-wide')}</div><p class="hint">${esc(seat.note)} ${fmt.whole(seat.cushionWidthM * cat.cmPerM)} cm wide.</p></li>`;
+        ${pick('screens', i, 'Screens', options(cat.screens, c.screens, priced(' a seat')), 'is-wide')}${pick('power', i, 'Power', options(cat.power, c.power, priced(' a seat')), 'is-wide')}</div><p class="hint">${seat.note ? `${esc(seat.note)} ` : ''}${seat.estimate?.includes('width') ? 'About ' : ''}${fmt.whole(seat.cushionWidthM * cat.cmPerM)} cm wide.</p></li>`;
   };
   const level = (effect) => (effect > 0 ? ['is-good', 'Plenty'] : effect < 0 ? ['is-warn', 'Short'] : ['is-good', 'Enough']);
 
@@ -62,7 +62,7 @@ export function showEditor(root, ctx, design) {
 
     $('[data-controls]').innerHTML = tab === 'seating'
       ? `<header class="card-head"><div><h2>Cabins, Front to Back</h2><p>The plan and ratings change as you edit.</p></div>${design.cabins.length < cat.maxCabins ? `<button type="button" class="button" data-add>${icon('add')}Add Cabin</button>` : ''}</header><ol class="cabin-list">${design.cabins.map((c, i) => cabinCard(c, i, ratings[i])).join('')}</ol>`
-      : `<header class="card-head"><div><h2>Toilets, Food and Wi-Fi</h2><p>These affect everyone on board. More space here means fewer rows.</p></div></header><div class="onboard">${[['front', 'Front of the Aircraft', cat.front], ['rear', 'Back of the Aircraft', cat.rear], ['wifi', 'Wi-Fi', cat.wifi]].map(([key, name, list]) => `<fieldset><legend>${name}</legend>${list.map((x) => `<label class="choice"><input type="radio" name="${key}" id="${key}-${x.id}" data-whole="${key}" value="${x.id}" ${design[key] === x.id ? 'checked' : ''}><span><b>${esc(x.name)}</b><small>${x.lengthM ? `${fmt.whole(cm(x.lengthM))} cm long, meals for ${fmt.whole(x.meals)}` : x.price ? 'For everyone on board' : 'Nothing to fit'}</small></span><b>${x.price ? fmt.money(x.price) : 'Free'}</b></label>`).join('')}</fieldset>`).join('')}</div>`;
+      : `<header class="card-head"><div><h2>Toilets, Food and Wi-Fi</h2><p>These affect everyone on board. More space here means fewer rows.</p></div></header><div class="onboard">${[['front', 'Front of the Aircraft', spacesFor(cat.front, aircraft)], ['rear', 'Back of the Aircraft', spacesFor(cat.rear, aircraft)], ['wifi', 'Wi-Fi', cat.wifi]].map(([key, name, list]) => `<fieldset><legend>${name}</legend>${list.map((x) => `<label class="choice"><input type="radio" name="${key}" id="${key}-${x.id}" data-whole="${key}" value="${x.id}" ${design[key] === x.id ? 'checked' : ''}><span><b>${esc(x.name)}</b><small>${x.lengthM ? `${fmt.whole(cm(x.lengthM))} cm long, meals for ${fmt.whole(x.meals)}` : x.price ? 'For everyone on board' : 'Nothing to fit'}</small></span><b>${x.price ? fmt.money(x.price) : 'Free'}</b></label>`).join('')}</fieldset>`).join('')}</div>`;
 
     const top = Math.max(1, ...(rating?.parts ?? []).map((p) => Math.abs(p.value)));
     const gauge = (mark, name, count, l, text) => `<div class="gauge"><h3><span class="gauge-icon is-${mark}">${icon(mark === 'toilet' ? 'toilet' : 'utensils')}</span>${name} <b>${count}</b>${pill(level(l.effect)[1], level(l.effect)[0])}</h3><span class="meter ${l.effect < 0 ? 'is-warn' : 'is-good'}"><i style="--v:${l.share}"></i></span><p class="hint">${text}</p></div>`;
@@ -82,7 +82,7 @@ export function showEditor(root, ctx, design) {
   ctx.relayout = () => draw();
   // Keeps a cabin valid after its class or seat changes.
   const settle = (c) => {
-    if (!type(c).seats.includes(c.seat)) { [c.seat] = type(c).seats; c.pitchM = find(cat.seats, c.seat).standardPitchM; }
+    const offered = seatsFor(c.class, aircraft, cat); if (!find(cat.seats, c.seat).classes.includes(c.class)) { c.seat = offered[0].id; c.pitchM = find(cat.seats, c.seat).standardPitchM; }
     const seat = find(cat.seats, c.seat), fits = layoutsFor(seat, aircraft, cat);
     c.pitchM = Math.min(seat.maxPitchM, Math.max(seat.minPitchM, c.pitchM)); if (!fits.some((l) => l.id === c.layout)) c.layout = fits[0].id;
   };
@@ -111,7 +111,7 @@ export function showEditor(root, ctx, design) {
     else if (d.fit) { open = Number(d.fit); list[open].rows = rowsThatFit(design, open, aircraft, cat); next = `#rows-${open}`; }
     else if (d.move) { open = i + Number(d.move); [list[i], list[open]] = [list[open], list[i]]; next = `[data-move="${d.move}"][data-i="${open}"]`; }
     else if ('remove' in d) { list.splice(i, 1); open = Math.max(0, i - 1); next = `#class-${open}`; }
-    else if ('add' in d) { const base = cat.classes[cat.classes.length - 1], c = { class: base.id, seat: base.seats[0], layout: '', rows: cat.defaultRows, pitchM: find(cat.seats, base.seats[0]).standardPitchM, screens: cat.screens[0].id, power: cat.power[0].id }; settle(c); list.push(c); open = list.length - 1; next = `#class-${open}`; }
+    else if ('add' in d) { const base = classesFor(aircraft, cat).at(-1), [seat] = seatsFor(base.id, aircraft, cat), c = { class: base.id, seat: seat.id, layout: '', rows: cat.defaultRows, pitchM: seat.standardPitchM, screens: cat.screens[0].id, power: cat.power[0].id }; settle(c); list.push(c); open = list.length - 1; next = `#class-${open}`; }
     else if ('undo' in d && past.length) { last = past.pop(); for (const k of Object.keys(design)) delete design[k]; Object.assign(design, JSON.parse(last)); open = Math.min(open, design.cabins.length - 1); naming(); keep(); }
     else return;
     changed(next);

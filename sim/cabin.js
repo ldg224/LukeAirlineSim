@@ -18,7 +18,9 @@ export function curve(points, x) {
   return points[points.length - 1][1];
 }
 
+// Seats across that leave the aisle clear. A seat made only for bigger or smaller aircraft has none here.
 export function layoutsFor(seat, aircraft, catalog) {
+  if (seat.forBody && !seat.forBody.includes(aircraft.body)) return [];
   return catalog.layouts.filter((l) => l.letters.length === aircraft.aisles + 1
     && seatsAcross(l) * seat.installedWidthM + aircraft.aisles * aircraft.minAisleM <= aircraft.cabinWidthM);
 }
@@ -39,6 +41,13 @@ function seatsInRow(layout, seat, aircraft) {
   });
   return out;
 }
+
+// The food, toilet and wardrobe spaces made for this aircraft.
+export const spacesFor = (list, aircraft) => list.filter((x) => !x.for || x.for.includes(aircraft.id));
+
+// The seats a class can have on this aircraft, lowest price first, and the classes with at least one. keep is the seat a design already has: it stays on offer even when it is no longer sold.
+export const seatsFor = (classId, aircraft, catalog, keep = null) => catalog.seats.filter((s) => s.id === keep || (!s.plain && s.classes.includes(classId) && layoutsFor(s, aircraft, catalog).length)).sort((a, b) => a.price - b.price);
+export const classesFor = (aircraft, catalog, keep = null) => catalog.classes.filter((c) => c.id === keep || seatsFor(c.id, aircraft, catalog).length);
 
 export function planCabin(design, aircraft, catalog) {
   const front = find(catalog.front, design.front), rear = find(catalog.rear, design.rear);
@@ -80,7 +89,7 @@ function costOf(design, cabins, front, rear, catalog) {
     { id: 'equipment', name: 'Screens and Power', amount: perSeat(catalog.screens, 'screens') + perSeat(catalog.power, 'power') },
     { id: 'facilities', name: 'Toilets and Food Space', amount: front.price + rear.price },
     { id: 'wifi', name: 'Wi-Fi', amount: find(catalog.wifi, design.wifi).price },
-    { id: 'labour', name: 'Fitting', amount: catalog.fittingLabour },
+    { id: 'labour', name: 'Fitting', amount: catalog.fittingLabour.base + catalog.fittingLabour.perSeat * sum(cabins.map((c) => c.seats)) },
   ];
   return { lines, total: sum(lines.map((l) => l.amount)) };
 }
