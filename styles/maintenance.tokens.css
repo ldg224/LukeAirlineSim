@@ -1,11 +1,14 @@
 /* Sizes for Maintenance and Engine Storage. */
-:root { --mt-plane: 9.5rem 8rem minmax(0, 1fr) 19rem; --mt-plane-engines: 14rem minmax(0, 1fr); --mt-list: minmax(0, 1fr) 7.5rem 13rem; --mt-shop: minmax(0, 1fr) 8rem 7rem 11rem; --mt-day: 3rem; --mt-strip: 1fr 1fr 1fr 1fr; --mt-place: 12rem; --mt-choice: 15rem; --mt-dim: .6; --mt-line: .1875rem; }
-:root[data-layout="laptop"], :root[data-size="tablet"] { --mt-plane: 8.5rem 6.5rem minmax(0, 1fr) 14rem; --mt-shop: minmax(0, 1fr) 7.5rem 6rem 9.5rem; }
-:root[data-size="tablet"] { --mt-strip: 1fr 1fr; --mt-plane: minmax(0, 1fr) 8rem; }
-:root[data-layout="phone"] { --mt-strip: 1fr 1fr; --mt-plane: minmax(0, 1fr) 7rem; --mt-plane-engines: minmax(0, 1fr); --mt-list: minmax(0, 1fr) auto; --mt-shop: minmax(0, 1fr) minmax(0, 1fr); --mt-place: 8rem; }
+:root { --mt-list: minmax(0, 1fr) 7.5rem 13rem; --mt-shop: minmax(0, 1fr) 8rem 7rem 11rem; --mt-strip: 1fr 1fr 1fr 1fr; --mt-place: 12rem; --mt-choice: 15rem; --mt-dim: .6; }
+:root[data-layout="laptop"], :root[data-size="tablet"] { --mt-shop: minmax(0, 1fr) 7.5rem 6rem 9.5rem; }
+:root[data-size="tablet"] { --mt-strip: 1fr 1fr; }
+:root[data-layout="phone"] { --mt-strip: 1fr 1fr; --mt-list: minmax(0, 1fr) auto; --mt-shop: minmax(0, 1fr) minmax(0, 1fr); --mt-place: 8rem; }
 :root { --mt-pick-w: 54rem; --mt-pick-h: 86vh; --mt-night: 11rem minmax(0, 1fr) 7rem 8.5rem; }
 :root[data-layout="phone"] { --mt-night: minmax(0, 1fr) auto; }
-:root { --mt-limit: 13rem; --mt-airport: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr); }
-:root[data-layout="phone"] { --mt-airport: minmax(0, 1fr); }
+:root { --mt-limit: 13rem; }
 :root { --mt-engines: 6rem minmax(0, 1fr) 7.5rem 13rem; --mt-engine-h: 2.375rem; }
 :root[data-layout="phone"] { --mt-engines: 5rem minmax(0, 1fr) auto; }
+:root { --mt-pic-w: 6rem; --mt-pic-h: 2.375rem; --mt-line: minmax(0, 1fr) 9rem 13rem; --mt-days: 56rem; --mt-free: 5rem; --mt-facts: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); --mt-row: 4.25rem; --mt-reg: 17rem; --mt-meter: 3.5rem; --mt-check: 8.5rem; --mt-rule: 17rem minmax(0, 1fr); --mt-count: 3.5rem; --mt-new: 6rem minmax(0, 1fr); --mt-phone-cols: 3; }
+:root[data-layout="laptop"] { --mt-reg: 15rem; --mt-check: 7.5rem; --mt-pic-w: 5rem; --mt-pic-h: 2rem; }
+:root[data-size="tablet"] { --mt-reg: 11rem; --mt-check: 6.5rem; --mt-pic-w: 3.75rem; --mt-pic-h: 1.75rem; --mt-meter: 2rem; --mt-rule: minmax(0, 1fr); --mt-line: minmax(0, 1fr) 7rem 11rem; }
+:root[data-layout="phone"] { --mt-line: minmax(0, 1fr) auto; --mt-facts: repeat(3, minmax(0, 1fr)); --mt-rule: minmax(0, 1fr); --mt-new: minmax(0, 1fr); --mt-pic-w: 5.5rem; }
