@@ -36,4 +36,6 @@ export function inviteAirline(world, save, mine, out, airline) {
   if (!mine.own || allianceOf(world, airline) || mine.own.members.includes(airline)) return { problem: { kind: 'have' } }; if (mine.asks.some((a) => a.invite === airline)) return { problem: { kind: 'waiting' } }; if (mine.refused.some((r) => r.invite === airline)) return { problem: { kind: 'refused' } }; if (!out.canPay(world.allianceRules.invite)) return { problem: { kind: 'cash' } };
   mine.asks.push({ invite: airline, ...wait(world, save, airline, inviteChance(world, save, airline).percent, out) }); out.pay('alliance', world.allianceRules.invite); return {};
 }
+// The name, motto and colour of an alliance the player started.
+export function rename(mine, { name, motto, colour }) { if (!name.trim()) return { problem: { kind: 'name' } }; Object.assign(mine.own, { name: name.trim(), motto: motto.trim(), colour }); return {}; }
 export function leave(mine, out) { Object.assign(mine, { joined: null, own: null, since: 0, asks: [] }); out.resell(); }

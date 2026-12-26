@@ -24,11 +24,11 @@
  "mostChance": 97,
  "words": [[0, "Very Unlikely"], [20, "Unlikely"], [40, "Even Chance"], [60, "Likely"], [80, "Very Likely"]],
  "regional": {
-  "signing": 30000, "perFlight": 1000, "perHour": 900, "perSeatHour": 54, "flights": [7, 14, 21, 28], "startFlights": 1, "most": 12, "fullest": 0.88, "landingEach": 450, "points": 45, "leastKm": 80
+  "signing": 30000, "perFlight": 1000, "perHour": 900, "perSeatHour": 54, "flights": [7, 14, 21, 28], "startFlights": 1, "most": 12, "fullest": 0.88, "landingEach": 450, "points": 0, "leastKm": 80
  },
  "lounges": {
   "tiers": {"business": {"name": "Business", "quality": 60, "perGuest": 42}, "first": {"name": "First", "quality": 80, "perGuest": 65}},
-  "signing": 10000, "openTo": 2, "points": 30, "hostPays": 38, "guestsPerFlight": 5, "peakShare": 0.03, "hostPoints": 30
+  "signing": 10000, "openTo": 2, "points": 10, "hostPays": 38, "guestsPerFlight": 5, "peakShare": 0.03, "hostPoints": 15
  },
  "allianceGuest": 25,
  "shown": 8,

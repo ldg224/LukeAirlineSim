@@ -62,5 +62,7 @@ export function regionalWeek(world, save, { airline, type: typeId, from, to, fli
   const fares = ends.map((e) => market.fare(e, day * DAY)), sales = add(ends, (e) => { const i = ends.indexOf(e); return sold * (fares[i] - headCharges(world, e, abroad, day * DAY)); }), pays = 2 * flights * (rules.perFlight + rules.perHour * hours + rules.perSeatHour * seats * hours + rules.landingEach);
   return { seats, hours, km: market.km, sold: 2 * sold, load: sold / (seats * flights), sales: Math.round(sales), pays: Math.round(pays), profit: Math.round(sales - pays), fares };
 }
+// Everyone in a week who would like to fly on a route, all cabins together.
+export const askedIn = (week) => add(Object.values(week.cabins), (c) => c.asked);
 export const fleetSize = (world, save, airline, day) => add(fleetOf(world, save, airline, day), (x) => x.aircraft);
 export const isWeekDay = (since, day) => day > since && !((day - since) % WEEK.length);

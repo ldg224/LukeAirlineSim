@@ -2,7 +2,7 @@
 import { airlineOf } from '../airlines.js';
 import { airportOf, routeId } from '../demand.js';
 import { localAt } from '../clock.js';
-import { chanceOf, answerFor, feedTimes, commissionFrom, regionalWeek, isWeekDay, flightsAt } from '../partnerships.js';
+import { allies, chanceOf, answerFor, feedTimes, commissionFrom, regionalWeek, isWeekDay, flightsAt } from '../partnerships.js';
 import { loungeFacts } from '../lounges.js';
 import { recount } from './lounges.js';
 
@@ -47,6 +47,7 @@ export const partnerships = {
 // Why a deal can't be asked for, or null. ask is { kind, airline, ... }.
 export function askProblem(world, save, ask) {
   const mine = save.partnerships; if (mine.deals.some((d) => sameDeal(d, ask) && !(d.kind === 'interline' && ask.kind === 'codeshare'))) return 'have'; if (mine.asks.some((a) => sameDeal(a, ask))) return 'waiting'; if (mine.refused.some((r) => sameDeal(r, ask) && r.kind === ask.kind)) return 'refused';
+  if (ask.kind === 'interline' && allies(world, save).includes(ask.airline)) return 'ally';
   if (ask.kind === 'regional' && save.routes.some((r) => r.id === routeId(ask.from, ask.to))) return 'own';
   if (ask.kind === 'regional' && mine.deals.filter((d) => d.kind === 'regional').length >= world.partnerships.regional.most) return 'most'; return save.cash < signingFor(world, ask) ? 'cash' : null;
 }
