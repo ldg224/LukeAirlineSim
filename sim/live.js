@@ -138,8 +138,8 @@ function cancel(world, save, f, why, at) {
   if (sold) enter(save, { at, kind: 'bill', bill: 'cancelled', amount: -Math.round(sold * world.flying.cancelled.perPassenger), flight: id });
   return tellAll(world, save, at, [{ kind: 'cancelled', flight: gone }]);
 }
-// An aircraft standing by that flies a flight its own aircraft can't, or null.
-function spareFor(world, save, f, why, at) { for (const [id, s] of having('standIn')) { const spare = s.standIn(world, save, f, why, handFor(world, save, at, id)); if (spare) return spare; } return null; }
+// An aircraft standing by that flies a flight its own aircraft can't, or null. Only once for each flight, so two that can't fly never hand it back and forth.
+function spareFor(world, save, f, why, at) { if (f.instead) return null; for (const [id, s] of having('standIn')) { const spare = s.standIn(world, save, f, why, handFor(world, save, at, id)); if (spare) return spare; } return null; }
 const enter = (save, line) => { save.ledger.push(line); save.cash += line.amount; };
 
 function leave(world, save, f) {

@@ -9,7 +9,8 @@ import { advance, startWeek, planFor, marketOf, bookedBy, homeZone } from '../si
 import { airportOf, routeId } from '../sim/demand.js';
 import { airportWeekly } from '../sim/costs.js';
 import { DAY, localAt, weekday } from '../sim/clock.js';
-import { networkOf, numbersOf, flightsOnDay, flightById, outlook, sharesOf, breakEven, flagsOf, sellingOf, besideOf, resultsOf, numberProblem, renumber, stateOf } from '../sim/network.js';
+import { routeTotals, routeWeeks } from '../sim/routes.js';
+import { networkOf, numbersOf, flightsOnDay, flightById, outlook, sharesOf, breakEven, flagsOf, sellingOf, besideOf, resultsOf, numberProblem, numbersFrom, renumber, renumberAll, stateOf } from '../sim/network.js';
 
 const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0), start = Date.parse('2026-12-07T00:00:00Z');
 function fly(save, aircraft, from, to, now, trips) {
@@ -66,4 +67,16 @@ test('a new number moves the pair, keeps what was sold, and the airline carries 
   assert.ok(isUsableSave(JSON.parse(JSON.stringify(next)), 1, world)); assert.equal(next.flights.filter((f) => f.landed && f.number === leg.n).length, running.flights.filter((f) => f.landed && f.number === leg.n).length);
   const later = advance(next, now + 14 * DAY, world), once = new Set(later.flights.map((f) => f.id)); assert.equal(once.size, later.flights.length); assert.ok(later.flights.some((f) => f.number === 741 && f.landed)); assert.ok(!later.flights.some((f) => f.number === leg.n && f.plannedLeavesAt > now));
   for (const f of later.flights.filter((x) => x.number === 741)) assert.ok(leg.days.includes(weekday(f.day)));
+});
+test('a route\'s weeks hold every flight that landed, also after old flights are packed away', () => {
+  const later = advance(running, now + 40 * DAY, world), id = routeId('MEL', 'HBA'), weeks = routeWeeks(later, id, later.advancedTo, 12), all = routeTotals(weeks, 600), kept = later.flights.filter((f) => f.landed && f.route === id), old = later.days.filter((d) => d.route === id);
+  assert.ok(old.length); assert.equal(weeks.length, 12); assert.equal(all.flights, kept.length + add(old, (d) => d.flights)); assert.equal(Math.round(all.profit), Math.round(add(kept, (f) => f.profit) + add(old, (d) => d.profit)));
+  assert.ok(Math.abs(all.perSeatKm - all.perPassengerKm * all.load) < 1e-9); assert.equal(routeTotals(routeWeeks(later, 'AAA-BBB', later.advancedTo, 4), 600).load, null);
+});
+test('several flights can be numbered again at once, also over numbers they already had', () => {
+  const list = numbersOf(world, running, now).map((x) => x.n), low = Math.min(...list), done = renumberAll(running, list, low + 200, now, world), after = numbersOf(world, done.save, now).map((x) => x.n); assert.equal(done.problem, undefined);
+  assert.equal(new Set(after).size, list.length); assert.equal(Math.min(...after), low + 200); assert.ok(isUsableSave(JSON.parse(JSON.stringify(done.save)), 1, world)); assert.equal(new Set(done.save.flights.map((f) => f.id)).size, done.save.flights.length);
+  const sold = (s) => add(s.flights.filter((f) => !f.landed), (f) => bookedBy(world, f, now).sold); assert.equal(sold(done.save), sold(running));
+  assert.equal(numbersFrom(world, running, list, low + 2).problem, 'flown'); const fresh = { ...running, flights: running.flights.filter((f) => !f.landed) }, over = renumberAll(fresh, list, low + 2, now, world); assert.equal(over.problem, undefined); assert.equal(new Set(over.save.flights.map((f) => f.id)).size, over.save.flights.length);
+  assert.equal(numbersFrom(world, running, [low], list.find((n) => n > low + 1)).problem, 'used'); assert.equal(numbersFrom(world, running, list, world.flying.numbers.highest).problem, 'range');
 });
