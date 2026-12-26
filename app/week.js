@@ -1,0 +1,57 @@
+// One aircraft's week of flights: laid out, drawn, checked and started. The route page and the schedule page share this, so a week looks and works the same on both.
+import { esc, placeName } from './dom.js';
+import { MINUTE, DAY, WEEK, weekday, localAt, momentOf, minutesOf } from '../sim/clock.js';
+import { airportOf } from '../sim/demand.js';
+import { flightsBetween, refMonday } from '../sim/timetable.js';
+import { planFor, startWeek, homeZone } from '../sim/live.js';
+import { groundAfter, isFull } from '../sim/routes.js';
+
+export const allDay = 24 * 60, share = (m) => (m / allDay) * 100, place = (p) => `left:${share(p.at)}%;width:${share(p.minutes)}%`;
+// A block that passes midnight carries on in the next row, and Sunday's carries on in Monday's.
+export const pieces = (row, from, minutes) => { const list = []; let day = row, at = from, left = minutes; while (left > 0) { const here = Math.min(left, allDay - at); list.push({ row: day % WEEK.length, at, minutes: here }); left -= here; at = 0; day += 1; } return list; };
+
+// The flights of a normal week in the order they are flown, each with where it sits on the airline's own clock and what happens on the ground after it.
+export function layOutWeek(plan, legs, now, zone) {
+  const monday = refMonday(now), flights = flightsBetween(plan, legs, momentOf(monday, 0, zone), momentOf(monday + WEEK.length, 0, zone)), [first] = flights;
+  return flights.map((f, i) => {
+    const next = flights[i + 1] ?? (first && { ...first, leavesAt: first.leavesAt + WEEK.length * DAY }), begin = localAt(f.leavesAt, zone), work = next.from === f.to ? groundAfter(plan, f, next) : { ...groundAfter(plan, f, { ...next, from: f.to, to: f.from }), short: false };
+    return { ...f, next, work, follows: next.leg.follows === f.n, row: begin.day - monday, start: begin.minutes, long: Math.max(0, Math.min(work.gap, work.minutes + (next.leg.follows === f.n ? f.leg.extra : 0))) };
+  });
+}
+
+// The clock along the top, with the busiest times marked.
+export const busyTimes = (world) => world.appeal.departures.filter((p) => p.times > 1).map((p) => ({ at: minutesOf(p.from), minutes: minutesOf(p.until) - minutesOf(p.from) }));
+export function axis({ world, fmt }) {
+  const { axisHours } = world.settings.ui, clock = (m) => fmt.time(m * MINUTE, 'UTC');
+  return `<div class="axis">${busyTimes(world).map((p) => `<em style="${place(p)}">Busiest<span> Times</span></em>`).join('')}${Array.from({ length: 24 / axisHours }, (_, i) => i * axisHours * 60).map((m) => `<span class="${m ? '' : 'is-first'}" style="left:${share(m)}%">${clock(m)}</span>`).join('')}<span class="is-last">${clock(allDay - 1)}</span></div>`;
+}
+
+// Why a planned week can't start, in a sentence.
+export const refused = { 'between-foreign-countries': 'Your airline may only sell flights to and from its own country.', 'no-international-airport': 'One of these airports takes no overseas flights.', other: 'The agreement between the two countries does not allow this route.' };
+const onDays = (fullDay, days) => (days.length === WEEK.length ? 'every day' : days.length > 2 ? `${days.length} days a week` : days.map((d) => `on ${fullDay(d)}`).join(' and '));
+export function problemText({ world, save, fmt }, plane, problems, elsewhere = () => '') {
+  const [p] = problems; if (!p) return '';
+  const zone = homeZone(world, save), airport = (iata) => airportOf(world, iata), city = (iata) => placeName(airport(iata)), { craft } = planFor(world, plane, save), craftName = esc(craft.name), fullDay = (d) => fmt.weekday((refMonday(save.advancedTo) + WEEK.indexOf(d)) * DAY, 'UTC');
+  const name = p.f && `${esc(save.airline.iata)} ${p.f.n}`, when = p.date ? `on ${fmt.date(p.date, zone)}, when clocks change` : p.day ? onDays(fullDay, [...new Set(problems.filter((x) => x.kind === p.kind && x.f.n === p.f.n).map((x) => x.day))]) : '';
+  const say = { away: () => `${name} leaves ${esc(city(p.where))} ${when}, but the aircraft isn't there. Add a flight back first.`, stuck: () => `After ${name} the aircraft is in ${esc(city(p.where))}, but its next flight starts in ${esc(city(p.start))}. Add a flight back ${when}.`,
+    soon: () => (p.has < 0 ? `${name} leaves before the aircraft has landed ${when}.` : `${name} leaves too soon ${when}. It has ${fmt.whole(p.has)} minutes on the ground in ${esc(city(p.where))}, and this aircraft needs ${fmt.whole(p.need)}.`),
+    money: () => 'Your airline owes money, so it cannot open a new route. The routes it already flies can still be changed.', other: () => `<b>${esc(p.title)}.</b> ${esc(p.text)}`,
+    closed: () => `${name} ${p.landing ? 'lands in' : 'leaves'} ${esc(city(p.where))} at ${fmt.time(p.at, airport(p.where).zone)} ${when}, but the airport is closed from ${p.hours.from} to ${p.hours.until}.`,
+    full: () => `This week is too full. After one long delay, for example to ${name} ${when}, the aircraft would still be late ${fmt.count(world.flying.catchUpDays, 'day', 'days')} later. Take away a flight.`,
+    range: () => `${esc(p.route)} is ${fmt.km(p.over)} too far for the ${craftName}.`, runway: () => (p.known ? `The runway in ${esc(city(p.at))} is too short for the ${craftName}, which needs ${fmt.m(craft.runwayM)}.` : `Nobody has recorded how long the runway in ${esc(city(p.at))} is, so it can't be used yet.`),
+    rights: () => refused[p.why] ?? refused.other, limit: () => (isFull(world, save, craft, plane.id, p.limit) ? `No more flights are allowed on this route.${elsewhere()}` : `This week goes over the limit between the two countries. Take away ${fmt.count(Math.ceil(p.limit.unit === 'seats' ? p.over / craft.seats : p.over), 'return trip', 'return trips')}.`),
+    start: () => (p.problem === 'range' ? `${esc(plane.registration)} is in ${esc(city(p.place))} and can't reach ${esc(city(p.to))} without passengers to start this week.` : `${esc(plane.registration)} is in ${esc(city(p.place))} and can't get there in time for this week.`) };
+  return say[p.kind]();
+}
+
+// Starts a planned week, or changes the one being flown. Gives back false when it can't.
+export function beginWeek(ctx, plane, draft) {
+  const { world, save } = ctx, starting = !save.timetables.some((t) => t.aircraft === plane.id), done = startWeek(save, draft, ctx.now(), world); if (done.problem) return false;
+  Object.assign(save, done.save); save.drafts = save.drafts.filter((d) => d.aircraft !== plane.id); ctx.keep();
+  ctx.notice(!draft.legs.length ? `${plane.registration} stops after today's flights.` : starting ? `${plane.registration} is on sale. Its first flight leaves ${ctx.fmt.weekday(done.start.at, homeZone(world, save))}.` : 'Your changes are saved.'); return true;
+}
+// Has the player changed anything since the week was last started? usual is the fare a route not flown yet would begin with.
+export function isChanged(save, { aircraft, legs, fares }, usual = {}) {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), now = (id) => { const r = save.routes.find((x) => x.id === id); return r ? { ends: r.ends, fares: r.fares, ...(r.byDay && { byDay: r.byDay }) } : usual[id]; };
+  return !same(legs, save.timetables.find((t) => t.aircraft === aircraft)?.legs ?? []) || Object.entries(fares).some(([id, f]) => now(id) && !same(f, now(id)));
+}

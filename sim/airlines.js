@@ -12,6 +12,9 @@ const stepOf = (list, km) => list.find((x) => km <= x.upToKm).times;
 export const airlinesIn = (world) => world.airlines.airlines;
 const byId = once((world) => new Map(airlinesIn(world).map((x) => [x.id, x])));
 export const airlineOf = (world, id) => byId(world).get(id);
+// Which airline has a two or three-letter code, or null if it is free. A new airline can't take one that another has.
+const byCode = once((world) => new Map(airlinesIn(world).flatMap((x) => [[x.iata, x], [x.icao, x]])));
+export const whoHasCode = (world, code) => byCode(world).get(String(code ?? '').trim().toUpperCase()) ?? null;
 const types = once((world) => new Map(world.aircraftTypes.types.map((t) => [t.id, t])));
 export const typeOf = (world, id) => types(world).get(id);
 // How many seats an airline fits in one of its aircraft.

@@ -150,7 +150,8 @@ function land(world, save, f) {
 }
 function payBill(world, save, x) {
   const at = x.billAt, every = world.leases.rentEveryDays * DAY; x.billAt += every;
-  if (!x.iata) enter(save, { at, kind: 'bill', bill: 'leases', amount: -x.weekly, aircraft: x.id });
+  // An aircraft the airline owns has no rent.
+  if (!x.iata) { if (x.weekly) enter(save, { at, kind: 'bill', bill: 'leases', amount: -x.weekly, aircraft: x.id }); }
   // An airport is only paid for in weeks it was used.
   else if (save.flights.some((f) => f.seats && (f.from === x.iata || f.to === x.iata) && f.leavesAt <= at && f.leavesAt > at - every)) enter(save, { at, kind: 'bill', bill: 'airports', amount: -airportWeekly(world, airportOf(world, x.iata)), airport: x.iata });
 }
