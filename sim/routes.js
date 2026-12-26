@@ -161,3 +161,8 @@ export function placesFrom(world, save, craft, from, most) {
   const here = airportOf(world, from), home = airportOf(world, save.airline.home).country, hasRoom = (limit) => limit.allowed && (limit.unlimited || limit.left + limit.over >= usedBy(limit, craft, 1));
   return world.airports.filter((a) => a !== here && longEnough(a, craft) && hasRoom(limitFor(world, home, here, a))).map((a) => ({ a, market: marketOf(world, from, a.iata) })).filter((x) => x.market.km <= craft.rangeKm).sort((x, y) => y.market.peopleAWeek - x.market.peopleAWeek).slice(0, most).map((x) => ({ ...x, quiet: x.market.peopleAWeek < dailySeats(craft) * world.flying.quiet.seatsTimes }));
 }
+// The aircraft a player can try a route with: their own, or the ones on offer while they have none. plan is how each one flies.
+export function aircraftToTry(world, save) {
+  const planes = save.fleet.length ? save.fleet.map((a) => [String(a.id), a, a.registration]) : world.leases.offers.map((o) => [o.id, { offer: o.id }]);
+  return planes.map(([id, plane, letters]) => { const plan = planFor(world, plane, save); return { id, name: letters ? `${letters}, ${plan.craft.name}` : world.leases.offers.find((o) => o.id === id).name, craft: plan.craft, plan }; });
+}
