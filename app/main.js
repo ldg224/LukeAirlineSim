@@ -134,10 +134,17 @@ function context() {
 
 // The page in the address and what follows it: #aircraft/2 is that page and '2'. Any address the game doesn't know is the first page.
 function address() { const [name, ...rest] = location.hash.slice(1).split('/'), pages = pagesIn(world.menu), page = pages.find((p) => p.page === name); return page ? [page, ...rest] : [pages[0]]; }
-// Goes to the page in the address. Each page's file is only fetched the first time it is opened.
+// Each page's file is fetched once: as soon as the pointer reaches a link to it, so it is ready by the time the link is pressed.
+const coming = new Map();
+function fetchPage(page) {
+  if (!coming.has(page)) coming.set(page, loadPage(world, page).catch((error) => { coming.delete(page); throw error; }));
+  return coming.get(page);
+}
+function getReady(e) { const page = e.target.closest?.('a[href^="#"]')?.getAttribute('href').slice(1).split('/')[0]; if (page && pagesIn(world.menu).some((p) => p.page === page)) fetchPage(page).catch(() => {}); }
+// Goes to the page in the address.
 async function visit() {
   const { page } = address()[0];
-  try { await loadPage(world, page); } catch (error) { console.error(error); history.replaceState(null, '', shown); notice('That page could not be loaded. Check your connection, then try again.'); return; }
+  try { await fetchPage(page); } catch (error) { console.error(error); history.replaceState(null, '', shown); notice('That page could not be loaded. Check your connection, then try again.'); return; }
   if (address()[0].page === page) glide(() => draw(true));
 }
 // Changes the page with a short, soft move, where the browser can and the player hasn't asked for less motion.
@@ -177,13 +184,13 @@ try {
   sisters = makeSisters({ world, now, current: () => save, swap: (next) => Object.assign(save, next), changed: (flown) => online?.changed(flown), unread: () => notice('Your saved airline could not be read. A copy has been kept in this browser.') });
   online = await openOnline(app, { world, fmt, now, notice, newer: follow });
   sisters.again(true); save = await readSave();
-  addEventListener('hashchange', visit);
+  addEventListener('hashchange', visit); app.addEventListener('pointerover', getReady);
   tapNotes();
   // The same airline open in another tab: follow what was done there.
   addEventListener('storage', (e) => { if (e.key === sisters.key()) follow(); });
   const tell = catchUpFrom(save && (Number(readText(world.settings.game.seenKey)) || save.lastOpenedAt));
   if (save) { catchUp(true); await settle(); }
-  await Promise.all([...new Set([pagesIn(world.menu)[0], address()[0]].map((p) => p.page))].map((page) => loadPage(world, page)));
+  await Promise.all([...new Set([pagesIn(world.menu)[0], address()[0]].map((p) => p.page))].map(fetchPage));
   draw();
   tell();
   // Saving a big airline takes a moment, so the page is shown first. Closing the game before then loses nothing: it is worked out again.
