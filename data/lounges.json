@@ -35,5 +35,7 @@
  "refitShare": 0.2,
  "mostAtAirport": 3,
  "nameLength": 32,
+ "goodFrom": 65,
+ "poorBelow": 30,
  "estimate": "Every figure here is an estimate or game design"
 }
