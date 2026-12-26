@@ -7,7 +7,7 @@ import { craftOf, typeFacts } from '../../sim/fleet.js';
 import { equipmentFor } from '../../sim/equipment.js';
 import { fullLoadKm, loadLimit, personWeight } from '../../sim/payload.js';
 import { roomFor } from '../../sim/cargo.js';
-import { deliveriesOf, marketOf, newQuote, readyNow, stillMade } from '../../sim/aircraft-market.js';
+import { deliveriesOf, marketOf, newQuote, readyNow, stillMade, typesNow } from '../../sim/aircraft-market.js';
 import { checkRegistration, nextLetters, orderNew } from '../../sim/systems/orders.js';
 
 const HOURS = 24;
@@ -20,7 +20,7 @@ const SORTS = { family: ['Family', (a, b) => a.family.localeCompare(b.family) ||
 const airportBox = (key, label, port) => `<div class="field"><label for="am-${key}">${label}</label><div class="picker search">${icon('search')}<input id="am-${key}" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="am-${key}-list" aria-autocomplete="list" placeholder="Any Airport" value="${port ? esc(placeName(port)) : ''}"><ul id="am-${key}-list" role="listbox" aria-label="Airports" hidden></ul></div></div>`;
 
 export function show(root, ctx, id) {
-  const { world } = ctx, canOrder = (t) => stillMade(t) && world.cabin.starts.some((s) => s.aircraft === t.id), types = world.aircraftTypes.types.filter((t) => canOrder(t) || t.noLongerMade).map((t) => ({ ...t, price: marketOf(world, t.id).newPrice, canOrder: canOrder(t) }));
+  const { world } = ctx, canOrder = (t) => stillMade(t) && world.cabin.starts.some((s) => s.aircraft === t.id), types = typesNow(world).filter((t) => canOrder(t) || t.noLongerMade).map((t) => ({ ...t, price: marketOf(world, t.id).newPrice, canOrder: canOrder(t) }));
   const type = types.find((t) => t.canOrder && t.id === id); return type ? showType(root, ctx, type) : showList(root, ctx, types);
 }
 // "3 ready now, then 1 every 12 days"
