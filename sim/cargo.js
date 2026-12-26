@@ -6,6 +6,7 @@ import { loadLimit } from './payload.js';
 import { DAY, HOUR, WEEK, weekday } from './clock.js';
 import { airportOf, isAbroad, marketFor, routeId } from './demand.js';
 import { craftOf } from './fleet.js';
+import { freightTimes } from './partnerships.js';
 
 const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0);
 // Rates pass down: one flight's own, then its route's, then the airline's, as a share of the usual rate.
@@ -23,15 +24,17 @@ const flightsOneWay = (save, from, to) => add(save.timetables, (t) => add(t.legs
 const drawOf = (world, share) => share ** -world.cargo.ratePower;
 // How many times likelier shippers are to choose the airline for what they think of it.
 const shipperTimes = (world, save) => curve(world.marketing.freight.shippers, save.marketing?.image?.freight ?? world.marketing.usual);
+// That, and what the other members of its alliance pass on at either end. Without a day it is as things are now.
+const pullOf = (world, save, from, to, day = Math.floor((save.advancedTo ?? save.foundedAt) / DAY)) => shipperTimes(world, save) * freightTimes(world, save, from, to, day);
 // The airline's share of the freight on a route, one way in a normal week.
-export function freightShare(world, save, from, to) { const { theirs } = wantedAWeek(world, from, to), ours = flightsOneWay(save, from, to) * drawOf(world, rateShare(save, routeId(from, to))) * shipperTimes(world, save); return ours ? ours / (ours + theirs) : 0; }
+export function freightShare(world, save, from, to) { const { theirs } = wantedAWeek(world, from, to), ours = flightsOneWay(save, from, to) * drawOf(world, rateShare(save, routeId(from, to))) * pullOf(world, save, from, to); return ours ? ours / (ours + theirs) : 0; }
 // How many shippers a rate brings against the usual one: 0.18 is 18% more.
 export const shippersAt = (world, percent) => drawOf(world, percent / 100) - 1;
 // Some flights draw more freight than others.
 const luckOf = (world, save, number, day) => (number && day !== undefined ? 1 + world.cargo.flightLuck * (2 * chance(`${save.seed}:freight:${number}:${day}`, world.chance) - 1) : 1);
 // One flight: { asked, room, kg, rate, sales, handling }. day is the day it leaves; without one it is an average day.
 export function freightOn(world, save, { craft, from, to, km, day, number }, people) {
-  const { cargo: rules } = world, market = wantedAWeek(world, from, to), share = rateShare(save, routeId(from, to), number, day), draw = drawOf(world, share) * shipperTimes(world, save), ours = Math.max(1, flightsOneWay(save, from, to)), when = day === undefined ? 1 : rules.weekday[weekday(day)] * rules.months[new Date(day * DAY).getUTCMonth()] * luckOf(world, save, number, day);
+  const { cargo: rules } = world, market = wantedAWeek(world, from, to), share = rateShare(save, routeId(from, to), number, day), draw = drawOf(world, share) * pullOf(world, save, from, to, day), ours = Math.max(1, flightsOneWay(save, from, to)), when = day === undefined ? 1 : rules.weekday[weekday(day)] * rules.months[new Date(day * DAY).getUTCMonth()] * luckOf(world, save, number, day);
   // Where nobody else flies, a dearer rate still means less is sent.
   const asked = (market.kg * draw * when) / Math.max(ours * draw + market.theirs, ours * Math.max(1, draw)), room = roomFor(world, craft, people, km), kg = Math.min(asked, room), rate = usualRate(world, km) * share;
   return { asked, room, kg, rate, sales: kg * rate, handling: kg * rules.handlingPerKg };

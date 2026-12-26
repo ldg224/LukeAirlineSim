@@ -36,5 +36,6 @@ export function storiesIn(world, save, now, back, fmt) {
     if (mondayOf(localAt(x.at, zone).day) !== monday || !rules.stories[x.kind]) continue; const ends = x.route?.ends ?? x.route?.id.split('-'), key = `own:${x.kind}:${x.route?.id ?? x.name ?? ''}`;
     tell(key, x.kind, { airline: save.airline.name, home: city(save.airline.home), from: ends && city(ends[0]), to: ends && city(ends[1]), name: x.name, count: fmt.count(save.routes.filter((r) => r.openedAt <= x.at).length, 'route', 'routes'), days: fmt.count(Math.max(1, Math.floor((x.at - save.foundedAt) / DAY)), 'day', 'days') }, { at: x.at, own: true, routes: x.route ? [x.route.id] : [], picture: x.route ? { map: [x.route.id] } : null });
   }
+  for (const x of save.alliance?.log ?? []) if (mondayOf(localAt(x.at, zone).day) === monday) tell(`own:${x.kind}:${x.ally}:${x.airline ?? ''}:${x.at}`, x.kind, { airline: save.airline.name, ally: x.ally, other: x.airline && airlineOf(world, x.airline).name, home: city(save.airline.home) }, { at: x.at, own: true });
   return all.filter((x) => x.at <= now).sort((a, b) => b.at - a.at || (a.id < b.id ? -1 : 1));
 }
