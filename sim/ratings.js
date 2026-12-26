@@ -49,7 +49,8 @@ export function ratingOf(world, save, { route, cabin } = {}) {
   const list = Object.values(save.ratings.weeks).flatMap((week) => Object.entries(week)).filter(([id]) => !route || id === route).flatMap(([, by]) => Object.entries(by)).filter(([kind]) => !cabin || kind === cabin).map(([, x]) => x), people = add(list, (x) => x.people), gone = add(list, (x) => x.missed); if (!people) return null;
   const marks = Object.fromEntries(world.ratings.things.map((t) => [t.id, add(list, (x) => x[t.id]) / (people + (t.id === 'late' ? gone : 0))])); return { people, missed: gone, prompt: add(list, (x) => x.prompt) / (people + gone), marks, whole: wholeOf(world, marks) };
 }
-export const ratedCabins = (world, save) => { const kinds = new Set(Object.values(save.ratings.weeks).flatMap((w) => Object.values(w)).flatMap((by) => Object.keys(by))); return world.cabin.classes.filter((c) => kinds.has(c.id)); };
+// Cabins somebody has flown in lately. One with nothing but cancelled flights has no rating.
+export const ratedCabins = (world, save) => { const kinds = new Set(Object.values(save.ratings.weeks).flatMap((w) => Object.values(w)).flatMap((by) => Object.entries(by)).filter(([, x]) => x.people).map(([kind]) => kind)); return world.cabin.classes.filter((c) => kinds.has(c.id)); };
 
 // Every route the airline flies, or has flown lately, with its rating and how many times likelier each thing makes people to choose it in a normal week.
 export function routeReasons(world, save, now) {

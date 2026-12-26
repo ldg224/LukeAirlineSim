@@ -34,3 +34,9 @@ test('the order, cabin and seats asked for are kept', () => {
   const many = tripsFor(world, save, { ...ask, people: 9, full: true }, now); assert.equal(many.list.filter((x) => x.full).length, many.soldOut); assert.ok(many.list.every((x) => x.leavesAt > now));
   assert.equal(tripsFor(world, save, { ...ask, to: 'SYD' }, now).list.length, 0);
 });
+
+test('every type has a shape seen from above', () => {
+  const { shapes, fourEngines, rearEngines } = world.flightMap, types = world.aircraftTypes.types ?? world.aircraftTypes, ids = new Set(types.map((t) => t.id));
+  for (const t of types) assert.ok(shapes[t.body], t.id); for (const id of [...fourEngines, ...rearEngines]) assert.ok(ids.has(id), id);
+  assert.deepEqual([...fourEngines].sort(), types.filter((t) => t.engines.startsWith('4')).map((t) => t.id).sort());
+});
