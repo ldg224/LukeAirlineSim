@@ -234,23 +234,36 @@ const bookingsOn = (world, save, mine, now) => save.flights.filter((f) => mine.h
 // After the player has changed what an aircraft flies: everyone who had booked and lost their seat gets one on another of the airline's flights that way that day, at the fare they paid. Whoever can't is looked after and flown by
 // someone else, as when a flight is cancelled. had is from bookingsOn, before the change. Gives { lost, moved, left, cost, flights, safe }: safe is the first midnight after the last flight somebody loses a seat on.
 // Only for what the player chose. Checks, faults and changes to the game itself come through layAgain and cost nothing.
-function lookAfter(world, save, had, now) {
-  const { perPassenger, why } = world.flying.droppedByChange, flights = new Map(save.flights.map((f) => [f.id, f])), out = { lost: 0, moved: 0, left: 0, cost: 0, flights: 0, safe: null }, stranded = []; let last = 0;
+function lookAfter(world, save, had, now, whyOf = () => world.flying.droppedByChange.why) {
+  const { perPassenger } = world.flying.droppedByChange, flights = new Map(save.flights.map((f) => [f.id, f])), out = { lost: 0, moved: 0, left: 0, cost: 0, flights: 0, safe: null }, stranded = []; let last = 0;
   for (const was of [...had].sort((a, b) => inOrder(a.f, b.f))) {
     const f = flights.get(was.f.id), has = f ? bookedBy(world, f, now) : { sold: 0 }, lost = Math.max(0, was.sold - has.sold); if (!lost) continue;
     const each = was.sales / was.sold, short = Object.fromEntries(Object.entries(was.by ?? {}).map(([kind, n]) => [kind, Math.max(0, n - (has.by?.[kind] ?? 0))])), near = (x) => Math.abs(x.plannedLeavesAt - was.f.plannedLeavesAt); let left = lost;
     out.lost += lost; out.flights += 1; last = Math.max(last, was.f.plannedLeavesAt);
-    for (const x of save.flights.filter((x) => x.seats && waiting(x) && x.id !== was.f.id && x.route === was.f.route && x.from === was.f.from && x.day === was.f.day && x.leavesAt - now >= world.flying.boardingMinutes * MINUTE).sort((a, b) => near(a) - near(b) || a.number - b.number)) {
+    for (const x of save.flights.filter((x) => x.seats && waiting(x) && x.id !== was.f.id && x.route === was.f.route && x.from === was.f.from && x.day === was.f.day && x.leavesAt - now >= world.flying.boardingMinutes * MINUTE && !isGrounded(world, save, planeOf(save, x.aircraft), x) && !holdOn(world, save, planeOf(save, x.aircraft), x)).sort((a, b) => near(a) - near(b) || a.number - b.number)) {
       const there = bookedBy(world, x, now), people = Math.min(left, x.seats - there.sold); if (people <= 0) continue; let some = people; const by = {};
       // Their own cabin first, then wherever there is a seat.
       for (const c of x.cabins ?? []) { const n = Math.min(some, short[c.id] ?? 0, c.seats - (there.by?.[c.id] ?? 0)); if (n > 0) { by[c.id] = n; short[c.id] -= n; some -= n; } }
       seatMore(world, x, now, { people, sales: Math.round(people * each), by }); left -= people; if (!left) break;
     }
     out.moved += lost - left; out.left += left;
-    if (left) { const { id, number, aircraft, route, from, to, day, seats, plannedLeavesAt, plannedLandsAt } = was.f; stranded.push({ kind: 'cancelled', flight: { id, number, aircraft, route, from, to, day, seats, plannedLeavesAt, plannedLandsAt, at: now, sold: left, why } }); }
+    if (left) { const { id, number, aircraft, route, from, to, day, seats, plannedLeavesAt, plannedLandsAt } = was.f; stranded.push({ kind: 'cancelled', flight: { id, number, aircraft, route, from, to, day, seats, plannedLeavesAt, plannedLandsAt, at: now, sold: left, why: whyOf(was.f) } }); }
   }
   out.cost = Math.round(out.left * perPassenger); if (out.cost) enter(save, { at: now, kind: 'bill', bill: 'cancelled', amount: -out.cost }); if (last) out.safe = nextMidnight(world, save, last);
   if (stranded.length) tellAll(world, save, now, stranded); return out;
+}
+// Takes flights off sale for good because of something the player chose, and looks after everyone who had booked. They are listed with the cancelled flights, each with its reason. ask is as in startWeek.
+function strike(world, save, list, whyOf, now, ask = false, more = []) {
+  const had = list.map((f) => ({ f, ...(f.seats ? bookedBy(world, f, now) : { sold: 0 }) })), routes = new Set(list.map((f) => f.route)), reason = new Map(list.map((f) => [f.id, whyOf(f)])); save.flights = save.flights.filter((f) => !list.includes(f));
+  for (const { f: { id, number, aircraft, route, from, to, day, seats, plannedLeavesAt, plannedLandsAt, instead }, sold } of had) save.cancelled.push({ id, number, aircraft, route, from, to, day, seats, plannedLeavesAt, plannedLandsAt, at: now, sold, why: reason.get(id), ...(instead && { instead }) });
+  const known = new Set(list.map((f) => f.id)), dropped = lookAfter(world, save, [...had, ...more.filter((x) => !known.has(x.f.id))], now, (f) => reason.get(f.id) ?? world.flying.droppedByChange.why);
+  if (ask || !list.length) return dropped; const others = save.flights.filter((f) => f.seats && waiting(f) && routes.has(f.route)); others.forEach((f) => sellAgain(world, save, f, now)); setWants(world, save, others, now, true); return dropped;
+}
+// Flights that stay on sale but can't wait for the work an aircraft has just been sent to: cancelled when they were due to leave, unless the player is told now.
+function cantWait(world, old, save) {
+  const { afterMinutes } = world.flying.cancelled, sent = new Set(save.fleet.filter((a) => a.readyAt !== planeOf(old, a.id)?.readyAt).map((a) => a.id)), held = new Map();
+  for (const f of save.flights) if (sent.has(f.aircraft) && f.seats && waiting(f) && !f.known) { const hold = holdOn(world, save, planeOf(save, f.aircraft), f); if (hold?.until > f.plannedLeavesAt + afterMinutes * MINUTE) held.set(f, hold.why); }
+  return held;
 }
 // Lets every part that has this hook have its turn, then puts flights back on sale if one of them asked.
 const turns = (hook, world, save, at, ...rest) => having(hook).map(([id, s]) => { const out = handFor(world, save, at, id); s[hook](world, save, ...rest, out); return out.asked; });
@@ -426,11 +439,10 @@ export function goesWith(save, id) {
   const f = save.flights.find((x) => x.id === id); if (!f || f.left) return null; const list = save.flights.filter((x) => x.aircraft === f.aircraft && !x.left).sort(inOrder), rest = list.slice(list.indexOf(f)), end = rest.findIndex((x) => x.to === f.from); return end < 0 ? null : rest.slice(0, end + 1);
 }
 // Cancels one flight and the ones that go with it. Everyone who had booked is looked after, as with any other cancelled flight, and it stays cancelled when the week changes.
-export function callOff(before, id, clock, world) {
+export function callOff(before, id, clock, world, ask = false) {
   const now = Math.max(clock, before.advancedTo), save = copy(world, advance(before, now, world)), list = goesWith(save, id); if (!list) return { save: before, problem: 'back' };
   if (list[0].leavesAt - now < world.flying.boardingMinutes * MINUTE) return { save: before, problem: 'boarding' };
-  const lost = list.reduce((sum, f) => sum + (f.seats ? bookedBy(world, f, now).sold : 0), 0), routes = new Set(list.map((f) => f.route)); for (const f of list) cancel(world, save, f, world.flying.cancelled.chosen, now);
-  const others = save.flights.filter((f) => f.seats && waiting(f) && routes.has(f.route)); others.forEach((f) => sellAgain(world, save, f, now)); setWants(world, save, others, now, true); return { save, lost, flights: list.length };
+  return { save, dropped: strike(world, save, list, () => world.flying.cancelled.chosen, now, ask), flights: list.length };
 }
 
 // Takes back a week that waits for its date, and puts the one flown now on sale again.
@@ -487,7 +499,7 @@ export function act(before, clock, world, system, change) {
   const now = Math.max(clock, before.advancedTo), old = advance(before, now, world), save = copy(world, old), out = handFor(world, save, now, system), answer = change(save[system], save, out);
   if (answer?.problem) return { save: before, ...answer };
   const weeks = layAgain(world, old, save, now); if (weeks.problem) return { save: before, problem: weeks.problem, aircraft: weeks.aircraft };
-  const dropped = out.asked.chosen ? lookAfter(world, save, bookingsOn(world, old, new Set(old.fleet.map((a) => a.id)), now), now) : null;
+  let dropped = null; if (out.asked.chosen) { const held = cantWait(world, old, save); dropped = strike(world, save, [...held.keys()], (f) => held.get(f), now, false, bookingsOn(world, old, new Set(old.fleet.map((a) => a.id)), now)); }
   sellChanged(world, save, now, [out.asked]); tellChanges(world, save, now, outline(old));
   return { save, answer, ...(dropped && { dropped }) };
 }

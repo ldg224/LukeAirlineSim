@@ -2,6 +2,7 @@
 import { tripRows } from '../meets.js';
 import { esc, icon, pill, placeName } from '../dom.js';
 import { STATES, FLAGS } from './operating-flights.js';
+import { droppedLine } from '../week.js';
 import { MINUTE } from '../../sim/clock.js';
 import { airportOf } from '../../sim/demand.js';
 import { bookedBy, callOff, carries, goesWith, marketOf, tripsWith } from '../../sim/live.js';
@@ -71,15 +72,15 @@ export function showFlight(root, ctx, { id }) {
   }
   // Cancelling it takes the way back with it, so the aircraft is where its next flight needs it.
   function off(save, f, now) {
-    const list = goesWith(save, f.id), late = list && list[0].leavesAt - now < world.flying.boardingMinutes * MINUTE, names = list?.map((x) => (carries(x) ? `${esc(save.airline.iata)} ${x.number}` : 'an empty flight')).join(' and '), people = list?.reduce((sum, x) => sum + (x.seats ? bookedBy(world, x, now).sold : 0), 0), cost = people * world.flying.cancelled.perPassenger;
+    const list = goesWith(save, f.id), late = list && list[0].leavesAt - now < world.flying.boardingMinutes * MINUTE, names = list?.map((x) => (carries(x) ? `${esc(save.airline.iata)} ${x.number}` : 'an empty flight')).join(' and '), dropped = list && !late ? callOff(save, f.id, now, world, true).dropped : null;
     if (late) asking = false;
-    const says = !list ? 'Its flight back isn\'t on sale yet, so it can\'t be cancelled for now.' : late ? f.freight ? 'It is too late to cancel: it is being loaded.' : 'It is too late to cancel: people are boarding.' : `This cancels ${names} on this date only${list.length > 1 ? ', because the aircraft has to be back for its next flight' : ''}. ${people ? `${fmt.count(people, 'person has', 'people have')} booked. Looking after them and moving them to other flights costs ${fmt.money(cost)}, and they will rate you lower.` : f.freight ? 'It costs nothing, but what it would have earned is lost.' : 'Nobody has booked yet, so it costs nothing.'}`;
+    const says = !list ? 'Its flight back isn\'t on sale yet, so it can\'t be cancelled for now.' : late ? f.freight ? 'It is too late to cancel: it is being loaded.' : 'It is too late to cancel: people are boarding.' : `This cancels ${names} on this date only${list.length > 1 ? ', because the aircraft has to be back for its next flight' : ''}. ${dropped?.lost ? droppedLine(ctx, dropped).text : f.freight ? 'It costs nothing, but what it would have earned is lost.' : 'Nobody has booked yet, so it costs nothing.'}`;
     return `<section class="card"><header class="card-head"><h2>Cancel This Flight</h2></header><p class="net-small">${says}</p>${list && !late ? `<p class="actions net-off">${asking ? `<button type="button" class="button is-bad" data-off>Yes, Cancel ${list.length > 1 ? 'Them' : 'It'}</button><button type="button" class="button" data-keep>Keep Flying</button>` : `<button type="button" class="button" data-ask>Cancel ${list.length > 1 ? 'Both Ways' : 'Flight'}</button>`}</p>` : ''}</section>`;
   }
   root.onclick = (e) => {
     const d = e.target.closest('button')?.dataset; if (!d) return; if (d.ask !== undefined || d.keep !== undefined) { asking = d.ask !== undefined; draw(); root.querySelector(asking ? '[data-keep]' : '[data-ask]')?.focus({ preventScroll: true }); return; } if (d.off === undefined) return;
     const done = callOff(ctx.save, id, ctx.now(), world); asking = false; if (done.problem) { ctx.notice('It can\'t be cancelled any more.'); draw(); return; }
-    Object.assign(ctx.save, done.save); ctx.keep(); ctx.refreshMenu(); draw(); scrollTo({ top: 0 }); ctx.notice(`${fmt.count(done.flights, 'flight', 'flights')} cancelled.${done.lost ? ` ${fmt.count(done.lost, 'person was', 'people were')} moved to other flights.` : ''}`);
+    Object.assign(ctx.save, done.save); ctx.keep(); ctx.refreshMenu(); draw(); scrollTo({ top: 0 }); ctx.notice(`${fmt.count(done.flights, 'flight', 'flights')} cancelled.${done.dropped.moved ? ` ${fmt.count(done.dropped.moved, 'person has', 'people have')} a seat on your other flights.` : ''}`);
   };
 
   // Seats sold from the first day on sale until it leaves. The part still to come is dashed.
