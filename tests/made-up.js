@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { world } from './load.js';
 import { foundAirline } from '../sim/airline.js';
-import { leaseAircraft, craftOf } from '../sim/fleet.js';
+import { leaseAircraft } from './first-four.js';
+import { craftOf } from '../sim/fleet.js';
 import { plannerFor, fillWeek, settle, check, refMonday } from '../sim/timetable.js';
 import { startWeek, marketOf } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';

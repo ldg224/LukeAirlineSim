@@ -1,7 +1,7 @@
 // Search boxes: one finds an airport when starting out, the one in the top bar finds anything in the game.
 import { esc, icon, placeName } from './dom.js';
 import { typesNow } from '../sim/aircraft-market.js';
-import { listingOf, offersLeft } from '../sim/fleet.js';
+import { listingOf } from '../sim/fleet.js';
 
 // Plain letters and numbers with single spaces, so accents, apostrophes and brackets never get in the way.
 const plain = (s) => String(s ?? '').normalize('NFD').replace(/[\p{M}'\u2018\u2019\u02bb]/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -41,7 +41,6 @@ export function searchAll(world, save, text) {
     ['Airlines', sorted(world.airlines.airlines.map((a) => ({ code: a.iata, title: a.name, note: `Airline from ${placeName(portOf(a.home))}`, words: `${a.icao} ${placeName(portOf(a.home))}`, go: `#airlines/${a.id}` })))],
     ['Alliances', sorted(world.alliances.alliances.map((a) => ({ mark: 'handshake', title: a.name, note: 'Alliance', go: `#alliances/${a.id}` })))],
     ['Aircraft Types', sorted(typesNow(world).map((t) => ({ mark: 'plane', title: t.name, note: `Made by ${t.maker}`, go: `#manufacturers/${t.id}` })))],
-    ['Aircraft for Lease', sorted(offersLeft(save, world.leases).map((o) => ({ mark: 'plane', title: o.name, note: 'Aircraft for lease', go: `#used-market/${o.id}` })))],
   ].filter(([, list]) => list.length).sort(([, a], [, b]) => rank(a[0]) - rank(b[0])), most = groups.length > 1 ? searchEach : searchResults;
   return groups.flatMap(([name, list]) => list.slice(0, most).map((x) => ({ ...x, group: name, shown: Math.min(most, list.length), all: list.length })));
 }

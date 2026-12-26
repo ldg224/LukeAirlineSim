@@ -5,7 +5,7 @@ import { json, world as data } from './load.js';
 const world = { ...data, settings: json('config/settings.json') }, rules = json('config/online.json'), { game } = world.settings;
 // Each device has its own storage, and disk is the one in use.
 let disk = new Map(); globalThis.localStorage = { getItem: (k) => disk.get(k) ?? null, setItem: (k, v) => { disk.set(k, v); }, removeItem: (k) => { disk.delete(k); } };
-const { foundAirline, bringForward } = await import('../sim/airline.js'), { leaseAircraft } = await import('../sim/fleet.js'), { fillAll } = await import('../sim/systems.js'), { idOf } = await import('../sim/systems/sisters.js');
+const { foundAirline, bringForward } = await import('../sim/airline.js'), { leaseAircraft } = await import('./first-four.js'), { fillAll } = await import('../sim/systems.js'), { idOf } = await import('../sim/systems/sisters.js');
 const { makeSisters, openBackup } = await import('../app/sisters.js'), { openText, put } = await import('../app/shelf.js'), { pack, unpack } = await import('../app/pack.js'), { makeBundle } = await import('../app/online/bundle.js'), { isWaiting, makeSync } = await import('../app/online/sync.js');
 
 let moment = 0; const later = () => start + DAY + ++moment;

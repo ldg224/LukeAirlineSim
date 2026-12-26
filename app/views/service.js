@@ -6,6 +6,7 @@ import { planFor, changeService } from '../../sim/live.js';
 import { flownRoutes, placesFrom, tryService, matchedFares } from '../../sim/routes.js';
 import { accessOf, tiersOf } from '../../sim/lounges.js';
 import { newProfile, profileOn, profileEffect, cabinOn, routeHours, stepAt, bandAt, isServed } from '../../sim/service.js';
+import { firstPlanes, typeFacts } from '../../sim/fleet.js';
 
 // work is what the player has changed and not saved yet. It lasts while the game is open, so looking at another page loses nothing.
 let work = null, cabin = null;
@@ -20,10 +21,10 @@ export function show(root, ctx, id) {
   const range = (i) => (!i ? `Under ${hm(bands[i].untilHours)}` : bands[i].untilHours ? `${hm(bands[i - 1].untilHours)} to ${hm(bands[i].untilHours)}` : `Over ${hm(bands[i - 1].untilHours)}`), dirty = () => JSON.stringify(work.service) !== JSON.stringify(save.service);
 
   // The flights to show figures for: the airline's own routes, or the busiest places from home before it has any.
-  const flown = flownRoutes(save), crafts = save.fleet.map((a) => planFor(world, a, save).craft), stop = (ends, flights, plane) => { const [a, b] = ends[1] === home.iata ? [ends[1], ends[0]] : ends; return { id: routeId(a, b), a, b, flights, plane, craft: planFor(world, plane, save).craft, hours: routeHours(world, a, b) }; };
-  const routes = save.routes.map((r) => { const on = flown.find((x) => x.route === r); return stop(r.ends, on?.flights ?? 0, on?.planes[0] ?? save.fleet[0]); }).sort((x, y) => x.hours - y.hours);
+  const example = save.fleet[0] ?? firstPlanes(world).sort((x, y) => typeFacts(world, y.type).rangeKm - typeFacts(world, x.type).rangeKm)[0], flown = flownRoutes(save), crafts = save.fleet.map((a) => planFor(world, a, save).craft), stop = (ends, flights, plane) => { const [a, b] = ends[1] === home.iata ? [ends[1], ends[0]] : ends; return { id: routeId(a, b), a, b, flights, plane, craft: planFor(world, plane, save).craft, hours: routeHours(world, a, b) }; };
+  const routes = save.routes.map((r) => { const on = flown.find((x) => x.route === r); return stop(r.ends, on?.flights ?? 0, on?.planes[0] ?? example); }).sort((x, y) => x.hours - y.hours);
   function examples() {
-    const plane = save.fleet[0] ?? { offer: [...world.leases.offers].sort((x, y) => y.rangeKm - x.rangeKm)[0].id }, places = placesFrom(world, save, planFor(world, plane, save).craft, home.iata, ui.exampleFlights.lookAt).map((x) => stop([home.iata, x.a.iata], 0, plane));
+    const plane = example, places = placesFrom(world, save, planFor(world, plane, save).craft, home.iata, ui.exampleFlights.lookAt).map((x) => stop([home.iata, x.a.iata], 0, plane));
     return bands.flatMap((_, i) => places.filter((x) => bandAt(rules, x.hours) === i).slice(0, ui.exampleFlights.each)).sort((x, y) => x.hours - y.hours);
   }
   const uses = (key) => routes.filter((r) => r.flights && profileOn(world, work, r.a, r.b).id === key), samples = routes.some((r) => r.flights) ? routes.filter((r) => r.flights) : examples(), stopsOf = (key) => { const mine = uses(key); return mine.length ? mine : samples; }, busiest = (list) => list.reduce((most, x) => (x.flights > most.flights ? x : most), list[0]);
