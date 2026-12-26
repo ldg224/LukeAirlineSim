@@ -2,7 +2,7 @@
 import { chance } from './chance.js';
 import { curve, find } from './cabin.js';
 import { airportOf } from './demand.js';
-import { craftOf, listingOf, typeFacts, typeOf } from './fleet.js';
+import { craftOf, typeFacts, typeOf } from './fleet.js';
 import { fuelFor } from './ground.js';
 import { distanceKm } from './geo.js';
 import { marketOf, stateOf, yearMs } from './aircraft-market.js';
@@ -13,11 +13,11 @@ export const recordOf = (save, plane) => save.maintenance.planes[plane.id], rule
 
 // A used aircraft arrives part way through the time between its checks, and a new one at the start.
 export function newRecord(world, save, plane, at) {
-  const { limits, startsUsed } = world.maintenance, limit = limits[listingOf(world, plane).body ?? typeFacts(world, typeOf(world, plane)).body], fresh = plane.built !== undefined && at - plane.built < DAY;
+  const { limits, startsUsed } = world.maintenance, limit = limits[bodyOf(world, plane)], fresh = plane.built !== undefined && at - plane.built < DAY;
   const last = (kind) => { const share = fresh ? 0 : startsUsed.share * luck(world, save, `${plane.id}:${kind}`), l = limit[kind]; return { at: Math.round(at - share * l.days * DAY), hours: -share * l.hours, cycles: -share * l.cycles }; };
   return { hours: 0, cycles: 0, small: last('small'), medium: last('medium'), job: null };
 }
-const bodyOf = (world, plane) => typeFacts(world, typeOf(world, plane)).body;
+export const bodyOf = (world, plane) => typeFacts(world, typeOf(world, plane)).body;
 // How much of the time until each check is used: 1 is the day it must be done.
 export function sharesOf(world, save, plane, at) {
   const r = recordOf(save, plane), limit = world.maintenance.limits[bodyOf(world, plane)], used = (kind) => { const l = limit[kind], x = r[kind]; return Math.max((r.hours - x.hours) / l.hours, (r.cycles - x.cycles) / l.cycles, (at - x.at) / DAY / l.days); };
