@@ -81,6 +81,7 @@
 | seasons.json, holiday dates | Easter, Lunar New Year and Eid: https://www.timeanddate.com/holidays/ (Singapore, Malaysia, Indonesia, Vietnam, 2027 and 2028). Australian school holidays: https://www.australia.com/en/facts-and-planning/when-to-go/australian-school-holidays.html, https://workcalc.com.au/school-holidays-australia/ and https://education.nsw.gov.au/schooling/calendars/2027 | Published. Missing: New Zealand school holidays, Eid 2028, Australian school holidays after January 2028 |
 | seasons.json, everything else | How much holidays, snow, sunshine and work move passengers | Estimates |
 | cabin-fares.json | Game design, checked so an aircraft earns what it did before cabins sold on their own. For scale, premium cabins were 5.5% of international passengers in 2025 (https://www.iata.org/en/pressroom/2026-releases/07-16-iata-releases-2025-world-air-transport-statistics-report/) | Estimates |
+| ratings.json | How facts about a flight become marks out of 5, and how much each thing counts | Game design |
 | pricing.json | When a cabin counts as mostly empty or sells out early, and the steps offered | Game design |
 | fares.json lowestPercent, highestPercent; chance.json | The fare slider's ends, and the fixed numbers that make luck repeatable | Game design |
 
