@@ -4,6 +4,7 @@ import { allianceOf } from '../alliances.js';
 import { localAt } from '../clock.js';
 import { airportOf } from '../demand.js';
 import { playerAlliance, codeFor, duesFor, hasRoom, needsOf, newRequest, joinChance, inviteChance } from '../alliance.js';
+import { isLogo } from './company.js';
 import { answerFor, isWeekDay } from '../partnerships.js';
 
 // A save from before a part existed doesn't have it yet: it is checked first and filled in after.
@@ -12,7 +13,7 @@ export const alliance = {
   data: ['alliance-rules'],
   // joined is one of the alliances in alliances.json. own is one the player started. asks wait for an answer from others, and requests for one from the player. open lets other airlines ask. log is what News tells: { at, kind, ally, airline }.
   fill: (world, save, mine) => ({ joined: null, since: 0, asks: [], refused: [], open: true, requests: [], log: [], ...mine, own: mine?.own ? { about: '', code: codeFor(world, mine.own.name), ...mine.own } : null }),
-  usable: (world, mine) => (mine.joined === null || world.alliances.alliances.some((x) => x.id === mine.joined)) && whole(mine.since) && Array.isArray(mine.asks) && Array.isArray(mine.refused) && maybe(mine.open, (x) => typeof x === 'boolean') && maybe(mine.requests, listOf((r) => Boolean(airlineOf(world, r.airline)) && whole(r.until))) && maybe(mine.log, listOf((x) => Number.isFinite(x.at) && text(x.kind) && text(x.ally) && (x.airline === null || Boolean(airlineOf(world, x.airline))))) && (mine.own === null || ([mine.own.name, mine.own.motto, mine.own.colour].every(text) && [mine.own.code, mine.own.about].every((x) => maybe(x, text)) && Array.isArray(mine.own.members) && mine.own.members.every((id) => Boolean(airlineOf(world, id))))),
+  usable: (world, mine) => (mine.joined === null || world.alliances.alliances.some((x) => x.id === mine.joined)) && whole(mine.since) && Array.isArray(mine.asks) && Array.isArray(mine.refused) && maybe(mine.open, (x) => typeof x === 'boolean') && maybe(mine.requests, listOf((r) => Boolean(airlineOf(world, r.airline)) && whole(r.until))) && maybe(mine.log, listOf((x) => Number.isFinite(x.at) && text(x.kind) && text(x.ally) && (x.airline === null || Boolean(airlineOf(world, x.airline))))) && (mine.own === null || ([mine.own.name, mine.own.motto, mine.own.colour].every(text) && [mine.own.code, mine.own.about].every((x) => maybe(x, text)) && maybe(mine.own.logo, (x) => isLogo(world, x)) && Array.isArray(mine.own.members) && mine.own.members.every((id) => Boolean(airlineOf(world, id))))),
   daily(world, save, at, out) {
     const mine = save.alliance; if (!mine) return; mine.refused = mine.refused.filter((r) => r.again > out.day); let changed = false; const { joining, askAgainDays } = world.allianceRules;
     for (const ask of mine.asks.filter((a) => a.answers <= out.day)) {
@@ -54,4 +55,6 @@ export function answerRequest(world, mine, out, airline, yes) {
 export const setOpen = (mine, open) => { mine.open = open; };
 // The name, code, words and colour of an alliance the player started.
 export function rename(world, mine, look) { const wrong = lookProblem(world, look); if (wrong) return wrong; Object.assign(mine.own, looks(world, look)); return {}; }
+// A picture for an alliance the player started, or none to go back to its colour.
+export function setLogo(world, mine, logo) { if (logo && !isLogo(world, logo)) return { problem: { kind: 'picture' } }; if (logo) mine.own.logo = logo; else delete mine.own.logo; return {}; }
 export function leave(world, save, mine, out) { const { name, own } = playerAlliance(world, save); write(mine, out, own ? 'allyClosed' : 'allyLeft', name); Object.assign(mine, { joined: null, own: null, since: 0, asks: [], requests: [] }); out.resell(); }
