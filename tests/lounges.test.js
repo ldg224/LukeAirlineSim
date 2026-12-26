@@ -54,10 +54,10 @@ test('a cabin uses its own tier and those below, and a service profile can chang
   const open = reload(save); open.service.profiles[0].cabins[last].lounge = low; assert.ok(gets(open, last)); open.service.profiles[0].cabins[classes[0]].lounge = null; assert.equal(gets(open, classes[0]), null);
   const high = opened(small, { tier: top }); assert.ok(gets(high, classes[0])); assert.equal(gets(high, classes[1]), null);
 });
-test('guests go to the best lounge they may enter, and only from its own terminal', () => {
+test('guests go to the highest tier they may use, share lounges of the same tier, and come only from its own terminal', () => {
   const save = opened(small, { tier: middle }), [spot] = Object.values(save.lounges.spots.MEL.departures)[0], names = terminalsAt(world, 'MEL').map((t) => t.name); assert.ok(names.includes(spot[0]));
   const other = names.find((t) => !Object.values(save.lounges.spots.MEL.departures)[0].some(([x]) => x === t)); assert.equal(opened(small, { terminal: other }).lounges.list[0].guests, 0); assert.ok(opened(small, { terminal: spot[0] }).lounges.list[0].guests > 0);
-  const two = act(save, save.advancedTo, world, 'lounges', (mine, s, out) => buildLounge(world, s, mine, out, { at: 'MEL', name: 'Better', ...base, design: hub })).save, after = later(two, loungeFacts(world, small).days + loungeFacts(world, hub).days + 4); assert.deepEqual(after.lounges.list.map((x) => x.guests > 0), [false, true]);
+  const two = (spare) => act(save, save.advancedTo, world, 'lounges', (mine, s, out) => buildLounge(world, s, mine, out, { at: 'MEL', name: 'Second', ...base, tier: spare, design: small })).save, both = (spare) => later(two(spare), 2 * loungeFacts(world, small).days + 9).lounges.list.map((x) => x.guests); const [a, b] = both(middle); assert.ok(a > 0 && Math.abs(a - b) <= 1 && a < save.lounges.list[0].guests); const [c, d] = both(low); assert.ok(c > a && d === 0);
 });
 test('each terminal has room for only so many', () => {
   let save = flying(1e9); const [a, b] = terminalsAt(world, 'MEL'); for (let i = 0; i < rules.mostAtTerminal; i++) save = build(save, small, { terminal: a.name }).save; assert.equal(build(save, small, { terminal: a.name }).problem.kind, 'most'); assert.ok(!build(save, small, { terminal: b.name }).problem);

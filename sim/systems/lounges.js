@@ -8,7 +8,7 @@ import { profileOn, routeHours } from '../service.js';
 import { airlineOf } from '../airlines.js';
 import { playerAlliance } from '../alliance.js';
 import { guestsOf } from './partnerships.js';
-import { hasLounge, loungeFacts, guestsFor, weeklyCost, loungeFor, isUsableDesign, refitCost, designOf, roleOf, comesFor, accessOf, ownFor, usualTerminal, tiersOf } from '../lounges.js';
+import { hasLounge, loungeFacts, guestsFor, weeklyCost, loungeFor, isUsableDesign, refitCost, designOf, roleOf, comesFor, accessOf, ownFor, sharedBy, usualTerminal, tiersOf } from '../lounges.js';
 
 const whole = Number.isInteger, due = (x, day) => x.open && day > x.since && !((day - x.since) % WEEK.length), dayLong = DAY / MINUTE;
 const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0);
@@ -26,20 +26,20 @@ export function flightsPast(world, save, iata, role, now) {
 export function visitsTo(world, save, x, past) {
   const role = roleOf(world.lounges, x.role), list = [...(save.lounges?.list ?? []).filter((l) => l.id !== x.id), { ...x, open: true }], as = { ...save, lounges: { ...save.lounges, list } };
   return past.map((f) => {
-    const profile = profileOn(world, save, ...f.ends), mine = Object.entries(f.cabins).filter(([kind]) => ownFor(world, as, { at: x.at, role: x.role, terminal: f.terminal, rank: accessOf(world, save, profile, kind) })?.lounge.id === x.id);
-    return { at: f.at, n: add(mine, ([, n]) => n) * comesFor(world, role, f.hours) };
+    const profile = profileOn(world, save, ...f.ends), partOf = (kind) => ownFor(world, as, { at: x.at, role: x.role, terminal: f.terminal, rank: accessOf(world, save, profile, kind) }).find((y) => y.lounge.id === x.id)?.share ?? 0;
+    return { at: f.at, n: add(Object.entries(f.cabins), ([kind, n]) => n * partOf(kind)) * comesFor(world, role, f.hours) };
   });
 }
 // Guests a week from airlines that pay to use one of our lounges, and from alliance members when its tier is open to them.
 export const hostedIn = (world, save, id) => add((save.partnerships?.deals ?? []).filter((d) => d.kind === 'host' && d.lounge === id), (d) => d.guests);
 export function alliedIn(world, save, x, now) {
-  const { role } = x, best = (save.lounges?.list ?? []).filter((l) => l.at === x.at && l.role === role && l.open && tiersOf(world, save).find((t) => t.id === l.tier)?.allies).sort((a, b) => loungeFacts(world, b).quality - loungeFacts(world, a).quality || a.id - b.id)[0];
-  if (role === 'arrivals' || best?.id !== x.id) return 0; const { day } = localAt(now, airportOf(world, save.airline.home).zone);
-  return add((playerAlliance(world, save)?.members ?? []).filter((id) => !airlineOf(world, id).lounges.some((l) => l.airport === x.at)), (id) => guestsOf(world, save, id, x.at, day));
+  const tiers = tiersOf(world, save), rank = (l) => tiers.findIndex((t) => t.id === l.tier), can = (save.lounges?.list ?? []).filter((l) => l.at === x.at && l.role === x.role && l.open && tiers[rank(l)]?.allies), share = sharedBy(world, can.filter((l) => rank(l) === Math.max(...can.map(rank)))).find((y) => y.lounge.id === x.id)?.share;
+  if (x.role === 'arrivals' || !share) return 0; const { day } = localAt(now, airportOf(world, save.airline.home).zone);
+  return share * add((playerAlliance(world, save)?.members ?? []).filter((id) => !airlineOf(world, id).lounges.some((l) => l.airport === x.at)), (id) => guestsOf(world, save, id, x.at, day));
 }
 function count(world, save, x, now, past = flightsPast(world, save, x.at, x.role, now)) {
   const g = guestsFor(visitsTo(world, save, x, past), roleOf(world.lounges, x.role).stayMinutes), allied = alliedIn(world, save, x, now), others = hostedIn(world, save, x.id) + allied;
-  Object.assign(x, { peak: Math.round(g.peak + others * world.partnerships.lounges.peakShare), guests: Math.round(g.week + others), allied });
+  Object.assign(x, { peak: Math.round(g.peak + others * world.partnerships.lounges.peakShare), guests: Math.round(g.week + others), allied: Math.round(allied) });
 }
 export const recount = (world, save, x) => count(world, save, x, save.advancedTo);
 // Counts one airport again: which terminal each route uses, then the guests in every lounge there.
@@ -52,6 +52,10 @@ function settle(world, save, at, now) {
     spots[role] = Object.fromEntries([...routes].map(([id, seen]) => { const all = add([...seen.values()], (n) => n); return [id, [...seen].map(([terminal, n]) => [terminal, n / all])]; }));
   }
   mine.spots[at] = spots; for (const x of here) if (x.open) count(world, save, x, now, past[x.role]);
+}
+// The airline as it would be with one more lounge open, or one of its own changed. For looking only.
+export function withLounge(world, save, x, now) {
+  const { lounges: mine } = save, next = { ...save, lounges: { ...mine, spots: { ...mine.spots }, list: [...mine.list.filter((l) => l.id !== x.id).map((l) => ({ ...l })), { ...x, open: true, condition: 100, allied: 0 }] } }; settle(world, next, x.at, now); return next;
 }
 const places = (save) => [...new Set(save.lounges.list.map((x) => x.at))], sell = (save, at, out) => { const near = save.routes.filter((r) => r.ends.includes(at)).map((r) => r.id); if (near.length) out.resell(...near); };
 const again = (world, save, out, at) => { settle(world, save, at, out.at); sell(save, at, out); }, againAll = (world, save, out) => places(save).forEach((at) => again(world, save, out, at));

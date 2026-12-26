@@ -39,7 +39,7 @@ export const weeklyCost = (world, facts, guests) => facts.rent + facts.weekly + 
 // Other airlines' lounges our people may use, through a deal or the alliance: { airline, tier, facts, quality }.
 const alliedTo = (world, save) => { const a = save?.alliance; return a?.own ? a.own.members : a?.joined ? world.alliances.alliances.find((x) => x.id === a.joined)?.members ?? [] : []; };
 const roomsOf = (world, airline) => world.airlines.airlines.find((a) => a.id === airline)?.lounges ?? [];
-export function guestRooms(world, save, iata, kind, rank) {
+export function guestRooms(world, save, iata, kind, rank = 0) {
   const { tiers, openTo } = world.partnerships.lounges, room = (airline, perGuest) => roomsOf(world, airline).filter((x) => x.airport === iata).map((x) => ({ airline, tier: x.tier, facts: { perGuest: perGuest ?? tiers[x.tier].perGuest }, quality: tiers[x.tier].quality })), front = world.cabin.classes.slice(0, openTo).some((c) => c.id === kind);
   return [...(save?.partnerships?.deals ?? []).filter((d) => d.kind === 'lounge' && d.at === iata && d.cabins.includes(kind)).flatMap((d) => room(d.airline)), ...(front && rank >= 0 ? alliedTo(world, save).flatMap((id) => room(id, world.partnerships.allianceGuest)) : [])];
 }
@@ -48,19 +48,20 @@ export const terminalsAt = (world, iata) => [...new Set(gatesAt(world, iata).map
 export function usualTerminal(world, iata, abroad) { const count = new Map(); for (const g of gatesAt(world, iata)) if (g.abroad === abroad) count.set(g.terminal, (count.get(g.terminal) ?? 0) + 1); return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null; }
 // Which terminals a route uses at one end: [[terminal, share of its flights]]. Counted when the week changes, and kept in the save.
 const spotsOf = (world, save, at, role, ends) => save?.lounges?.spots?.[at]?.[role]?.[routeId(...ends)] ?? [[usualTerminal(world, at, airportOf(world, ends[0]).country !== airportOf(world, ends[1]).country), 1]];
-// The airline's own lounge that people with this rank go to: the best one they may enter from their terminal.
+// The airline's own lounges that people with this rank go to from their terminal: the highest tier they may use. Lounges of the same tier share them by seats: [{ lounge, facts, share }].
 export function ownFor(world, save, { at, role, terminal, rank }) {
-  const tiers = tiersOf(world, save), can = (save?.lounges?.list ?? []).filter((x) => x.open && x.at === at && x.role === role && (x.terminal === null || x.terminal === terminal) && tiers.findIndex((t) => t.id === x.tier) <= rank);
-  return can.map((x) => ({ lounge: x, facts: loungeFacts(world, x) })).sort((a, b) => b.facts.quality - a.facts.quality || a.lounge.id - b.lounge.id)[0] ?? null;
+  const tiers = tiersOf(world, save), can = (save?.lounges?.list ?? []).filter((x) => x.open && x.at === at && x.role === role && (x.terminal === null || x.terminal === terminal)).map((lounge) => ({ lounge, tier: tiers.findIndex((t) => t.id === lounge.tier) })).filter((x) => x.tier <= rank);
+  return sharedBy(world, can.filter((x) => x.tier === Math.max(...can.map((y) => y.tier))).map((x) => x.lounge));
 }
-// What one cabin gets at one end of a route, averaged over the terminals its flights use: { quality, perGuest, lounge } or null. Peak people are counted when the week changes and kept with the lounge.
+export function sharedBy(world, list) { const all = list.map((lounge) => ({ lounge, facts: loungeFacts(world, lounge) })), seats = add(all, (x) => Math.max(1, x.facts.seats)); return all.map((x) => ({ ...x, share: Math.max(1, x.facts.seats) / seats })); }
+// What one cabin gets at one end of a route, averaged over the terminals its flights use: { quality, perGuest, lounges } or null. Peak people are counted when the week changes and kept with the lounge.
 export function loungeFor(world, save, { at, role, kind, ends }) {
   const rank = accessOf(world, save, profileOn(world, save, ...ends), kind), rooms = role === 'departures' ? guestRooms(world, save, at, kind, rank) : []; if (rank < 0 && !rooms.length) return null;
   const parts = spotsOf(world, save, at, role, ends).map(([terminal, share]) => {
-    const mine = ownFor(world, save, { at, role, terminal, rank }), own = mine && { ...mine, quality: qualityNow(world, mine.facts.quality, { seats: mine.facts.seats, peak: mine.lounge.peak, condition: mine.lounge.condition }) };
+    const mine = ownFor(world, save, { at, role, terminal, rank }), own = mine.length ? { lounges: mine.map((x) => x.lounge.id), facts: { perGuest: add(mine, (x) => x.share * x.facts.perGuest) }, quality: add(mine, ({ lounge: l, facts: f, share: part }) => part * qualityNow(world, f.quality, { seats: f.seats, peak: l.peak, condition: l.condition })) } : null;
     return { share, best: [...rooms, ...(own ? [own] : [])].sort((a, b) => b.quality - a.quality)[0] };
   }).filter((p) => p.best);
-  return parts.length ? { quality: add(parts, (p) => p.share * p.best.quality), perGuest: add(parts, (p) => p.share * p.best.facts.perGuest), lounge: parts.find((p) => p.best.lounge)?.best.lounge ?? null } : null;
+  return parts.length ? { quality: add(parts, (p) => p.share * p.best.quality), perGuest: add(parts, (p) => p.share * p.best.facts.perGuest), lounges: parts.flatMap((p) => p.best.lounges ?? []) } : null;
 }
 // What lounges at both ends add for a cabin, for an average passenger flying either way.
 export function loungeLift(world, save, kind, a, b) {

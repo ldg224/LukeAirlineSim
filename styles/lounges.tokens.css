@@ -1,3 +1,3 @@
 /* Sizes for Lounges. Colours are always in tokens.css. */
-:root { --lo-cols: 4; --lo-list: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.2fr) 6rem 10rem; --lo-build: minmax(0, 1fr) 21rem; --lo-option: 9.5rem; --lo-floor-h: 1.6rem; --lo-key: .75rem; --lo-quality: 3rem; --lo-tick: 1.1rem; }
+:root { --lo-cols: 4; --lo-list: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.2fr) 6rem 10rem; --lo-build: minmax(0, 1fr) 21rem; --lo-option: 9.5rem; --lo-floor-h: 1.6rem; --lo-key: .75rem; --lo-quality: 3rem; --lo-tick: 1.1rem; --lo-advice: 20rem; --lo-tiers: minmax(0, 1fr) minmax(0, 1.2fr) auto auto; }
 :root[data-layout="phone"] { --lo-list: 1fr 1fr; --lo-option: 8.5rem; }
