@@ -8,7 +8,10 @@
  "feedMost": 0.12,
  "codeshareTimes": 1.6,
  "connects": 0.05,
- "commission": 0.1,
+ "aboutTerms": "commission is what the airline that sells a ticket keeps, in percent, chosen in steps when a codeshare is offered. points is how much each percent matters to the other airline. nonstop lets a partner sell our flights by themselves, not only as part of a longer trip: times is how many more people that brings, points what asking for it costs, and rivalPoints what each route both fly costs on top. pay is the percent of the usual price for regional flying, and points how much each percent matters",
+ "commission": {"least": 5, "most": 15, "step": 0.5, "standard": 10, "points": 3},
+ "nonstop": {"times": 1.2, "points": 8, "rivalPoints": 5},
+ "pay": {"least": 80, "most": 130, "step": 5, "standard": 100, "points": 1.2},
  "fullShare": 0.75,
  "answerDays": [1, 4],
  "askAgainDays": 28,
@@ -24,13 +27,18 @@
  "mostChance": 97,
  "words": [[0, "Very Unlikely"], [20, "Unlikely"], [40, "Even Chance"], [60, "Likely"], [80, "Very Likely"]],
  "regional": {
-  "signing": 30000, "perFlight": 1000, "perHour": 900, "perSeatHour": 54, "flights": [7, 14, 21, 28], "startFlights": 1, "most": 12, "fullest": 0.88, "landingEach": 450, "points": 0, "leastKm": 80
+  "signing": 30000, "perFlight": 1000, "perHour": 900, "perSeatHour": 54, "flights": [7, 14, 21, 28], "startFlights": 1, "most": 12, "fullest": 0.88, "landingEach": 450, "points": 0, "leastKm": 80, "oursPoints": 10, "oursTimes": 0.75, "oursMostSeats": 150
  },
  "lounges": {
   "tiers": {"business": {"name": "Business", "quality": 60, "perGuest": 42}, "first": {"name": "First", "quality": 80, "perGuest": 65}},
-  "signing": 10000, "openTo": 2, "points": 10, "hostPays": 38, "guestsPerFlight": 5, "peakShare": 0.03, "hostPoints": 15
+  "signing": 10000, "openTo": 2, "points": 10, "hostPays": 38, "guestsPerFlight": 5, "peakShare": 0.03, "hostPoints": 15, "fee": {"least": 0, "most": 80, "step": 1, "points": 1.5}, "limits": [0, 100, 250, 500, 1000]
  },
- "gates": {"borrowTimes": 1.25, "lendTimes": 0.9, "points": 5, "lendPoints": 15, "earliest": 5, "latest": 23, "startAt": 6, "lengths": [3, 5, 8]},
+ "gates": {"borrowTimes": 1.25, "lendTimes": 0.9, "points": 5, "lendPoints": 15, "earliest": 5, "latest": 23, "startAt": 6, "lengths": [3, 5, 8], "rentPoints": 0.6, "rentMostTimes": 3, "rentStep": 5, "marginMinutes": 15, "stepMinutes": 15},
+ "swaps": {"about": "A gate is worth weeks of its rent, by how people board. A swap or a takeover may come with one payment. sellTimes is the most weeks of rent another airline pays for a lease, kept under one so renting a gate only to sell it loses money. points is for each week of rent one side is better off", "weeks": {"bridge": 4, "walk": 2.5, "bus": 1.5, "other": 2.5}, "sellTimes": 0.9, "payMostTimes": 8, "points": 14, "pointsMost": 60, "step": 1000, "base": -10},
+ "offers": {"about": "Other airlines ask too. chance is for each day, least the lowest chance out of 100 that they would have said yes to us, and answerDays how long the offer stands", "chance": 0.07, "least": 50, "answerDays": 7, "most": 3},
+ "pastKept": 60,
+ "weeksKept": 4,
+ "daysAhead": 365,
  "allianceGuest": 25,
  "shown": 8,
  "routesShown": 6,
