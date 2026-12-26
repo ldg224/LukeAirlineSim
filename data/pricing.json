@@ -5,6 +5,7 @@
  "emptyBelow": 0.5,
  "soldOutTimes": 1.1,
  "steps": [-10, -5, 5, 10],
+ "presets": [-20, -10, 0, 10, 25],
  "special": {"lowest": -50, "highest": 80, "step": 5, "start": 0, "mostDays": 120},
  "nextHolidays": 5,
  "longestHoliday": 60
