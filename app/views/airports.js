@@ -48,7 +48,7 @@ function showAll(root, ctx) {
     $('[data-list]').innerHTML = !found.length ? '<p class="empty"><b>No Airport Found</b>Try a city, part of a name or an airport code.</p>' : `${isPhone()
       ? `<ul class="near-phone">${shown.map((r) => `<li><span class="chip">${r.a.iata}</span><div>${link(r)}<small>${esc(r.land)}</small></div><div><b>${whole(r.flights)}</b><small>${r.flights ? 'Flights a Week' : 'No Flights'}</small></div></li>`).join('')}</ul>`
       : `<table class="ports"><thead><tr>${columns.map(([key, name, num]) => `<th scope="col" class="${num ? 'num' : ''}" aria-sort="${key === sort.by ? (sort.down ? 'descending' : 'ascending') : 'none'}"><button type="button" data-sort="${key}">${name}${icon('chevron-right')}</button></th>`).join('')}</tr></thead><tbody>${shown.map((r) => `<tr><td><span class="chip">${r.a.iata}</span>${link(r)}<span class="dim port-name">${esc(r.a.name)}</span>${r.a === home ? pill('Home') : ''}</td><td>${esc(r.land)}</td><td class="num">${fmt.whole(r.people.people)}${r.people.known ? '' : ' <abbr title="Our estimate: nobody has published it">est.</abbr>'}</td><td class="num">${whole(r.airlines)}</td><td class="num">${whole(r.flights)}</td><td class="num">${r.runway ? fmt.m(r.runway) : none}</td></tr>`).join('')}</tbody></table>`}
-      ${found.length > most ? `<p class="port-more"><button type="button" class="button" data-more>Show More</button><span class="dim">${fmt.whole(shown.length)} of ${fmt.whole(found.length)}</span></p>` : ''}`;
+      ${found.length > most ? `<p class="list-more"><button type="button" class="button" data-more>Show More</button><span class="dim">${fmt.whole(shown.length)} of ${fmt.whole(found.length)}</span></p>` : ''}`;
   }
   const from = (change) => { change(); most = page.rows; draw(); };
   $('#port-find').addEventListener('input', (e) => from(() => { typed = e.target.value; }));
@@ -94,7 +94,7 @@ function showOne(root, ctx, a, view, others) {
     return !all.length ? nothing : !list.length ? '<p class="empty"><b>No Flight Found</b>Try a city, an airline or a flight number.</p>'
       : `<table class="port-board"><thead><tr><th scope="col">Time</th><th scope="col">${arriving ? 'From' : 'To'}</th><th scope="col">Flight</th><th scope="col">Airline</th><th scope="col">Aircraft</th><th scope="col">Gate</th><th scope="col">Status</th></tr></thead><tbody>${rows.join('')}</tbody></table>${more(shown.length, list.length, 'Flights')}`;
   }
-  const more = (n, all, what) => (all > n ? `<p class="port-more"><button type="button" class="button" data-more>Show More</button><span class="dim">${fmt.whole(n)} of ${fmt.whole(all)} ${what}</span></p>` : '');
+  const more = (n, all, what) => (all > n ? `<p class="list-more"><button type="button" class="button" data-more>Show More</button><span class="dim">${fmt.whole(n)} of ${fmt.whole(all)} ${what}</span></p>` : '');
   let week = null;
   function timetable() {
     week ??= timetableAt(world, save, a.iata, today, others); if (!week.length) return nothing;

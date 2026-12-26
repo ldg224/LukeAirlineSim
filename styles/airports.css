@@ -4,7 +4,7 @@
 .ports th button { padding: var(--s1) 0; border: 0; background: none; color: inherit; font: inherit; } .ports th button:hover { color: var(--ink); } .ports [aria-sort="ascending"] button, .ports [aria-sort="descending"] button { color: var(--heading); font-weight: var(--bold); }
 .ports th button { position: relative; } .ports th .icon { position: absolute; top: calc(50% - var(--icon-s) / 2); right: 100%; width: var(--icon-s); height: var(--icon-s); opacity: 0; transform: rotate(var(--turn)); transition: transform var(--quick), opacity var(--quick); } .ports th:not(.num) .icon { right: auto; left: 100%; } .ports th button:hover .icon { opacity: var(--faded); } .ports [aria-sort="ascending"] .icon, .ports [aria-sort="descending"] .icon, .ports [aria-sort="descending"] button:hover .icon { opacity: 1; } .ports [aria-sort="ascending"] .icon { transform: rotate(calc(-1 * var(--turn))); }
 .ports tbody tr:hover { background: var(--sunk); }
-.port-more { display: flex; align-items: center; gap: var(--s4); padding: var(--s4) var(--card-x) var(--card-y); font-size: var(--text-note); }
+
 
 /* One airport: its code and name, the time there, and its facts */
 .port-top header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s4) var(--s6); padding: var(--card-y) var(--card-x) var(--s4); } .port-top header > div:first-child { display: flex; align-items: center; gap: var(--s5); min-width: 0; } .port-top header p { color: var(--ink-dim); }
