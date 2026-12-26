@@ -15,7 +15,7 @@ function showList(root, ctx) {
   let aircraft = world.aircraft.find((a) => a.id === (lastAircraft ?? typeOf(save.fleet[0] ?? {}))) ?? world.aircraft[0];
   const add = (from) => { const design = structuredClone({ ...from, id: save.nextCabinId++, name: freeName(from.name, save.cabins.map((d) => d.name), world.founding.name.max), aircraft: from.aircraft }); save.cabins.push(design); keep(); return design; };
   let asking = null, words = '';
-  const yours = (a) => { const n = save.fleet.filter((p) => typeOf(p) === a.id).length; return n ? `You Have ${fmt.whole(n)}` : 'None in Your Fleet'; };
+  const yours = (a) => { const n = save.fleet.filter((p) => typeOf(p) === a.id).length; return n ? `You Have ${fmt.whole(n)}` : 'None Yet'; };
   // Without a search: the types you fly or have picked, and the ones with a photo. A search looks through every type.
   const shown = () => { const asked = words.trim().toLowerCase(); return world.aircraft.filter((a) => (asked ? a.name.toLowerCase().includes(asked) : has(a) || a === aircraft || save.fleet.some((p) => typeOf(p) === a.id))); };
   const cards = () => shown().map((a) => { const shot = world.photos[photoOf(a)]; return `<button type="button" class="craft ${shot ? '' : 'is-text'}" data-aircraft="${esc(a.id)}" aria-pressed="${a === aircraft}">${shot ? `<img src="${esc(shot.file)}" alt="" style="--focus:${esc(shot.focus ?? 'center')}">` : ''}<span class="craft-text"><b>${esc(a.short)}</b><small class="craft-state">${yours(a)}</small></span></button>`; }).join('') || '<p class="dim">No aircraft has that name.</p>';
