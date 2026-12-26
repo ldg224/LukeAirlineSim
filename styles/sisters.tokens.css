@@ -1,3 +1,0 @@
-/* Sizes for Your Airlines. */
-:root { --sis-cols: auto minmax(0, 1fr) auto var(--sis-do); --sis-facts: 7.5rem 9.5rem 4rem; --sis-do: 13rem; --sis-pic: 5rem; --sis-pic-h: 3.25rem; --sis-card: 15rem; --sis-planes: 24rem; }
-:root[data-size="tablet"], :root[data-layout="phone"] { --sis-cols: auto minmax(0, 1fr); }
