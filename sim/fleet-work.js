@@ -1,11 +1,9 @@
 // Running the aircraft you have: which are free and when, longer leases, empty flights, new engines, winglets and tanks, and what each one is called.
 import { DAY } from './clock.js';
 import { airportOf } from './demand.js';
-import { flightCosts, total } from './costs.js';
 import { fuelFor } from './ground.js';
 import { leaseEnd, rentOf, stateOf, usedTerms, valueOf, yearMs } from './aircraft-market.js';
 import { typeOf } from './fleet.js';
-import { planFor } from './live.js';
 import { equipmentFor, equipmentOf, equipmentPrice, isUsableEquipment } from './equipment.js';
 import { checkRegistration } from './systems/orders.js';
 import { swapEngines } from './systems/maintenance.js';
@@ -39,8 +37,7 @@ export function extendLease(world, save, out, planeId, years, now) {
 export function ferry(world, save, out, planeId, to, now) {
   const plane = save.fleet.find((a) => a.id === planeId); if (availabilityOf(world, save, plane, now).state === 'working') return { problem: { kind: 'week' } };
   const flight = out.fly(plane.id, to, Math.max(now + world.flying.noticeMinutes * 60 * 1000, plane.readyAt ?? 0)); if (!flight) return { problem: { kind: 'reach' } };
-  const plan = planFor(world, plane, save), trip = plan.trip(flight.from, flight.to), cost = Math.round(total(flightCosts(world, plan.craft, { ...trip, leavesAt: flight.leavesAt }, 0)));
-  if (!out.canPay(cost)) return { problem: { kind: 'cash', short: cost - save.cash } }; return { flight, cost };
+  const cost = Math.round(flight.cost); if (!out.canPay(cost)) return { problem: { kind: 'cash', short: cost - save.cash } }; return { flight, cost };
 }
 
 // Engines, winglets and tanks in one visit. ask is { engines, winglets, tanks }. The longest job decides how long it takes.
