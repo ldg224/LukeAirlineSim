@@ -1,5 +1,5 @@
 {
- "about": "Joining or starting an alliance, in Australian dollars. Members feed each other passengers as an interline deal does, with no fee for each deal, and can use each other's lounges for a set price. mostMembers counts the player. requests is how often another airline asks to join the player's alliance: aDay is the chance each day that one thinks about it, most how many wait at once and waitDays how long each waits. dues are paid every week. needs is what an alliance looks for in a new member",
+ "about": "Joining or starting an alliance, in Australian dollars. Members feed each other passengers as an interline deal does, with no fee for each deal, and can use each other's lounges for a set price. mostMembers counts the player. requests is how often another airline asks to join the player's alliance: aDay is the chance each day that one thinks about it, most how many wait at once and waitDays how long each waits. freightTimes is how far members bring freight compared with passengers: 1 is as far. dues are paid every week. needs is what an alliance looks for in a new member",
  "joining": 250000,
  "founding": 500000,
  "dues": {"base": 15000, "perMember": 1500, "perAircraft": 750},
@@ -10,6 +10,7 @@
  "answerDays": [2, 5],
  "askAgainDays": 28,
  "mostMembers": 40,
+ "freightTimes": 1,
  "requests": {"aDay": 0.1, "most": 3, "waitDays": 14},
  "nameLength": 28,
  "codeLength": [2, 5],

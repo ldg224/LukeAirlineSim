@@ -8,7 +8,8 @@ import { fillWeek } from '../sim/timetable.js';
 import { advance, startWeek, act, planFor, marketOf } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { weekByRoute } from '../sim/routes.js';
-import { chanceOf, feedTimes, regionalWeek, operatorsFor, commissionFrom, commissionTo, gatePrice } from '../sim/partnerships.js';
+import { freightByRoute } from '../sim/cargo.js';
+import { chanceOf, feedTimes, freightTimes, regionalWeek, operatorsFor, commissionFrom, commissionTo, gatePrice } from '../sim/partnerships.js';
 import { propose, askProblem, endDeal, signingFor, withdraw, answerOffer, mostTheyPay } from '../sim/systems/partnerships.js';
 import { answerRequest, askToJoin, found, inviteAirline, leave, rename, setOpen } from '../sim/systems/alliance.js';
 import { codeFor, freeAirlines, hasRoom, playerAlliance, needsOf } from '../sim/alliance.js';
@@ -71,6 +72,10 @@ test('a request can be accepted for nothing or turned down, and an alliance can 
   assert.deepEqual(yes.alliance.own.members, ['longreach']); assert.equal(yes.cash, s.cash); assert.deepEqual(yes.alliance.requests, []); assert.deepEqual(no.alliance.own.members, []); assert.equal(change(no, 'alliance', (mine, x, out) => inviteAirline(world, x, mine, out, 'longreach')).problem.kind, 'refused'); assert.equal(say(yes, true).problem.kind, 'gone');
   assert.equal(change(s, 'alliance', (mine, x, out) => inviteAirline(world, x, mine, out, 'longreach')).problem.kind, 'asked'); assert.deepEqual(advance(s, now + 12 * DAY, world).alliance.requests.filter((r) => r.airline === 'longreach' && r.until === 9), []);
   const small = { ...world, allianceRules: { ...allianceRules, mostMembers: 1 } }; assert.equal(hasRoom(small, s.alliance), false); assert.equal(change(s, 'alliance', (mine, x, out) => answerRequest(small, mine, out, 'longreach', true)).problem.kind, 'full');
+});
+test('members bring freight as well as passengers, and without an alliance nothing changes', () => {
+  const ally = { ...save, alliance: { ...save.alliance, joined: 'crosswind' } }, freight = (s) => freightByRoute(world, s, weekByRoute(world, s, now)).reduce((n, r) => n + r.asked, 0); assert.equal(freightTimes(world, save, 'MEL', 'HBA', day), 1); assert.ok(freightTimes(world, ally, 'MEL', 'HBA', day) > 1 && freightTimes(world, ally, 'MEL', 'HBA', day) <= 1 + rules.feedMost);
+  assert.ok(freight(ally) > freight(save)); assert.equal(freightTimes(world, withDeal({ kind: 'interline', airline: 'bluegum' }), 'MEL', 'HBA', day), 1);
 });
 test('an alliance has a code, made from its name when none is given', () => {
   assert.equal(codeFor(world, 'Southern Sky'), 'SS'); assert.equal(codeFor(world, 'Qwerty'), 'QWERT'); assert.equal(codeFor(world, 'Southern Sky', 'sky 1!'), 'SKY1'); const named = (code) => change(ours(), 'alliance', (mine) => rename(world, mine, { ...mine.own, code })); assert.equal(named('x').problem.kind, 'code'); assert.equal(named('one').save.alliance.own.code, 'ONE');

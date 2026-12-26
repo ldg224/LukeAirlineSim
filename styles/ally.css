@@ -5,3 +5,5 @@
 .pa-form .al-about { flex-basis: 100%; } .al-about textarea { width: 100%; padding: var(--s3); border: var(--line-w) solid var(--edge); border-radius: var(--round); background: var(--panel); color: var(--ink); font: inherit; resize: vertical; } .al-asking li { grid-template-columns: var(--al-asking); } .al-asking .pa-end { display: flex; flex-wrap: wrap; justify-content: end; gap: var(--s2); }
 [data-layout="phone"] .al-asking li { grid-template-columns: minmax(0, 1fr); } [data-layout="phone"] .al-asking .pa-end { justify-self: start; }
 .pa-list li[hidden] { display: none; }
+.al-brings li { grid-template-columns: var(--al-brings); }
+[data-layout="phone"] .al-brings li { grid-template-columns: 1fr 1fr; }
