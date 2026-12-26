@@ -1,0 +1,14 @@
+/* Signing in uses the starting page's look, so only what is new is here. */
+.on-form { display: grid; gap: var(--s4); max-width: var(--on-form); } .on-form .actions { gap: var(--s4); } .found-form .on-form .button { margin: var(--s2) var(--s1); }
+.found-form .actions .button { margin: var(--s1); } .found-form h1:focus { outline: 0; } .on-foot { margin-top: var(--s5); }
+.on-note { max-width: var(--on-form); padding: var(--s3) var(--s4); border-radius: var(--round); background: var(--go-soft); color: var(--ink); }
+/* Two copies side by side: the same three facts on the same three lines, so they can be compared across. */
+.on-choose header, .on-note { overflow-wrap: anywhere; } .on-choose { width: min(var(--on-choose), calc(100% - 2 * var(--page-x))); } .on-choose:has([data-count="1"]) { width: min(var(--on-one), calc(100% - 2 * var(--page-x))); }
+.on-copies { display: grid; grid-template-columns: var(--on-two); border-top: var(--line-w) solid var(--line); } .on-copies[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
+.on-copy { display: grid; gap: var(--s4); align-content: start; min-width: 0; padding: var(--s5) var(--page-x) var(--s6); } .on-copy + .on-copy { border-left: var(--line-w) dashed var(--dash); } .on-copy h3 { color: var(--ink-dim); font: var(--medium) var(--text-note)/var(--leading-tight) var(--font); }
+[data-layout="phone"] .on-copy + .on-copy { border-left: 0; border-top: var(--line-w) dashed var(--dash); }
+.on-name b { display: block; font: var(--heavy) var(--text-l)/var(--leading-tight) var(--font-head); overflow-wrap: anywhere; } .on-name span { color: var(--ink-dim); font-size: var(--text-s); }
+.on-choose .on-copy dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); border: 0; } .on-choose .on-copy dl div:nth-child(n) { display: flex; justify-content: space-between; gap: var(--s3); padding: 0; border: 0; } .on-choose .on-copy dt { margin: 0; } .on-copy dd { font-weight: var(--bold); font-variant-numeric: tabular-nums; }
+.on-copy .actions { gap: var(--s4); } .on-extra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s4) var(--page-x) var(--s6); border-top: var(--line-w) solid var(--line); color: var(--ink-dim); font-size: var(--text-s); } .on-extra span { flex: 1 1 0; min-width: min(100%, calc(var(--away-label) * 2)); }
+.on-words { display: grid; gap: var(--s2); max-width: var(--on-words); padding: 0 var(--page-x) var(--s4); } .on-words h3:not(:first-child) { margin-top: var(--s4); }
+.on-again[hidden] { display: none; } .on-who { overflow-wrap: anywhere; } .on-account .on-form { display: grid; padding: 0; } .on-account .side-card { padding: var(--s6) var(--page-x) var(--s4); }
