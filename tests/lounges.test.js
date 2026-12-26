@@ -80,3 +80,7 @@ test('a lounge from before tiers keeps the same people', () => {
   for (const cabins of [classes.slice(0, 2), classes, [last], classes.slice(0, 1)]) { const save = reload(opened(small, {})), [x] = save.lounges.list; delete x.tier; delete x.role; delete x.terminal; delete x.showerGrade; for (const k of ['tiers', 'nextTier', 'spots']) delete save.lounges[k]; x.cabins = cabins; assert.ok(isUsableSave(reload(save), 1, world)); const now2 = bringForward(save, world), [y] = now2.lounges.list, rank = tiersOf(world, now2).findIndex((t) => t.id === y.tier); assert.deepEqual(classes.filter((k) => rankNow(now2, k) >= rank), cabins); assert.equal(y.cabins, undefined); }
 });
 test('the size advice seats the busiest time', () => { const area = areaFor(world, small, 60); assert.ok(loungeFacts(world, { ...small, area }).seats >= 60 && loungeFacts(world, { ...small, area: area - rules.area.step }).seats < 60); });
+test('a terminal says which flights use it', () => {
+  const at = (iata) => terminalsAt(world, iata), find = (iata, name) => at(iata).find((t) => t.name === name);
+  assert.ok(at('ADL').every((t) => t.home && t.abroad)); assert.deepEqual(find('MEL', 'T2'), { name: 'T2', home: false, abroad: true }); assert.deepEqual(find('MEL', 'T3'), { name: 'T3', home: true, abroad: false });
+});
