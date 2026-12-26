@@ -1,7 +1,7 @@
 // What the Pricing page shows and tries out: fares for each cabin, route and date, and what a change would do.
 import { mondayOf, DAY, WEEK } from './clock.js';
 import { airportOf } from './demand.js';
-import { marketOf, hoursLeftAt } from './live.js';
+import { airlineFares, marketOf, hoursLeftAt } from './live.js';
 import { weekByRoute, weekProfit, flownRoutes } from './routes.js';
 import { seasonOn, holidaysOn } from './seasons.js';
 import { cabinPercent, cabinFare } from './seating.js';
@@ -19,18 +19,35 @@ export function movedFares(world, route, fares, percent, now) {
 export const pricedCabins = (world, save) => { const crafts = save.fleet.map((a) => craftOf(world, a)); return world.cabin.classes.slice(0, -1).map((c) => ({ ...c, aircraft: crafts.filter((x) => x.cabins.some((y) => y.class === c.id)).length })).filter((c) => c.aircraft); };
 export const planesWith = (world, save, id, kind) => flownRoutes(save).find((x) => x.route.id === id)?.planes.some((a) => craftOf(world, a).cabins.some((c) => c.class === kind)) ?? false;
 
-// The airline with a draft of new fares: { cabins, routes, fares }. Weeks that are planned but not started move with their route, unless they already had a fare of their own.
-export function withFares(save, { cabins, routes, fares }) {
-  const was = new Map(save.routes.map((r) => [r.id, r.fares.join()])), move = ([id, x]) => [id, fares[id] && x.fares.join() === was.get(id) ? { ...x, fares: x.ends.map((c) => fares[id][save.routes.find((r) => r.id === id).ends.indexOf(c)]) } : x];
-  return { ...save, pricing: { ...save.pricing, cabins, routes }, routes: save.routes.map((r) => (fares[r.id] ? { ...r, fares: [...fares[r.id]] } : r)), drafts: save.drafts.map((d) => ({ ...d, fares: Object.fromEntries(Object.entries(d.fares).map(move)) })) };
+// The airline with a draft of new fares: { cabins, routes, flights, fares }. fares are Economy in dollars by route, or null to follow the airline again.
+// Routes without a fare of their own move with the airline's percent, which needs world and now. Weeks that are planned but not started move with their route, unless they already had a fare of their own.
+export function withFares(save, { cabins, routes, flights = save.pricing.flights ?? {}, fares }, world, now) {
+  const last = world?.cabin.classes.at(-1).id, moved = world && cabins[last] !== save.pricing.cabins[last], pricing = { ...save.pricing, cabins, routes, flights }, next = new Map();
+  for (const r of save.routes) if (fares[r.id]) next.set(r.id, { fares: [...fares[r.id]], own: true }); else if (world && (fares[r.id] === null || (moved && !r.own))) next.set(r.id, { fares: airlineFares(world, { pricing }, r.ends, now) });
+  const was = new Map(save.routes.map((r) => [r.id, r.fares.join()])), move = ([id, x]) => [id, next.has(id) && x.fares.join() === was.get(id) ? { ...x, fares: x.ends.map((c) => next.get(id).fares[save.routes.find((r) => r.id === id).ends.indexOf(c)]) } : x];
+  return { ...save, pricing, routes: save.routes.map((r) => { if (!next.has(r.id)) return r; const { own, ...rest } = r; return { ...rest, ...next.get(r.id) }; }), drafts: save.drafts.map((d) => ({ ...d, fares: Object.fromEntries(Object.entries(d.fares).map(move)) })) };
 }
-export const draftOf = (save) => ({ cabins: { ...save.pricing.cabins }, routes: Object.fromEntries(Object.entries(save.pricing.routes).map(([id, x]) => [id, { ...x }])), fares: {} });
+const copyOf = (x = {}) => Object.fromEntries(Object.entries(x).map(([id, y]) => [id, { ...y }]));
+export const draftOf = (save) => ({ cabins: { ...save.pricing.cabins }, routes: copyOf(save.pricing.routes), flights: copyOf(save.pricing.flights), fares: {} });
 // A cabin set to its usual fare, or to the airline's own on one route, needs nothing kept for it.
 export function setCabin(draft, id, kind, percent) {
   const next = { ...draft, cabins: { ...draft.cabins }, routes: { ...draft.routes } };
   if (!id) { if (percent === 100) delete next.cabins[kind]; else next.cabins[kind] = percent; return next; }
   const { [kind]: old, ...rest } = next.routes[id] ?? {}, mine = percent === null || percent === (next.cabins[kind] ?? 100) ? rest : { ...rest, [kind]: percent };
   if (Object.keys(mine).length) next.routes[id] = mine; else delete next.routes[id]; return next;
+}
+// One flight number's own percent for a cabin, kept even when it is the same as its route's, or null to follow the route again.
+export function setFlight(draft, n, kind, percent) {
+  const { [n]: mine = {}, ...rest } = draft.flights, { [kind]: old, ...others } = mine, next = percent === null ? others : { ...others, [kind]: percent }; return { ...draft, flights: Object.keys(next).length ? { ...rest, [n]: next } : rest };
+}
+// Where a cabin's fare comes from on one flight: 'flight', 'route' or 'airline'.
+export function levelOf(world, save, id, kind, n) {
+  if (save.pricing.flights?.[n]?.[kind]) return 'flight'; return (kind === world.cabin.classes.at(-1).id ? save.routes.find((r) => r.id === id)?.own : save.pricing.routes[id]?.[kind]) ? 'route' : 'airline';
+}
+// Saves from before fares were passed down: a route at the usual fare follows the airline, and any other has a fare of its own. No fare changes.
+export function markOwn(world, save) {
+  const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 1);
+  return { ...save, routes: save.routes.map((r) => (near(r.fares, usualFares(world, r, save.advancedTo)) ? r : { ...r, own: true })) };
 }
 
 // Every route with its fares, and how full each cabin gets in a week. ready says how a cabin is selling: 'empty', 'early' with the days before it leaves, or ''.
@@ -67,4 +84,4 @@ export function tryDate(world, save, date, now) {
   for (let monday = mondayOf(date.from); monday <= date.until; monday += WEEK.length) { const at = (monday - 1) * DAY; by += weekProfit(world, after, at, true) - weekProfit(world, before, at, true); }
   return by;
 }
-export const tryDraft = (world, save, draft, now) => weekProfit(world, withFares(save, draft), now) - weekProfit(world, save, now);
+export const tryDraft = (world, save, draft, now) => weekProfit(world, withFares(save, draft, world, now), now) - weekProfit(world, save, now);

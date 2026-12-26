@@ -8,7 +8,7 @@ import { check, flightsBetween, refMonday } from './timetable.js';
 import { limitFor, usedBy } from './rights.js';
 import { swayOf, problemsWith } from './systems.js';
 import { dayOf, daysBefore } from './summary.js';
-import { planFor, marketOf, marketAt, fareOn, fareFor, startOf, weeksWith as servedWeeks, longEnough, homeZone } from './live.js';
+import { planFor, marketOf, marketAt, numberFare, fareFor, startOf, weeksWith as servedWeeks, longEnough, homeZone } from './live.js';
 
 const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0);
 const placed = (save, id) => save.fleet.find((a) => a.id === id);
@@ -72,9 +72,9 @@ function forecastOn(world, save, all, route, id, now, real = false) {
   const mine = all.flatMap(({ plan, plane, flights }) => flights.filter((f) => routeId(f.from, f.to) === id).map((f) => ({ ...f, plan, plane })));
   const sums = { leases: 0 }, made = {}, into = (all, more) => { for (const [kind, x] of Object.entries(more)) all[kind] = (all[kind] ?? 0) + x; }, days = Object.fromEntries(WEEK.map((d) => [d, { flights: 0, seats: 0, sold: 0, asked: 0 }])), served = new Map(mine.map((f) => [f.plane, effectOn(world, save, f.plan.craft, a, b)])); let sold = 0, us = 0, them = 0, fixed = 0; const cabins = {};
   for (const from of [a, b]) for (const [i, day] of WEEK.entries()) {
-    const list = mine.filter((f) => f.from === from && weekday(f.day) === day), date = list[0]?.day ?? monday + i, to = from === a ? b : a, fare = real ? fareFor(world, save, route, from, date) : fareOn(route, from, day), that = marketAt(world, save, from, to, list[0]?.leavesAt ?? start, date, !real), usual = that.fare(airportOf(world, from), start);
+    const list = mine.filter((f) => f.from === from && weekday(f.day) === day), date = list[0]?.day ?? monday + i, to = from === a ? b : a, fares = list.map((f) => (real ? fareFor(world, save, route, from, date, f.n) : numberFare(world, save, route, from, day, f.n, start))), that = marketAt(world, save, from, to, list[0]?.leavesAt ?? start, date, !real), usual = that.fare(airportOf(world, from), start);
     const sways = list.map((f) => swayOf(world, save, { from, to, day: date, at: f.leavesAt, craft: f.plan.craft }));
-    const rows = list.map((f, i) => cabinsOn(world, save, f.plan.craft, id, fare, sways[i].pay)), share = shareOut(world, that, usual, day, list.map((f, i) => ({ times: sways[i].times, cabins: rows[i], leaves: localAt(f.leavesAt, f.zones[0]).minutes, lands: localAt(f.landsAt, f.zones[1]).minutes, fare, pay: served.get(f.plane).fare + sways[i].pay, seats: f.plan.craft.seats, hours: f.hours })));
+    const rows = list.map((f, i) => cabinsOn(world, save, f.plan.craft, id, fares[i], sways[i].pay, f.n)), share = shareOut(world, that, usual, day, list.map((f, i) => ({ times: sways[i].times, cabins: rows[i], leaves: localAt(f.leavesAt, f.zones[0]).minutes, lands: localAt(f.landsAt, f.zones[1]).minutes, fare: fares[i], pay: served.get(f.plane).fare + sways[i].pay, seats: f.plan.craft.seats, hours: f.hours })));
     us += share.us; them += share.them;
     list.forEach((f, i) => {
       const { craft } = f.plan, by = Object.fromEntries(rows[i].map((c) => [c.id, likelySold(world, c.seats, share.by[i][c.id])])), people = add(Object.values(by), (x) => x), one = { plane: f.plane, craft, number: f.n, from, to, km: f.km, abroad: f.abroad, hours: f.hours, leavesAt: f.leavesAt, day: f.day, by };

@@ -10,9 +10,10 @@ export const isOnRoute = (date, id) => !date.routes.length || date.routes.includ
 export const pricing = {
   data: ['cabin-fares', 'seasons'],
   // cabins and routes hold how many percent of its usual fare a cabin costs, everywhere or on one route. Nothing in them means the usual fare.
+  // The last cabin's percent under cabins is for every route that doesn't have a fare of its own (route.own). flights holds the same for single flight numbers: { 103: { economy: 120 } }.
   // dates are special fares: every flight from one day until another costs some percent more or less, on every route or on some.
-  fill: (world, save, mine) => ({ cabins: {}, routes: {}, dates: [], nextId: 1, ...mine }),
-  usable: (world, mine) => percents(world, mine.cabins) && Boolean(mine.routes) && Object.values(mine.routes).every((x) => percents(world, x)) && whole(mine.nextId) && Array.isArray(mine.dates)
+  fill: (world, save, mine) => ({ cabins: {}, routes: {}, flights: {}, dates: [], nextId: 1, ...mine }),
+  usable: (world, mine) => percents(world, mine.cabins) && Boolean(mine.routes) && Object.values(mine.routes).every((x) => percents(world, x)) && (mine.flights === undefined || Object.entries(mine.flights).every(([n, x]) => whole(Number(n)) && percents(world, x))) && whole(mine.nextId) && Array.isArray(mine.dates)
     && mine.dates.every((d) => whole(d.id) && whole(d.from) && whole(d.until) && d.until >= d.from && real(d.percent) && d.percent > -100 && Array.isArray(d.routes)),
   // Holidays and seasons. A normal week has none of them.
   market: (world, save, market, { from, to, day, normal }) => (normal ? market : { ...market, peopleAWeek: market.peopleAWeek * seasonOn(world, from, to, day) }),
