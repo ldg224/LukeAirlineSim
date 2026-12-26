@@ -29,6 +29,10 @@ export function axis({ world, fmt }) {
 // Why a planned week can't start, in a sentence.
 export const refused = { 'between-foreign-countries': 'Your airline may only sell flights to and from its own country.', 'no-international-airport': 'One of these airports takes no overseas flights.', other: 'The agreement between the two countries does not allow this route.' };
 const onDays = (fullDay, days) => (days.length === WEEK.length ? 'every day' : days.length > 2 ? `${days.length} days a week` : days.map((d) => `on ${fullDay(d)}`).join(' and '));
+// Where an aircraft lands for fuel on a way from emptyWay: ", landing for fuel in Darwin and Adelaide", or nothing when it gets there in one go.
+export const fuelStops = (world, way) => (way.stops.length ? `, landing for fuel in ${new Intl.ListFormat('en-AU').format(way.stops.map((iata) => placeName(airportOf(world, iata))))}` : '');
+// The same for a week that starts somewhere else, with when it leaves and what it costs.
+export const emptyFirst = ({ world, save, fmt }, way) => ` It flies there empty from ${placeName(airportOf(world, way.from))} first${fuelStops(world, way)}. That takes ${fmt.lastsFull(way.landsAt - way.leavesAt)} and costs ${fmt.money(way.cost)}.`;
 export function problemText({ world, save, fmt }, plane, problems, elsewhere = () => '') {
   const [p] = problems; if (!p) return '';
   const zone = homeZone(world, save), airport = (iata) => airportOf(world, iata), city = (iata) => placeName(airport(iata)), { craft } = planFor(world, plane, save), craftName = esc(craft.name), fullDay = (d) => fmt.weekday((refMonday(save.advancedTo) + WEEK.indexOf(d)) * DAY, 'UTC');
@@ -40,7 +44,7 @@ export function problemText({ world, save, fmt }, plane, problems, elsewhere = (
     full: () => `This week is too full. After one long delay, for example to ${name} ${when}, the aircraft would still be late ${fmt.count(world.flying.catchUpDays, 'day', 'days')} later. Take away a flight.`,
     range: () => `${esc(p.route)} is ${fmt.km(p.over)} too far for the ${craftName}.`, runway: () => (p.known ? `The runway in ${esc(city(p.at))} is too short for the ${craftName}, which needs ${fmt.m(craft.runwayM)}.` : `Nobody has recorded how long the runway in ${esc(city(p.at))} is, so it can't be used yet.`),
     rights: () => refused[p.why] ?? refused.other, limit: () => (isFull(world, save, craft, plane.id, p.limit) ? `No more flights are allowed on this route.${elsewhere()}` : `This week goes over the limit between the two countries. Take away ${fmt.count(Math.ceil(p.limit.unit === 'seats' ? p.over / craft.seats : p.over), 'return trip', 'return trips')}.`),
-    start: () => (p.problem === 'range' ? `${esc(plane.registration)} is in ${esc(city(p.place))}, which is too far from ${esc(city(p.to))} to fly there and start this week.` : `${esc(plane.registration)} is in ${esc(city(p.place))} and can't get there in time for this week.`) };
+    start: () => (p.problem === 'range' ? `${esc(plane.registration)} is in ${esc(city(p.place))}, and can't fly to ${esc(city(p.to))} to start this week, even with stops for fuel.` : `${esc(plane.registration)} is in ${esc(city(p.place))} and can't get there in time for this week.`) };
   return say[p.kind]();
 }
 

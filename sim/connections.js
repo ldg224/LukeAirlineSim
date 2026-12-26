@@ -59,7 +59,7 @@ export function joinUp(world, home, { flights, firsts, straight, room }) {
   const trips = [];
   for (const ways of groups.values()) {
     const [first] = ways[0], to = ways[0].at(-1).to, { market, usual, mine } = straight(first.from, to, first);
-    const list = ways.map((way) => ({ way, pays: way.map((f) => partOf(world, f)) })), rows = list.map(({ way, pays }) => ({ leaves: way[0].leaves, lands: way.at(-1).lands, fare: add(pays, (x) => x), pay: add(way, (f) => f.pay), times: add(way, (f) => f.times) / way.length, seats: Infinity, hours: (way.at(-1).landsAt - way[0].leavesAt) / HOUR, directHours: market.rivalHours }));
+    const list = ways.map((way) => ({ way, pays: way.map((f) => partOf(world, f)) })), rows = list.map(({ way, pays }) => ({ leaves: way[0].leaves, lands: way.at(-1).lands, fare: add(pays, (x) => x), pay: add(way, (f) => f.pay), times: (add(way, (f) => f.times) / way.length) * world.connections.changeTimes ** (way.length - 1), seats: Infinity, hours: (way.at(-1).landsAt - way[0].leavesAt) / HOUR, directHours: market.rivalHours }));
     const { want } = shareOut(world, market, usual, weekday(first.day), [...mine, ...rows]); if (!want.length) continue;
     list.forEach((x, i) => { const people = want[mine.length + i] * world.connections.peopleShare; if (people > 0) trips.push({ ...x, want: people }); });
   }

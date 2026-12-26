@@ -1,11 +1,12 @@
 {
-  "about": "People who change from one of the airline's flights to another. A trip counts when it has no more flights than mostFlights, visits no airport twice, isn't too far around, and leaves enough time to change. nearMissMinutes is how much too short a change can be and still be pointed out. discountPercent is how much less a trip costs than its flights bought one by one, before airport and government charges. peopleShare is how much of what the rules give really turns up, because the figures for busy routes already include some people changing there",
+  "about": "People who change from one of the airline's flights to another. A trip counts when it has no more flights than mostFlights, visits no airport twice, isn't too far around, and leaves enough time to change. nearMissMinutes is how much too short a change can be and still be pointed out. discountPercent is how much less a trip costs than its flights bought one by one, before airport and government charges. changeTimes is how much a trip is liked for each change of planes in it, beside a direct flight that is the same in every other way. It makes no difference where nobody flies direct. peopleShare is how much of what the rules give really turns up, because the figures for busy routes already include some people changing there",
   "mostFlights": 4,
   "detour": { "about": "How much further than flying straight a trip may be: shortTimes up to shortKm, falling evenly to longTimes at longKm", "shortKm": 926, "shortTimes": 2, "longKm": 3704, "longTimes": 1.6 },
   "leastMinutes": { "inside": 40, "abroad": 90 },
   "longestHours": 24,
   "nearMissMinutes": 30,
   "discountPercent": 25,
+  "changeTimes": 0.1,
   "peopleShare": 1,
-  "estimate": "The times to change, the discount and peopleShare are estimates"
+  "estimate": "The times to change, the discount, changeTimes and peopleShare are estimates. Published weights for changeTimes run from about 0.03 to 0.4"
 }
