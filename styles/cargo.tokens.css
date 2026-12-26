@@ -1,0 +1,4 @@
+/* Sizes for Cargo. Colours are always in tokens.css. */
+:root { --ca-cols: 4; --ca-routes: minmax(0, 1.3fr) minmax(0, 1.2fr) minmax(0, 1fr) 9.5rem 5rem 6.5rem; --ca-next: minmax(0, 1fr) 8rem 7.5rem; --ca-who: minmax(0, 1fr) 6.5rem 6.5rem 3.4rem; --ca-rail: 1.6rem; }
+:root[data-size="tablet"] { --ca-routes: 1fr 1fr 1fr; }
+:root[data-layout="phone"] { --ca-routes: 1fr 1fr; --ca-next: minmax(0, 1fr) 7rem; --ca-who: minmax(0, 1fr) 4rem 5.6rem 3rem; }

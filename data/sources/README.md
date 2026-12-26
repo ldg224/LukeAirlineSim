@@ -44,6 +44,7 @@
 | airlines.json | Every airline is invented: name, bases, fares, quality and all. The Australian names are jokes. The symbols on their tails (assets/tails.svg) are from game-icons.net, by Delapouite, Lorc and Caro Asercion, CC BY 3.0. Names were checked against the OpenFlights airline list (openflights.org, ODbL) and by web search. Codes are the real two and three-letter codes of the real airline each one stands in for, from English Wikipedia and Wikidata, read 26 Dec 2026. An airline that stands in for several real ones has made-up codes (Fantail Air, Lagoon Air, Outrigger Airlines, Rafflesia Air), and so do the three-letter codes of Blunt Airlines and Flippers, because no registered one was found. The made-up ones were not found in OpenFlights, Wikipedia's code lists or Wikidata. Which routes they fly comes from the published and estimated routes above, so their flights add up to the real airlines' | Invented for the game |
 | flight-search.json, flight-map.json | Which cabins other airlines sell, waits between flights, the cost of two flights on one ticket, and how Best is ordered | Game design, estimates |
 | aircraft-types.json, makers | Home country of each maker, from its English Wikipedia page, read 26 Dec 2026. Airbus is a European company, listed under France, where it has its main base | Published |
+| alliances.json | Alliances of the computer airlines: names, mottos and members, all invented | Game design |
 | airline-pages.json | How many rows Airlines, World Overview and Alliances show, and how close their maps go | Game design |
 | countries.json | People and income a person (GDP per person, US dollars): World Bank, SP.POP.TOTL and NY.GDP.PCAP.CD, latest year each, read 26 Dec 2026. The World Bank leaves out Cook Islands, Niue, Wallis and Futuna, Norfolk Island, Christmas Island and the Cocos (Keeling) Islands, so those are the census and GDP figures on their English Wikipedia pages. Capitals from the World Bank, spelt the usual way | Published. Income isn't published for Niue, Norfolk Island or Christmas Island |
 | airport-pages.json | How much the Airports and Countries pages show, and plain names for the runway surfaces in airports.json | Game design |
@@ -95,6 +96,8 @@
 | ratings.json | How facts about a flight become marks out of 5, and how much each thing counts | Game design |
 | marketing.json, places | People in each Australian urban area at 30 June 2025, from the Australian Bureau of Statistics, as listed by .id (https://www.id.com.au/insights/articles/top-50-largest-cities-and-towns-in-australia/) | Published |
 | marketing.json, everything else | Image, awareness, campaign prices, and people near places without a published figure | Estimate and game design |
+| lounges.json | Building prices, rent, staff, food, wear, and what a lounge is worth to a passenger | Estimate and game design |
+| cargo.json | Hold sizes, weights, rates, how much freight there is and when it is booked. Set so freight earns about what the old $8 a passenger did | Estimate and game design |
 | pricing.json | When a cabin counts as mostly empty or sells out early, and the steps offered | Game design |
 | fares.json lowestPercent, highestPercent; chance.json | The fare slider's ends, and the fixed numbers that make luck repeatable | Game design |
 

@@ -1,14 +1,14 @@
 {
- "about": "Flight Map: how many flights are listed beside it, how often they move, and how often the game looks for flights that have left or landed. shapes are our own drawings of aircraft from above, nose to the right, one for each body, one for engines at the tail (rearEngines lists those types) and one for four engines (fourEngines). size is how big they are drawn: full size when a degree is this many pixels wide, smaller further out. track is the chosen flight's line, solid where it has flown and hollow where it hasn't",
+ "about": "Flight Map: how many flights are listed beside it, how often they move, and how often the game looks for flights that have left or landed. shapes are our own drawings of aircraft from above, nose to the right, one for each body, one for engines at the tail (rearEngines lists those types) and one for four engines (fourEngines). size is how big they are drawn: full size when a degree is this many pixels wide, smaller further out, and yours and the chosen one standOut times bigger. track is the chosen flight's line, solid where it has flown and hollow where it hasn't",
  "rows": 8,
  "moveMs": 5000,
  "lookMs": 30000,
  "rearEngines": ["crj900", "f70", "f100", "c909", "b717-200"],
  "fourEngines": ["rj100", "b747-400", "a380-800"],
  "size": {
-  "fullAtPx": 24,
-  "least": 0.55,
-  "most": 1.5
+  "fullAtPx": 34,
+  "least": 0.36,
+  "most": 1.3, "standOut": 1.5
  },
  "track": {
   "halfPx": 3.5,
