@@ -10,6 +10,10 @@ export const strip = (list) => `<dl class="card strip fin-strip">${list.map(([na
 export const block = (title, body, note = '', side = '') => `<section class="card"><header class="card-head"><div><h2>${title}</h2>${note && `<p>${note}</p>`}</div>${side}</header>${body}</section>`;
 export const segment = (key, names, now, label) => `<div class="segment" role="group" aria-label="${label}">${(Array.isArray(names) ? names : Object.entries(names)).map(([id, name]) => `<button type="button" data-${key}="${id}" aria-pressed="${String(id) === String(now)}">${name}</button>`).join('')}</div>`;
 export const routeName = (world, id, ends) => (ends ?? id.split('-')).map((x) => esc(placeName(airportOf(world, x)))).join(' - ');
+// Headings that sort: list is [key, name, class], and sort is { by, down }. turn changes a sort when a heading is pressed.
+export const sortHeads = (list, sort) => list.map(([key, name, cls = '']) => (key ? `<th scope="col" class="${cls}" aria-sort="${key !== sort.by ? 'none' : sort.down ? 'descending' : 'ascending'}"><button type="button" data-order="${key}">${name}</button></th>` : `<th scope="col" class="${cls}">${name}</th>`)).join('');
+export const turn = (sort, key, words = []) => ({ by: key, down: sort.by === key ? !sort.down : !words.includes(key) });
+export const inOrder = (list, of, down) => [...list].sort((a, b) => { const p = of(a), q = of(b); return (typeof p === 'string' ? p.localeCompare(q) : p - q) * (down ? -1 : 1); });
 // A payment in words: what it was, and for which aircraft, airport or loan.
 export function paymentName({ world, save }, x) {
   const plane = x.registration ?? save.fleet.find((a) => a.id === x.aircraft)?.registration, about = [plane ?? (x.aircraft ? 'An Aircraft You No Longer Have' : ''), x.airport ? placeName(airportOf(world, x.airport)) : '', x.loan ? `Loan ${x.loan}` : '', x.order ? 'New Aircraft' : '', x.flight && x.kind === 'bill' ? `Flight ${x.flight.split('-')[0]}` : ''].filter(Boolean)[0] ?? '';

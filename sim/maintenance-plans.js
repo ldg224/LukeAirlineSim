@@ -6,7 +6,7 @@ import { cameOf, craftOf, typeOf } from './fleet.js';
 import { conditionOf, leavingOf, marketOf, newQuote, stateOf, valueOf, yearMs } from './aircraft-market.js';
 import { bookedBy, planFor } from './live.js';
 import { flightsBetween } from './timetable.js';
-import { bodyOf, checkCost, dueAt, familyOfType, faultChance, healthOf, placesFor, recordOf, ruleOf } from './maintenance.js';
+import { barredBy, hangarOf, shopsOf, bodyOf, checkCost, dueAt, familyOfType, faultChance, healthOf, placesFor, recordOf, ruleOf } from './maintenance.js';
 import { soldUntil, stopsOf, weekOf } from './systems/maintenance.js';
 
 const without = (save, plane) => ({ ...save, maintenance: { ...save.maintenance, planes: { ...save.maintenance.planes, [plane.id]: { ...recordOf(save, plane), job: null } } } });
@@ -25,13 +25,13 @@ export function nightsFor(world, save, plane, kind, now, only = null) {
   for (const s of stops) {
     for (const p of placesFor(world, seen, plane, kind, s.at, s.from)) {
       const fits = s.from + p.ms <= s.until; if (!p.free || (only && p.id !== only) || (!fits && s.from < sold)) continue;
-      const until = s.from + p.ms, job = { kind, place: p.id, name: p.name, iata: p.iata, cost: p.cost, startsAt: s.from, until, resumesAt: fits ? until : stops.find((x) => x.at === s.at && x.until >= until)?.until ?? until }, day = localAt(s.from, zone).day, was = nights.get(day);
-      const better = !was || Number(fits) - Number(was.fits) || (quick ? was.job.until - was.job.startsAt - p.ms || was.job.cost - p.cost : was.job.cost - p.cost || was.job.until - was.job.startsAt - p.ms); if (better === true || better > 0) nights.set(day, { day, job, fits, late: s.from > due });
+      const until = s.from + p.ms, job = { kind, place: p.id, name: p.name, iata: p.iata, cost: p.cost, startsAt: s.from, until, resumesAt: fits ? until : stops.find((x) => x.at === s.at && x.until >= until)?.until ?? until }, day = localAt(s.from, zone).day, was = nights.get(day), barred = barredBy(world, seen, plane, kind, s.at, p);
+      const better = !was || Number(fits) - Number(was.fits) || Number(Boolean(was.barred)) - Number(Boolean(barred)) || (quick ? was.job.until - was.job.startsAt - p.ms || was.job.cost - p.cost : was.job.cost - p.cost || was.job.until - was.job.startsAt - p.ms); if (better === true || better > 0) nights.set(day, { day, job, fits, barred, late: s.from > due });
     }
   }
   // Only a check too long for any gap has to take flights out.
   const all = [...nights.values()], list = (all.some((n) => n.fits) ? all.filter((n) => n.fits) : all).sort((a, b) => a.job.startsAt - b.job.startsAt).slice(0, rules.nightsShown).map((n) => ({ ...n, out: n.fits ? [] : flightsOut(world, save, plane, n.job) }));
-  const score = (n) => [Number(n.late), n.out.length, n.job.cost], before = (a, b) => { const x = score(a), y = score(b), i = x.findIndex((v, k) => v !== y[k]); return i >= 0 && x[i] < y[i]; }, best = list.reduce((a, b) => (!a || before(b, a) ? b : a), null);
+  const score = (n) => [Number(Boolean(n.barred)), Number(n.late), n.out.length, n.job.cost], before = (a, b) => { const x = score(a), y = score(b), i = x.findIndex((v, k) => v !== y[k]); return i >= 0 && x[i] < y[i]; }, best = list.reduce((a, b) => (!a || before(b, a) ? b : a), null);
   return list.map((n) => ({ ...n, best: n === best }));
 }
 // Books a check for one night, or moves the one that is booked.
@@ -42,6 +42,15 @@ export function bookNight(world, save, planeId, { kind, day, only = null }, now)
 
 // Takes a check that hasn't started off the plan. One that is due is booked again at midnight.
 export function dropCheck(world, save, planeId, now) { const plane = save.fleet.find((a) => a.id === planeId), why = stuck(world, save, plane, now); if (why) return { problem: { kind: why } }; recordOf(save, plane).job = null; return {}; }
+
+// Every bay the player's aircraft use between two times, with what is in it. Their own and rented bays are always listed, even empty. bay is null at a place where none is held, one line for each aircraft there at once.
+export function baysBetween(world, save, from, until) {
+  const mine = save.maintenance, jobs = save.fleet.map((plane) => ({ plane, job: mine.planes[plane.id]?.job })).filter(({ job }) => job && job.startsAt < until && job.until > from).sort((a, b) => a.job.startsAt - b.job.startsAt || a.plane.id - b.plane.id);
+  const held = [...mine.hangars.map((h) => ({ place: `hangar-${h.id}`, name: hangarOf(world, h).name, iata: h.iata, kind: 'own', bays: h.bays, readyAt: h.readyAt })), ...mine.contracts.map((c) => { const w = shopsOf(world).find((x) => x.id === c.shop); return { place: w.id, name: w.name, iata: w.iata, kind: w.airline ? 'rented' : 'reserved', bays: c.bays, readyAt: 0 }; })];
+  const rows = held.flatMap(({ bays, ...x }) => Array.from({ length: bays }, (_, i) => ({ ...x, bay: i + 1, jobs: [] }))), clear = (row, job) => row.jobs.every((x) => x.job.until <= job.startsAt || x.job.startsAt >= job.until);
+  for (const x of jobs) { let row = rows.find((r) => r.place === x.job.place && r.iata === x.job.iata && clear(r, x.job)); if (!row) { row = { place: x.job.place, name: x.job.name, iata: x.job.iata, kind: 'open', bay: null, readyAt: 0, jobs: [] }; rows.push(row); } row.jobs.push(x); }
+  return rows;
+}
 
 // Spares: aircraft with no week, waiting at one airport to fly for another that breaks down.
 export const spareOf = (save, id) => save.maintenance.spares.find((s) => s.aircraft === id) ?? null;

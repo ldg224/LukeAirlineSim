@@ -1,0 +1,18 @@
+{
+  "about": "What a player can set for the airline. agents: selling through travel agents reaches people who book that way, and their fees are part of what selling a ticket costs. saves is the share of that cost gone without them, and homeTimes and overseasTimes are how many times as likely people are to choose us without them. logoPx is the size a logo is kept at, and logoMost the most letters it may take up in the save",
+  "estimate": ["agents"],
+  "descriptionMost": 1000,
+  "hubsMost": 10,
+  "logoPx": 128,
+  "logoMost": 80000,
+  "logoQuality": 0.9,
+  "agents": { "saves": 0.4, "homeTimes": 0.94, "overseasTimes": 0.82 },
+  "numbers": [
+    { "id": "off", "name": "Off" },
+    { "id": "count", "name": "Counting Up", "start": "" },
+    { "id": "code", "name": "Flight Code", "start": "{code}-" },
+    { "id": "type", "name": "Aircraft Type", "start": "{type}-" },
+    { "id": "year", "name": "Year It Joined", "start": "{year}-" },
+    { "id": "own", "name": "Your Own" }
+  ]
+}

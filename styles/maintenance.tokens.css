@@ -5,3 +5,5 @@
 :root[data-layout="phone"] { --mt-strip: 1fr 1fr; --mt-plane: minmax(0, 1fr) 7rem; --mt-plane-engines: minmax(0, 1fr); --mt-list: minmax(0, 1fr) auto; --mt-shop: minmax(0, 1fr) minmax(0, 1fr); --mt-place: 8rem; }
 :root { --mt-pick-w: 54rem; --mt-pick-h: 86vh; --mt-night: 11rem minmax(0, 1fr) 7rem 8.5rem; }
 :root[data-layout="phone"] { --mt-night: minmax(0, 1fr) auto; }
+:root { --mt-limit: 13rem; --mt-airport: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr); }
+:root[data-layout="phone"] { --mt-airport: minmax(0, 1fr); }

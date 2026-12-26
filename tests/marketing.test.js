@@ -66,6 +66,8 @@ test('cities and countries are known as well as their airports, and usual staff 
   const save = flying('MEL', 'HBA', 'a220-asp'); for (const level of ['airport', 'city', 'country']) { const list = whoKnows(world, save, level); assert.ok(list.length && list.every((x) => x.points > 0 && x.points <= rules.most)); }
   assert.equal(imageAlso(world, save, now).staff, 0); save.personnel.mood.crew = 0; assert.ok(imageAlso(world, save, now).staff < 0);
 });
-test('a save with campaigns from before finished ones were kept still opens', () => {
-  const save = launch(flying('MEL', 'HBA', 'a220-asp'), { at: 'HBA', km: 50 }, 5000, 4); delete save.marketing.past; assert.ok(isUsableSave(reload(save), 1, world)); assert.deepEqual(bringForward(reload(save), world).marketing.past, []);
+
+test('an airline saved before finished campaigns were kept still opens', () => {
+  const save = reload(bringForward(foundAirline({ name: 'Early Bird', iata: 'E7', icao: 'EBD', home: 'MEL', colour: '#07402f' }, now, { economy: world.economy, version: 1 }), world)); delete save.marketing.past;
+  assert.ok(isUsableSave(save, 1, world)); assert.deepEqual(bringForward(save, world).marketing.past, []);
 });

@@ -5,7 +5,7 @@ import { world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { DAY, weekday, WEEK } from '../sim/clock.js';
 import { inbox } from '../sim/systems/inbox.js';
-import { mark, markAllRead, messages, milestones, news, timeline, turn, unread } from '../sim/story.js';
+import { biggestAt, mark, markAllRead, messages, milestones, news, timeline, turn, unread } from '../sim/story.js';
 
 const began = Date.UTC(2026, 11, 2, 3), fresh = () => bringForward(foundAirline({ name: 'Story Air', iata: '9C', icao: 'STY', home: 'SYD', colour: '#07402f' }, began, { economy: world.economy, version: 1 }), world);
 const fmt = new Proxy({}, { get: () => String }), sale = (id) => ({ id, at: began + id, system: 'rivals', kind: 'sale', airline: 'bluegum', percentOff: 10, routes: ['MEL-SYD'] });
@@ -36,4 +36,13 @@ test('news goes back to the first week and no further, and is the same each time
   const save = fresh(); assert.equal(news(world, save, began + DAY).length, 1); const later = news(world, save, began + 60 * DAY); assert.equal(later.length, world.story.newsWeeks);
   assert.ok(later.every((w) => weekday(w.monday) === WEEK[0] && w.items.length)); assert.deepEqual(later, news(world, save, began + 60 * DAY));
   const all = new Set(world.story.topics.flatMap((t) => t.from)); assert.equal(all.size, world.story.topics.flatMap((t) => t.from).length);
+});
+
+test('a week in profit, places, a long route, being the biggest and anniversaries are all noticed', () => {
+  const save = fresh(), by = () => Object.fromEntries(milestones(world, save).map((m) => [m.id, m])); save.routes = ['MEL', 'BNE', 'HBA', 'PER', 'DPS'].map((c, i) => ({ id: [c, 'SYD'].sort().join('-'), ends: ['SYD', c], openedAt: began + i * DAY })); save.advancedTo = began + 40 * DAY;
+  assert.equal(by()['places-5'].at, began + 4 * DAY); assert.equal(by()['far-4000'].at, began + 4 * DAY); assert.equal(by()['week-1'].at, null); assert.equal(by()['top-1'].at, null);
+  save.books = { [Math.floor(began / DAY) + 8]: { tickets: 5000 } }; const { at } = by()['week-1']; assert.ok(at > began + 8 * DAY && at <= began + 15 * DAY);
+  assert.deepEqual(timeline(world, save).filter((x) => x.kind === 'anniversary').map((x) => x.name), ['One Month']); save.advancedTo = began + 800 * DAY; assert.equal(timeline(world, save).filter((x) => x.kind === 'anniversary').length, 5);
+  const port = (...seats) => ({ airlines: new Map(seats.map(([airline, n]) => [airline, { airline, seats: n }])) }); assert.equal(biggestAt(new Map([['AAA', port([null, 9])], ['BBB', port([null, 5], ['x', 5])]])), null); assert.equal(biggestAt(new Map([['CCC', port([null, 6], ['x', 5])]])), 'CCC');
+  const told = []; save.inbox = undefined; inbox.daily(world, save, Date.UTC(2026, 11, 13, 13), { tell: (k) => told.push(k), day: 1 }); assert.ok(inbox.usable(world, save.inbox)); save.inbox.top = { at: began, iata: 'PER' }; assert.ok(inbox.usable(world, save.inbox)); assert.equal(by()['top-1'].at, began); assert.ok(isUsableSave({ ...fresh(), inbox: save.inbox }, 1, world));
 });

@@ -7,7 +7,7 @@ import { trail } from '../app/views/guide.js';
 
 const topics = world.guide.groups.flatMap((g) => g.topics), menu = world.menu.items ?? world.menu;
 test('every figure in the Guide is found, and none is typed in', () => {
-  for (const t of topics) for (const s of [...t.text, ...t.tips]) {
+  for (const t of topics) for (const s of [...t.text, ...t.tips, ...(t.table?.rows.flat() ?? [])]) {
     for (const [, look, path] of s.matchAll(/\{(\w+):([\w.]+)\}/g)) { assert.ok(['n', 'money', 'percent'].includes(look), s); assert.ok(Number.isFinite(path.split('.').reduce((x, k) => x?.[k], world)), `${t.id}: ${path}`); }
     assert.doesNotMatch(s.replace(/\{[^}]*\}/g, '').replaceAll('$0', ''), /\d/, t.id);
   }
