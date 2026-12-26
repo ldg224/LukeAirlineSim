@@ -55,8 +55,8 @@ function allowance(world, home, to) {
     const seatsAWeek = (people) => people / rule.weeksAYear / 2 / rule.loadFactor, pairs = flown.get(key);
     // A country's islands share one limit, so its busiest main airport speaks for all of them.
     const mains = (code) => Object.entries(world.internationalAirports.mainAirport).filter(([c]) => country(c) === code).map(([, iata]) => airports.get(iata));
-    const people = ([a, b]) => yearlyPassengers(world, a, b).people;
-    const seats = seatsAWeek(pairs ? add(pairs, people) : Math.max(...mains(home).flatMap((a) => mains(to).map((b) => people([a, b])))));
+    const people = ([a, b]) => yearlyPassengers(world, a, b).people, couldBe = (pair) => (people(pair) / world.demand.notFlownTodayTimes) * rule.notFlownTimes;
+    const seats = seatsAWeek(pairs ? add(pairs, people) : Math.max(...mains(home).flatMap((a) => mains(to).map((b) => couldBe([a, b])))));
     allowances.set(key, { left: seats < rule.thinBelowSeatsAWeek ? rule.thinFlights : Math.max(rule.usualFlights, Math.round((rule.shareOfSeatsFlown * seats) / rule.seatsAFlight)), evidence: pairs ? 'real-flights' : 'similar-pairs' });
   }
   return { allowed: true, unlimited: false, unit: 'flights', group: `${home}-${to}-estimate`, from: [], abroad: [], source: 'estimate', asAt: rule.readOn, over: 0, ...allowances.get(key) };

@@ -104,11 +104,28 @@ function faults(plan, legs, monday) {
   });
   return list;
 }
+// A week can be so full that one long delay never goes away, above all where an airport closes overnight and the aircraft has to wait until morning.
+// Each flight in turn gets the longest delay there is, and the aircraft has to be back on time soon after.
+function tooFull(plan, legs, monday) {
+  const { world } = plan, longest = Math.max(...world.lateness.ownDelay.map((x) => x.toMinutes)) * MINUTE, start = momentOf(monday, 0, plan.trip(legs[0].from, legs[0].to).from.zone);
+  const all = flightsBetween(plan, legs, start, start + 2 * WEEK.length * DAY), one = all.filter((f) => f.leavesAt < start + WEEK.length * DAY);
+  for (const [i, f] of one.entries()) {
+    const held = (x, at) => openFrom(world, plan.trip(x.from, x.to), at); let at = held(f, f.leavesAt + longest);
+    for (let k = i + 1; k < all.length; k++) {
+      const ready = at + all[k - 1].landsAt - all[k - 1].leavesAt + plan.ground(all[k - 1], all[k]).minutes * MINUTE;
+      if (ready <= all[k].leavesAt) break;
+      if (all[k].leavesAt > f.leavesAt + world.flying.catchUpDays * DAY) return [{ kind: 'full', f, day: weekday(f.day) }];
+      at = held(all[k], ready);
+    }
+  }
+  return [];
+}
 // Checks a normal week first, then every week that has different clocks, so a timetable that breaks when daylight saving starts is caught now.
 export function check(plan, legs, now) {
   if (!legs.some((x) => x.days.length)) return [];
   const monday = refMonday(now), usual = faults(plan, legs, monday);
   if (usual.length) return usual;
+  const full = tooFull(plan, legs, monday); if (full.length) return full;
   const zones = [...new Set(legs.flatMap((x) => { const t = plan.trip(x.from, x.to); return [t.from.zone, t.to.zone]; }))], seen = new Set();
   for (let i = 0; i <= plan.world.flying.checkWeeks; i++) {
     const start = monday + i * WEEK.length, clocks = [0, 1, 2].map((k) => zones.map((z) => momentOf(start + k * WEEK.length, 0, z) - (start + k * WEEK.length) * DAY).join()).join('|');

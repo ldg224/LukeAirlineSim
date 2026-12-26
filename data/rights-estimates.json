@@ -1,9 +1,10 @@
 {
  "readOn": "2026-12-26",
- "about": "Used when rights.json has no answer. Flights a week, each way, LEFT for a new airline. x = seats a week each way: for each pair of airports flown today between the two countries, passengers a year from routes-overseas.json, or from the overseas formula, / weeksAYear / 2 / loadFactor, added up. If none is flown: notFlownTodayTimes x the formula between the two mainAirports. Below thinBelowSeatsAWeek the answer is thinFlights. Otherwise the larger of usualFlights and shareOfSeatsFlown x x / seatsAFlight, rounded",
+ "about": "Used when rights.json has no answer. Flights a week, each way, LEFT for a new airline. x = seats a week each way: for each pair of airports flown today between the two countries, passengers a year from routes-overseas.json, or from the overseas formula, / weeksAYear / 2 / loadFactor, added up. If none is flown: notFlownTimes (this file's own, not demand.json's) x the formula between the two mainAirports. Below thinBelowSeatsAWeek the answer is thinFlights. Otherwise the larger of usualFlights and shareOfSeatsFlown x x / seatsAFlight, rounded",
  "weeksAYear": 52,
  "loadFactor": 0.8,
  "seatsAFlight": 180,
+ "notFlownTimes": 0.5,
  "thinBelowSeatsAWeek": 100,
  "thinFlights": 3,
  "usualFlights": 7,

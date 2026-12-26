@@ -67,6 +67,12 @@ export function rivalsOn(world, a, b, market) {
   return some.map((x, i) => ({ name: group.names[i], share: x / all, flights: Math.round((flights * x) / all) }));
 }
 
+// How many people board on average once luck is counted, when luck can move the number up or down by a share but nobody can have a full seat.
+export function likelySold(world, seats, want) {
+  const by = world.demand.flightVariationPercent / 100, low = want * (1 - by), high = want * (1 + by);
+  return high <= seats ? want : low >= seats ? seats : ((seats ** 2 - low ** 2) / 2 + seats * (high - seats)) / (high - low);
+}
+
 export const leavingAppeal = ({ appeal }, minutes) => appeal.departures.find((p) => isWithin(minutes, p))?.times ?? appeal.otherTimes;
 const landingAppeal = ({ appeal }, minutes) => appeal.arrivals.find((p) => isWithin(minutes, p))?.times ?? appeal.otherTimes;
 

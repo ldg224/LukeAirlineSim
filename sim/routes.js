@@ -1,6 +1,6 @@
 // May this aircraft fly this route, what is wrong with a planned week, and what the week is likely to earn.
 import { MINUTE, DAY, WEEK, weekday, localAt, momentOf } from './clock.js';
-import { airportOf, routeId, shareOut, leavingAppeal } from './demand.js';
+import { airportOf, routeId, shareOut, leavingAppeal, likelySold } from './demand.js';
 import { flightCosts, salesPerPassenger, airportWeekly, total } from './costs.js';
 import { check, flightsBetween, refMonday } from './timetable.js';
 import { limitFor, usedBy } from './rights.js';
@@ -50,7 +50,7 @@ export function weekProblems(world, save, { aircraft, legs }, now) {
   return list;
 }
 
-// A normal week on one route, with this plan for one aircraft beside the other aircraft's running weeks. Luck is left out.
+// A normal week on one route, with this plan for one aircraft beside the other aircraft's running weeks. Luck is averaged out.
 export function forecast(world, save, { aircraft, legs, fares }, id, now) {
   const [a, b] = id.split('-'), market = marketOf(world, a, b), route = fares[id], zone = homeZone(world, save), monday = refMonday(now), start = momentOf(monday, 0, zone), end = momentOf(monday + WEEK.length, 0, zone);
   const all = weeksWith(save, aircraft, legs).map(({ plane, legs: own }) => ({ plane, plan: planFor(world, plane), flights: flightsBetween(planFor(world, plane), own, start, end) })), mine = all.flatMap(({ plan, plane, flights }) => flights.filter((f) => routeId(f.from, f.to) === id).map((f) => ({ ...f, plan, plane })));
@@ -60,7 +60,7 @@ export function forecast(world, save, { aircraft, legs, fares }, id, now) {
     const share = shareOut(world, market, usual, day, list.map((f) => ({ leaves: localAt(f.leavesAt, f.zones[0]).minutes, lands: localAt(f.landsAt, f.zones[1]).minutes, fare, seats: f.plan.craft.seats, hours: f.hours })));
     us += share.us; them += share.them;
     list.forEach((f, i) => {
-      const people = share.want[i], costs = flightCosts(world, f.plan.craft, { ...f.plan.trip(f.from, f.to), leavesAt: f.leavesAt }, people), empty = flightCosts(world, f.plan.craft, { ...f.plan.trip(f.from, f.to), leavesAt: f.leavesAt }, 0);
+      const people = likelySold(world, f.plan.craft.seats, share.want[i]), costs = flightCosts(world, f.plan.craft, { ...f.plan.trip(f.from, f.to), leavesAt: f.leavesAt }, people), empty = flightCosts(world, f.plan.craft, { ...f.plan.trip(f.from, f.to), leavesAt: f.leavesAt }, 0);
       sold += people; sales += people * salesPerPassenger(world, f.plan.craft, fare); fixed += total(empty); for (const k of Object.keys(costs)) sums[k] += costs[k];
     });
   }

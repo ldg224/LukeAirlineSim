@@ -53,6 +53,7 @@
 | turnaround.json, jobs and rates | Airbus manuals for the A320 and A321 (May 2017), A330 (April 2013) and A350 (December 2012, preliminary), section 5; Boeing manuals D6-58325-6 (737), D6-58333 Rev O (787) and D6-86073 Rev G (777X, preliminary), section 5 | Published, charts read from the pages |
 | turnaround.json, airline figures | ryanair.com; Australian Aviation, 15 May 2015 (Qantas); Skies, November 2015 (Air Canada); EUROCONTROL Standard Inputs 10.0.2, table 18.1 | Published |
 | turnaround.json, ATR, Saab, Jetstar, overnight work | Forum posts and a cleaning article, as quoted by a search service | Second hand |
+| demand.json notFlownTodayTimes | How much a guess is cut down for a route nobody flies. 0.1 makes the guesses add up to what the published Australian airport totals leave after the published routes: 11.3 million passengers a year. Used overseas too, where there is no such check | Worked out |
 | rivals.json | Invented airline names and how the real airlines' flights are shared between them | Game design |
 | demand.json rivals, daysAYear, assumedFlownAbove, forecastSwing, roadCountries | Usual times and speeds of other airlines, when an unlisted route outside Australia counts as flown, and how wide the forecast is | Game estimates |
 | flying.json fill | When Fill the Week starts and stops, and 20 spare minutes after each landing, which is what the lateness figures are tuned for | Game design |

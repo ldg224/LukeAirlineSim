@@ -6,7 +6,7 @@
  "roadHalfKm": 225,
  "roadPower": 3,
  "miningTimes": 3.6,
- "notFlownTodayTimes": 0.5,
+ "notFlownTodayTimes": 0.1,
  "noRoadToRestOfCountry": [
   {"name": "Tasmania", "airports": ["HBA", "LST", "DPO", "BWT", "FLS", "KNS"], "joinedToEachOther": ["HBA", "LST", "DPO", "BWT"]},
   {"name": "Hamilton Island", "airports": ["HTI"], "joinedToEachOther": []}

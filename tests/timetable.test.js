@@ -46,6 +46,10 @@ test('a week that breaks only when the clocks change is caught beforehand', () =
   // Brisbane keeps its clocks still, so when Sydney's go back in April the first flight lands an hour later there.
   const legs = [newLeg(101, 'SYD', 'BNE', { at: 600 }), newLeg(102, 'BNE', 'SYD', { at })], [bad] = check(p, legs, now); assert.equal(bad?.kind, 'soon'); assert.ok(bad.date > now, 'says when'); assert.deepEqual(check(p, settle(p, [legs[0], { ...legs[1], follows: 101 }], refMonday(now)), now), [], 'waiting for the aircraft never breaks');
 });
+test('a week that could never catch up after a long delay is refused', () => {
+  const p = plan('a220'), d = refMonday(now), full = (a, b, more) => { let legs = fillWeek(p, a, b, new Set(), now); for (let i = 0; i < more; i++) { const [out, back] = nextNumbers(world, new Set(legs.map((x) => x.n))); legs = settle(p, [...legs, newLeg(out, a, b, { follows: legs.at(-1).n, extra: 20 }), newLeg(back, b, a, { follows: out, extra: 20 })], d); } return check(p, legs, now).map((x) => x.kind); };
+  assert.deepEqual(full('SYD', 'ADL', 0), []); assert.deepEqual(full('SYD', 'ADL', 1), ['full']);
+});
 test('a flight over the date line still makes a week', () => {
   const p = plan('a321'), legs = fillWeek(p, 'NAN', 'PPT', new Set(), now), list = flightsBetween(p, legs, now, now + 7 * DAY), east = list.find((f) => f.to === 'PPT'); assert.ok(localAt(east.landsAt, east.zones[1]).day < localAt(east.landsAt, east.zones[0]).day);
 });
