@@ -24,15 +24,15 @@ export function projection(map) {
   };
 }
 
-export function createMap(host, { settings, outline, astro, airports, home, onSelect }) {
+export function createMap(host, { settings, outline, astro, airports, home, onSelect, onPlane }) {
   const map = settings.map, to = projection(map);
   const spots = airports.map((airport) => ({ airport, x: to.x(to.unwrap(airport.lon)), y: to.y(airport.lat), name: shortName(airport), inReach: true }));
   // Labels go to the biggest airports first, and to those in reach before those that are not.
   const byImportance = (a, b) => SIZES.indexOf(a.airport.size) - SIZES.indexOf(b.airport.size) || b.inReach - a.inReach || longest(b.airport) - longest(a.airport);
-  const spotOf = (iata) => spots.find((s) => s.airport.iata === iata);
+  const byCode = new Map(spots.map((s) => [s.airport.iata, s])), spotOf = (iata) => byCode.get(iata);
   const homeSpot = spotOf(home.iata);
   const view = { x: homeSpot.x, y: homeSpot.y, k: 0 };
-  let width = 0, height = 0, selected = homeSpot, hovered = null, glide = 0, frame = 0, flying = [], fitTo = null;
+  let width = 0, height = 0, selected = homeSpot, hovered = null, glide = 0, frame = 0, flying = [], planes = [], fitTo = null;
 
   host.innerHTML = `<svg class="map-svg" tabindex="0" role="application" aria-label="Map of airports. Arrow keys move it, plus and minus zoom, Home returns to your home airport. Use the airport search to choose an airport.">
       <g class="map-world">
@@ -94,8 +94,14 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
   const { bow, craft, aheadShare } = settings.liveMap, bendOf = (a, b) => Math.hypot(b.x - a.x, b.y - a.y) * bow;
   const bent = (a, b) => `M${a.x} ${a.y}Q${(a.x + b.x) / 2} ${(a.y + b.y) / 2 - bendOf(a, b) / 2} ${b.x} ${b.y}`, along = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t - bendOf(a, b) * t * (1 - t) });
   function drawPlanes() {
-    host.querySelector('.map-planes').innerHTML = flying.map(({ from, to: end, share }) => { const [a, b] = [spotOf(from), spotOf(end)], p = screen(along(a, b, share)), q = screen(along(a, b, Math.min(1, share + aheadShare))); return `<path transform="translate(${p.x} ${p.y}) rotate(${(Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI})" d="${craft}"/>`; }).join('');
+    planes = [];
+    host.querySelector('.map-planes').innerHTML = flying.map(({ from, to: end, share, id, cls = '' }) => {
+      const [a, b] = [spotOf(from), spotOf(end)], p = screen(along(a, b, share)); if (p.x < -map.hitPx || p.y < -map.hitPx || p.x > width + map.hitPx || p.y > height + map.hitPx) return '';
+      const q = screen(along(a, b, Math.min(1, share + aheadShare))); planes.push({ id, ...p }); return `<path class="${cls}" transform="translate(${p.x} ${p.y}) rotate(${(Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI})" d="${craft}"/>`;
+    }).join('');
   }
+  // The aircraft closest to a point, if the page wants to know about them.
+  const nearestPlane = (px, py, reachPx) => (onPlane ? planes : []).reduce((best, p) => { const gap = Math.hypot(p.x - px, p.y - py); return gap < best.gap ? { id: p.id, gap } : best; }, { gap: reachPx }).id;
   // Moves and zooms so these places fill the map.
   function fit(codes, marginPx = settings.liveMap.marginPx) {
     fitTo = [codes, marginPx]; if (!width) return;
@@ -158,7 +164,7 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
   }
   function move(e) {
     const now = local(e);
-    if (!pointers.has(e.pointerId)) { if (e.pointerType !== 'touch') hover(nearestTo(now.x, now.y, hitSize(e))); return; }
+    if (!pointers.has(e.pointerId)) { if (e.pointerType !== 'touch') { const plane = nearestPlane(now.x, now.y, hitSize(e)); hover(plane === undefined ? nearestTo(now.x, now.y, hitSize(e)) : null); if (plane !== undefined) svg.classList.add('over'); else if (!hovered) svg.classList.remove('over'); } return; }
     if (!moved && Math.hypot(now.x - start.x, now.y - start.y) < map.dragThresholdPx) return;
     if (pointers.size > 2) return;
     moved = true;
@@ -176,7 +182,8 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
     if (!pointers.delete(e.pointerId) || pointers.size) return;
     svg.classList.remove('dragging');
     if (moved || e.type === 'pointercancel') return;
-    const at = local(e), hit = nearestTo(at.x, at.y, hitSize(e));
+    const at = local(e), plane = nearestPlane(at.x, at.y, hitSize(e)); if (plane !== undefined) { onPlane(plane); return; }
+    const hit = nearestTo(at.x, at.y, hitSize(e));
     if (hit) onSelect(hit.airport);
   }
   function wheel(e) {
@@ -267,8 +274,10 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
       for (const s of spots) s.side = list.reduce((sum, r) => sum + (r.from === s.airport.iata ? spotOf(r.to).x - s.x : r.to === s.airport.iata ? spotOf(r.from).x - s.x : 0), 0) > 0 ? -1 : 1;
       redraw(); host.querySelector('.map-routes').innerHTML = list.map(({ from, to: end, v, cls = '' }) => `<path class="map-route ${cls}" style="--v:${v}" d="${bent(spotOf(from), spotOf(end))}"/>`).join('');
     },
-    // Aircraft in the air: { from, to, share } with how far along each one is.
+    // Aircraft in the air: { from, to, share } with how far along each one is. id is what onPlane is told, and cls is a class to draw it with.
     setFlying(list) { flying = list; drawPlanes(); },
+    // Moves the map so one aircraft is in the middle.
+    follow({ from, to: end, share }) { glideTo(along(spotOf(from), spotOf(end), share)); },
     fit,
     destroy() { watcher.disconnect(); stopGlide(); cancelAnimationFrame(frame); },
   };

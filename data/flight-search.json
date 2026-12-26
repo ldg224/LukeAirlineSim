@@ -1,0 +1,17 @@
+{
+ "about": "Flight Search: what the other airlines sell and how trips with a change work. cabins are the ones sold in front of Economy, by kind of airline and body of aircraft",
+ "cabins": {
+  "full": { "regional": ["business"], "narrow": ["business"], "wide": ["business", "premium"] },
+  "value": { "narrow": ["business"], "wide": ["business"] },
+  "lowCost": { "wide": ["business"] },
+  "regional": {}
+ },
+ "aboutChange": "The shortest wait between two flights inside one country and between countries, the longest anyone would wait, how far out of the way is too far, and what two flights on one ticket cost beside buying each alone",
+ "change": { "homeMinutes": 45, "abroadMinutes": 75, "longestWaitMinutes": 300, "mostKmTimes": 1.45, "mostExtraKm": 150, "fareTimes": 0.85 },
+ "aboutBest": "Best first weighs the fare against the time: what an hour and a change of plane feel like they cost, in Australian dollars",
+ "best": { "anHour": 40, "aChange": 50 },
+ "fewSeats": 9,
+ "mostPeople": 9,
+ "rows": 12,
+ "estimate": "Game design"
+}

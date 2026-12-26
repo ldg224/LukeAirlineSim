@@ -12,14 +12,14 @@ function partsOf(design, plan) {
 }
 const planFor = (world, design) => (design ? planCabin(design, find(world.aircraft, design.aircraft), world.cabin) : null);
 
-// store is [{ seat, count }]. mine is the design the aircraft has now, or null for the layout it came with.
-export function quoteFitting(world, store, mine, design) {
+// store is [{ seat, count }]. mine is the design the aircraft has now, or null for the layout it came with. came is that layout, and {} means it comes empty from the maker.
+export function quoteFitting(world, store, mine, design, came = null) {
   const { cabin: cat, refits: rules } = world, plan = planFor(world, design), now = partsOf(mine, planFor(world, mine)), next = partsOf(design, plan), price = (list, id) => find(list, id).price;
   const seats = [...next.seats].map(([seat, need]) => { const stays = Math.min(need, now.seats.get(seat) ?? 0), stored = Math.min(need - stays, store.find((s) => s.seat === seat)?.count ?? 0); return { seat, need, stays, stored, buy: need - stays - stored }; });
   const out = [...now.seats].map(([seat, had]) => ({ seat, count: had - Math.min(had, next.seats.get(seat) ?? 0) })).filter((s) => s.count > 0);
   // Screens and power stay with a seat that stays. Any other seat gets new ones.
   const extras = add([...next.extras].map(([key, need]) => { const [seat, screens, power] = key.split(','), fresh = need - Math.min(need, now.extras.get(key) ?? 0); return fresh * (price(cat.screens, screens) + price(cat.power, power)); }));
-  const had = mine ?? rules.cameWith[design.aircraft], changed = (key, list) => (had?.[key] === design[key] ? 0 : price(list, design[key])), touched = add(seats.map((s) => s.need - s.stays)) + add(out.map((s) => s.count)) || plan.seats;
+  const had = mine ?? came ?? rules.cameWith[design.aircraft], changed = (key, list) => (had?.[key] === design[key] ? 0 : price(list, design[key])), touched = add(seats.map((s) => s.need - s.stays)) + add(out.map((s) => s.count)) || plan.seats;
   const lines = [
     { id: 'seats', name: 'New Seats', amount: add(seats.map((s) => s.buy * price(cat.seats, s.seat))) },
     { id: 'equipment', name: 'Screens and Power', amount: extras },
