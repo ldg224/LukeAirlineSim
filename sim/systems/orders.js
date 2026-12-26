@@ -77,6 +77,6 @@ export function giveUp(world, save, out, planeId, now) {
   if (leaving.amount < 0 && !out.canPay(-leaving.amount)) return { problem: { kind: 'cash', short: -leaving.amount - save.cash } };
   save.fleet = save.fleet.filter((a) => a !== plane); if (plane.offer) save.orders.taken = [...save.orders.taken, plane.offer];
   if (leaving.kind === 'sell') out.receive('aircraft-sold', leaving.amount, { aircraft: plane.id, registration: plane.registration, cost: plane.bought.price, boughtAt: plane.leasedAt });
-  else if (leaving.amount >= 0) out.receive('deposits-back', leaving.amount, { registration: plane.registration }); else out.pay('leases', -leaving.amount, { registration: plane.registration });
+  else if (leaving.amount >= 0) out.receive('deposits-back', leaving.amount, { registration: plane.registration, deposit: plane.deposit }); else out.pay('leases', -leaving.amount, { registration: plane.registration, deposit: plane.deposit });
   return { leaving };
 }

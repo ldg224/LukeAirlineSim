@@ -13,6 +13,7 @@ import { countriesIn } from '../sim/geo.js';
 import { problemsToFix, goForward } from '../sim/summary.js';
 import { advance, act } from '../sim/live.js';
 import { showAway } from './views/away.js';
+import { showClosed } from './views/closed.js';
 import { takeOff } from './takeoff.js';
 import { loadFilm, playFilm } from './film.js';
 import { showFounding } from './views/found.js';
@@ -129,7 +130,7 @@ function draw(moved = false) {
   const ctx = { ...context(), page }; screen = ctx;
   if (!save) { document.title = world.settings.game.name; film = loadFilm(world); leave = showFounding(app, ctx) ?? leave; scrollTo(0, 0); return; }
   shell(ctx.home);
-  const main = document.getElementById('main'); leave = pageReady(page.page).show(main, ctx, ...rest) ?? leave;
+  const main = document.getElementById('main'); leave = (save.loans?.closedAt && !world.loans.openWhenClosed.includes(page.page) ? showClosed : pageReady(page.page).show)(main, ctx, ...rest) ?? leave;
   shown = location.hash || '#'; document.title = `${main.querySelector('h1').textContent} - ${world.settings.game.name}`;
   scrollTo(0, 0); if (moved) main.focus({ preventScroll: true });
 }
