@@ -1,6 +1,8 @@
 // Help with starting an airline: free codes that suit a name, and airports that make a good home.
 import { airlinesIn, whoHasCode } from './airlines.js';
 import { airportPeople, marketFor } from './demand.js';
+import { airportWeekly } from './costs.js';
+import { gatesAt, holderOf } from './gates.js';
 import { needsSlot } from './slots.js';
 
 // Codes made from the letters of a name that no airline has, best first. kind is 'iata' or 'icao'.
@@ -23,7 +25,7 @@ export function homesIn(world) {
       if (a === b) continue; const m = marketFor(world, a, b); if (m.km > first.rangeKm || m.km < rules.shortestKm) continue;
       const full = Math.min(1, (m.peopleAWeek * rules.flightsAWeek) / (rules.flightsAWeek + m.rivalFlightsAWeek) / seats); room += full; if (full >= rules.fullShare) routes += 1;
     }
-    return { airport: a, people, known, domestic, routes, room, based: airlinesIn(world).filter((x) => x.bases?.[a.iata]).length, slots: needsSlot(world, a.iata, false) };
+    return { airport: a, people, known, domestic, routes, room, based: airlinesIn(world).filter((x) => x.bases?.[a.iata]).length, slots: needsSlot(world, a.iata, false), gates: gatesAt(world, a.iata).filter((g) => holderOf(world, a.iata, g) === 'offered').length, weekly: airportWeekly(world, a) };
   }).sort((x, y) => y.routes - x.routes || y.room - x.room);
   kept.set(world.airports, list); return list;
 }

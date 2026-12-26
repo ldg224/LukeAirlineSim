@@ -14,7 +14,7 @@ export function showFounding(root, { world, now, replaceSave, startAirline, noti
   <form class="found-form" novalidate>${logo(world.settings.game.name)}<h1>Start Your Airline</h1>
     <p class="lead">Pick a home anywhere in ${esc(world.region.name)}: ${fmt.whole(world.airports.length)} airports in ${fmt.whole(countriesIn(world.airports))} countries and territories.</p>
     ${field('name', 'Airline Name', 'You can change this later.', `<input id="name" autocomplete="off" maxlength="${rules.name.max}" aria-describedby="name-hint name-problem">`)}
-    <div class="field-row">${field('iata', 'Flight Code', `${fmt.whole(rules.iataLength)} characters, used in flight numbers.${free('iata')}`, `<input id="iata" class="code-input" autocomplete="off" maxlength="${rules.iataLength}" aria-describedby="iata-hint iata-problem">`)}
+    <div class="field-row">${field('iata', 'Flight Code', `${fmt.whole(rules.iataLength)} characters, used in flight numbers<span data-example></span>.${free('iata')}`, `<input id="iata" class="code-input" autocomplete="off" maxlength="${rules.iataLength}" aria-describedby="iata-hint iata-problem">`)}
     ${field('icao', 'Radio Code', `${fmt.whole(rules.icaoLength)} letters, used by air traffic control.${free('icao')}`, `<input id="icao" class="code-input" autocomplete="off" maxlength="${rules.icaoLength}" aria-describedby="icao-hint icao-problem">`)}</div>
     ${field('home', 'Home Airport', 'Search by city, airport, country or code.', `<div class="picker search">${icon('search')}<input id="home" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="home-list" aria-describedby="home-hint home-problem"><ul id="home-list" role="listbox" aria-label="Matching airports" hidden></ul></div>`)}
     <section class="found-homes"><h2>Good Places to Start</h2><div class="segment" role="group" aria-label="Part of the region">${areas.map((x) => `<button type="button" data-area="${esc(x.name)}">${esc(x.name)}</button>`).join('')}</div><div class="found-cards" data-homes></div><p class="hint">Routes one ${esc(near.name)} could fill with a flight a day each way, beside the airlines there now. Estimates.</p></section>
@@ -27,7 +27,7 @@ export function showFounding(root, { world, now, replaceSave, startAirline, noti
     // Something another airline has is said at once. The rest waits until the player tries to start.
     const taken = checkTaken(world, input), problems = { ...checkFounding(input, rules, world.airports), ...taken }, shown = tried ? problems : taken;
     for (const id of ids) { $(`#${id}-problem`).textContent = shown[id] ?? ''; $(`#${id}`).setAttribute('aria-invalid', Boolean(shown[id])); }
-    return problems;
+    $('[data-example]').textContent = input.iata.length === rules.iataLength ? `, such as ${input.iata} ${world.flying.firstNumber}` : ''; return problems;
   };
   // Codes follow the name until the player writes their own. More shows the next few.
   const own = { iata: false, icao: false }, from = { iata: 0, icao: 0 };
@@ -37,7 +37,7 @@ export function showFounding(root, { world, now, replaceSave, startAirline, noti
   };
   const drawHomes = () => {
     root.querySelectorAll('[data-area]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.area === area)));
-    $('[data-homes]').innerHTML = homesFor(world, area).map((x) => `<button type="button" data-home="${x.airport.iata}" aria-pressed="${x.airport.iata === input.home}"><b>${esc(placeName(x.airport))}</b><span>${x.routes ? `${fmt.count(x.routes, 'route', 'routes')} to fill` : 'Quiet, for small aircraft'}</span><small>${fmt.short(x.people).replace(/^\D+/, '')} passengers a year${x.domestic ? ' inside the country' : ''}. ${x.based ? `${fmt.count(x.based, 'airline', 'airlines')} based here` : 'No airline based here'}${x.slots ? '. Needs slots' : ''}</small></button>`).join('');
+    $('[data-homes]').innerHTML = homesFor(world, area).map((x) => `<button type="button" data-home="${x.airport.iata}" aria-pressed="${x.airport.iata === input.home}"><b>${esc(placeName(x.airport))}</b><span>${x.routes ? `${fmt.count(x.routes, 'route', 'routes')} to fill` : 'Quiet, for small aircraft'}</span><small>${fmt.short(x.people).replace(/^\D+/, '')} passengers a year${x.domestic ? ' inside the country' : ''}. ${x.based ? `${fmt.count(x.based, 'airline', 'airlines')} based here` : 'No airline based here'}${x.slots ? '. Needs slots' : ''}${x.gates ? `. ${fmt.count(x.gates, 'gate', 'gates')} to rent` : ''}. ${fmt.money(x.weekly)} a week to be here</small></button>`).join('');
   };
   const setHome = (a) => { input.home = a.iata; homeBox.value = `${placeName(a)} (${a.iata})`; check(); drawHomes(); };
   $('form').onclick = (e) => {
