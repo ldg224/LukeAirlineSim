@@ -18,7 +18,9 @@ export function curve(points, x) {
   return points[points.length - 1][1];
 }
 
+// Seats across that leave the aisle clear. A seat made only for bigger or smaller aircraft has none here.
 export function layoutsFor(seat, aircraft, catalog) {
+  if (seat.forBody && !seat.forBody.includes(aircraft.body)) return [];
   return catalog.layouts.filter((l) => l.letters.length === aircraft.aisles + 1
     && seatsAcross(l) * seat.installedWidthM + aircraft.aisles * aircraft.minAisleM <= aircraft.cabinWidthM);
 }
@@ -39,6 +41,13 @@ function seatsInRow(layout, seat, aircraft) {
   });
   return out;
 }
+
+// The food, toilet and wardrobe spaces made for this aircraft.
+export const spacesFor = (list, aircraft) => list.filter((x) => !x.for || x.for.includes(aircraft.id));
+
+// The seats a class can have on this aircraft, lowest price first, and the classes with at least one. keep is the seat a design already has: it stays on offer even when it is no longer sold.
+export const seatsFor = (classId, aircraft, catalog, keep = null) => catalog.seats.filter((s) => s.id === keep || (!s.plain && s.classes.includes(classId) && layoutsFor(s, aircraft, catalog).length)).sort((a, b) => a.price - b.price);
+export const classesFor = (aircraft, catalog, keep = null) => catalog.classes.filter((c) => c.id === keep || seatsFor(c.id, aircraft, catalog).length);
 
 export function planCabin(design, aircraft, catalog) {
   const front = find(catalog.front, design.front), rear = find(catalog.rear, design.rear);
@@ -80,30 +89,43 @@ function costOf(design, cabins, front, rear, catalog) {
     { id: 'equipment', name: 'Screens and Power', amount: perSeat(catalog.screens, 'screens') + perSeat(catalog.power, 'power') },
     { id: 'facilities', name: 'Toilets and Food Space', amount: front.price + rear.price },
     { id: 'wifi', name: 'Wi-Fi', amount: find(catalog.wifi, design.wifi).price },
-    { id: 'labour', name: 'Fitting', amount: catalog.fittingLabour },
+    { id: 'labour', name: 'Fitting', amount: catalog.fittingLabour.base + catalog.fittingLabour.perSeat * sum(cabins.map((c) => c.seats)) },
   ];
   return { lines, total: sum(lines.map((l) => l.amount)) };
 }
 
-// Comfort out of 10 for each cabin, with every part that made it.
-export function rateCabins(design, plan, hours, catalog) {
+// What makes one cabin comfortable, before the length of the flight is counted. null for a cabin with no seats.
+function comfortParts(design, plan, catalog) {
   const rules = catalog.comfort;
-  const weight = rules.shortFlightWeight + (1 - rules.shortFlightWeight) * clamp(hours / rules.fullWeightHours, 0, 1);
   return design.cabins.map((cabin, i) => {
     const { seat, seats } = plan.cabins[i];
     if (!seats) return null;
     const cm = (cabin.pitchM - seat.standardPitchM) * catalog.cmPerM;
-    const parts = [
-      { name: 'Seat', value: seat.comfort - rules.neutral },
-      { name: 'Legroom', value: cm * (cm < 0 ? rules.tighterPerCm : rules.roomierPerCm) },
-      { name: 'Screens and Power', value: find(catalog.screens, cabin.screens).comfort + find(catalog.power, cabin.power).comfort },
-      { name: 'Wi-Fi', value: find(catalog.wifi, design.wifi).comfort },
-      { name: 'Toilets', value: curve(rules.seatsPerToilet, plan.toilets ? plan.seats / plan.toilets : Infinity) },
-      { name: 'Food Space', value: curve(rules.mealCover, plan.meals / plan.seats) },
-      { name: 'Wardrobe', value: plan.front.wardrobe && rules.wardrobe.classes.includes(cabin.class) ? rules.wardrobe.comfort : 0 },
-    ].map((p) => ({ ...p, value: p.value * weight }));
+    return [
+      { id: 'seat', name: 'Seat', value: seat.comfort - rules.neutral },
+      { id: 'room', name: 'Legroom', value: cm * (cm < 0 ? rules.tighterPerCm : rules.roomierPerCm) },
+      { id: 'screens', name: 'Screens', value: find(catalog.screens, cabin.screens).comfort },
+      { id: 'power', name: 'Power Sockets', value: find(catalog.power, cabin.power).comfort },
+      { id: 'wifi', name: 'Wi-Fi', value: find(catalog.wifi, design.wifi).comfort },
+      { id: 'toilets', name: 'Toilets', value: curve(rules.seatsPerToilet, plan.toilets ? plan.seats / plan.toilets : Infinity) },
+      { id: 'food', name: 'Food Space', value: curve(rules.mealCover, plan.meals / plan.seats) },
+      { id: 'wardrobe', name: 'Wardrobe', value: plan.front.wardrobe && rules.wardrobe.classes.includes(cabin.class) ? rules.wardrobe.comfort : 0 },
+    ];
+  });
+}
+// Comfort out of 10 for each cabin, with every part that made it. Comfort counts for more the longer the flight.
+export function rateCabins(design, plan, hours, catalog) {
+  const rules = catalog.comfort, weight = rules.shortFlightWeight + (1 - rules.shortFlightWeight) * clamp(hours / rules.fullWeightHours, 0, 1);
+  return comfortParts(design, plan, catalog).map((all) => {
+    if (!all) return null;
+    const parts = all.map((p) => ({ ...p, value: p.value * weight }));
     return { score: clamp(rules.neutral + sum(parts.map((p) => p.value)), rules.min, rules.max), parts };
   });
+}
+// How much better each cabin feels than a normal one of its class, in comfort points. Screens, wi-fi and food are left out, because the service rules count those.
+export function feelOf(design, plan, catalog) {
+  const { neutral, usual, countedInService } = catalog.comfort;
+  return comfortParts(design, plan, catalog).map((all, i) => (all ? neutral + sum(all.filter((p) => !countedInService.includes(p.id)).map((p) => p.value)) - usual[design.cabins[i].class] : 0));
 }
 
 // How many more rows of this cabin would still fit.

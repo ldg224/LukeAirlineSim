@@ -170,7 +170,7 @@ export function show(root, ctx, id) {
     const t = e.target, d = t.dataset;
     if (d.band) change({ bands: work.service.bands.map((x, i) => (i === Number(d.band) ? Number(t.value) : x)) }); else if (d.own !== undefined) { const { [asking]: _, ...own } = work.service.own; if (Number(t.value)) own[asking] = Number(t.value); change({ own }); asking = null; }
     else if (d.tick) { const [key, what] = d.tick.split('.'); edit((_, c) => { c.items[key][what] = t.checked; }); } else if (d.pick) { const [key, what] = d.pick.split('.'); edit((_, c) => { c.items[key][what] = Number(t.value); }); } else if (d.copy !== undefined && t.value) edit((p) => { p.cabins[cabin] = structuredClone(p.cabins[t.value]); });
-    else if (d.pickFlight !== undefined) flight = t.value; else if (d.match !== undefined) { work.match = t.checked; drawBar(); root.querySelector('[data-match]')?.focus(); return; } else { if (t.type === 'number') t.value = d.fee ? current()[d.fee] : d.price ? set().items[d.price].price : set().wifiPrice; return; }
+    else if (d.pickFlight !== undefined) flight = t.value; else if (d.match !== undefined) { work.match = t.checked; drawBar(); root.querySelector('[data-match]')?.focus(); return; } else { if (d.name !== undefined && !t.value.trim()) { t.value = current().name; ctx.notice(`A profile needs a name, so this one is still ${current().name}.`); } if (t.type === 'number') t.value = d.fee ? current()[d.fee] : d.price ? set().items[d.price].price : set().wifiPrice; return; }
     draw();
   }
   function onInput(e) {

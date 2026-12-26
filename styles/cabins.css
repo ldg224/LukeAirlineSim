@@ -1,0 +1,2 @@
+/* The baggage hold on a seat plan, for aircraft that carry bags beside the cabin */
+.plan .block-bags rect { fill: var(--border); }
