@@ -6,7 +6,8 @@ const world = { ...data, settings: json('config/settings.json') };
 const kept = new Map(); let room = Infinity, writes = 0, stopAfter = Infinity;
 globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem(k, v) { if (v.length + [...kept].reduce((n, [key, x]) => n + (key === k ? 0 : x.length), 0) > room) throw new Error('full'); if (writes >= stopAfter) throw new Error('closed'); writes++; kept.set(k, v); }, removeItem(k) { if (writes >= stopAfter) throw new Error('closed'); writes++; kept.delete(k); } };
 const { foundAirline, bringForward, isUsableSave } = await import('../sim/airline.js'), { leaseAircraft } = await import('../sim/fleet.js'), { fillWeek } = await import('../sim/timetable.js'), { act, advance, marketAt, marketOf, planFor, startWeek } = await import('../sim/live.js'), { airportOf, routeId } = await import('../sim/demand.js'), { fillAll } = await import('../sim/systems.js');
-const { cantClose, cantMove, cantStart, idOf, mayLiveIn, overlapOf, receive, summaryOf } = await import('../sim/systems/sisters.js'), { backupOf, makeSisters, openBackup } = await import('../app/sisters.js'), { pack } = await import('../app/pack.js');
+const { forecast } = await import('../sim/routes.js'), { everyAirline, rankingOf } = await import('../sim/world.js'), { takenFrom, takenInWeek } = await import('../sim/sister-routes.js');
+const { cantClose, cantMove, cantStart, idOf, mayLiveIn, overlapOf, planned, receive, summaryOf } = await import('../sim/systems/sisters.js'), { backupOf, makeSisters, openBackup } = await import('../app/sisters.js'), { pack } = await import('../app/pack.js');
 
 const DAY = 24 * 60 * 60 * 1000, start = Date.parse('2026-12-07T00:00:00Z'), { game } = world.settings, copy = (x) => JSON.parse(JSON.stringify(x)), input = { name: 'Second Air', iata: 'Z9', icao: 'SEC', home: 'BNE', colour: '#07402f' };
 // An airline with a week on one route, and spare aircraft on the ground.
@@ -71,4 +72,20 @@ test('three airlines full of pictures fit in one browser, and one too many chang
   const big = all.map((s, i) => ({ ...s, pictures: noise(i + 2) })), third = { ...copy(big[1]), foundedAt: big[1].foundedAt + 1, airline: { ...big[1].airline, name: 'Third Air', iata: 'Z8', icao: 'THR' }, pictures: noise(9) }; await g.s.replace([...big, third]);
   const next = await saved(); await next.s.settle(); all = await every(next); assert.equal(all.length, 3); assert.equal(total(all), cash + third.cash); for (const s of all) assert.equal(s.pictures.length, LETTERS);
   await next.s.move(idOf(all[0]), idOf(all[2]), { amount: 1e6 }); const after = await every(await saved()); assert.equal(total(after), cash + third.cash); room = Infinity;
+});
+// Two airlines on one route, each knowing the other. The second is a copy that was founded a moment later.
+function pair(ends, change = (s) => s) { const one = airline(ends, 0), two = change({ ...copy(one), foundedAt: one.foundedAt + 1, airline: { ...one.airline, name: 'Second Air', iata: 'Z9', icao: 'SEC' } }), knows = (a, b) => ({ ...a, sisters: { ...a.sisters, others: [summaryOf(world, b)] } }); return { one, two, both: [knows(one, two), knows(two, one)] }; }
+const weekOf = (s) => ({ aircraft: 1, legs: s.timetables[0].legs, fares: Object.fromEntries(s.routes.map((r) => [r.id, r])) }), cheaper = (s) => ({ ...s, routes: s.routes.map((r) => ({ ...r, fares: r.fares.map((v) => Math.round(v * 0.6)) })) });
+test('before a week is saved, the passengers it takes from the other airline are close to what that airline’s own forecast loses', () => {
+  for (const ends of [['MEL', 'HBA'], ['BNE', 'MKY']]) {
+    const { one, two, both: [mine, theirs] } = pair(ends), id = routeId(...ends), idle = { ...mine, timetables: [], routes: [] }, [{ sister, people }] = takenFrom(world, idle, weekOf(one), id, start), lost = forecast(world, two, weekOf(two), id, start).sold - forecast(world, theirs, weekOf(two), id, start).sold;
+    assert.equal(sister.name, 'Second Air'); assert.ok(lost > 100 && Math.abs(people / lost - 1) < 0.15, `${id}: ${people} beside ${lost}`); assert.deepEqual(takenInWeek(world, idle, weekOf(one), start).map((x) => [x.sister.name, x.routes, x.people]), [['Second Air', [id], people]]);
+    const [apart] = takenFrom(world, pair(ends, cheaper).both[0], weekOf(one), id, start); assert.ok(apart.people < people, `a much cheaper airline loses fewer: ${apart.people} beside ${people}`);
+  }
+  const alone = airline(); assert.deepEqual(takenFrom(world, alone, weekOf(alone), routeId('MEL', 'SYD'), start), []); assert.equal(planned(alone, weekOf(alone)), alone); assert.deepEqual(takenInWeek(world, pair(['MEL', 'HBA']).both[0], weekOf(alone), start), [], 'a route the other doesn’t fly');
+});
+test('all of the player’s airlines are in the list of airlines and in every ranking, once each', () => {
+  const { one, two } = pair(['MEL', 'SYD']), now = start + 9 * DAY, [a, b] = [one, two].map((s) => advance(s, now, world)), plain = everyAirline(world, a, now), all = everyAirline(world, a, now, [b]);
+  assert.equal(all.length, plain.length + 1); assert.deepEqual(all.filter((x) => x.yours).map((x) => [x.airline.name, x.own]), [['First Air', true], ['Second Air', false]]); assert.deepEqual(all.filter((x) => !x.sister), plain); assert.ok(all[1].passengers > 0); assert.equal(all[1].passengers, everyAirline(world, b, now)[0].passengers);
+  for (const by of ['aircraft', 'passengers']) { const list = rankingOf(world, a, now, by, [b]); assert.equal(list.length, rankingOf(world, a, now, by).length + 1); assert.deepEqual(list.map((x) => x.place), list.map((_, i) => i + 1)); assert.equal(list.filter((x) => x.sister === idOf(b)).length, 1); }
 });
