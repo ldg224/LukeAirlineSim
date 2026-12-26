@@ -30,8 +30,8 @@ export const rivals = {
     if (touched.size) out.resell(...touched);
   },
   tells: {
-    joined: (world, save, note) => ({ title: `${airlineOf(world, note.airline).name} Joined Your Route`, text: `It now flies ${places(world, note.route)}, ${note.flights} ${note.flights === 1 ? 'time' : 'times'} a week each way.`, page: 'airlines' }),
-    left: (world, save, note) => ({ title: `${airlineOf(world, note.airline).name} Left Your Route`, text: `It has stopped flying ${places(world, note.route)}.`, page: 'airlines' }),
-    sale: (world, save, note) => ({ title: `${airlineOf(world, note.airline).name} Is Having a Sale`, text: `Its fares are ${note.percentOff}% lower until Sunday, and it flies ${note.routes.map((r) => places(world, r)).join(', ')}. Some of your passengers may go with it.`, page: 'airlines' }),
+    joined: (world, save, note) => ({ title: `${airlineOf(world, note.airline).name} Joined Your Route`, text: `It now flies ${places(world, note.route)}, ${note.flights} ${note.flights === 1 ? 'time' : 'times'} a week each way.`, page: `airlines/${note.airline}` }),
+    left: (world, save, note) => ({ title: `${airlineOf(world, note.airline).name} Left Your Route`, text: `It has stopped flying ${places(world, note.route)}.`, page: `airlines/${note.airline}` }),
+    sale: (world, save, note) => ({ title: `${airlineOf(world, note.airline).name} Is Having a Sale`, text: `Its fares are ${note.percentOff}% lower until Sunday, and it flies ${note.routes.map((r) => places(world, r)).join(', ')}. Some of your passengers may go with it.`, page: `airlines/${note.airline}` }),
   },
 };

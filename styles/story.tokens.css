@@ -1,0 +1,3 @@
+/* Sizes for Inbox, News and Airline History. Colours are always in tokens.css. */
+:root { --story-when: 5.5rem; --story-who: 13rem; --story-mark: 1.25rem; --story-bar: .375rem; }
+:root[data-layout="phone"] { --story-when: 4rem; }

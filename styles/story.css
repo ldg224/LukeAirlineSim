@@ -1,0 +1,13 @@
+/* Messages and events: when on the left, what on the right */
+.story-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); } .story-tools .choose[hidden] { display: none; } .story-weeks { display: grid; gap: var(--s4); }
+.story-list, .story-news, .story-goals { list-style: none; margin: 0; padding: 0; } :is(.story-list, .story-news, .story-goals) li { padding: var(--s4) var(--card-x); border-top: var(--line-w) solid var(--line); }
+.story-list li { display: grid; grid-template-columns: var(--story-when) minmax(0, 1fr); gap: var(--s4); } .story-list time { color: var(--ink-dim); font-size: var(--text-note); } .story-list time small { display: block; } :is(.story-list, .story-news) p { margin: var(--s1) 0 0; color: var(--ink-dim); }
+.story-list .is-fresh, .story-news .is-own { background: var(--go-soft); } :is(.story-list, .story-news) em { margin-left: var(--s3); color: var(--accent-text); font-style: normal; font-size: var(--text-note); font-weight: var(--medium); }
+.story-news li { display: grid; grid-template-columns: var(--story-who) minmax(0, 1fr); gap: var(--s4); } .story-more { display: flex; align-items: center; gap: var(--s4); padding: var(--s4) var(--card-x) var(--card-y); color: var(--ink-dim); font-size: var(--text-note); }
+
+/* What to be told about */
+.story-topics { display: grid; gap: var(--s4); padding: 0 var(--card-x) var(--card-y); } .story-topics .tick { align-items: flex-start; min-height: var(--touch); } .story-topics small { display: block; color: var(--ink-dim); }
+
+/* Milestones */
+.story-goals li { display: grid; grid-template-columns: var(--story-mark) minmax(0, 1fr) auto; align-items: center; gap: var(--s3); } .story-goals small { color: var(--ink-dim); font-variant-numeric: tabular-nums; } .story-goals .is-done .icon { color: var(--accent-text); } .story-bar { display: block; height: var(--story-bar); margin-top: var(--s2); background: var(--line); transform: skewX(var(--lean)); overflow: hidden; } .story-bar i { display: block; height: 100%; width: calc(var(--v) * 100%); background: var(--accent-text); }
+[data-layout="phone"] .story-news li { grid-template-columns: 1fr; gap: var(--s2); }

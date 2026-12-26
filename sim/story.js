@@ -1,0 +1,49 @@
+// What has happened to the airline: its messages, its milestones, and the region's news. All worked out from what the save already keeps.
+import { DAY, WEEK, localAt, mondayOf } from './clock.js';
+import { changesIn } from './airlines.js';
+import { airportOf, isAbroad } from './demand.js';
+import { wordsFor } from './systems.js';
+
+const zoneOf = (world, save) => airportOf(world, save.airline.home).zone, dayStart = (ms) => Math.floor(ms / DAY) * DAY;
+
+// ---- Messages
+export const topicOf = (world, system) => world.story.topics.find((t) => t.from.includes(system)) ?? world.story.otherTopic;
+// Newest first: { id, at, topic, title, text, page, fresh }. The ones in topics that are turned off are left out.
+export function messages(world, save, fmt) {
+  const { read = 0, off = [] } = save.inbox ?? {};
+  return (save.notes ?? []).flatMap((note) => { const topic = topicOf(world, note.system), words = off.includes(topic.id) ? null : wordsFor(world, save, note, fmt); return words ? [{ id: note.id, at: note.at, topic: topic.id, ...words, fresh: note.id > read }] : []; }).sort((a, b) => b.at - a.at || b.id - a.id);
+}
+export const unread = (world, save) => { const { read = 0, off = [] } = save.inbox ?? {}; return (save.notes ?? []).filter((n) => n.id > read && !off.includes(topicOf(world, n.system).id)).length; };
+export const markRead = (save) => { save.inbox = { off: [], ...save.inbox, read: Math.max(0, ...(save.notes ?? []).map((n) => n.id)) }; };
+export const turn = (save, topic, on) => { const off = (save.inbox?.off ?? []).filter((x) => x !== topic); save.inbox = { read: 0, ...save.inbox, off: on ? off : [...off, topic] }; };
+
+// ---- Milestones
+// Every day with a landing: { at, flights, passengers, profit, abroad }, oldest first. Days are counted in UTC, as the save keeps them.
+export function daysFlown(world, save) {
+  const days = new Map(), put = (at, route, flights, passengers, profit) => { const d = days.get(at) ?? { at, flights: 0, passengers: 0, profit: 0, abroad: false }; d.flights += flights; d.passengers += passengers; d.profit += profit; if (route && passengers && isAbroad(world, ...route.split('-').map((c) => airportOf(world, c)))) d.abroad = true; days.set(at, d); };
+  for (const d of save.days ?? []) put(d.at, d.route === 'none' ? null : d.route, d.flights, d.sold, d.profit);
+  for (const f of save.flights) if (f.landed) put(dayStart(f.landsAt), f.route, 1, f.sold, f.profit);
+  return [...days.values()].sort((a, b) => a.at - b.at);
+}
+// { id, name, count, goal, have, at }: at is when it was reached, null while it hasn't been, and undefined when the save no longer says.
+export function milestones(world, save) {
+  const days = daysFlown(world, save), routes = [...save.routes].sort((a, b) => a.openedAt - b.openedAt), sum = (key) => days.reduce((n, d) => n + d[key], 0), landed = days.filter((d) => d.passengers), abroad = days.filter((d) => d.abroad);
+  const when = (key, goal) => { let n = 0; return days.find((d) => (n += d[key]) >= goal)?.at; };
+  const count = { aircraft: [save.nextAircraftId - 1, (goal) => save.fleet.find((a) => a.id === goal)?.leasedAt], routes: [routes.length, (goal) => routes[goal - 1].openedAt], landed: [landed.length, () => landed[0].at], abroad: [abroad.length, () => abroad[0].at], passengers: [sum('passengers'), (goal) => when('passengers', goal)], flights: [sum('flights'), (goal) => when('flights', goal)] };
+  return world.story.milestones.map((m) => { const [have, date] = count[m.count]; return { ...m, have, at: have >= m.goal ? date(m.goal) : null }; });
+}
+// Everything with a date, newest first: { at, kind, ... }.
+export function timeline(world, save) {
+  return [{ at: save.foundedAt, kind: 'founded' }, ...save.fleet.map((a) => ({ at: a.leasedAt, kind: 'aircraft', aircraft: a })), ...save.routes.map((r) => ({ at: r.openedAt, kind: 'route', route: r })), ...milestones(world, save).filter((m) => m.at && !(['aircraft', 'routes'].includes(m.count) && m.goal === 1)).map((m) => ({ at: m.at, kind: 'milestone', name: m.name }))].filter((x) => Number.isFinite(x.at)).sort((a, b) => b.at - a.at);
+}
+
+// ---- News
+// One week at a time, this one first, back to the week the airline was founded: { monday, own, items }. An item is one airline's move: { airline, kind, routes, percentOff, near }, near when it touches the player's routes.
+export function news(world, save, now) {
+  const zone = zoneOf(world, save), today = mondayOf(localAt(now, zone).day), first = mondayOf(localAt(save.foundedAt, zone).day), mine = new Set(save.routes.map((r) => r.id)), dated = timeline(world, save), size = WEEK.length;
+  return Array.from({ length: Math.min(world.story.newsWeeks, (today - first) / size + 1) }, (_, i) => today - i * size).map((monday) => {
+    const { opened, closed, sales } = changesIn(world, save, monday), by = (list, kind) => { const all = new Map(); for (const x of list) all.set(x.airline, [...(all.get(x.airline) ?? []), x.route]); return [...all].map(([airline, routes]) => ({ airline, kind, routes, near: routes.some((r) => mine.has(r)) })); };
+    const items = [...by(opened, 'opened'), ...by(closed, 'closed'), ...sales.map((x) => ({ ...x, kind: 'sale', routes: [], near: false }))];
+    return { monday, own: dated.filter((x) => mondayOf(localAt(x.at, zone).day) === monday), items: items.sort((a, b) => b.near - a.near || b.routes.length - a.routes.length || (a.airline < b.airline ? -1 : 1)) };
+  });
+}
