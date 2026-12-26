@@ -3,7 +3,7 @@ import { esc, icon, photo, pill, placeName, pageHead } from '../dom.js';
 import { named } from '../tail.js';
 import { airlinesIn, fleetOf } from '../../sim/airlines.js';
 import { localAt } from '../../sim/clock.js';
-import { marketOf, stillMade, usedOn } from '../../sim/aircraft-market.js';
+import { marketOf, stillMade, typesNow, usedOn } from '../../sim/aircraft-market.js';
 
 export const styles = ['manufacturers.tokens', 'manufacturers'];
 export const needs = ['airline-pages'];
@@ -14,7 +14,7 @@ let made = false;
 // How many of each type fly in the region, and for whom. The player's own come first.
 function flyers(world, save, day) {
   const all = new Map(), put = (type, row) => all.set(type, [...(all.get(type) ?? []), row]);
-  for (const plane of save.fleet) { const type = world.leases.offers.find((o) => o.id === plane.offer)?.type, known = all.get(type)?.find((x) => x.own); if (known) known.aircraft++; else put(type, { airline: save.airline, own: true, aircraft: 1 }); }
+  for (const plane of save.fleet) { const type = plane.type ?? world.leases.offers.find((o) => o.id === plane.offer)?.type, known = all.get(type)?.find((x) => x.own); if (known) known.aircraft++; else put(type, { airline: save.airline, own: true, aircraft: 1 }); }
   for (const airline of airlinesIn(world)) for (const { type, aircraft } of fleetOf(world, save, airline.id, day)) put(type, { airline, aircraft });
   for (const list of all.values()) list.sort((a, b) => Boolean(b.own) - Boolean(a.own) || b.aircraft - a.aircraft);
   return all;
@@ -22,7 +22,7 @@ function flyers(world, save, day) {
 
 export function show(root, ctx, id) {
   const { world, save, home } = ctx, { types } = world.aircraftTypes, flown = flyers(world, save, localAt(ctx.now(), home.zone).day), one = types.find((t) => t.id === id);
-  return one ? showOne(root, ctx, one, flown.get(id) ?? []) : showAll(root, ctx, types, flown);
+  return one ? showOne(root, ctx, one, flown.get(id) ?? []) : showAll(root, ctx, typesNow(world), flown);
 }
 
 function showAll(root, { world, fmt }, types, flown) {

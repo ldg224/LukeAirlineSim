@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { json, world } from './load.js';
 import { foundAirline, bringForward } from '../sim/airline.js';
 import { leaseAircraft } from '../sim/fleet.js';
-import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, whileAway, stepsDone, balanceAt, problemsToFix } from '../sim/summary.js';
+import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, whileAway, stepsDone, balanceAt, problemsToFix, firstLanded, bookedAhead } from '../sim/summary.js';
 const H = 60 * 60 * 1000, zone = 'Australia/Brisbane', noon = Date.UTC(2026, 11, 26, 2), economy = json('data/economy.json'), leases = json('data/leases.json');
 const start = (at = noon - 48 * H) => foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'BNE', colour: '#07402f' }, at, { economy, version: 1 });
 const flight = (leave, hours, more = {}) => ({ number: 1, aircraft: 1, from: 'BNE', to: 'SYD', km: 750, leavesAt: noon + leave * H, landsAt: noon + (leave + hours) * H, lateMinutes: 0, seats: 100, sold: 80, profit: 1000, ...more });
@@ -56,4 +56,12 @@ test('bills say when the first and the last payment are due', () => {
   let s = start(); leases.offers.slice(0, 2).forEach((o, i) => { s = leaseAircraft(s, o, `VH-TS${i}`, noon - 240 * H, leases); });
   s = { ...s, fleet: s.fleet.map((a, i) => ({ ...a, billAt: noon + (i ? 60 : 130) * H })) };
   assert.deepEqual(billsAhead(s, noon, 7, weekly), [{ kind: 'leases', at: noon + 60 * H, last: noon + 130 * H, amount: leases.offers[0].weekly + leases.offers[1].weekly }]);
+});
+
+test('seats booked on flights still to come, the first flight that landed, and a second base', () => {
+  const at = 1e12, hour = 36e5, flight = (n, leaves, more) => ({ id: `${n}`, seats: 100, sold: 40, left: true, leavesAt: at + leaves * hour, landsAt: at + (leaves + 1) * hour, ...more });
+  const save = { days: [], flights: [flight(1, -9, { landed: true, sold: 70 }), flight(2, -20, { landed: true, sold: 0, seats: 0 }), flight(3, 2), flight(4, 20), flight(5, 30), flight(6, 3, { seats: 0 })] };
+  assert.deepEqual(bookedAhead(world, save, at, 24), { flights: 2, seats: 200, sold: 80 }); assert.equal(bookedAhead(world, { flights: [] }, at, 24), null);
+  assert.equal(firstLanded(save).id, '1'); assert.equal(firstLanded({ ...save, days: [{}] }), null);
+  const s = start(); assert.equal(stepsDone(s).base, false); assert.equal(stepsDone({ ...s, personnel: { bases: ['MEL'] } }).base, true);
 });

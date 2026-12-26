@@ -1,0 +1,17 @@
+rules_version = '2';
+// Who can open what in the game's online store. An airline is one document named after its owner, with the save itself in numbered parts under it.
+// Only the owner can read, write or remove it. Nobody can list airlines, and everything not named here is shut.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) { return request.auth != null && request.auth.uid == uid && request.auth.token.firebase.sign_in_provider == 'password'; }
+    match /airlines/{uid} {
+      allow get, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && request.resource.data.keys().hasOnly(['name', 'at', 'stamp', 'root', 'parts']) && request.resource.data.name is string && request.resource.data.name.size() <= 200
+        && request.resource.data.at is int && request.resource.data.stamp is string && request.resource.data.stamp.size() <= 100 && request.resource.data.root is string && request.resource.data.root.size() <= 100 && request.resource.data.parts is int && request.resource.data.parts >= 1 && request.resource.data.parts <= 8;
+      match /parts/{part} {
+        allow get, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && part.matches('[0-7]') && request.resource.data.keys().hasOnly(['stamp', 'data']) && request.resource.data.stamp is string && request.resource.data.data is bytes;
+      }
+    }
+  }
+}

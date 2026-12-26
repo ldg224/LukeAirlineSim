@@ -8,7 +8,7 @@ import { fillWeek } from '../sim/timetable.js';
 import { advance, startWeek, act, planFor, marketOf, billsDue } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { swayOf } from '../sim/systems.js';
-import { planAdvert, reachOf, livingNear, knownAt, knownAfter, brandTimes, imageOf, wholeImage } from '../sim/marketing.js';
+import { planAdvert, reachOf, livingNear, knownAt, knownAfter, brandTimes, whoKnows, endCampaign, imageAlso, imageOf, wholeImage } from '../sim/marketing.js';
 import { DAY } from '../sim/clock.js';
 
 const now = Date.UTC(2027, 4, 12, 21), add = (list, value) => list.reduce((n, x) => n + value(x), 0), reload = (s) => JSON.parse(JSON.stringify(s)), rules = world.marketing;
@@ -53,4 +53,16 @@ test('a week with only cancelled flights leaves image alone', () => {
   const save = flying('MEL', 'HBA', 'a220-asp'), week = Object.keys(advance(save, now + 2 * DAY, world).ratings.weeks)[0], empty = { people: 0, missed: 30, prompt: 0, ...Object.fromEntries(world.ratings.things.map((t) => [t.id, 0])) };
   save.fleet = []; save.timetables = []; save.flights = []; save.ratings = { days: [], weeks: { [week]: { 'HBA-MEL': { [world.cabin.classes.at(-1).id]: empty } } } }; const later = advance(save, now + 10 * DAY, world);
   assert.deepEqual(later.marketing.image, save.marketing.image); assert.equal(wholeImage(world, later), rules.usual);
+});
+test('adverts never make a new place know the airline less, and a forgotten place goes back to where new ones start', () => {
+  const later = advance(launch(flying('MEL', 'HBA', 'a220-asp'), { at: 'SYD', km: 50 }, 1000, 1), now + 9 * DAY, world); assert.ok(knownAt(world, later, 'SYD') > rules.newPlace); const far = advance(later, now + 400 * DAY, world); assert.ok(knownAt(world, far, 'SYD') >= rules.newPlace && knownAt(world, far, 'SYD') < knownAt(world, later, 'SYD'));
+});
+test('finished campaigns are kept with what they cost, and a region reaches all its countries', () => {
+  const [region] = rules.regions, target = { region: region.id }, plan = planAdvert(world, target); assert.equal(plan.places.length, add(region.countries, (c) => reachOf(world, { country: c }).length)); assert.ok(rules.regions.flatMap((r) => r.countries).every((c) => world.region.countries[c]));
+  const later = advance(launch(flying('MEL', 'HBA', 'a220-asp'), target, 1000, 2), now + 20 * DAY, world), [old] = later.marketing.past; assert.equal(old.how, 'over'); assert.equal(old.paid, 2000); assert.ok(isUsableSave(reload(later), 1, world));
+  const mine = { campaigns: [{ id: 1, ...target, weekly: 1000, weeks: 9, from: 0 }], past: [] }; endCampaign(world, mine, mine.campaigns[0], 3, 'stopped'); assert.equal(mine.past[0].paid, 1000); assert.equal(mine.campaigns.length, 0);
+});
+test('cities and countries are known as well as their airports, and usual staff and aircraft change nothing', () => {
+  const save = flying('MEL', 'HBA', 'a220-asp'); for (const level of ['airport', 'city', 'country']) { const list = whoKnows(world, save, level); assert.ok(list.length && list.every((x) => x.points > 0 && x.points <= rules.most)); }
+  assert.equal(imageAlso(world, save, now).staff, 0); save.personnel.mood.crew = 0; assert.ok(imageAlso(world, save, now).staff < 0);
 });

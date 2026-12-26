@@ -2,13 +2,15 @@
 import { MINUTE, DAY, WEEK, weekday, localAt, momentOf } from './clock.js';
 import { airportOf, routeId, shareOut, leavingAppeal, likelySold } from './demand.js';
 import { flightMoney, airportWeekly, total } from './costs.js';
-import { effectOn } from './service.js';
-import { cabinsOn } from './seating.js';
+import { effectOn, usualTimes } from './service.js';
+import { cabinFare, cabinsOn } from './seating.js';
+import { airlinesOn, airlineOf } from './airlines.js';
+import { cabinOf } from './rival-planes.js';
 import { check, flightsBetween, refMonday } from './timetable.js';
 import { limitFor, usedBy } from './rights.js';
 import { swayOf, problemsWith } from './systems.js';
 import { dayOf, daysBefore } from './summary.js';
-import { planFor, marketOf, marketAt, numberFare, fareFor, startOf, weeksWith as servedWeeks, longEnough, homeZone } from './live.js';
+import { planFor, marketOf, marketAt, numberFare, fareFor, spentOn, startOf, weeksWith as servedWeeks, longEnough, homeZone } from './live.js';
 
 const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0);
 const placed = (save, id) => save.fleet.find((a) => a.id === id);
@@ -124,16 +126,29 @@ export function routeResults(save, id, now, days, zone) {
   return { flights: list.length, profit: add(list, (f) => f.profit), sold: add(list, (f) => f.sold), load: seats ? add(list, (f) => f.sold) / seats : null };
 }
 
-// What one route did in each of the last weeks, oldest first. A week is seven whole days, and the last one ends today. Older flights are kept as one line a day, so this reaches back as far as the airline does.
+// What one route did in each of the last weeks, oldest first. A week is seven whole days, and the last one ends today. Older flights are kept as one line a day, so this reaches back as far as the airline does. spent is null where an older save didn't keep what a day cost.
 export function routeWeeks(save, id, now, weeks) {
-  const today = Math.floor(now / DAY), list = Array.from({ length: weeks }, (_, i) => ({ from: today + 1 - (weeks - i) * WEEK.length, flights: 0, seats: 0, sold: 0, late: 0, sales: 0, profit: 0 }));
-  const put = (day, x) => { const w = list[weeks - 1 - Math.floor((today - day) / WEEK.length)]; if (w && day <= today) for (const key of ['flights', 'seats', 'sold', 'late', 'sales', 'profit']) w[key] += x[key] ?? 0; };
-  for (const d of save.days) if (d.route === id) put(Math.floor(d.at / DAY), d); for (const f of save.flights) if (f.landed && f.route === id) put(Math.floor(f.landsAt / DAY), { ...f, flights: 1, late: 0 });
+  const today = Math.floor(now / DAY), list = Array.from({ length: weeks }, (_, i) => ({ from: today + 1 - (weeks - i) * WEEK.length, flights: 0, seats: 0, sold: 0, late: 0, sales: 0, profit: 0, spent: 0 }));
+  const put = (day, x) => { const w = list[weeks - 1 - Math.floor((today - day) / WEEK.length)]; if (w && day <= today) for (const key of ['flights', 'seats', 'sold', 'late', 'sales', 'profit']) w[key] += x[key] ?? 0; if (w && day <= today) w.spent = w.spent === null || x.spent === undefined ? null : w.spent + x.spent; };
+  for (const d of save.days) if (d.route === id) put(Math.floor(d.at / DAY), d); for (const f of save.flights) if (f.landed && f.route === id) put(Math.floor(f.landsAt / DAY), { ...f, flights: 1, late: 0, spent: spentOn(f) });
   return list;
 }
 // Those weeks as one, with what each passenger and each seat brought in for every kilometre, so short and long routes can be compared.
 export function routeTotals(weeks, km) {
   const sum = (key) => add(weeks, (w) => w[key]), [flights, seats, sold, sales, profit] = ['flights', 'seats', 'sold', 'sales', 'profit'].map(sum); return { flights, seats, sold, sales, profit, load: seats ? sold / seats : null, perPassengerKm: sold ? sales / (sold * km) : null, perSeatKm: seats ? sales / (seats * km) : null };
+}
+
+// How many people fly between two airports in the week from a day, with its holidays and its time of year.
+export const peopleIn = (world, save, id, from) => add(WEEK.map((_, i) => from + i), (day) => marketAt(world, save, ...id.split('-'), day * DAY, day).peopleAWeek) / WEEK.length;
+// Everyone who flies a route, this airline first: flights a week, the share of the seats beside the share of the passengers, and what each cabin costs. week is this airline's own forecast, or null if it has none.
+export function whoCarries(world, save, id, week, fares, now) {
+  const ends = id.split('-'), [a] = ends, usual = marketOf(world, ...ends).fare(airportOf(world, a), now), last = world.cabin.classes.at(-1).id, share = week?.share ?? 0;
+  const mine = week?.flights ? [{ airline: save.airline, own: true, flights: week.flights, seats: week.seats, passengers: share, cabins: Object.fromEntries(world.cabin.classes.filter((c) => week.cabins[c.id]?.seats).map((c) => [c.id, cabinFare(world, save, id, c.id, fares[0])])) }] : [];
+  const others = airlinesOn(world, save, id, localAt(now, homeZone(world, save)).day).map((r) => {
+    const airline = airlineOf(world, r.airline), kinds = cabinOf(world, airline, r.type)?.design.cabins.map((c) => c.class) ?? [last];
+    return { airline, own: false, flights: 2 * r.flights, seats: 2 * r.flights * r.seats, passengers: (1 - share) * r.share, cabins: Object.fromEntries([...new Set(kinds)].map((kind) => [kind, Math.round(usual * r.fareTimes * usualTimes(world, kind, ...ends))])) };
+  }).sort((x, y) => y.passengers - x.passengers), all = [...mine, ...others], seats = add(all, (x) => x.seats);
+  return all.map((x) => ({ ...x, room: seats ? x.seats / seats : 0 }));
 }
 
 // The minutes between a landing and the aircraft's next flight, and what they are used for.

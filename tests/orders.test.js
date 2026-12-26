@@ -6,7 +6,7 @@ import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { fillAll } from '../sim/systems.js';
 import { act, advance, planFor } from '../sim/live.js';
 import { craftOf, typeOf } from '../sim/fleet.js';
-import { deliveriesOf, leavingOf, newQuote, stateOf, stillMade, usedOn, usedTerms, valueOf, rentOf, yearMs } from '../sim/aircraft-market.js';
+import { deliveriesOf, leavingOf, newQuote, stateOf, stillMade, typesNow, usedOn, usedTerms, valueOf, rentOf, yearMs } from '../sim/aircraft-market.js';
 import { orderNew, takeUsed, takeSeveral, giveUp, nextLetters } from '../sim/systems/orders.js';
 const DAY = 24 * 60 * 60 * 1000, now = Date.UTC(2026, 11, 28, 2), types = world.aircraftTypes.types;
 const start = (cash = 5e8) => fillAll(world, bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, now, { economy: { ...world.economy, startingCash: cash }, version: 1 }), world));
@@ -86,4 +86,11 @@ test('several used aircraft are taken together, or none of them', () => {
   const list = usedOn(world, start(), now), few = list.slice(-3), ids = few.map((x) => x.id), take = (before, more = {}) => act(before, now, world, 'orders', (_, copy, out) => takeSeveral(world, copy, out, { ids, finance: 'lease', years: 3, ...more }, now));
   const before = start(), { save } = take(before), due = few.reduce((n, x) => n + usedTerms(world, x).find((t) => t.years === 3).deposit, 0); assert.equal(save.fleet.length, 3); assert.equal(before.cash - save.cash, due); assert.equal(new Set(save.fleet.map((a) => a.registration)).size, 3); assert.ok(isUsableSave(JSON.parse(JSON.stringify(save)), 1, world));
   const poor = start(due - 1); for (const [from, more] of [[poor, {}], [before, { ids: [ids[0], ids[0]] }], [before, { ids: [] }], [before, { years: 99 }], [before, { ids: list.slice(0, world.orders.used.mostAtOnce + 1).map((x) => x.id) }]]) { const done = take(from, more); assert.ok(done.problem); assert.equal(done.save, from); }
+});
+test('a type that has left the game is never offered, no airline flies it, and one already owned still opens and flies', () => {
+  const gone = world.aircraftTypes.types.filter((t) => t.left).map((t) => t.id); assert.ok(gone.length); assert.ok(typesNow(world).every((t) => !gone.includes(t.id)));
+  for (const a of world.airlines.airlines) assert.ok(!a.types.some((t) => gone.includes(t)), a.id);
+  for (const seed of ['one', 'two', 'three']) assert.ok(usedOn(world, { ...start(), seed }, now).every((x) => !gone.includes(x.type)));
+  const save = start(), type = gone.find((t) => world.cabin.starts.some((s) => s.aircraft === t)), cabin = structuredClone(world.cabin.starts.find((s) => s.aircraft === type)); delete cabin.id; save.fleet.push({ id: save.nextAircraftId++, type, built: now, checkedAt: now, leasedAt: now, hours: 0, cycles: 0, at: 'MEL', registration: 'VH-OLD', engines: world.aircraftMarket.types.find((t) => t.id === type).engines[0], cabin, weekly: 0, deposit: 0, bought: { price: 1 } });
+  assert.ok(isUsableSave(JSON.parse(JSON.stringify(save)), 1, world)); assert.ok(planFor(world, save.fleet.at(-1), save).craft.seats > 0);
 });
