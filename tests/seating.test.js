@@ -36,6 +36,10 @@ test('a dearer cabin loses people, some to the one behind it, and a cheaper one 
   const [low, usual, high] = [60, 0, 160].map(share); assert.ok(low.front.share > usual.front.share && usual.front.share > high.front.share); assert.ok(high.back.share > usual.back.share && low.back.share < usual.back.share); assert.ok(high.all < usual.all && Math.abs(usual.all - 1) < 1e-3 && low.all > 1); assert.ok(Math.abs(high.fare - usual.fare * 1.6) <= 1);
   const own = price(one.save, now, (mine) => { mine.cabins.business = 60; mine.routes[one.id] = { business: 160 }; }); assert.equal(cabinFare(world, own, one.id, 'business', 199), high.fare);
 });
+test('an aircraft with only business seats is filled by the few who want them, not by everyone', () => {
+  const { save, id } = flying('MEL', 'HBA', 'a220-asp'), craft = craftOf(world, save.fleet[0]), [only, ...more] = cabinsOn(world, save, { ...craft, fitted: 'all business', seats: 73, cabins: [{ class: 'business', seats: 73 }] }, id, 199);
+  assert.equal(more.length, 0); assert.ok(Math.abs(only.share - wantedShares(world, 'MEL', 'HBA')[0].share) < 1e-3);
+});
 test('better seats win people for their own cabin only', () => {
   const { save, id } = flying('MEL', 'HBA', 'a220-asp'), craft = craftOf(world, save.fleet[0]), lists = [undefined, 2].map((extraComfort) => cabinsOn(world, save, { ...craft, fitted: `test ${extraComfort}`, cabins: craft.cabins.map((c) => (c.class === 'business' ? { ...c, extraComfort } : c)) }, id, 199));
   assert.ok(lists[1][0].share > lists[0][0].share); assert.ok(lists[1][1].share <= lists[0][1].share);

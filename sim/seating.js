@@ -27,8 +27,8 @@ export function cabinsOn(world, save, craft, id, fare, more = 0) {
     const want = Math.max(0, here * (usual / felt) ** rules.classes[kind].power); waiting = (here - want) * rules.movesShare;
     return [{ id: kind, seats: n, fare: price, share: want }];
   });
-  // With one cabin there is nothing to choose, so everybody who wants the flight wants that cabin.
-  return list.length === 1 ? [{ ...list[0], share: 1 }] : list;
+  // On an aircraft with only the last cabin there is nothing to choose, so everybody who wants the flight wants that cabin.
+  return list.length === 1 && list[0].id === mine.at(-1).id ? [{ ...list[0], share: 1 }] : list;
 }
 
 // Puts people who have already booked into the cabins there are now. by is how many had booked each cabin; those it doesn't say, or who no longer fit, go wherever there is room, from the back.
