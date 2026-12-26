@@ -1,6 +1,7 @@
 // The first screen: name the airline, give it codes and choose its home airport.
 import { esc, photo, icon, logo, placeName } from '../dom.js';
 import { bindPicker, searchAirports } from '../picker.js';
+import { unpack } from '../pack.js';
 import { checkFounding, foundAirline, isUsableSave } from '../../sim/airline.js';
 import { countriesIn } from '../../sim/geo.js';
 
@@ -29,7 +30,7 @@ export function showFounding(root, { world, now, replaceSave, startAirline, noti
   bindPicker(homeBox, $('#home-list'), { find: (text) => searchAirports(world, text), nothing: 'No airport matches. Try a city or a 3-letter code.', onType: () => { input.home = ''; check(); },
     onPick: ({ value: a }) => { input.home = a.iata; homeBox.value = `${placeName(a)} (${a.iata})`; check(); } });
   $('#restore').onchange = async (e) => {
-    try { const s = JSON.parse(await e.target.files[0].text()); if (!isUsableSave(s, world.settings.game.saveVersion, world)) throw new Error(); replaceSave(s); } catch { notice(`That file is not a ${world.settings.game.name} backup.`); e.target.value = ''; }
+    try { const s = unpack(await e.target.files[0].text()); if (!isUsableSave(s, world.settings.game.saveVersion, world)) throw new Error(); replaceSave(s); } catch { notice(`That file is not a ${world.settings.game.name} backup.`); e.target.value = ''; }
   };
   $('form').onsubmit = (e) => {
     e.preventDefault(); tried = true; const problems = check(), first = ids.find((id) => problems[id]);
