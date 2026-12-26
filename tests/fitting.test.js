@@ -34,7 +34,8 @@ test('a better seat or more legroom counts for its own class only, and screens, 
   const base = structuredClone(starts.find((s) => s.cabins.length > 1)), of = (d) => Object.fromEntries(cabinFacts(world, d).cabins.map((c) => [c.class, c.extraComfort])), was = of(base), last = base.cabins.length - 1, change = (edit) => { const d = structuredClone(base); edit(d); return of(d); };
   const roomy = change((d) => { d.cabins[last].pitchM += 0.05; }), kinds = base.cabins.map((c) => c.class); assert.ok(roomy[kinds[last]] > was[kinds[last]]); assert.equal(roomy[kinds[0]], was[kinds[0]]);
   assert.deepEqual(change((d) => { d.wifi = world.cabin.wifi.at(-1).id; for (const c of d.cabins) c.screens = world.cabin.screens.at(-1).id; }), was);
-  for (const s of starts) for (const c of cabinFacts(world, s).cabins) assert.ok(Math.abs(c.extraComfort) < 3, `${s.id} ${c.class}`);
+  // A bed on a big jet is a long way above the usual business seat, which is a recliner. Nothing else should come near that.
+  for (const s of starts) for (const c of cabinFacts(world, s).cabins) assert.ok(Math.abs(c.extraComfort) < 4, `${s.id} ${c.class}`);
   assert.equal(new Set(starts.map((s) => cabinFacts(world, s).fitted)).size, starts.length);
 });
 test('toilets, food space and wi-fi an aircraft already has cost nothing to keep', () => {

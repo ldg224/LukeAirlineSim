@@ -1,5 +1,5 @@
 // Seats, and the cabins fitted to aircraft. What this can plug into is listed at the top of sim/systems.js.
-import { typeOf } from '../fleet.js';
+import { cameOf, typeOf } from '../fleet.js';
 import { quoteFitting, storeAfter, sellStored, resaleOf } from '../fitting.js';
 
 // The save keeps store: the seats in storage, as [{ seat, count }], and favourites: the seats with a heart, by id. Each aircraft keeps its own copy of the cabin fitted to it, so changing a design never changes an aircraft that has it.
@@ -12,7 +12,7 @@ export const seats = {
 
 // What fitting a design to an aircraft would take, or why it can't be done now. An aircraft that is flying or boarding goes in as soon as it lands.
 export function fittingFor(world, save, plane, design, now) {
-  const quote = quoteFitting(world, save.seats.store, plane.cabin ?? null, design), last = save.flights.find((f) => f.aircraft === plane.id && f.known && !f.landed) ?? null, startsAt = last?.landsAt ?? now;
+  const quote = quoteFitting(world, save.seats.store, plane.cabin ?? null, design, cameOf(world, plane)), last = save.flights.find((f) => f.aircraft === plane.id && f.known && !f.landed) ?? null, startsAt = last?.landsAt ?? now;
   const why = design.aircraft !== typeOf(world, plane) ? 'type' : quote.plan.problems.length ? 'fits' : quote.same ? 'same' : plane.readyAt > now ? 'busy' : quote.total > save.cash ? 'cash' : null;
   return { ...quote, why, last, startsAt, readyAt: startsAt + quote.ms };
 }
