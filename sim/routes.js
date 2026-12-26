@@ -5,7 +5,7 @@ import { flightCosts, salesPerPassenger, airportWeekly, total } from './costs.js
 import { effectOn } from './service.js';
 import { check, flightsBetween, refMonday } from './timetable.js';
 import { limitFor, usedBy } from './rights.js';
-import { planFor, marketOf, fareOn, startOf, longEnough, homeZone } from './live.js';
+import { planFor, marketOf, fareOn, startOf, weeksWith as servedWeeks, longEnough, homeZone } from './live.js';
 
 const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0);
 const placed = (save, id) => save.fleet.find((a) => a.id === id);
@@ -54,11 +54,17 @@ export function weekProblems(world, save, { aircraft, legs }, now) {
   return list;
 }
 
+// Every aircraft's flights in one week from the Monday the forecasts use.
+function layOut(world, save, weeks, now) {
+  const zone = homeZone(world, save), monday = refMonday(now), start = momentOf(monday, 0, zone), end = momentOf(monday + WEEK.length, 0, zone);
+  return weeks.map(({ plane, legs }) => { const plan = planFor(world, plane, save); return { plane, plan, flights: flightsBetween(plan, legs, start, end) }; });
+}
 // A normal week on one route, with this plan for one aircraft beside the other aircraft's running weeks. Luck is averaged out.
-export function forecast(world, save, { aircraft, legs, fares }, id, now) {
-  const [a, b] = id.split('-'), market = marketOf(world, a, b), route = fares[id], zone = homeZone(world, save), monday = refMonday(now), start = momentOf(monday, 0, zone), end = momentOf(monday + WEEK.length, 0, zone);
-  const all = weeksWith(save, aircraft, legs).map(({ plane, legs: own }) => ({ plane, plan: planFor(world, plane, save), flights: flightsBetween(planFor(world, plane, save), own, start, end) })), mine = all.flatMap(({ plan, plane, flights }) => flights.filter((f) => routeId(f.from, f.to) === id).map((f) => ({ ...f, plan, plane })));
-  const sums = { fuel: 0, airports: 0, crew: 0, upkeep: 0, selling: 0, service: 0, rent: 0 }, days = Object.fromEntries(WEEK.map((d) => [d, { seats: 0, sold: 0, out: true }])), served = new Map(mine.map((f) => [f.plane, effectOn(world, save, f.plan.craft, a, b)])); let sold = 0, sales = 0, extras = 0, freight = 0, us = 0, them = 0, fixed = 0;
+export const forecast = (world, save, { aircraft, legs, fares }, id, now) => forecastOn(world, save, layOut(world, save, weeksWith(save, aircraft, legs), now), fares[id], id, now);
+function forecastOn(world, save, all, route, id, now) {
+  const [a, b] = id.split('-'), market = marketOf(world, a, b), start = momentOf(refMonday(now), 0, homeZone(world, save));
+  const mine = all.flatMap(({ plan, plane, flights }) => flights.filter((f) => routeId(f.from, f.to) === id).map((f) => ({ ...f, plan, plane })));
+  const sums = { fuel: 0, airports: 0, crew: 0, upkeep: 0, selling: 0, service: 0, rent: 0 }, days = Object.fromEntries(WEEK.map((d) => [d, { flights: 0, seats: 0, sold: 0, asked: 0 }])), served = new Map(mine.map((f) => [f.plane, effectOn(world, save, f.plan.craft, a, b)])); let sold = 0, sales = 0, extras = 0, freight = 0, us = 0, them = 0, fixed = 0;
   for (const from of [a, b]) for (const day of WEEK) {
     const list = mine.filter((f) => f.from === from && weekday(f.day) === day), fare = fareOn(route, from, day), usual = market.fare(airportOf(world, from), start);
     const share = shareOut(world, market, usual, day, list.map((f) => ({ leaves: localAt(f.leavesAt, f.zones[0]).minutes, lands: localAt(f.landsAt, f.zones[1]).minutes, fare, pay: served.get(f.plane).fare, seats: f.plan.craft.seats, hours: f.hours })));
@@ -66,7 +72,7 @@ export function forecast(world, save, { aircraft, legs, fares }, id, now) {
     list.forEach((f, i) => {
       const people = likelySold(world, f.plan.craft.seats, share.want[i]), costs = flightCosts(world, f.plan.craft, { ...f.plan.trip(f.from, f.to), leavesAt: f.leavesAt }, people), empty = flightCosts(world, f.plan.craft, { ...f.plan.trip(f.from, f.to), leavesAt: f.leavesAt }, 0);
       sold += people; sales += people * salesPerPassenger(world, f.plan.craft, fare); fixed += total(empty); for (const k of Object.keys(costs)) sums[k] += costs[k];
-      const e = served.get(f.plane), d = days[day]; extras += people * (e.sold + e.fees); freight += people * world.fares.freight.perPassenger; sums.service += people * (e.food + e.other); d.seats += f.plan.craft.seats; d.sold += people; d.out = d.out && share.want[i] >= f.plan.craft.seats;
+      const e = served.get(f.plane), d = days[day]; extras += people * (e.sold + e.fees); freight += people * world.fares.freight.perPassenger; sums.service += people * (e.food + e.other); d.flights += 1; d.seats += f.plan.craft.seats; d.sold += people; d.asked += share.asked[i];
     });
   }
   // An aircraft's rent is shared by its flying hours, and an airport's bill by the routes that use it.
@@ -80,22 +86,27 @@ export function forecast(world, save, { aircraft, legs, fares }, id, now) {
     share: us + them ? us / (us + them) : 0, timeEffect: good, fareEffect: (usualBoth / askBoth) ** world.appeal.farePower, serviceEffect: (askBoth / Math.max(askBoth - pay, askBoth * world.demand.leastFeltShare)) ** world.appeal.farePower };
 }
 
-// The routes the airline flies, each with one of the aircraft on it.
-export const flownRoutes = (save) => save.routes.flatMap((r) => { const t = save.timetables.find((x) => x.legs.some((leg) => leg.days.length && routeId(leg.from, leg.to) === r.id)); return t ? [{ route: r, timetable: t }] : []; });
-// What the running weeks make altogether in a normal week. only narrows it down to some routes.
-export function weekProfit(world, save, now, only = () => true) {
-  const fares = Object.fromEntries(save.routes.map((r) => [r.id, r]));
-  return add(flownRoutes(save).filter(({ route }) => only(route.id)), ({ route, timetable }) => forecast(world, save, { aircraft: timetable.aircraft, legs: timetable.legs, fares }, route.id, now).profit);
-}
+// The routes the airline flies, each with its flights a week and the aircraft on it.
+export const flownRoutes = (save) => save.routes.flatMap((route) => {
+  const on = save.timetables.map((t) => ({ aircraft: t.aircraft, flights: add(t.legs.filter((x) => routeId(x.from, x.to) === route.id), (x) => x.days.length) })).filter((x) => x.flights);
+  return on.length ? [{ route, flights: add(on, (x) => x.flights), planes: on.sort((x, y) => y.flights - x.flights).map((x) => placed(save, x.aircraft)) }] : [];
+});
+// What the running weeks make altogether in a normal week.
+export function weekProfit(world, save, now) { const all = layOut(world, save, save.timetables.map((t) => ({ plane: placed(save, t.aircraft), legs: t.legs })), now); return add(flownRoutes(save), ({ route }) => forecastOn(world, save, all, route, route.id, now).profit); }
 // Fares moved by as much as people will now pay more or less, for routes whose service changes. Never outside what a fare may be.
 export function matchedFares(world, save, service, now) {
   const next = { ...save, service }, moved = {}, { lowestPercent, highestPercent } = world.fares;
-  for (const { route } of flownRoutes(save)) {
-    const crafts = save.timetables.filter((t) => t.legs.some((x) => routeId(x.from, x.to) === route.id)).map((t) => planFor(world, placed(save, t.aircraft), save).craft), by = add(crafts, (c) => effectOn(world, next, c, ...route.ends).fare - effectOn(world, save, c, ...route.ends).fare) / crafts.length;
+  for (const { route, planes } of flownRoutes(save)) {
+    const crafts = planes.map((plane) => planFor(world, plane, save).craft), by = add(crafts, (c) => effectOn(world, next, c, ...route.ends).fare - effectOn(world, save, c, ...route.ends).fare) / crafts.length;
     const market = marketOf(world, ...route.ends), fares = route.fares.map((v, i) => { const usual = market.fare(airportOf(world, route.ends[i]), now); return Math.min(Math.max(v, Math.round((usual * highestPercent) / 100)), Math.max(Math.min(v, Math.round((usual * lowestPercent) / 100)), Math.round(v + by))); });
     if (fares.some((v, i) => v !== route.fares[i])) moved[route.id] = { ends: route.ends, fares };
   }
   return moved;
+}
+// What a normal week would be like with another service, before it is saved. by is how much more or less the airline makes.
+export function tryService(world, save, service, now, match) {
+  const weeks = servedWeeks(world, save, service, now), fares = match ? matchedFares(world, save, service, now) : {}; if (weeks.problem) return { ...weeks, fares, by: null };
+  return { fares, by: weekProfit(world, { ...save, service, timetables: weeks.timetables, routes: save.routes.map((r) => ({ ...r, ...fares[r.id] })) }, now) - weekProfit(world, save, now) };
 }
 
 // How a route really did over the last few days, from flights that have landed.

@@ -101,15 +101,16 @@ const landingAppeal = ({ appeal }, minutes) => appeal.arrivals.find((p) => isWit
 export function shareOut(world, market, usualFare, day, mine) {
   const { appeal, demand } = world, people = (market.peopleAWeek / 2 / WEEK.length) * demand.weekdayTimes[day], them = (market.rivalFlightsAWeek / 2 / WEEK.length) * demand.rivals.usualTimes;
   const feels = (f) => Math.max(f.fare - (f.pay ?? 0), f.fare * demand.leastFeltShare), weights = mine.map((f) => appeal.baselineTimes * leavingAppeal(world, f.leaves) * landingAppeal(world, f.lands) * (usualFare / feels(f)) ** appeal.farePower * (them ? Math.min(1, market.rivalHours / f.hours) ** appeal.travelTimePower : 1));
-  const us = add(weights, (w) => w); if (!us) return { want: [], us, them };
+  const us = add(weights, (w) => w); if (!us) return { want: [], asked: [], us, them };
   // Fares also change how many people travel at all, as far as this airline carries them.
   const mood = add(mine.map((f, i) => weights[i] * (usualFare / feels(f)) ** demand.totalDemandFarePower), (x) => x) / us, all = people * (1 + (us / (us + them)) * (mood - 1));
-  const want = weights.map((w) => (all * w) / (us + them));
+  const asked = weights.map((w) => (all * w) / (us + them)), want = [...asked];
   // People who can't get a seat try the airline's other flights that day, then other airlines.
   for (let round = 0; round < mine.length; round++) {
     const over = add(want.map((w, i) => Math.max(0, w - mine[i].seats)), (x) => x), open = mine.map((f, i) => want[i] < f.seats), room = add(weights.filter((_, i) => open[i]), (w) => w);
     mine.forEach((f, i) => { want[i] = open[i] ? want[i] + (over * weights[i]) / (room + them) : f.seats; });
     if (!over || !room) break;
   }
-  return { want: want.map((w, i) => Math.min(w, mine[i].seats)), us, them };
+  // asked is how many would have come if there had been a seat for everyone.
+  return { want: want.map((w, i) => Math.min(w, mine[i].seats)), asked, us, them };
 }

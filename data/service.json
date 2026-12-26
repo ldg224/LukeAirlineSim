@@ -4,10 +4,10 @@
  "endHours": 10,
  "usualKmh": 828,
  "bands": [
-  {"id": "short", "name": "Short", "untilHours": 1.5},
-  {"id": "medium", "name": "Medium", "untilHours": 3.5},
-  {"id": "long", "name": "Long", "untilHours": 5.5},
-  {"id": "extra", "name": "Extra Long"}
+  {"id": "short", "name": "Short", "sampleHours": 1.25, "untilHours": 1.5},
+  {"id": "medium", "name": "Medium", "sampleHours": 2.5, "untilHours": 3.5},
+  {"id": "long", "name": "Long", "sampleHours": 4.5, "untilHours": 5.5},
+  {"id": "extra", "name": "Extra Long", "sampleHours": 8}
  ],
  "gstPercent": 10,
  "spareLoadShare": 0.15,
@@ -51,7 +51,8 @@
  ],
  "bars": [
   {"id": "dry", "name": "No Alcohol", "free": ["soft", "tea"], "sale": []},
-  {"id": "buy", "name": "Buy on Board", "free": [], "sale": ["soft", "tea", "beer", "wine", "spirits"]},
+  {"id": "buy", "name": "All for Sale", "free": [], "sale": ["soft", "tea", "beer", "wine", "spirits"]},
+  {"id": "alcohol", "name": "Alcohol for Sale", "free": ["soft", "tea"], "sale": ["beer", "wine", "spirits"]},
   {"id": "some", "name": "Beer and Wine", "free": ["soft", "tea", "beer", "wine"], "sale": ["spirits"]},
   {"id": "full", "name": "Full Bar", "free": ["soft", "tea", "beer", "wine", "fizz", "mixed", "spirits"], "sale": []}
  ],
@@ -67,7 +68,13 @@
  "seatFee": {"feeTo": 99, "takers": 0.42, "takersLostPerDollar": 0.00625},
  "feeNotice": {"about": "How much of a fee people count when they choose an airline. Most overlook some of it on a short trip, and compare the whole price on a long one", "byHours": [[1, 0.72], [3, 0.86], [6, 1.1]], "lostShare": 0.5, "scoreShare": 0.4},
  "travellers": {"business": {"careTimes": 1.95, "bagTimes": 0.75, "noticeTimes": 1}, "holiday": {"careTimes": 0.5, "bagTimes": 1.1, "noticeTimes": 1}},
- "cabins": {"business": {"careTimes": 3, "posh": true, "seatFee": false, "fullShare": 1.25}, "premium": {"careTimes": 1.7, "posh": true, "seatFee": false, "fullShare": 1.12}, "plus": {"careTimes": 1.15, "posh": false, "seatFee": true, "fullShare": 1.1}, "economy": {"careTimes": 1, "posh": false, "seatFee": true, "fullShare": 1.1}},
+ "cabins": {"business": {"short": "Business", "careTimes": 3, "posh": true, "seatFee": false, "fullShare": 1.25}, "premium": {"short": "Premium", "careTimes": 1.7, "posh": true, "seatFee": false, "fullShare": 1.12}, "plus": {"short": "Legroom", "careTimes": 1.15, "posh": false, "seatFee": true, "fullShare": 1.1}, "economy": {"short": "Economy", "careTimes": 1, "posh": false, "seatFee": true, "fullShare": 1.1}},
+ "says": {
+  "about": "Short words for the list of profiles. The first line that fits is used: every item in free has to be free, or any item in some has to be on",
+  "food": {"meal": "main", "snack": "snack"},
+  "bars": [{"name": "Champagne Bar", "free": ["fizz", "spirits", "wine"]}, {"name": "Full Bar", "free": ["spirits", "wine"]}, {"name": "Free Beer and Wine", "free": ["beer", "wine"]}, {"name": "Bar for Sale", "some": ["beer", "wine", "spirits"]}],
+  "extras": ["blanket", "kit", "pyjamas"]
+ },
  "marks": 5,
  "marksPower": 0.45,
  "levels": [

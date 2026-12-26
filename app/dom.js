@@ -13,6 +13,7 @@ export function formats(locale, currency, shortMoney) {
   const money = new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 0 });
   const change = new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 0, signDisplay: 'exceptZero' });
   const short = new Intl.NumberFormat(locale, { style: 'currency', currency, ...shortMoney });
+  const exact = new Intl.NumberFormat(locale, { style: 'currency', currency });
   const share = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 });
   const minutes = (ms) => Math.max(0, Math.round(ms / (60 * 1000)));
   const count = (n, single, many) => `${whole.format(n)} ${n === 1 ? single : many}`;
@@ -21,6 +22,8 @@ export function formats(locale, currency, shortMoney) {
   const zoned = (options) => { const made = new Map(); return (ms, timeZone) => { if (!made.has(timeZone)) made.set(timeZone, new Intl.DateTimeFormat(locale, { ...options, timeZone })); return made.get(timeZone).format(ms); }; };
   return {
     whole: (n) => whole.format(n), one: (n) => one.format(n), signed: (n) => signed.format(n), money: (n) => money.format(n),
+    // Small amounts for one passenger: cents under a dollar, then dollars and cents.
+    cents: (n) => (Math.round(Math.abs(n) * 100) < 100 ? `${whole.format(Math.round(n * 100))}c` : exact.format(n)),
     km: (n) => `${whole.format(n)} km`, m: (n) => `${whole.format(n)} m`, count,
     change: (n) => change.format(n), short: (n) => short.format(n), percent: (n) => share.format(n),
     // How long something takes, in brief for tables and in full for sentences.

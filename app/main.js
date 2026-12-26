@@ -16,6 +16,7 @@ import { loadFilm, playFilm } from './film.js';
 import { showMap } from './views/map.js';
 import { showRoutes } from './views/routes.js';
 import { showRoute } from './views/route.js';
+import { showService } from './views/service.js';
 import { showFounding } from './views/found.js';
 import { showCabins } from './views/cabins.js';
 import { showEditor } from './views/editor.js';
@@ -71,7 +72,7 @@ function shell(home) {
   const a = save.airline, link = (page, name, mark, extra = '') => `<a href="#${page}">${icon(mark)}<span>${name}</span>${extra}</a>`;
   app.innerHTML = `<a class="skip" href="#main">Skip to the Page</a>
   <aside class="menu">${logo(world.settings.game.name)}<div class="airline"><b>${esc(a.name)}</b><span>${esc(homeLine(home))}</span></div>
-    <nav aria-label="Main">${link('dashboard', 'Dashboard', 'gauge', '<em class="count" data-count-problems hidden></em>')}${link('routes', 'Routes', 'route')}${link('aircraft', 'Aircraft', 'plane')}${link('cabins', 'Cabins', 'armchair')}${link('settings', 'Settings', 'settings')}</nav></aside>
+    <nav aria-label="Main">${link('dashboard', 'Dashboard', 'gauge', '<em class="count" data-count-problems hidden></em>')}${link('routes', 'Routes', 'route')}${link('service', 'Service', 'utensils')}${link('aircraft', 'Aircraft', 'plane')}${link('cabins', 'Cabins', 'armchair')}${link('settings', 'Settings', 'settings')}</nav></aside>
   <header class="bar"><div class="picker search">${icon('search')}<input id="find" type="search" autocomplete="off" spellcheck="false" placeholder="${searchHint()}" aria-label="Search airports, routes, aircraft and cabins" role="combobox" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list"><ul id="find-list" role="listbox" aria-label="Results" hidden></ul></div>
     <p class="clocks"><b data-clock-home></b><span data-clock-utc></span></p></header>
   <main id="main" tabindex="-1"></main>`;
@@ -113,7 +114,7 @@ function draw(moved = false) {
   shell(ctx.home);
   const main = document.getElementById('main'), [page, id] = location.hash.slice(1).split('/'), design = save.cabins.find((c) => String(c.id) === id);
   const pair = (id ?? '').split('-'), isPair = pair.length === 2 && pair[0] !== pair[1] && pair.every((c) => world.airports.some((a) => a.iata === c));
-  const screens = { routes: () => (isPair ? showRoute(main, ctx, id) : showRoutes(main, ctx)), map: () => showMap(main, ctx, id), aircraft: () => showAircraft(main, ctx, id), cabins: () => (design ? showEditor(main, ctx, design) : showCabins(main, ctx)), settings: () => showSettings(main, ctx) };
+  const screens = { routes: () => (isPair ? showRoute(main, ctx, id) : showRoutes(main, ctx)), service: () => showService(main, ctx, id), map: () => showMap(main, ctx, id), aircraft: () => showAircraft(main, ctx, id), cabins: () => (design ? showEditor(main, ctx, design) : showCabins(main, ctx)), settings: () => showSettings(main, ctx) };
   leave = (screens[page] ?? (() => showDashboard(main, ctx)))() ?? leave;
   // The map opens from the dashboard, so Dashboard stays marked in the menu.
   (app.querySelector(`.menu nav a[href="#${page}"]`) ?? app.querySelector('.menu nav a')).setAttribute('aria-current', 'page');

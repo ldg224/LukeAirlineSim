@@ -30,6 +30,11 @@ function turnedUp({ bookings: { curve } }, f, ms) {
   const [a, b] = [curve[Math.max(0, i - 1)], curve[i]], share = a === b ? a.share : a.share + ((b.share - a.share) * (a.hoursToGo - hours)) / (a.hoursToGo - b.hoursToGo);
   return (share - first.share) / (1 - first.share);
 }
+// The other way round: how many hours before it leaves a flight has sold this share of everyone who wants to go.
+export function hoursLeftAt({ bookings: { curve } }, share) {
+  const [first] = curve, wanted = first.share + share * (1 - first.share), i = curve.findIndex((p) => p.share >= wanted), [a, b] = [curve[Math.max(0, i - 1)], curve[Math.max(0, i)]];
+  return a === b ? a.hoursToGo : a.hoursToGo - ((wanted - a.share) / (b.share - a.share)) * (a.hoursToGo - b.hoursToGo);
+}
 // Passengers and ticket money so far. held is what was already booked when something last changed.
 export function bookedBy(world, f, ms) {
   if (!f.seats || f.left) return { sold: f.sold, sales: f.sales ?? 0 };
@@ -204,21 +209,26 @@ export function startWeek(before, { aircraft, legs, fares }, clock, world) {
   return { save, start };
 }
 
-// Changes what passengers get, and any fares given with it. Turnarounds can get longer or shorter, so weeks move to their new times.
-// If a week no longer works, nothing is changed and the aircraft it happened to comes back with the reason.
+// Every aircraft's week with another service. Turnarounds can get longer or shorter, so flights that wait for the aircraft move to their new times.
+// problem is the first week that worked before and would not any more.
+export function weeksWith(world, save, service, now) {
+  const next = { ...save, service }, monday = refMonday(now), timetables = [];
+  for (const t of save.timetables) {
+    const plane = planeOf(save, t.aircraft), plan = planFor(world, plane, next), legs = settle(plan, t.legs, monday), [problem] = check(plan, legs, now);
+    if (problem && !check(planFor(world, plane, save), t.legs, now).length) return { problem, aircraft: t.aircraft };
+    timetables.push(JSON.stringify(legs) === JSON.stringify(t.legs) ? t : { ...t, legs });
+  }
+  return { timetables };
+}
+// Changes what passengers get, and any fares given with it. If a week no longer works, nothing is changed and the aircraft it happened to comes back with the reason.
 export function changeService(before, service, clock, world, fares = {}) {
-  const now = Math.max(clock, before.advancedTo), old = advance(before, now, world), monday = refMonday(now); let save = { ...copy(old), service };
+  const now = Math.max(clock, before.advancedTo), old = advance(before, now, world), weeks = weeksWith(world, old, service, now); if (weeks.problem) return { save: before, ...weeks };
+  let save = { ...copy(old), service };
   // Plans that are not running yet move with the route, unless the player had already given them their own fare.
   const was = new Map(save.routes.map((r) => [r.id, r.fares.join()])), move = ([id, x]) => [id, fares[id] && x.fares.join() === was.get(id) ? { ...x, fares: [...fares[id].fares] } : x];
   save.drafts = save.drafts.map((d) => ({ ...d, fares: Object.fromEntries(Object.entries(d.fares).map(move)) }));
   save.routes = save.routes.map((r) => (fares[r.id] ? { ...r, fares: [...fares[r.id].fares] } : r));
-  const moved = [];
-  for (const t of save.timetables) {
-    const plan = planFor(world, planeOf(save, t.aircraft), save), legs = settle(plan, t.legs, monday), [problem] = check(plan, legs, now);
-    if (problem && !check(planFor(world, planeOf(old, t.aircraft), old), t.legs, now).length) return { save: before, problem, aircraft: t.aircraft };
-    if (JSON.stringify(legs) !== JSON.stringify(t.legs)) moved.push({ aircraft: t.aircraft, legs, fares: {} });
-  }
-  for (const week of moved) { const done = startWeek(save, week, now, world); if (done.problem) return { save: before, problem: { kind: 'start' }, aircraft: week.aircraft }; save = done.save; }
+  for (const week of weeks.timetables.filter((t) => !old.timetables.includes(t))) { const done = startWeek(save, { ...week, fares: {} }, now, world); if (done.problem) return { save: before, problem: { kind: 'start' }, aircraft: week.aircraft }; save = done.save; }
   const again = save.flights.filter((f) => f.seats && waiting(f)); again.forEach((f) => sellAgain(world, save, f, now)); setWants(world, save, again);
   return { save };
 }
