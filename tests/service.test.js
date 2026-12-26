@@ -6,9 +6,9 @@ import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { leaseAircraft } from '../sim/fleet.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { fillWeek, craftOf } from '../sim/timetable.js';
-import { advance, startWeek, changeService, planFor, marketOf, bookedBy, fareOn } from '../sim/live.js';
-import { forecast, weekProfit, matchedFares } from '../sim/routes.js';
-import { newProfile, firstService, serviceOf, profileOn, profileEffect, cabinEffect, isUsableService, completeService, workShare, routeHours, bandAt } from '../sim/service.js';
+import { advance, startWeek, changeService, planFor, marketOf, bookedBy, fareOn, hoursLeftAt } from '../sim/live.js';
+import { forecast, weekProfit, matchedFares, tryService } from '../sim/routes.js';
+import { newProfile, firstService, serviceOf, profileOn, profileEffect, cabinEffect, cabinOn, isUsableService, completeService, workShare, routeHours, bandAt } from '../sim/service.js';
 
 const rules = world.service, now = Date.UTC(2027, 1, 1, 5), clone = (x) => JSON.parse(JSON.stringify(x)), craft = (id) => craftOf(world, { offer: id }), style = (id) => newProfile(world, 1, 'One', id), effect = (p, a, b, id = 'a321neo-sin') => profileEffect(world, p, craft(id), a, b), total = (e) => e.pay + e.net, add = (list) => list.reduce((n, x) => n + x, 0);
 const changed = (from, change) => { const p = clone(style(from)); change(p); return p; }, every = (p, change) => Object.values(p.cabins).forEach(change), withStyle = (id) => ({ ...firstService(world), profiles: [style(id)] });
@@ -76,4 +76,24 @@ test('an airline from before service profiles gets one, and its fares keep their
   assert.ok(isUsableSave(old, 1, world)); const opened = bringForward(old, world); assert.equal(opened.service.profiles.length, 1); assert.ok(Math.abs(opened.routes[0].fares[0] - save.routes[0].fares[0]) <= 1); assert.equal(opened.cash, old.cash);
   const sold = (s) => s.flights.filter((f) => !f.left && f.seats).map((f) => bookedBy(world, f, at)); assert.deepEqual(sold(opened), sold(old), 'booked seats keep their price'); assert.ok(opened.flights.filter((f) => !f.left && f.seats).every((f) => f.fare === opened.routes[0].fares[f.from === ends[0] ? 0 : 1]), 'the rest go on sale at the new fare');
   assert.deepEqual(bringForward(clone(opened), world).routes, opened.routes, 'and only once'); assert.equal(serviceOf(world, opened), opened.service);
+});
+test('two meals fit on every aircraft, so the first service never leaves anyone out', () => {
+  for (const o of world.leases.offers) for (const s of rules.styles.slice(0, rules.styles.findIndex((x) => x.id === rules.usual) + 1)) { const c = craft(o.id), [a, b] = c.rangeKm > 4000 ? ['SYD', 'SIN'] : ['CBR', 'SYD'], e = effect(style(s.id), a, b, o.id); assert.ok(e.meals <= c.meals && e.covered === 1, `${o.id} ${s.id} ${e.meals} of ${c.meals}`); }
+});
+test('the change shown before saving is what the airline gets after saving', () => {
+  const { save, at } = flying(), service = withStyle('full'), before = weekProfit(world, save, at);
+  for (const match of [true, false]) {
+    const tried = tryService(world, save, service, at, match), done = changeService(save, service, at, world, tried.fares); assert.equal(done.problem, undefined);
+    assert.ok(Math.abs(weekProfit(world, done.save, at) - before - tried.by) < 1, `${match}`); assert.equal(Object.keys(tried.fares).length > 0, match);
+  }
+  assert.ok(Math.abs(tryService(world, save, save.service ?? firstService(world), at, true).by) < 1);
+});
+test('a cabin the aircraft does not have still shows what it would be worth', () => {
+  const c = craft('a321neo-sin'), p = style('full'), seen = world.cabin.classes.map(({ id }) => cabinOn(world, p, id, c, 'MEL', 'PER')); assert.deepEqual(seen.map((x) => x.seats > 0), world.cabin.classes.map(({ id }) => c.cabins.some((x) => x.class === id)));
+  for (const x of seen) { assert.ok(x.score > 0 && x.score <= rules.marks); assert.ok(Math.abs(x.pay + x.sold + x.fees - x.food - x.other - x.leaves) < 1e-9); }
+});
+test('the forecast says how full each day is, and a day that sells out sooner has more people wanting it', () => {
+  const { save, id, ends, legs, at } = flying(), day = (byDay) => forecast(world, save, { aircraft: 1, legs, fares: { [id]: { ends, fares: save.routes[0].fares, byDay } } }, id, at).days, [plain, dear] = [day(), day({ Fri: 40 })];
+  assert.ok(dear.Fri.sold < plain.Fri.sold); assert.ok(Math.abs(dear.Mon.sold - plain.Mon.sold) < 1e-9); for (const d of WEEK) assert.ok(plain[d].sold <= plain[d].seats && plain[d].flights > 0);
+  const { curve } = world.bookings; assert.equal(hoursLeftAt(world, 0), curve[0].hoursToGo); assert.equal(hoursLeftAt(world, 1), curve.at(-1).hoursToGo); assert.ok(hoursLeftAt(world, 0.5) > hoursLeftAt(world, 0.8));
 });

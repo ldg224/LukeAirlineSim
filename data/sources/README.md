@@ -37,7 +37,12 @@
 | demand.json | Fitted to routes.json and airport-traffic.json, leaving out the four mining towns and Orange | Estimate |
 | appeal.json, bookings.json | Game design | Estimates |
 | fares.json | One check figure: Productivity Commission, Determinants of Regional Airfares, interim report, Nov 2026, figure 1.5 ($392 return) | Estimates |
-| fares.json, extras | IdeaWorksCompany, Global Estimate, Nov 2025: US$157 billion earned from extras in 2025, about US$31 a passenger at about 5 billion passengers. Freight is not in that figure. Ours, $45 plus 2 cents a km, covers both and is more generous | Estimate |
+| service.json, prices | What Qantas, Jetstar, Virgin Australia, Rex and Air New Zealand showed passengers in 2026, collected 26 Dec 2026 and seen through a search service or second hand unless said: first bags $30 to $80 bought ahead, choosing a seat $7 to $25, snacks $5 to $8, soft drinks $4 to $5, beer, wine and spirits $8 to $15, hot meals $8 to $16, Wi-Fi $19.95 a flight (ours is $10). Rex's and Air New Zealand's pages were opened and read | Prices published. Ours are rounded near them |
+| service.json, costs and worth | The cost of each item, how many people buy it, what it is worth to them, the scores, the five styles and the length bands. Checked against airlines' accounts: Singapore Airlines and Scoot spent S$18 a passenger on meals in the year to March 2026, United about US$11 in 2025 | Estimates and game design |
+| fares.json, freight | $8 a passenger. Freight was 5.5% of Qantas Group's income in the year to June 2026, freighters included (ASX report, 27 Aug 2026) | Estimate |
+| fares.json, base and perKm | Raised when service profiles came in, because bags, seats and food now earn less than the flat extras they replaced | Estimate |
+| travellers.json | How many of each airport's passengers fly for work. From general knowledge of each city: government and mining towns high, holiday places low | Estimates |
+| aircraft-running.json, meals, screens, wifi | Room for two meals for every seat on the two jets and one on the propeller aircraft. Screens and Wi-Fi are typical of the type | Estimates |
 | lateness.json | Target and cancellations: BITRE, Domestic Airline On-Time Performance 2025-26 (77.8% left on time, 2.2% cancelled). The delay shares are tuned to it | Target published, shares estimated |
 | flight-costs.json, fuelPerKg | IATA's 2027 forecast of US$162 a barrel, reported by The Astana Times, Dec 2026, at the Reserve Bank's US$0.6519 on 24 Dec 2026 and 0.8 kg a litre | Worked out from a forecast |
 | flight-costs.json, the rest | Game design | Estimates |
