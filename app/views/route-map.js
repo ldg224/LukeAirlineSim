@@ -1,4 +1,4 @@
-// The airline's own network on a map: thicker lines have more flights a week, and the bright ones are in the air now.
+// The airline's own network on a map: thicker grey lines have more flights a week, and only aircraft in the air are teal.
 import { esc, icon, pageHead, placeName } from '../dom.js';
 import { createMap } from '../map.js';
 import { airportOf } from '../../sim/demand.js';
@@ -20,7 +20,7 @@ export function show(root, ctx) {
   const $ = (s) => root.querySelector(s), side = $('.net-places');
   // The home base is always on the map, even before its first route.
   const codes = [...new Set([home.iata, ...net.airports.map((a) => a.iata)])], others = save.sisters.others.flatMap((s) => Object.entries(s.routes).map(([id, x]) => ({ ends: id.split('-'), flights: x.flights }))), every = [...new Set([...codes, ...others.flatMap((x) => x.ends)])], most = Math.max(1, ...net.routes.map((r) => r.flights));
-  const map = createMap($('.map-host'), { settings, outline: world.outline, astro: world.astronomy, airports: every.map((c) => airportOf(world, c)), home, onSelect: (a) => choose(a.iata), planeSize: rules.size, onPlane: (id) => { followed = id === followed ? null : id; draw(); inAir(); } });
+  const map = createMap($('.map-host'), { settings, outline: world.outline, astro: world.astronomy, airports: every.map((c) => airportOf(world, c)), home, onSelect: (a) => choose(a.iata), planeSize: { ...rules.size, ...settings.network.mapPlane }, onPlane: (id) => { followed = id === followed ? null : id; draw(); inAir(); } });
   // followed is the flight whose line is drawn: solid as far as it has come, hollow from there.
   let chosen = null, followed = null, showOthers = false;
   const shapeOf = (aircraft) => { const type = typeOf(world, save.fleet.find((a) => a.id === aircraft)); return rules.shapes[rules.fourEngines.includes(type) ? 'four' : rules.rearEngines.includes(type) ? 'rear' : world.aircraftTypes.types.find((t) => t.id === type).body]; };
