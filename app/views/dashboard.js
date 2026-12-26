@@ -7,8 +7,10 @@ import { billsDue } from '../../sim/live.js';
 import { noticesFrom } from '../../sim/systems.js';
 import { DAY } from '../../sim/clock.js';
 import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, problemsToFix, stepsDone, dayOf, firstLanded, bookedAhead } from '../../sim/summary.js';
+import { startTour } from '../tour.js';
 
-export const styles = ['dashboard'];
+export const styles = ['dashboard', 'tour.tokens', 'tour'];
+export const needs = ['tours'];
 const BOARD = [['number', 'Flight'], ['route', 'Route'], ['when', 'Local Time'], ['late', 'Status']];
 const setHtml = (el, html) => { if (el.dataset.was !== html) { el.innerHTML = html; el.dataset.was = html; } };
 
@@ -34,6 +36,9 @@ export function show(root, ctx) {
   setFold(readText(game.foldKey) !== 'folded');
   fold.onclick = () => { const open = fold.getAttribute('aria-expanded') !== 'true'; setFold(open); writeText(game.foldKey, open ? 'open' : 'folded'); };
   $('.steps').onclick = (e) => { const b = e.target.closest('[data-step]'); if (b) { told = b.dataset.step; drawSteps(ctx.now()); } };
+  $('.step-text').onclick = (e) => { const b = e.target.closest('[data-tour]'); if (b) startTour(b.dataset.tour, ctx); };
+  // The guided tour of a step that isn't done, or the step that has to come first.
+  const showMe = (step, done) => { const tour = world.tours.tours.find((t) => t.id === step.id); if (!tour || done[step.id]) return ''; const first = tour.after && !done[tour.after] && steps.find((s) => s.id === tour.after); return first ? `<p class="step-show">First: <b>${esc(first.name)}</b></p>` : `<button type="button" class="button step-show" data-tour="${esc(step.id)}">Show Me</button>`; };
 
   function drawSteps(now) {
     const done = stepsDone(save), count = steps.filter((s) => done[s.id]).length, left = steps.filter((s) => !done[s.id]);
@@ -44,7 +49,7 @@ export function show(root, ctx) {
     setHtml(fold, `Grow Your Airline<span>${count} of ${steps.length} Done</span>${next ? `<span class="fold-next">Next: <b>${esc(next.name)}</b></span>` : ''}<span class="mini" aria-hidden="true">${steps.map((s) => `<i class="${look(s)}"></i>`).join('')}</span>${icon('chevron-right')}`);
     setHtml($('.steps'), steps.map((s) => `<li><button type="button" class="${look(s)}" data-step="${esc(s.id)}">${esc(s.name)}<small>${state(s)}</small></button></li>`).join(''));
     root.querySelectorAll('[data-step]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.step === shown.id)));
-    setHtml($('.step-text'), `<h3>${esc(shown.name)}</h3><p>${esc(shown.text)}${shown.id === 'landed' && done.landed ? firstResult() : ''}</p>`);
+    setHtml($('.step-text'), `<h3>${esc(shown.name)}</h3><p>${esc(shown.text)}${shown.id === 'landed' && done.landed ? firstResult() : ''}</p>${showMe(shown, done)}`);
   }
 
   function firstResult() { const f = firstLanded(save); return f ? ` Your first was <a href="#operating-flights/${esc(f.id)}">${esc(save.airline.iata)} ${f.number}</a> from ${esc(city(f.from))} to ${esc(city(f.to))}. It carried ${fmt.count(f.sold, 'passenger', 'passengers')} and ${f.profit < 0 ? 'lost' : 'made'} ${fmt.money(Math.abs(f.profit))}, before rent and airport bills.` : ''; }
