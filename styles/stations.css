@@ -27,3 +27,4 @@
 .gate-row i.is-theirs { background: var(--panel); box-shadow: inset 0 0 0 var(--line-w) var(--ink-dim); color: var(--ink-dim); } .st-found { max-height: var(--st-tall); overflow: auto; } .gate-list select { width: auto; min-height: var(--small-h); } .st-why { display: grid; gap: var(--s2); } .st-add { padding-bottom: var(--s4); } .fin-side .station-note:last-child { margin-bottom: 0; }
 [data-size="tablet"] .st-plan-box { grid-template-columns: minmax(0, 1fr); } [data-layout="phone"] .st-plan { min-width: var(--st-min); } [data-layout="phone"] .gate-list select { width: 100%; }
 .ca-page .station-turns small, .ca-page .segment small { display: block; }
+.ca-page .slot-panel .hint { padding: 0; } .ca-page p.slot-panel.hint { padding: var(--s4); } .slot-panel .field { margin-bottom: var(--s3); } .slot-panel .actions { margin-top: var(--s2); }

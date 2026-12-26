@@ -1,5 +1,5 @@
 // Slots: at the busiest airports every landing and every take-off needs the right to one half hour on one day of the week. The rules and figures are in data/slots.json.
-// A slot is { id, at, day, box, since, paid, idleSince }: day is 0 for Monday, and box counts half hours from midnight on the airport's own clock.
+// A slot is { id, at, day, box, since, paid, paidAt, idleSince, seen, gone, risk }: day is 0 for Monday, and box counts half hours from midnight on the airport's own clock.
 import { MINUTE, DAY, WEEK, weekday, localAt, minutesOf, isWithin } from './clock.js';
 import { chance } from './chance.js';
 import { planFor } from './live.js';
