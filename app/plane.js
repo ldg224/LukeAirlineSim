@@ -6,6 +6,8 @@ import { typeOf } from '../sim/fleet.js';
 
 let made = 0; const widths = new Map(), pen = () => (pen.kept ??= document.createElement('canvas').getContext('2d'));
 export const planeOf = (world, type) => { const found = world.planes.types.find((t) => t.id === type); return found?.like ? world.planes.types.find((t) => t.id === found.like) : found ?? null; };
+// Which drawing one of the player's aircraft uses: a converted freighter has its own, without cabin windows.
+const drawnAs = (world, aircraft) => { const type = typeOf(world, aircraft), freighter = `${type}-freighter`; return aircraft.freighter && planeOf(world, freighter) ? freighter : type; };
 // Everything about how an airline looks that a livery is painted with.
 export const lookOf = (save) => { const { lettering, mark, pictures, art } = save.brand; return { name: save.airline.name, logo: save.airline.logo, colours: coloursOf(save), lettering, mark, pictures, art }; };
 export const paintOf = (look, colour) => look.colours[colour] ?? colour;
@@ -66,7 +68,7 @@ export function drawPlane(world, type, livery, look, { registration = '', small 
 }
 // One of the player's own aircraft as it looks today, in its box, or nothing if it has no livery yet.
 export function wearsNow(world, save, aircraft, { small = true } = {}) {
-  const livery = liveryOf(save, aircraft.id), type = typeOf(world, aircraft); if (!livery || !planeOf(world, type)) return '';
+  const livery = liveryOf(save, aircraft.id), type = drawnAs(world, aircraft); if (!livery || !planeOf(world, type)) return '';
   const look = lookOf(save); return `<span class="plane-box" style="${panelOf(world, livery, look, [type])}">${drawPlane(world, type, livery, look, { small, registration: aircraft.registration, label: `${aircraft.registration} in ${livery.name}` })}</span>`;
 }
 // The logo made in the game as a small square picture, so every list can show it the way it shows any other.
