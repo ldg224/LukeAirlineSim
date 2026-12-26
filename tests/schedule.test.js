@@ -5,7 +5,7 @@ import { world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { leaseAircraft } from '../sim/fleet.js';
 import { fillWeek, check, flightsOn, refMonday, setTimeOn, timeOn } from '../sim/timetable.js';
-import { act, advance, startWeek, planFor, marketOf, bookedBy, cancelQueued, nextMidnight, upsetBy } from '../sim/live.js';
+import { act, advance, startWeek, planFor, marketOf, bookedBy, cancelQueued, nextMidnight, startDates, upsetBy } from '../sim/live.js';
 import { weekProblems } from '../sim/routes.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { DAY, WEEK, localAt, weekday } from '../sim/clock.js';
@@ -110,6 +110,7 @@ test('dropping a trip seats people on the other flights that day, at the fare th
 test('stopping a week costs what cancelling its flights would, lowers ratings, and is free from the safe date', () => {
   const stop = { ...draft, legs: [] }, had = advance(alone, now, world), { save: next, dropped } = startWeek(alone, stop, now, world), bill = next.ledger.at(-1);
   assert.equal(dropped.moved, 0); assert.ok(dropped.left > 0); assert.deepEqual([bill.bill, bill.amount], ['cancelled', -dropped.left * perPassenger]); assert.equal(had.cash - next.cash, dropped.cost); assert.ok(Math.abs(badly(next) - badly(had) - dropped.left) < 1);
+  const dates = startDates(world, had, now); assert.ok(dates.includes(dropped.safe)); const late = startWeek(alone, { ...draft, legs: shiftWeek(plan, draft.legs, 45, now), from: dates.at(-1) }, now, world); assert.equal(late.problem, undefined); assert.equal(late.dropped.lost, 0); assert.equal(advance(late.save, dates.at(-1) + 3 * DAY, world).cancelled.length, 0);
   const waits = startWeek(alone, { ...stop, from: dropped.safe }, now, world); assert.equal(waits.dropped.lost, 0); assert.equal(waits.save.cash, had.cash); assert.equal(badly(waits.save), badly(had));
 });
 test('taking back a waiting week looks after whoever booked it, unless it was saved before that rule', () => {

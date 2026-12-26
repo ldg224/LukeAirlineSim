@@ -5,7 +5,7 @@ import { meetings } from '../sim/routes.js';
 import { esc, icon, placeName } from './dom.js';
 import { MINUTE, DAY, WEEK, weekday, localAt, minutesOf } from '../sim/clock.js';
 import { airportOf, routeId } from '../sim/demand.js';
-import { bookedBy, cancelQueued, homeZone, nextMidnight, planFor, upsetBy } from '../sim/live.js';
+import { bookedBy, cancelQueued, homeZone, planFor, startDates, upsetBy } from '../sim/live.js';
 import { canFollow, partnerOf, refMonday, setDays, setTimeOn, settle, timeOn } from '../sim/timetable.js';
 import { fixesFor } from '../sim/schedule.js';
 import { airlineOf, flightsOn as othersOn } from '../sim/airlines.js';
@@ -100,7 +100,7 @@ export function fixButtons(ctx, { draft, put }) {
 // When a changed week starts: as soon as it can, or at a midnight while bookings are open, with who would lose their booking.
 export function startDate(ctx, { draft, redraw }) {
   const { world, save, fmt } = ctx, zone = homeZone(world, save), kept = once(); let from = 0;
-  const dates = () => { const list = []; let at = nextMidnight(world, save, ctx.now()); for (let i = 1; i < world.bookings.openDaysAhead; i++) list.push((at = nextMidnight(world, save, at))); return list; };
+  const dates = () => startDates(world, save, ctx.now());
   return {
     get from() { return dates().includes(from) ? from : 0; }, reset() { from = queuedOf(save, draft().aircraft)?.cut ?? 0; },
     html() {
@@ -119,7 +119,7 @@ export function waitingWeek(ctx, { plane, redraw }) {
     html() { const q = queuedOf(save, plane().id), runs = save.timetables.some((t) => t.aircraft === plane().id), back = q && cancelQueued(save, plane().id, ctx.now(), world).dropped; return q ? `<div class="starts"><p class="verdict">${icon('clock')}<span><b>${q.legs.length ? 'This week starts' : `${esc(plane().registration)} stops flying`} on ${fmt.day(q.cut, homeZone(world, save))}.</b>${runs ? ' Until then it flies the week before.' : ''}${back?.lost ? ` If you take it back: ${droppedLine(ctx, back).text}` : ''}</span></p><button type="button" class="button" data-take-back>Take It Back</button></div>` : ''; },
     press(d) {
       if (d.takeBack === undefined) return false; const done = cancelQueued(save, plane().id, ctx.now(), world); if (done.problem) { ctx.notice("That can't be taken back now."); return true; }
-      Object.assign(save, done.save); save.drafts = save.drafts.filter((x) => x.aircraft !== plane().id); ctx.keep(); ctx.notice(`${plane().registration} keeps the week it had.`); redraw(); return true;
+      Object.assign(save, done.save); save.drafts = save.drafts.filter((x) => x.aircraft !== plane().id); ctx.keep(); ctx.refreshMenu(); ctx.notice(`${plane().registration} keeps the week it had.`); redraw(); return true;
     },
   };
 }

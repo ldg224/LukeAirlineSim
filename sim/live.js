@@ -39,6 +39,8 @@ export const longEnough = (airport, craft) => airport.runways.some((r) => r.leng
 const planeOf = (save, id) => save.fleet.find((a) => a.id === id), windowMs = (world) => world.bookings.openDaysAhead * DAY;
 // The next midnight at home. Days begin here, so what changes with time never depends on when the game was open.
 export const nextMidnight = (world, save, ms) => { const zone = homeZone(world, save); return momentOf(localAt(ms, zone).day + 1, 0, zone); };
+// The later dates a changed week can start on, after tomorrow: each midnight at home up to the one after the last flight on sale, when nobody has booked yet.
+export function startDates(world, save, now) { const last = nextMidnight(world, save, save.onSaleUntil ?? now + windowMs(world)), list = []; for (let at = nextMidnight(world, save, nextMidnight(world, save, now)); at <= last; at = nextMidnight(world, save, at)) list.push(at); return list; }
 export const daysSince = (world, save, ms) => { const zone = homeZone(world, save); return localAt(ms, zone).day - localAt(save.foundedAt, zone).day; };
 const dateText = (day) => new Date(day * DAY).toISOString().slice(0, 'yyyy-mm-dd'.length);
 const waiting = (f) => !f.left;

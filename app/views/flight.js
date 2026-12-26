@@ -74,7 +74,7 @@ export function showFlight(root, ctx, { id }) {
   root.onclick = (e) => {
     const d = e.target.closest('button')?.dataset; if (!d) return; if (d.ask !== undefined || d.keep !== undefined) { asking = d.ask !== undefined; draw(); root.querySelector(asking ? '[data-keep]' : '[data-ask]')?.focus({ preventScroll: true }); return; } if (d.off === undefined) return;
     const done = callOff(ctx.save, id, ctx.now(), world); asking = false; if (done.problem) { ctx.notice('It can\'t be cancelled any more.'); draw(); return; }
-    Object.assign(ctx.save, done.save); ctx.keep(); draw(); scrollTo({ top: 0 }); ctx.notice(`${fmt.count(done.flights, 'flight', 'flights')} cancelled.${done.lost ? ` ${fmt.count(done.lost, 'person was', 'people were')} moved to other flights.` : ''}`);
+    Object.assign(ctx.save, done.save); ctx.keep(); ctx.refreshMenu(); draw(); scrollTo({ top: 0 }); ctx.notice(`${fmt.count(done.flights, 'flight', 'flights')} cancelled.${done.lost ? ` ${fmt.count(done.lost, 'person was', 'people were')} moved to other flights.` : ''}`);
   };
 
   // Seats sold from the first day on sale until it leaves. The part still to come is dashed.
