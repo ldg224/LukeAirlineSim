@@ -4,6 +4,7 @@ import { airlineOf, airlinesOn, flightsOn, typeOf, weekOf } from './airlines.js'
 import { airportOf, isAbroad, leavingAppeal, routeId } from './demand.js';
 import { bookedBy, marketAt } from './live.js';
 import { outlook } from './network.js';
+import { cabinOf } from './rival-planes.js';
 import { usualTimes } from './service.js';
 import { distanceKm } from './geo.js';
 
@@ -13,8 +14,16 @@ function bookedShare({ bookings: { curve } }, hours) {
   const i = curve.findIndex((p) => p.hoursToGo <= hours); if (i < 1) return curve.at(i).share;
   const [a, b] = [curve[i - 1], curve[i]]; return a.share + ((b.share - a.share) * (a.hoursToGo - hours)) / (a.hoursToGo - b.hoursToGo);
 }
-// The cabins one of the other airlines sells on an aircraft, from the front.
-export function cabinsSold(world, airline, type) { return [...(world.flightSearch.cabins[airline.kind]?.[type.body] ?? []), world.cabin.classes.at(-1).id]; }
+// The cabins one of the other airlines sells on an aircraft, from the front, each with its share of the seats. They are the ones drawn on the airline's own page. Where nobody has drawn that aircraft, it is all Economy.
+const layouts = new WeakMap();
+export function cabinsSold(world, airline, type) {
+  if (!layouts.has(world.airlines)) layouts.set(world.airlines, new Map()); const known = layouts.get(world.airlines), key = `${airline.id} ${type.id}`;
+  if (!known.has(key)) {
+    const drawn = cabinOf(world, airline, type.id), seats = new Map(); drawn?.plan.cabins.forEach((c, i) => { const kind = drawn.design.cabins[i].class; seats.set(kind, (seats.get(kind) ?? 0) + c.seats); });
+    known.set(key, drawn ? world.cabin.classes.filter((c) => seats.get(c.id)).map((c) => ({ id: c.id, share: seats.get(c.id) / drawn.plan.seats })) : [{ id: world.cabin.classes.at(-1).id, share: 1 }]);
+  }
+  return known.get(key);
+}
 
 // The other airlines' flights one way on one day, with the fare for each cabin.
 function theirs(world, save, from, to, day) {
@@ -22,9 +31,9 @@ function theirs(world, save, from, to, day) {
   const list = flightsOn(world, save, id, day).filter((f) => f.from === from && f.days.includes(name)); if (!list.length) return [];
   const market = marketAt(world, save, from, to, momentOf(day, list[0].leaves, zone), day), flown = new Map(airlinesOn(world, save, id, day).map((x) => [x.airline, x]));
   return list.map((f) => {
-    const airline = airlineOf(world, f.airline), leavesAt = momentOf(day, f.leaves, zone), fare = market.fare(airportOf(world, from), leavesAt) * f.fareTimes, x = flown.get(f.airline);
-    const fares = Object.fromEntries(cabinsSold(world, airline, typeOf(world, f.type)).map((kind) => [kind, Math.round(kind === economy ? fare : fare * usualTimes(world, kind, from, to))]));
-    return { airline: f.airline, number: f.number, from, to, leavesAt, landsAt: leavesAt + f.minutes * MINUTE, type: f.type, seats: f.seats, fares, pull: (x.passengers / x.flights) * leavingAppeal(world, f.leaves) };
+    const airline = airlineOf(world, f.airline), leavesAt = momentOf(day, f.leaves, zone), fare = market.fare(airportOf(world, from), leavesAt) * f.fareTimes, x = flown.get(f.airline), cabins = cabinsSold(world, airline, typeOf(world, f.type));
+    const fares = Object.fromEntries(cabins.map(({ id: kind }) => [kind, Math.round(kind === economy ? fare : fare * usualTimes(world, kind, from, to))]));
+    return { airline: f.airline, number: f.number, from, to, leavesAt, landsAt: leavesAt + f.minutes * MINUTE, type: f.type, seats: f.seats, cabins, fares, pull: (x.passengers / x.flights) * leavingAppeal(world, f.leaves) };
   });
 }
 function mine(world, save, from, to, day) {
@@ -40,12 +49,12 @@ export function straightThere(world, save, from, to, day, now) {
   const economy = world.cabin.classes.at(-1).id, own = mine(world, save, from, to, day), others = theirs(world, save, from, to, day), pull = add(others, (f) => f.pull); if (!own.length && !others.length) return [];
   const market = marketAt(world, save, from, to, momentOf(day, 0, airportOf(world, from).zone), day), all = (market.peopleAWeek / 2 / WEEK.length) * world.demand.weekdayTimes[weekday(day)], left = Math.max(0, all - add(own, (f) => f.people));
   const list = [...own, ...others.map((f) => ({ ...f, people: Math.min(f.seats, (left * f.pull) / pull) }))], total = add(list, (f) => f.people);
-  // left is the seats still free in each cabin. How the other airlines split their seats isn't known, so only Economy counts them, and the rest are taken to have room.
+  // left is the seats still free in each cabin. The other airlines' cabins are taken to fill evenly.
   const free = ({ flight, ...f }) => {
-    if (!flight) return { [economy]: Math.max(0, f.seats - Math.round(f.people * bookedShare(world, (f.leavesAt - now) / HOUR))) };
+    if (!flight) { const open = Math.max(0, f.seats - f.people * bookedShare(world, (f.leavesAt - now) / HOUR)); return Object.fromEntries(f.cabins.map((c) => [c.id, Math.round(open * c.share)])); }
     const booked = bookedBy(world, flight, now); return flight.cabins ? Object.fromEntries(flight.cabins.map((c) => [c.id, Math.max(0, c.seats - (booked.by?.[c.id] ?? 0))])) : { [economy]: Math.max(0, f.seats - booked.sold) };
   };
-  return list.map((f) => { const { pull: _, flight: __, ...rest } = f; return { ...rest, legs: [rest], share: total ? f.people / total : 0, left: free(f) }; });
+  return list.map((f) => { const { pull: _, flight: __, cabins: ___, ...rest } = f; return { ...rest, legs: [rest], share: total ? f.people / total : 0, left: free(f) }; });
 }
 
 // One change of plane, on one airline all the way. People don't change onto another airline's ticket, or go far out of their way.

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { world } from './load.js';
 import { inTheAir, shareFlown } from '../sim/sky.js';
 import { boardAt } from '../sim/boards.js';
+import { planesOf } from '../sim/rival-planes.js';
 import { straightThere, tripsFor, SORTS } from '../sim/trips.js';
 import { airportOf, isAbroad } from '../sim/demand.js';
 import { localAt, MINUTE } from '../sim/clock.js';
@@ -23,6 +24,11 @@ test('nonstop flights share out everyone, and nobody sells more than they have',
   for (const f of list) assert.ok(f.left.economy >= 0 && f.left.economy <= f.seats && f.fares.economy > 0);
 });
 
+test('nearly every flight in the air has an aircraft of the airline’s own, and no aircraft is on two', () => {
+  const home = { ...save, foundedAt: now }, sky = inTheAir(world, home, now), busiest = sky[0].airline, regs = new Map(planesOf(world, home, busiest, now).filter((p) => p.flight).map((p) => [p.flight.number, p.registration])), theirs = sky.filter((f) => f.airline === busiest);
+  assert.ok(theirs.filter((f) => regs.has(f.number)).length >= theirs.length - 1); assert.equal(new Set(regs.values()).size, regs.size);
+});
+
 test('a change leaves enough time and stays with one airline', () => {
   const { change } = world.flightSearch, { list } = tripsFor(world, save, { ...ask, from: 'HBA', to: 'CNS' }, now), changes = list.filter((x) => x.legs.length > 1); assert.ok(changes.length);
   for (const { legs: [a, b], waits, airline, fare } of changes) { assert.equal(a.to, b.from); assert.ok(a.airline === airline && b.airline === airline && fare < a.fares.economy + b.fares.economy); const abroad = [a, b].some((f) => isAbroad(world, airportOf(world, f.from), airportOf(world, f.to))); assert.ok(waits >= change[abroad ? 'abroadMinutes' : 'homeMinutes'] * MINUTE && waits <= change.longestWaitMinutes * MINUTE); }
@@ -33,6 +39,7 @@ test('the order, cabin and seats asked for are kept', () => {
   assert.ok(tripsFor(world, save, { ...ask, cabin: 'business' }, now).list.every((x) => x.fares.business > x.fares.economy));
   const many = tripsFor(world, save, { ...ask, people: 9, full: true }, now); assert.equal(many.list.filter((x) => x.full).length, many.soldOut); assert.ok(many.list.every((x) => x.leavesAt > now));
   assert.equal(tripsFor(world, save, { ...ask, to: 'SYD' }, now).list.length, 0);
+  for (const x of tripsFor(world, save, { ...ask, to: 'SIN' }, now).list) { assert.deepEqual(Object.keys(x.fares), Object.keys(x.leftIn)); assert.ok(Object.values(x.leftIn).reduce((n, v) => n + v, 0) <= x.legs[0].seats + 2, x.number); }
   const any = tripsFor(world, save, { ...ask, cabin: 'any' }, now).list, only = tripsFor(world, save, ask, now).list; assert.ok(any.length >= only.length);
   for (const x of any) { assert.equal(x.fare, x.fares[x.kind]); assert.ok(!(x.leftIn[x.kind] < ask.people)); for (const [k, f] of Object.entries(x.fares)) assert.ok(f >= x.fare || x.leftIn[k] < ask.people, x.number); }
 });
