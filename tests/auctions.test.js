@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
-import { fillAll } from '../sim/systems.js';
+import { fillAll, wordsFor } from '../sim/systems.js';
 import { act, advance } from '../sim/live.js';
 import { placeBid, putUp, takeBack } from '../sim/systems/auctions.js';
 import { dayAt, openLots, saleOf, standing, worthToOthers } from '../sim/auctions.js';
@@ -52,6 +52,13 @@ test('a save from before auctions opens with none, and plays on the same every t
 test('a longer sale has more bidders and sells more often', () => {
   const save = owned(), at = save.advancedTo, sold = rules.sellDays.map((days) => { let n = 0; for (let i = 0; i < 200; i++) { const s = { ...save, seed: `long${i}` }, plane = s.fleet[0], worth = worthToOthers(world, s, plane, at), from = dayAt(world, s, at), sale = saleOf(world, s, { aircraft: plane.id, lowest: Math.round(worth * world.orders.sellingShare), worth, from, until: from + days + 1, at }); if (standing(sale, null, sale.closes).leader) n++; } return n / 200; });
   console.log('sold at about today\'s selling price', sold.join(' ')); assert.ok(sold[0] < sold.at(-1) && sold[0] > 0.1 && sold.at(-1) < 0.95);
+});
+test('after every kind of auction message the airline still opens, and the message leads to a real page', () => {
+  const kinds = new Set(), opens = (save) => isUsableSave(JSON.parse(JSON.stringify(save)), 1, world), fmt = { money: String };
+  const check = (save) => { assert.ok(opens(save)); assert.equal(new Set(save.notes.map((n) => n.id)).size, save.notes.length); for (const n of save.notes.filter((x) => x.system === 'auctions')) { kinds.add(n.kind); const { page, title, text } = wordsFor(world, save, n, fmt); assert.ok(title && !/undefined|null/.test(text), text); assert.match(page, /^(used-market\/auctions(\/\d+\.\d+)?|aircraft(\/\d+)?)$/); } };
+  for (let i = 0; i < 12; i++) { let s = start(`all${i}`); for (const lot of openLots(world, s, now)) { const done = bid(s, lot.id, i % 2 ? dear(lot) : standing(lot, null, now).next); if (!done.problem) s = done.save; } if (i === 1) s = { ...s, cash: 0 }; for (const days of [1, 2, 3, 5]) check(after(s, days)); }
+  const mine = owned(), at = mine.advancedTo, { id } = mine.fleet[0]; for (const lowest of [1, 9e9]) check(advance(sell(mine, id, lowest, 6, at).save, at + 8 * DAY, world));
+  assert.deepEqual([...kinds].sort(), ['lost', 'no-money', 'outbid', 'sold', 'unsold', 'won']);
 });
 test('being outbid leaves an airline that opens again, and one already stuck is mended', () => {
   const save = start(), lot = openLots(world, save, now).find((x) => x.closes > now + 2 * DAY) ?? openLots(world, save, now)[0], low = bid(save, lot.id, standing(lot, null, now).next), later = after(low.save ?? low, 8);

@@ -6,9 +6,9 @@ import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { leaseAircraft } from '../sim/fleet.js';
 import { fillWeek } from '../sim/timetable.js';
 import { advance, bookedBy, callOff, marketOf, planFor, startWeek, tripsWith } from '../sim/live.js';
-import { airportOf, routeId } from '../sim/demand.js';
+import { airportOf, headCharges, routeId } from '../sim/demand.js';
 import { DAY, HOUR, MINUTE } from '../sim/clock.js';
-import { changeMs, longestKm, tripsFrom } from '../sim/connections.js';
+import { changeMs, fareInTrip, longestKm, tripsFrom } from '../sim/connections.js';
 import { meetings, weekByRoute } from '../sim/routes.js';
 
 const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0), start = Date.parse('2026-12-07T00:00:00Z');
@@ -61,4 +61,8 @@ test('a flight number lists what it meets, with how long there is to change', ()
   const f = hub.flights.find((x) => x.from === 'MEL' && x.to === 'ADL' && !x.left), { before, after } = meetings(world, hub, f.number, now), least = world.connections.leastMinutes.inside; assert.ok(before.length && !after.some((r) => r.people > 0 && r.to === 'MEL'));
   for (const r of before) { assert.notEqual(r.from, 'ADL'); assert.equal(r.to, 'MEL'); if (r.short) { assert.ok(r.short <= world.connections.nearMissMinutes); assert.equal(r.people, 0); } else { assert.ok(r.wait >= least); assert.ok(r.people > 0); } }
   const [day] = before[0].days, one = meetings(world, hub, f.number, now, { day }); assert.ok(one.before.every((r) => r.days.length === 1 && r.days[0] === day)); assert.ok(add(weekByRoute(world, hub, now), (r) => r.week.changing) > 0);
+});
+test('the discount on a trip comes off the fare, never off what airports and governments charge', () => {
+  const home = { from: 'MEL', abroad: false, leavesAt: start }, away = { ...home, abroad: true }, off = 1 - world.connections.discountPercent / 100, charges = headCharges(world, airportOf(world, 'MEL'), true, start);
+  assert.equal(fareInTrip(world, home, 200), 200 * off); assert.ok(Math.abs(fareInTrip(world, away, 500) - (charges + (500 - charges) * off)) < 1e-9); assert.equal(fareInTrip(world, away, charges / 2), charges / 2);
 });
