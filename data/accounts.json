@@ -1,0 +1,21 @@
+{
+ "about": "How the money is grouped on the Finance pages. flight is money that comes and goes with a flight, other is everything else, both by id in data/bills.json. Anything not listed goes with the flight costs or the fixed costs.",
+ "groups": [
+  {"id": "revenue", "name": "Revenue", "flight": ["tickets", "extras", "freight"], "other": []},
+  {"id": "flights", "name": "Flight Costs", "about": "Paid for Each Flight", "flight": ["fuel", "airports", "crew", "upkeep", "service", "selling", "ground", "other"], "other": ["cancelled"]},
+  {"id": "fixed", "name": "Fixed Costs", "about": "Owed Whether You Fly or Not", "flight": [], "other": ["leases", "airports", "wages", "hiring", "training", "maintenance", "hangars", "gates", "ground", "lounges", "marketing", "partners", "alliance"]},
+  {"id": "assets", "name": "Loans and Aircraft", "about": "Moves Cash, Not Profit", "flight": [], "other": ["deposits", "deposits-back", "aircraft-bought", "aircraft-sold", "refits", "seats", "slots", "loans", "loan-payments", "interest"]}
+ ],
+ "names": {"flight:airports": "Landing and Passenger Charges", "other:airports": "Airport Bills", "other:ground": "Ground Staff"},
+ "kinds": [
+  {"id": "flights", "name": "Flights", "bills": ["cancelled"]},
+  {"id": "aircraft", "name": "Aircraft", "bills": ["leases", "deposits", "deposits-back", "aircraft-bought", "aircraft-sold", "refits", "seats", "maintenance", "hangars"]},
+  {"id": "people", "name": "People", "bills": ["wages", "hiring", "training"]},
+  {"id": "airports", "name": "Airports", "bills": ["airports", "gates", "slots", "ground", "lounges"]},
+  {"id": "loans", "name": "Loans", "bills": ["loans", "loan-payments", "interest"]},
+  {"id": "other", "name": "Other", "bills": []}
+ ],
+ "writeDown": {"aircraft": {"years": 20, "left": 0.1}, "lounges": {"years": 10, "left": 0}},
+ "weeksShown": 6, "longWeeks": 4, "routeDays": 28, "aheadDays": 14, "topRoutes": 3, "ledgerDays": 14, "rowsShown": 50,
+ "sources": {"writeDown": "Straight line, in the way airlines report it. Years and what is left are estimates"}
+}
