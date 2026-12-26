@@ -96,10 +96,10 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
   function drawPlanes() {
     planes = []; drawTrack();
     // With planeSize, aircraft are smaller when more of the map shows.
-    const size = planeSize ? clamp(Math.sqrt((view.k * to.perDeg) / planeSize.fullAtPx), planeSize.least, planeSize.most) || 1 : 1, scale = size === 1 ? '' : ` scale(${size})`;
-    host.querySelector('.map-planes').innerHTML = flying.map(({ from, to: end, share, id, cls = '', shape = craft }) => {
+    const size = planeSize ? clamp((view.k * to.perDeg) / planeSize.fullAtPx, planeSize.least, planeSize.most) || 1 : 1, scaled = (big) => (size * big === 1 ? '' : ` scale(${size * big})`);
+    host.querySelector('.map-planes').innerHTML = flying.map(({ from, to: end, share, id, cls = '', shape = craft, big = 1 }) => {
       const [a, b] = [spotOf(from), spotOf(end)], p = screen(along(a, b, share)); if (p.x < -map.hitPx || p.y < -map.hitPx || p.x > width + map.hitPx || p.y > height + map.hitPx) return '';
-      const q = screen(along(a, b, Math.min(1, share + aheadShare))); planes.push({ id, ...p }); return `<path class="${cls}" transform="translate(${p.x} ${p.y}) rotate(${(Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI})${scale}" d="${shape}"/>`;
+      const q = screen(along(a, b, Math.min(1, share + aheadShare))); planes.push({ id, ...p }); return `<path class="${cls}" transform="translate(${p.x} ${p.y}) rotate(${(Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI})${scaled(big)}" d="${shape}"/>`;
     }).join('');
   }
   // One flight's line: solid as far as it has come, and from there two thin edges with nothing between them.
@@ -284,7 +284,7 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
       for (const s of spots) s.side = list.reduce((sum, r) => sum + (r.from === s.airport.iata ? spotOf(r.to).x - s.x : r.to === s.airport.iata ? spotOf(r.from).x - s.x : 0), 0) > 0 ? -1 : 1;
       redraw(); host.querySelector('.map-routes').innerHTML = list.map(({ from, to: end, v, cls = '' }) => `<path class="map-route ${cls}" style="--v:${v}" d="${bent(spotOf(from), spotOf(end))}"/>`).join('');
     },
-    // Aircraft in the air: { from, to, share } with how far along each one is. id is what onPlane is told, cls is a class to draw it with, and shape is a drawing with its nose to the right.
+    // Aircraft in the air: { from, to, share } with how far along each one is. id is what onPlane is told, cls is a class to draw it with, shape is a drawing with its nose to the right, and big is how much larger than the others to draw it.
     setFlying(list) { flying = list; drawPlanes(); },
     // The line of one flight: { from, to, share, halfPx, points, cls }, or null for none. It is drawn with the aircraft, so call setFlying after it.
     setTrack(next) { track = next; },
