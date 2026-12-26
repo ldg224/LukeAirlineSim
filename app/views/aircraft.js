@@ -10,9 +10,11 @@ import { weekOf } from '../../sim/systems/maintenance.js';
 import { groupOf, moveTo } from '../../sim/systems/sub-fleets.js';
 import { giveUp } from '../../sim/systems/orders.js';
 import { fitCabin } from '../../sim/systems/seats.js';
+import { wearsNow } from '../plane.js';
 import { showOne } from './aircraft-one.js';
 
-export const styles = ['network.tokens', 'network', 'maintenance.tokens', 'maintenance', 'cabins', 'aircraft-cabin.tokens', 'aircraft-cabin', 'aircraft-market.tokens', 'aircraft-market', 'aircraft.tokens', 'aircraft'];
+export const styles = ['network.tokens', 'network', 'maintenance.tokens', 'maintenance', 'cabins', 'aircraft-cabin.tokens', 'aircraft-cabin', 'aircraft-market.tokens', 'aircraft-market', 'plane.tokens', 'plane', 'aircraft.tokens', 'aircraft'];
+export const needs = ['planes'];
 const LOOKS = { working: 'is-good', now: 'is-some', soon: '', later: '', coming: '' }, GROUPS = { none: 'No Groups', type: 'By Type', place: 'By Airport', group: 'By Sub-Fleet' }, SORTS = { name: 'Registration', free: 'Free First', most: 'Most Hours', least: 'Fewest Hours', worst: 'Worst Condition', rent: 'Highest Rent' }, HELD = { lease: 'Leased', own: 'Owned' };
 // Kept while the player looks at one aircraft and comes back.
 const start = () => ({ show: 'all', type: '', cabin: '', group: '', place: '', held: '', text: '' }), view = { ...start(), by: 'none', sort: 'name' }, ticked = new Set();
@@ -51,7 +53,7 @@ function showList(root, ctx) {
     return rows.filter((x) => (view.show === 'all' || x.state === view.show) && Object.entries(picks).every(([key, [, of]]) => !view[key] || of(x) === view[key]) && (!typed || [x.plane.registration, x.plane.number, x.craft.name, x.at, city(x.at), x.cabin, x.group].join('|').toLowerCase().includes(typed))).sort((a, b) => by(a, b) || a.plane.registration.localeCompare(b.plane.registration));
   };
   const state = (x) => `${pill(names[x.state], LOOKS[x.state])}${x.when ? `<small>${x.state === 'coming' ? 'Arrives' : 'From'} ${x.when}${x.freeIn && x.freeIn !== x.at ? ` in ${esc(city(x.freeIn))}` : ''}</small>` : ''}`, tick = (x) => (x.id === null ? '' : `<label class="fo-tick"><input type="checkbox" data-tick="${x.id}" ${ticked.has(x.id) ? 'checked' : ''} aria-label="Choose ${esc(x.plane.registration)}"></label>`), hours = (x) => (x.hours ? `${fmt.one(x.hours)} h` : '-'), rent = (x) => (x.held === 'own' ? 'Owned' : fmt.money(x.plane.weekly));
-  const name = (x) => { const pic = world.photos[x.craft.photo], words = `${pic ? `<img src="${esc(pic.file)}" alt="">` : '<i></i>'}<span><b>${esc(x.plane.registration)}</b>${x.plane.number ? `<small>${esc(x.plane.number)}</small>` : ''}</span>`; return x.id === null ? `<span class="fo-name">${words}</span>` : `<a class="fo-name" href="#aircraft/${x.id}">${words}</a>`; }, where = (x) => `${x.flying ? 'Flying to ' : ''}${esc(city(x.at))}`;
+  const name = (x) => { const pic = world.photos[x.craft.photo], worn = x.id === null ? '' : wearsNow(world, save, x.plane), words = `${worn ? `<span class="fo-worn">${worn}</span>` : pic ? `<img src="${esc(pic.file)}" alt="">` : '<i></i>'}<span><b>${esc(x.plane.registration)}</b>${x.plane.number ? `<small>${esc(x.plane.number)}</small>` : ''}</span>`; return x.id === null ? `<span class="fo-name">${words}</span>` : `<a class="fo-name" href="#aircraft/${x.id}">${words}</a>`; }, where = (x) => `${x.flying ? 'Flying to ' : ''}${esc(city(x.at))}`;
   function drawRows() {
     const list = shown(), groups = new Map(), of = { none: () => '', type: picks.type[1], place: picks.place[1], group: picks.group[1] }[view.by]; for (const x of list) groups.set(of(x), [...(groups.get(of(x)) ?? []), x]);
     const can = list.filter((x) => x.id !== null), all = can.length && can.every((x) => ticked.has(x.id)), parts = [...groups].sort(([a], [b]) => a.localeCompare(b)), head = (key, some) => `<b>${esc(key)}</b> <span class="dim">${fmt.count(some.length, 'Aircraft', 'Aircraft')}</span>`;
