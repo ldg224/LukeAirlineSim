@@ -1,4 +1,4 @@
-// Talks to Firebase: signing in, and keeping one airline for each account. Plain web requests, so there is no library to load.
+// Talks to Firebase: signing in, and keeping each account's airlines. Plain web requests, so there is no library to load.
 import { squash, unsquash } from '../squash.js';
 
 // kind says what the game should do about it: offline, busy, signed-out, changed (someone saved first), refused, wrong (the player can fix it) or broken.

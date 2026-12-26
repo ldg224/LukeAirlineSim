@@ -11,7 +11,7 @@ export function drawCard(root, { online, rules, fmt, zone, notice, download }) {
     password: { button: 'Change Password', fields: [passwordNow, FIELDS.next(least), FIELDS.again], send: 'Save Password', busy: 'Saving', lead: 'Your other devices will need to sign in again.',
       run: (v) => online.cloud.changePassword(v.password, v.next), done: () => { shut(); notice('Password changed.'); } },
     out: { button: 'Sign Out', send: 'Sign Out', busy: 'Saving Your Airline', fields: [], lead: '', run: () => online.signOut(), done: () => {} },
-    gone: { button: 'Delete Account', bad: true, fields: [passwordNow], send: 'Delete My Account and Airline', busy: 'Deleting', lead: 'This removes your account and your airline for good, online and in this browser. Only a backup can bring the airline back.', copy: true,
+    gone: { button: 'Delete Account', bad: true, fields: [passwordNow], send: 'Delete It All', busy: 'Deleting', lead: 'This removes your account and every airline in it for good, online and in this browser. Only a backup can bring an airline back.', copy: true,
       run: (v) => online.deleteAccount(v.password), done: () => {} },
   };
   const status = () => {
