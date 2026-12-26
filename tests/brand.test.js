@@ -9,7 +9,7 @@ import { typesNow } from '../sim/aircraft-market.js';
 import { addLivery, cleanPlane, colourFrom, dropLivery, freighterDrawing, liveryOf, nameLivery, paintPlane, wear, wearing } from '../sim/systems/brand.js';
 const now = Date.UTC(2026, 11, 28, 2), { liveries: rules } = world, copy = (x) => JSON.parse(JSON.stringify(x)), old = json('tests/old-liveries.json').brand, [first, second] = world.planes.types.filter((t) => !t.like && world.aircraftTypes.types.some((x) => x.id === t.id)).map((t) => t.id);
 const blank = () => bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, now, { economy: world.economy, version: 1 }), world);
-const change = (save, fn) => act(save, now, world, 'brand', fn), ok = (done) => { assert.equal(done.problem, undefined); return done.save; }, picture = (letters = 4) => ({ data: `data:image/webp;base64,${'A'.repeat(letters)}`, dark: true, tones: ['#112233'], whole: false });
+const change = (save, fn) => act(save, now, world, 'brand', fn), ok = (done) => { assert.equal(done.problem, undefined); return done.save; }, picture = (letters = 4) => ({ data: `data:image/webp;base64,${'A'.repeat(letters)}`, dark: true, tones: ['#112233'] });
 const painted = (save, id, drawing, more) => change(save, (mine) => paintPlane(world, mine, id, drawing, { ...picture(), ...more })), withOne = () => ok(painted(ok(change(blank(), (mine) => addLivery(world, mine, 'Livery'))), 1, first));
 
 test('the first livery goes on the whole fleet, and one aircraft can wear another', () => {
@@ -28,6 +28,9 @@ test('a painting goes on its own kind of aircraft, two liveries can share it, an
   save = ok(change(save, (mine) => addLivery(world, mine, 'Livery', 1))); assert.equal(Object.keys(save.brand.art).length, 1); save = ok(painted(save, 2, first, picture(8))); assert.equal(Object.keys(save.brand.art).length, 2); assert.notEqual(save.brand.liveries[0].painted[first].picture, save.brand.liveries[1].painted[first].picture);
   save = ok(change(save, (mine) => { cleanPlane(mine, 1, first); })); assert.equal(Object.keys(save.brand.art).length, 1); save = ok(change(save, (mine) => { dropLivery(mine, 2); })); assert.deepEqual(save.brand.art, {}); assert.ok(isUsableSave(save, 1, world));
   const [type] = Object.keys(world.freighters.types); assert.ok(isUsableSave(ok(painted(save, 1, freighterDrawing(type))), 1, world));
+});
+test('a new painting is shown just as it was painted, and one from before that keeps the look it had', () => {
+  const save = withOne(); assert.equal(save.brand.liveries[0].painted[first].whole, true); for (const whole of [false, true]) { const s = copy(save); s.brand.liveries[0].painted[first].whole = whole; assert.ok(isUsableSave(s, 1, world)); assert.equal(bringForward(s, world).brand.liveries[0].painted[first].whole, whole); }
 });
 test('paintings share one amount of room, and one too many changes nothing', () => {
   const size = rules.most.artLetters - 'data:image/webp;base64,'.length, fits = Math.floor(rules.most.artAll / rules.most.artLetters), types = world.planes.types.filter((t) => world.aircraftTypes.types.some((x) => x.id === t.id)).map((t) => t.id); let save = withOne(); save = ok(change(save, (mine) => { cleanPlane(mine, 1, first); }));
