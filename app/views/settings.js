@@ -1,7 +1,7 @@
 // The airline's name and codes, light or dark, backups and credits.
 import { esc, icon, pageHead, placeName } from '../dom.js';
 import { unpack } from '../pack.js';
-import { checkFounding, isUsableSave } from '../../sim/airline.js';
+import { checkFounding, checkTaken, isUsableSave } from '../../sim/airline.js';
 
 export function show(root, ctx) {
   const { world, save, fmt, keep, notice, replaceSave, now, home, redraw, theme, setTheme } = ctx, a = save.airline, rules = world.founding, game = world.settings.game;
@@ -16,7 +16,7 @@ export function show(root, ctx) {
   root.querySelectorAll('[data-theme-is]').forEach((b) => { b.onclick = () => { setTheme(b.dataset.themeIs); marks(); }; }); marks();
   $('[data-airline]').onsubmit = (e) => {
     e.preventDefault(); const next = { ...a, name: $('#name').value, iata: $('#iata').value.toUpperCase(), icao: $('#icao').value.toUpperCase() };
-    const [first] = Object.entries(checkFounding(next, rules, world.airports));
+    const [first] = Object.entries({ ...checkFounding(next, rules, world.airports), ...checkTaken(world, next, a) });
     if (first) { $('.problem').textContent = `${root.querySelector(`label[for="${first[0]}"]`).textContent}: ${first[1]}`; $(`#${first[0]}`).focus(); return; }
     Object.assign(a, next, { name: next.name.trim() }); keep(); redraw(); notice('Changes saved.');
   };

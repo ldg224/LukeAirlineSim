@@ -2,7 +2,7 @@
 import { esc, photo, icon, logo, placeName } from '../dom.js';
 import { bindPicker, searchAirports } from '../picker.js';
 import { unpack } from '../pack.js';
-import { checkFounding, foundAirline, isUsableSave } from '../../sim/airline.js';
+import { checkFounding, checkTaken, foundAirline, isUsableSave } from '../../sim/airline.js';
 import { countriesIn } from '../../sim/geo.js';
 
 export function showFounding(root, { world, now, replaceSave, startAirline, notice, fmt }) {
@@ -21,8 +21,9 @@ export function showFounding(root, { world, now, replaceSave, startAirline, noti
   const $ = (s) => root.querySelector(s), homeBox = $('#home');
   let tried = false;
   const check = () => {
-    const problems = checkFounding(input, rules, world.airports);
-    for (const id of ids) { $(`#${id}-problem`).textContent = tried ? problems[id] ?? '' : ''; $(`#${id}`).setAttribute('aria-invalid', Boolean(tried && problems[id])); }
+    // Something another airline has is said at once. The rest waits until the player tries to start.
+    const taken = checkTaken(world, input), problems = { ...checkFounding(input, rules, world.airports), ...taken }, shown = tried ? problems : taken;
+    for (const id of ids) { $(`#${id}-problem`).textContent = shown[id] ?? ''; $(`#${id}`).setAttribute('aria-invalid', Boolean(shown[id])); }
     return problems;
   };
   $('#name').oninput = (e) => { input.name = e.target.value; check(); };
