@@ -1,6 +1,6 @@
 {
  "about": "Aircraft that can be turned into freighters. The user chose only the ones with a freighter picture by Norebbo. m3 is all the room for freight, main deck and under the floor together. payloadKg is the most freight it can carry. price is what the work costs in Australian dollars and days is how long it takes. An aircraft that isn't listed can't be converted. offered says if the player can convert aircraft at all: it stays false until a freighter can fly and earn",
- "offered": false,
+ "offered": true,
  "types": {
   "a321-200": {"m3": 208, "payloadKg": 27900, "price": 9400000, "days": 12},
   "b737-800": {"m3": 185.2, "payloadKg": 23900, "price": 6500000, "days": 12},
