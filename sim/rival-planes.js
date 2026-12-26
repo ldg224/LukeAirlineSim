@@ -8,9 +8,9 @@ import { airportOf } from './demand.js';
 
 // The layout an airline has in one of its aircraft: the ready-made one that suits its kind best, with rows added or taken out until it holds as many seats as the airline sells. Null when nobody has drawn that aircraft's cabin.
 export function cabinOf(world, airline, typeId) {
-  const cat = world.cabin, body = world.aircraft.find((a) => a.id === typeId), choices = cat.starts.filter((s) => s.aircraft === typeId); if (!body || !choices.length) return null;
-  const classes = (s) => s.cabins.map((c) => c.class).join(), start = world.airlines.kinds[airline.kind].cabins.map((want) => choices.find((s) => classes(s) === want)).find(Boolean) ?? choices[0];
-  const design = structuredClone(start), last = design.cabins.length - 1, main = design.cabins[last], seat = find(cat.seats, main.seat), seats = seatsIn(world, airline, typeOf(world, typeId)), first = planCabin(design, body, cat), across = first.cabins[last].seats / main.rows, others = first.seats - first.cabins[last].seats;
+  const cat = world.cabin, body = world.aircraft.find((a) => a.id === typeId), choices = cat.starts.filter((s) => s.aircraft === typeId && (!s.like || s.like === airline.id)); if (!body || !choices.length) return null;
+  const classes = (s) => s.cabins.map((c) => c.class).join(), start = choices.find((s) => s.like) ?? world.airlines.kinds[airline.kind].cabins.map((want) => choices.find((s) => classes(s) === want)).find(Boolean) ?? choices[0];
+  const design = structuredClone(start), sized = planCabin(design, body, cat).cabins.map((c) => c.seats), last = sized.indexOf(Math.max(...sized)), main = design.cabins[last], seat = find(cat.seats, main.seat), seats = seatsIn(world, airline, typeOf(world, typeId)), first = planCabin(design, body, cat), across = first.cabins[last].seats / main.rows, others = first.seats - first.cabins[last].seats;
   // The closest spacing decides how many rows can go in, then they spread out into the room that is left.
   const usual = main.pitchM, wanted = Math.max(1, Math.round((seats - others) / across)); let pitch = Math.max(usual, seat.minPitchM); main.pitchM = pitch; main.rows = wanted;
   while (rowsThatFit(design, last, body, cat) < wanted && pitch - cat.pitchStepM >= seat.minPitchM) main.pitchM = pitch = Number((pitch - cat.pitchStepM).toFixed(2));

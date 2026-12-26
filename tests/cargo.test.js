@@ -8,7 +8,7 @@ import { fillWeek } from '../sim/timetable.js';
 import { advance, startWeek, act, planFor, marketOf } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { weekByRoute } from '../sim/routes.js';
-import { freightByRoute, freightShare, roomFor, bookedShare } from '../sim/cargo.js';
+import { freightByRoute, freightShare, roomFor, bookedShare, flightKey, rateShare, paceOf, spaceOn, shippersAt } from '../sim/cargo.js';
 import { DAY, HOUR } from '../sim/clock.js';
 
 const now = Date.UTC(2027, 4, 12, 21), reload = (s) => JSON.parse(JSON.stringify(s)), id = routeId('MEL', 'HBA');
@@ -35,5 +35,14 @@ test('landed flights carry freight in their money, and a closed game matches an 
   const flown = shut.flights.filter((f) => f.landed); assert.ok(flown.length && flown.every((f) => f.money.freight > 0 && f.money.ground < 0)); assert.ok(isUsableSave(reload(shut), 1, world));
 });
 test('an older save gets the usual rates, and bookings fill up as a flight comes near', () => {
-  const old = reload(save); delete old.cargo; assert.deepEqual(bringForward(old, world).cargo, { rates: {} }); assert.ok(bookedShare(world, now + 100 * HOUR, now) < bookedShare(world, now + 20 * HOUR, now)); assert.equal(bookedShare(world, now + HOUR, now), 1);
+  const old = reload(save); delete old.cargo; assert.deepEqual(bringForward(old, world).cargo, { rates: {}, base: 100, flights: {} }); assert.ok(bookedShare(world, now + 100 * HOUR, now) < bookedShare(world, now + 20 * HOUR, now)); assert.equal(bookedShare(world, now + HOUR, now), 1);
+});
+test('rates pass down from the airline to a route to one flight, and a flight keeps the one it left with', () => {
+  const [f] = save.flights, set = act(save, now, world, 'cargo', (mine) => { mine.base = 90; }).save, own = act(set, now, world, 'cargo', (mine) => { mine.rates[id] = 110; mine.flights[flightKey(f.number, f.day)] = 150; }).save;
+  assert.equal(rateShare(set, id), 0.9); assert.equal(rateShare(own, id), 1.1); assert.equal(rateShare(own, id, f.number, f.day), 1.5); assert.ok(shippersAt(world, 90) > 0 && shippersAt(world, 120) < 0);
+  const flown = advance(own, f.landsAt + HOUR, world), kept = act(flown, f.landsAt + HOUR, world, 'cargo', (mine) => { mine.rates[id] = 60; }).save; assert.equal(rateShare(kept, id, f.number, f.day), 1.5); assert.ok(isUsableSave(reload(kept), 1, world)); assert.equal(Object.keys(advance(kept, now + 20 * DAY, world).cargo.flights).includes(flightKey(f.number, f.day)), false);
+});
+test('pace says which flights are behind, and freight space lists direct flights and one stop', () => {
+  const soon = save.flights.filter((f) => f.leavesAt < now + DAY), pace = (s) => soon.map((f) => paceOf(world, s, f, now)); assert.ok(pace(save).every((x) => x > 0.75 && x < 1.25)); assert.ok(pace(at(150))[0] < pace(save)[0]); assert.equal(paceOf(world, save, { ...soon[0], leavesAt: now + 20 * DAY }, now), null);
+  const day = soon[0].day, x = spaceOn(world, save, 'MEL', 'HBA', day, now); assert.ok(x.direct.some((y) => y.flight) && x.direct.some((y) => y.airline)); assert.ok(Math.abs(x.direct.reduce((n, y) => n + y.share, 0) - 1) < 1e-9); assert.ok(spaceOn(world, save, 'HBA', 'DRW', day, now).links.every((y) => y.via && y.room > 0));
 });

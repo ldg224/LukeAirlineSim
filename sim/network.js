@@ -4,7 +4,7 @@ import { airportOf, routeId } from './demand.js';
 import { airportWeekly, flightMoney } from './costs.js';
 import { advance, bookedBy, planFor } from './live.js';
 import { flownRoutes } from './routes.js';
-import { flightsOn, partnerOf, refMonday } from './timetable.js';
+import { numbersTaken, flightsOn, partnerOf, refMonday } from './timetable.js';
 
 const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0);
 const planeOf = (save, id) => save.fleet.find((a) => a.id === id);
@@ -106,14 +106,14 @@ const evenUp = (n) => (n % 2 ? n : n - 1);
 export function numberProblem(world, save, n, wanted) {
   const { lowest, highest } = world.flying.numbers, t = save.timetables.find((x) => x.legs.some((leg) => leg.n === n)), pair = pairOf(t.legs, n), first = evenUp(wanted);
   if (!Number.isInteger(wanted) || wanted < lowest || wanted > highest) return 'range';
-  const next = [first, first + 1], empties = save.fleet.map((a) => world.flying.emptyNumber + a.id - 1), used = [...save.timetables, ...save.drafts].flatMap((x) => x.legs.map((leg) => leg.n)).filter((x) => !pair.includes(x));
+  const next = [first, first + 1], empties = save.fleet.map((a) => world.flying.emptyNumber + a.id - 1), used = [...numbersTaken(save)].filter((x) => !pair.includes(x));
   return next.some((x) => empties.includes(x)) ? 'empty' : next.some((x) => used.includes(x)) ? 'used' : null;
 }
 export function renumber(before, n, wanted, clock, world) {
   const problem = numberProblem(world, before, n, wanted); if (problem) return { save: before, problem };
   const save = { ...advance(before, Math.max(clock, before.advancedTo), world) }, pair = pairOf(save.timetables.find((t) => t.legs.some((x) => x.n === n)).legs, n), first = evenUp(wanted);
   const names = new Map(pair.map((x) => [x, x % 2 ? first : first + 1])), now = (x) => names.get(x) ?? x, week = (t) => ({ ...t, legs: t.legs.map((x) => ({ ...x, n: now(x.n), follows: x.follows === null ? null : now(x.follows) })) });
-  save.timetables = save.timetables.map(week); save.drafts = save.drafts.map(week);
+  save.timetables = save.timetables.map(week); save.drafts = save.drafts.map(week); save.queued = (save.queued ?? []).map(week);
   save.flights = save.flights.map((f) => (f.landed || !names.has(f.number) ? f : { ...f, number: now(f.number), id: f.id.replace(String(f.number), String(now(f.number))) }));
   return { save, names };
 }
