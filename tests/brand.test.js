@@ -47,3 +47,6 @@ test('every type in the game can be painted, and every ready design is a sound o
   for (const start of rules.starts) assert.equal(change(blank(), (mine) => saveLivery(world, mine, { ...copy(start), id: undefined })).problem, undefined, start.name);
   for (const id of rules.shown) assert.ok(world.planes.types.some((t) => t.id === id), id);
 });
+test('every aircraft that can be made a freighter has a freighter drawing', () => {
+  const drawn = new Set(world.planes.types.map((t) => t.id)); for (const type of Object.keys(world.freighters.types)) assert.ok(drawn.has(`${type}-freighter`), type);
+});
