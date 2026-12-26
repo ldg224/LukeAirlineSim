@@ -124,6 +124,18 @@ export function routeResults(save, id, now, days, zone) {
   return { flights: list.length, profit: add(list, (f) => f.profit), sold: add(list, (f) => f.sold), load: seats ? add(list, (f) => f.sold) / seats : null };
 }
 
+// What one route did in each of the last weeks, oldest first. A week is seven whole days, and the last one ends today. Older flights are kept as one line a day, so this reaches back as far as the airline does.
+export function routeWeeks(save, id, now, weeks) {
+  const today = Math.floor(now / DAY), list = Array.from({ length: weeks }, (_, i) => ({ from: today + 1 - (weeks - i) * WEEK.length, flights: 0, seats: 0, sold: 0, late: 0, sales: 0, profit: 0 }));
+  const put = (day, x) => { const w = list[weeks - 1 - Math.floor((today - day) / WEEK.length)]; if (w && day <= today) for (const key of ['flights', 'seats', 'sold', 'late', 'sales', 'profit']) w[key] += x[key] ?? 0; };
+  for (const d of save.days) if (d.route === id) put(Math.floor(d.at / DAY), d); for (const f of save.flights) if (f.landed && f.route === id) put(Math.floor(f.landsAt / DAY), { ...f, flights: 1, late: 0 });
+  return list;
+}
+// Those weeks as one, with what each passenger and each seat brought in for every kilometre, so short and long routes can be compared.
+export function routeTotals(weeks, km) {
+  const sum = (key) => add(weeks, (w) => w[key]), [flights, seats, sold, sales, profit] = ['flights', 'seats', 'sold', 'sales', 'profit'].map(sum); return { flights, seats, sold, sales, profit, load: seats ? sold / seats : null, perPassengerKm: sold ? sales / (sold * km) : null, perSeatKm: seats ? sales / (seats * km) : null };
+}
+
 // The minutes between a landing and the aircraft's next flight, and what they are used for.
 export const groundAfter = (plan, f, next) => { const work = plan.ground(f, next), gap = (next.leavesAt - f.landsAt) / MINUTE; return { ...work, gap, short: gap < work.minutes, spare: gap - work.minutes - f.leg.extra }; };
 

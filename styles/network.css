@@ -39,3 +39,7 @@
 [data-size="tablet"][data-layout="laptop"] .net-table th { white-space: normal; vertical-align: bottom; }
 .net-map .map-planes path { paint-order: stroke; stroke-linejoin: round; stroke-width: var(--sky-halo, var(--line-w)); }
 .net-fares { display: grid; gap: var(--s4); padding: 0 var(--card-x) var(--card-y); } .net-fares .actions { align-items: center; } .net-fares .as-link { justify-self: start; } .net-fares .as-link[hidden] { display: none; }
+/* Your routes: one small bar for each week, as tall as the seats that were filled. */
+.rt-mine td { vertical-align: middle; } .route-list.rt-mine td small { margin: 0; padding: 0; } .rt-mine td small { display: block; font-weight: var(--regular); font-size: var(--text-s); color: var(--ink-dim); } .rt-trend { display: flex; align-items: end; gap: var(--line-w); width: var(--rt-trend-w); height: var(--rt-trend-h); transform: skewX(var(--lean)); }
+.rt-trend i { flex: 1; height: 100%; background: linear-gradient(to top, var(--go) calc(100% * var(--v)), var(--sunk) 0); } :is([data-size="tablet"], [data-size="small"]) .rt-mine .rt-extra { display: none; }
+.net-again { flex-basis: 100%; } .net-again input { width: var(--choose-w); } .net-again .net-small { margin: 0; padding: 0; align-self: center; }

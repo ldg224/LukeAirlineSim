@@ -1,5 +1,6 @@
 /* Sizes only the Network pages use */
 :root {
+  --rt-trend-w: 6.5rem; --rt-trend-h: 1.75rem;
   --net-side: 24rem; --net-map-h: 42rem; --net-line: 1.75px; --net-line-more: 6px; --net-dim: .25; --net-key-w: 1.75rem;
   --net-day-h: 6rem; --net-find: 17rem; --net-load-w: 5.5rem; --net-row-h: 3.75rem; --net-time: 3.75rem; --net-dot: 1.25rem; --net-dot-gap: 2px;
   --net-clock: clamp(1.625rem, 2.2vw, 2.25rem); --net-track-h: .4375rem; --net-chart-h: 11rem; --net-chart-line: 2.5px; --net-chart-dash: 5 5; --net-area: 16%;
