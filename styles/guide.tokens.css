@@ -1,0 +1,2 @@
+/* Sizes for the Guide. Colours are always in tokens.css. */
+:root { --guide-list: 18rem; --guide-line: 42rem; --guide-text: 1.0625rem; --guide-lead: 1.6; }

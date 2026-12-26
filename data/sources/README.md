@@ -46,6 +46,7 @@
 | aircraft-types.json, makers | Home country of each maker, from its English Wikipedia page, read 26 Dec 2026. Airbus is a European company, listed under France, where it has its main base | Published |
 | alliances.json | Alliances of the computer airlines: names, mottos and members, all invented | Game design |
 | story.json | Milestone goals, kinds of message, and how far back News goes | Game design |
+| guide.json | The Guide's words. Figures in them come from the other data files | Our own words |
 | airline-pages.json | How many rows Airlines, World Overview and Alliances show, and how close their maps go | Game design |
 | countries.json | People and income a person (GDP per person, US dollars): World Bank, SP.POP.TOTL and NY.GDP.PCAP.CD, latest year each, read 26 Dec 2026. The World Bank leaves out Cook Islands, Niue, Wallis and Futuna, Norfolk Island, Christmas Island and the Cocos (Keeling) Islands, so those are the census and GDP figures on their English Wikipedia pages. Capitals from the World Bank, spelt the usual way | Published. Income isn't published for Niue, Norfolk Island or Christmas Island |
 | airport-pages.json | How much the Airports and Countries pages show, and plain names for the runway surfaces in airports.json | Game design |
