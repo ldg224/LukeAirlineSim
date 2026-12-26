@@ -31,10 +31,13 @@ test('every offer is parked at a real airport and has a photo, and every country
 test('a damaged save is turned away, whatever part of it is damaged', () => {
   const good = JSON.parse(JSON.stringify(leaseAircraft(start(), leases.offers[0], 'ZK-TST', 9, leases))), { id, name, ...layout } = world.cabin.starts[0];
   good.cabins = [{ ...layout, id: 1, name: 'One', aircraft: world.aircraft[0].id }]; good.nextCabinId = 2;
-  good.flights = [{ number: 1, aircraft: 1, from: 'AKL', to: 'SYD', km: 2157, leavesAt: 1, landsAt: 2, lateMinutes: 0, seats: 10, sold: 5, profit: 3 }];
+  good.routes = [{ id: 'AKL-SYD', ends: ['AKL', 'SYD'], openedAt: 9, fares: [200, 200] }];
+  good.flights = [{ id: '1-1970-01-01', number: 1, aircraft: 1, route: 'AKL-SYD', from: 'AKL', to: 'SYD', km: 2157, abroad: true, day: 0, plannedLeavesAt: 1, plannedLandsAt: 2, leavesAt: 1, landsAt: 2, lateMinutes: 0, onSaleAt: 0, fare: 200, each: 200, seats: 10, sold: 5, profit: 3, held: 0, heldSales: 0, since: 0, want: 5 }];
   const usable = (change) => { const s = structuredClone(good); change(s); return isUsableSave(s, 1, world); };
   assert.ok(usable(() => {}));
   const damage = [(s) => { s.cabins[0].aircraft = 'zzz'; }, (s) => { s.cabins[0] = null; }, (s) => { s.cabins[0].id = '<img>'; }, (s) => { s.cabins[0].cabins = []; }, (s) => { s.cabins[0].cabins[0].rows = 1e9; }, (s) => { s.cabins[0].cabins[0].seat = 'gone'; }, (s) => { s.cabins[0].cabins[0].pitchM = 0; },
     (s) => { s.fleet[0].offer = 'gone'; }, (s) => { s.fleet[0].at = 'ZZZ'; }, (s) => { s.flights[0].to = 'ZZZ'; }, (s) => { s.flights[0].profit = null; }, (s) => { s.ledger[0].amount = 'x'; }, (s) => { s.ledger.push({ at: 1, kind: 'bill', bill: 'gone', amount: -1 }); }, (s) => { s.airline.name = 5; }, (s) => { s.airline.home = 'ZZZ'; }, (s) => { s.cash = null; }, (s) => { delete s.airline; }];
   damage.forEach((change, i) => assert.equal(usable(change), false, `damage ${i} got through`));
+  // A flight with any detail missing would stop the game after it had replaced the player's airline.
+  for (const part of Object.keys(good.flights[0])) if (part !== 'abroad') assert.equal(usable((s) => { delete s.flights[0][part]; }), false, `a flight without ${part} got through`);
 });

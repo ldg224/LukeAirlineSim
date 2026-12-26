@@ -61,3 +61,15 @@ test('routes flown without published figures carry the passengers their airports
   for (const [small, city] of [['ALH', 'PER'], ['PBO', 'PER'], ['LEA', 'PER']]) assert.ok(year(small, city).people > total(small) / 2 && year(small, city).people <= total(small), `${small}-${city}`);
   assert.ok(!year('PBO', 'SYD').flown, 'a pair nobody flies has no rivals');
 });
+test('inside other countries, no airport has more passengers than it really does, and the big ones have what they should', () => {
+  const sums = new Map(), home = world.airportTraffic.country, listed = new Map(world.airportTrafficWorld.airports.map((x) => [x.iata, x])), abroad = world.airports.filter((a) => a.country !== home), served = new Set();
+  abroad.forEach((a, i) => { for (const b of abroad.slice(i + 1)) if (a.country === b.country) { const y = yearlyPassengers(world, a, b); if (y.flown) for (const x of [a, b]) { sums.set(x.iata, (sums.get(x.iata) ?? 0) + y.people); served.add(x.iata); } } });
+  for (const [iata, sum] of sums) { const t = listed.get(iata), most = t?.domesticAYear ?? t?.passengersAYear; if (most) assert.ok(sum <= most * 1.001, `${iata} ${Math.round(sum)} of ${most}`); }
+  for (const iata of ['CGK', 'SUB', 'MNL', 'CEB', 'SGN', 'HAN', 'KUL', 'AKL', 'CHC', 'WLG']) assert.ok(sums.get(iata) > listed.get(iata).domesticAYear * 0.97, iata);
+  for (const [a, b] of [['CGK', 'HLP'], ['BKK', 'DMK'], ['SIN', 'XSP']]) assert.deepEqual([year(a, b).people, year(a, b).flown], [0, false], `${a}-${b} is one city`);
+  assert.ok(served.size > abroad.length * 0.9, 'almost every airport has a flight to somewhere in its country');
+});
+test('the share-out abroad never touches Australia, published routes or flights between countries', () => {
+  const plain = { ...world, demand: { ...world.demand, abroadInside: { ...world.demand.abroadInside, rounds: 0, tooCloseKm: 0 } } }, home = world.airportTraffic.country, some = world.airports.filter((_, i) => i % 5 === 0);
+  for (const a of world.airports.filter((x) => x.country === home || x.size === 'large')) for (const b of some) if (a !== b && (a.country !== b.country || a.country === home || year(a.iata, b.iata).source === 'official')) assert.deepEqual(yearlyPassengers(world, a, b), yearlyPassengers(plain, a, b), `${a.iata}-${b.iata}`);
+});

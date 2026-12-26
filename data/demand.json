@@ -31,6 +31,15 @@
  "daysAYear": 365,
  "roadCountries": ["AU", "KH", "LA", "MM", "MY", "NZ", "TH", "VN"],
  "assumedFlownAbove": 50000,
+ "abroadInside": {
+  "about": "Routes inside every other country. A pair the formula gives more than assumedFlownAbove people is taken to be flown, and so is the best pair from every airport. The people are then moved up and down, rounds times, until each airport's pairs come to its own domestic total. Airports closer than tooCloseKm serve the same place, so nobody flies between them. The other airlines use busySeats on routes with more than busyAbovePeople a year, and no more than shortRunwaySeats where a runway is under jetRunwayM; the rest go by unlisted.seatsAFlight",
+  "tooCloseKm": 50,
+  "rounds": 60,
+  "busyAbovePeople": 120000,
+  "busySeats": 175,
+  "jetRunwayM": 1600,
+  "shortRunwaySeats": 68
+ },
  "rivals": {
   "about": "How the real airlines on a route are treated. usualTimes is how good their departure times are on average. Speed goes by the average size of their aircraft",
   "usualTimes": 1.06,

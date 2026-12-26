@@ -1,5 +1,6 @@
 // The airline's name and codes, light or dark, backups and credits.
 import { esc, icon, pageHead, placeName } from '../dom.js';
+import { unpack } from '../pack.js';
 import { checkFounding, isUsableSave } from '../../sim/airline.js';
 
 export function show(root, ctx) {
@@ -20,7 +21,7 @@ export function show(root, ctx) {
     Object.assign(a, next, { name: next.name.trim() }); keep(); redraw(); notice('Changes saved.');
   };
   $('[data-backup]').onclick = () => { const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([JSON.stringify(save, null, 2)], { type: 'application/json' })); link.download = `${game.backupName}-${a.iata}-${new Date(now()).toISOString().split('T')[0]}.json`; link.click(); URL.revokeObjectURL(link.href); };
-  $('[data-restore]').onchange = async (e) => { try { const s = JSON.parse(await e.target.files[0].text()); if (!isUsableSave(s, game.saveVersion, world)) throw new Error(); replaceSave(s); notice('Backup brought back.'); } catch { notice(`That file is not a ${game.name} backup. Nothing was changed.`); e.target.value = ''; } };
+  $('[data-restore]').onchange = async (e) => { try { const s = unpack(await e.target.files[0].text()); if (!isUsableSave(s, game.saveVersion, world)) throw new Error(); replaceSave(s); notice('Backup brought back.'); } catch { notice(`That file is not a ${game.name} backup. Nothing was changed.`); e.target.value = ''; } };
   const end = $('[data-end]'), ask = (sure) => {
     end.innerHTML = sure ? `<p class="lead">${esc(a.name)} will be removed from this browser for good. Only a backup can bring it back.</p><p class="actions"><button type="button" class="button is-bad" data-yes>Remove My Airline</button><button type="button" class="button" data-no>Keep My Airline</button></p>`
       : `<p class="lead">Removes ${esc(a.name)} so you can start a new airline.</p><p class="actions"><button type="button" class="button is-bad" data-ask>Start Again</button></p>`;

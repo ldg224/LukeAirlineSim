@@ -10,12 +10,6 @@ import { groundTime } from './ground.js';
 const wrap = (value, size) => ((value % size) + size) % size;
 export const moveDays = (days, by) => days.map((d) => WEEK[wrap(WEEK.indexOf(d) + by, WEEK.length)]);
 
-// Everything known about one aircraft: the listing it came from, what it costs to run and which one it is.
-export function craftOf(world, plane) {
-  const offer = world.leases.offers.find((o) => o.id === plane.offer);
-  return { ...world.aircraftRunning.aircraft.find((a) => a.id === plane.offer), ...offer, plane: plane.id, registration: plane.registration };
-}
-
 // Works out trips and turnarounds for one aircraft once and remembers them. foodTimes says how much food a flight loads compared with usual.
 export function plannerFor(world, craft, foodTimes = () => 1) {
   const trips = new Map(), grounds = new Map(), step = world.flying.stepMinutes;
