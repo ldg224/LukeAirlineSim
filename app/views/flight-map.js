@@ -34,7 +34,7 @@ export function show(root, ctx) {
   function move() {
     const now = ctx.now(), f = flight();
     map.setTrack(f ? { from: f.from, to: f.to, share: shareFlown(f, now), cls: f.airline ? 'is-other' : '', ...rules.track } : null);
-    map.setFlying([...list].reverse().sort((p, q) => (p.id === chosen) - (q.id === chosen)).map((x) => ({ id: x.id, from: x.from, to: x.to, share: shareFlown(x, now), shape: shapeOf(x.type), cls: `${x.airline ? 'is-other' : ''} ${x.id === chosen ? 'is-chosen' : shown.has(x.id) && !chosen ? '' : 'is-dim'}` })));
+    map.setFlying(list.filter((x) => !root.querySelector('[data-own]').checked || !x.airline || x.id === chosen).reverse().sort((p, q) => (p.id === chosen) - (q.id === chosen)).map((x) => ({ id: x.id, from: x.from, to: x.to, share: shareFlown(x, now), shape: shapeOf(x.type), cls: `${x.airline ? 'is-other' : ''} ${x.id === chosen ? 'is-chosen' : shown.has(x.id) && !chosen ? '' : 'is-dim'}` })));
     if (!f) return;
     const share = shareFlown(f, now), km = distanceKm(airportOf(world, f.from), airportOf(world, f.to), world.astronomy);
     if (following) map.follow({ from: f.from, to: f.to, share });
