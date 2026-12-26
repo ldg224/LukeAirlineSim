@@ -1,2 +1,118 @@
-// Airports. Not made yet: its title and nothing else.
-export { blank as show } from '../blank.js';
+// Every airport in the game, and a page for each: who flies there, the live board, the week's timetable and what it costs. #airports/SYD/arrivals opens one view of one airport.
+import { esc, icon, pill, placeName, pageHead } from '../dom.js';
+import { named, tail } from '../tail.js';
+import { createLiveMap } from '../livemap.js';
+import { airportOf, airportPeople, isAbroad } from '../../sim/demand.js';
+import { airlineOf, typeOf } from '../../sim/airlines.js';
+import { boardAt, busyness, timetableAt } from '../../sim/boards.js';
+import { distanceKm } from '../../sim/geo.js';
+import { WEEK, localAt } from '../../sim/clock.js';
+
+export const styles = ['airports.tokens', 'airports'];
+export const needs = ['airport-pages'];
+
+const views = [['departures', 'Departures'], ['arrivals', 'Arrivals'], ['timetable', 'Timetable'], ['airlines', 'Airlines'], ['about', 'About']];
+const longest = (a) => a.runways.reduce((most, r) => (r.lengthM > (most ?? 0) ? r.lengthM : most), null);
+const plain = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const add = (list, value) => list.reduce((n, x) => n + value(x), 0);
+// What the player last typed and chose in the list, kept while they look at an airport and come back.
+let typed = '', country = '', sort = { by: 'flights', down: true };
+
+export function show(root, ctx, id, view = views[0][0]) {
+  const airport = id && ctx.world.airports.find((a) => a.iata === id);
+  return airport ? showOne(root, ctx, airport, views.some(([x]) => x === view) ? view : views[0][0]) : showAll(root, ctx);
+}
+
+function showAll(root, ctx) {
+  const { world, save, fmt, home, isPhone } = ctx, { region, airportPages: page } = world, busy = busyness(world, save, localAt(ctx.now(), home.zone).day); let most = page.rows;
+  const rows = world.airports.map((a) => { const b = busy.get(a.iata); return { a, name: placeName(a), land: region.countries[a.country], people: airportPeople(world, a), airlines: b?.airlines.size ?? 0, flights: b?.flights ?? 0, runway: longest(a), words: plain(`${a.iata} ${a.icao ?? ''} ${a.city} ${a.name} ${region.countries[a.country]}`) }; });
+  const columns = [['name', 'Airport'], ['land', 'Country'], ['people', 'Passengers a Year', true], ['airlines', 'Airlines', true], ['flights', 'Flights a Week', true], ['runway', 'Longest Runway', true]];
+  const lands = [...new Set(world.airports.map((a) => a.country))].sort((a, b) => region.countries[a].localeCompare(region.countries[b]));
+  root.innerHTML = `<div class="page">${pageHead('Airports', `${fmt.whole(rows.length)} airports in ${fmt.whole(lands.length)} countries and territories.`)}
+    <section class="card"><header class="card-head port-tools"><div class="picker search">${icon('search')}<input type="search" id="port-find" autocomplete="off" spellcheck="false" placeholder="City, Name or Code" aria-label="Find an airport" value="${esc(typed)}"></div>
+      <span class="choose"><select id="port-country" aria-label="Country"><option value="">Every Country</option>${lands.map((c) => `<option value="${esc(c)}" ${c === country ? 'selected' : ''}>${esc(region.countries[c])}</option>`).join('')}</select>${icon('chevron-right')}</span>
+      <span class="choose port-sort"><select id="port-sort" aria-label="Order">${columns.map(([key, name]) => `<option value="${key}" ${key === sort.by ? 'selected' : ''}>${name}</option>`).join('')}</select>${icon('chevron-right')}</span></header>
+      <div data-list></div></section></div>`;
+  const $ = (s) => root.querySelector(s), none = '<span class="dim">-</span>', whole = (n) => (n ? fmt.whole(n) : none);
+  function draw() {
+    const words = plain(typed).split(/\s+/).filter(Boolean), found = rows.filter((r) => (!country || r.a.country === country) && words.every((w) => r.words.includes(w)));
+    const value = (r) => (sort.by === 'people' ? r.people.people : r[sort.by]), text = ['name', 'land'].includes(sort.by), way = sort.down ? -1 : 1; found.sort((p, q) => (text ? value(p).localeCompare(value(q)) * way : (value(p) === null) - (value(q) === null) || (value(p) - value(q)) * way) || p.name.localeCompare(q.name));
+    const shown = found.slice(0, most), link = (r) => `<a class="row-button" href="#airports/${r.a.iata}">${esc(r.name)}</a>`;
+    $('[data-list]').innerHTML = !found.length ? '<p class="empty"><b>No Airport Found</b>Try a city, part of a name or an airport code.</p>' : `${isPhone()
+      ? `<ul class="near-phone">${shown.map((r) => `<li><span class="chip">${r.a.iata}</span><div>${link(r)}<small>${esc(r.land)}</small></div><div><b>${whole(r.flights)}</b><small>${r.flights ? 'Flights a Week' : 'No Flights'}</small></div></li>`).join('')}</ul>`
+      : `<table class="ports"><thead><tr>${columns.map(([key, name, num]) => `<th scope="col" class="${num ? 'num' : ''}" aria-sort="${key === sort.by ? (sort.down ? 'descending' : 'ascending') : 'none'}"><button type="button" data-sort="${key}">${name}${icon('chevron-right')}</button></th>`).join('')}</tr></thead><tbody>${shown.map((r) => `<tr><td><span class="chip">${r.a.iata}</span>${link(r)}<span class="dim port-name">${esc(r.a.name)}</span>${r.a === home ? pill('Home') : ''}</td><td>${esc(r.land)}</td><td class="num">${fmt.whole(r.people.people)}${r.people.known ? '' : ' <abbr title="Our estimate: nobody has published it">est.</abbr>'}</td><td class="num">${whole(r.airlines)}</td><td class="num">${whole(r.flights)}</td><td class="num">${r.runway ? fmt.m(r.runway) : none}</td></tr>`).join('')}</tbody></table>`}
+      ${found.length > most ? `<p class="port-more"><button type="button" class="button" data-more>Show More</button><span class="dim">${fmt.whole(shown.length)} of ${fmt.whole(found.length)}</span></p>` : ''}`;
+  }
+  const from = (change) => { change(); most = page.rows; draw(); };
+  $('#port-find').addEventListener('input', (e) => from(() => { typed = e.target.value; }));
+  $('#port-country').onchange = (e) => from(() => { country = e.target.value; });
+  $('#port-sort').onchange = (e) => from(() => { sort = { by: e.target.value, down: !['name', 'land'].includes(e.target.value) }; });
+  $('[data-list]').addEventListener('click', (e) => {
+    const by = e.target.closest('[data-sort]')?.dataset.sort;
+    if (by) { from(() => { sort = { by, down: sort.by === by ? !sort.down : !['name', 'land'].includes(by) }; }); $(`[data-sort="${by}"]`).focus(); }
+    if (e.target.closest('[data-more]')) { most += page.rows; draw(); }
+  });
+  ctx.relayout = draw; draw();
+}
+
+function showOne(root, ctx, a, view) {
+  const { world, save, fmt, fig, home, isPhone } = ctx, { region, airportPages: page, curfews } = world, today = localAt(ctx.now(), a.zone).day, here = busyness(world, save, today).get(a.iata), people = airportPeople(world, a), ends = world.airportTrafficWorld.airports.find((x) => x.iata === a.iata)?.yearEnds, ban = curfews.curfews.find((c) => c.iata === a.iata);
+  const overseas = abroadFrom();
+  function abroadFrom() { const lands = new Set(); let flights = 0; for (const [to, n] of here?.places ?? []) { const b = airportOf(world, to); if (isAbroad(world, a, b)) { lands.add(b.country); flights += n; } } return { flights, lands: lands.size }; }
+  const city = (iata) => placeName(airportOf(world, iata)), flown = (f) => (f.airline ? airlineOf(world, f.airline) : save.airline), who = (f) => flown(f).name, craft = (f) => (f.type ? typeOf(world, f.type).name : f.name ?? ''), own = (f) => (f.airline ? '' : 'is-own');
+  const clock = (minutes) => { const m = ((minutes % (24 * 60)) + 24 * 60) % (24 * 60), later = Math.floor(minutes / (24 * 60)); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}${later ? `<sup title="${later > 0 ? 'The next day' : 'The day before'}">${later > 0 ? '+' : '-'}${Math.abs(later)}</sup>` : ''}`; };
+  const fact = (name, value, note = '') => `<div><dt>${name}</dt><dd>${value}</dd>${note ? `<p>${note}</p>` : ''}</div>`;
+  root.innerHTML = `<div class="page"><section class="card port-top"><header><div><p class="port-code">${fig(a.iata)}</p><div><h1>${esc(placeName(a))}</h1><p>${esc(a.name)}, ${esc(region.countries[a.country])}</p></div></div>
+      <div class="port-now"><b data-time></b><span data-day></span>${a === home ? pill('Home') : ''}${ban ? pill('Night Ban', 'is-warn', 'moon') : ''}</div></header>
+    <dl class="port-facts">${fact('Flights a Week', here ? fmt.whole(here.flights) : 'None', here ? 'Each way' : 'No airline flies here')}${fact('Flies To', here ? fmt.count(here.places.size, 'Place', 'Places') : 'Nowhere Yet', here ? `With ${fmt.count(here.airlines.size, 'airline', 'airlines')}` : '')}${fact('Passengers a Year', fmt.whole(people.people), !people.known ? 'Our estimate' : people.domestic ? 'Not counting overseas flights' : ends ? `Year to ${fmt.date(Date.parse(ends), 'UTC')}` : '')}${fact('Overseas Flights', overseas.flights ? fmt.whole(overseas.flights) : 'None', overseas.flights ? `A week, to ${fmt.count(overseas.lands, 'country', 'countries')}` : '')}</dl>
+    <nav class="port-tabs" aria-label="About this airport">${views.map(([key, name]) => `<a href="#airports/${a.iata}/${key}" ${key === view ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</nav></section>
+    <section class="card" data-view></section></div>`;
+  const $ = (s) => root.querySelector(s), box = $('[data-view]'), nothing = '<p class="empty"><b>No Flights Here Yet</b>No airline flies here today. You could be the first.</p>'; let find = '', most = page.boardRows, places = page.placesShown;
+
+  const looks = { onTime: ['On Time', 'is-good'], boarding: ['Boarding', 'is-warn'], departed: ['Departed', ''], landed: ['Landed', ''], cancelled: ['Cancelled', 'is-bad'] };
+  const state = (f) => (f.state === 'late' ? pill(`Now ${fmt.time(f.really, a.zone)}`, 'is-bad') : pill(...looks[f.state]));
+  const fits = (f, ...more) => { const words = plain(find).split(/\s+/).filter(Boolean), text = plain([f.number, who(f), craft(f), ...more].join(' ')); return words.every((w) => text.includes(w)); };
+  function board() {
+    const arriving = view === 'arrivals', other = (f) => (arriving ? f.from : f.to), all = boardAt(world, save, a.iata, ctx.now(), arriving, page.board), list = all.filter((f) => fits(f, city(other(f)), other(f))), shown = list.slice(0, most); let day = null;
+    const rows = shown.map((f) => {
+      const date = fmt.day(f.at, a.zone), fresh = day !== null && date !== day; day = date;
+      return `${fresh ? `<tr class="port-day"><th colspan="6" scope="rowgroup">${date}</th></tr>` : ''}<tr class="${own(f)} ${['departed', 'landed', 'cancelled'].includes(f.state) ? 'is-over' : ''}"><td class="port-time">${fmt.time(f.at, a.zone)}</td><td class="port-to"><b>${esc(city(other(f)))}</b> <span class="dim">${other(f)}</span></td><td class="port-number">${esc(f.number)}</td><td class="port-who">${named(flown(f))}</td><td class="port-craft">${esc(craft(f))}</td><td>${state(f)}</td></tr>`;
+    });
+    return !all.length ? nothing : !list.length ? '<p class="empty"><b>No Flight Found</b>Try a city, an airline or a flight number.</p>'
+      : `<table class="port-board"><thead><tr><th scope="col">Time</th><th scope="col">${arriving ? 'From' : 'To'}</th><th scope="col">Flight</th><th scope="col">Airline</th><th scope="col">Aircraft</th><th scope="col">Status</th></tr></thead><tbody>${rows.join('')}</tbody></table>${more(shown.length, list.length, 'Flights')}`;
+  }
+  const more = (n, all, what) => (all > n ? `<p class="port-more"><button type="button" class="button" data-more>Show More</button><span class="dim">${fmt.whole(n)} of ${fmt.whole(all)} ${what}</span></p>` : '');
+  let week = null;
+  function timetable() {
+    week ??= timetableAt(world, save, a.iata, today); if (!week.length) return nothing;
+    const groups = new Map(); for (const f of week) { const to = f.from === a.iata ? f.to : f.from; if (fits(f, city(to), to, region.countries[airportOf(world, to).country])) groups.set(to, [...(groups.get(to) ?? []), f]); }
+    const list = [...groups].sort(([p], [q]) => city(p).localeCompare(city(q))), shown = list.slice(0, places), days = (f) => `<span class="port-days" role="img" aria-label="${f.days.length === WEEK.length ? 'Every Day' : f.days.join(', ')}">${WEEK.map((d) => `<i class="${f.days.includes(d) ? 'is-on' : ''}">${d[0]}</i>`).join('')}</span>`;
+    const half = (flights, name) => `<div><h3>${name}</h3><ul>${flights.map((f) => `<li class="${own(f)}"><b>${clock(f.leaves)}</b><span>${clock(f.lands)}</span><span>${esc(f.number)}<small>${esc(who(f))}, ${esc(craft(f))}</small></span>${days(f)}</li>`).join('') || '<li class="dim">None</li>'}</ul></div>`;
+    return list.length ? shown.map(([to, flights]) => `<details class="port-place" ${list.length === 1 || find ? 'open' : ''}><summary><span class="chip">${to}</span><b>${esc(city(to))}</b><span class="dim">${esc(region.countries[airportOf(world, to).country])}</span><span class="port-sum">${fmt.count(add(flights, (f) => (f.from === a.iata ? f.days.length : 0)), 'Flight', 'Flights')} a Week</span>${icon('chevron-right')}</summary><div class="port-both">${half(flights.filter((f) => f.from === a.iata), `${esc(placeName(a))} to ${esc(city(to))}`)}${half(flights.filter((f) => f.to === a.iata), `${esc(city(to))} to ${esc(placeName(a))}`)}</div></details>`).join('') + more(shown.length, list.length, 'Places')
+      : '<p class="empty"><b>No Flight Found</b>Try a city, a country, an airline or a flight number.</p>';
+  }
+  function airlines() {
+    if (!here) return nothing; const list = [...here.airlines.values()].sort((p, q) => q.seats - p.seats), top = list[0].seats / here.seats;
+    const share = (x) => x.seats / here.seats;
+    return isPhone() ? `<ul class="near-phone port-shares">${list.map((x) => `<li class="${own(x)}">${tail(flown(x))}<div><b>${esc(who(x))}</b><small>${fmt.whole(x.flights)} Flights, ${fmt.count(x.places.size, 'Place', 'Places')}</small></div><div><b>${fmt.percent(share(x))}</b><small>Of Seats</small></div></li>`).join('')}</ul>`
+      : `<table class="port-shares"><thead><tr><th scope="col">Airline</th><th scope="col" class="num">Places</th><th scope="col" class="num">Flights a Week</th><th scope="col" class="num">Seats a Week</th><th scope="col">Share of Seats Leaving</th></tr></thead><tbody>${list.map((x) => `<tr class="${own(x)}"><td><b>${named(flown(x))}</b> <span class="dim">${esc(flown(x).iata)}</span></td><td class="num">${fmt.whole(x.places.size)}</td><td class="num">${fmt.whole(x.flights)}</td><td class="num">${fmt.whole(x.seats)}</td><td><span class="port-share"><i style="--v:${share(x) / top}"></i><b>${share(x) * 100 < 1 ? 'Under 1%' : fmt.percent(share(x))}</b></span></td></tr>`).join('')}</tbody></table>`;
+  }
+  let close = null, map = null;
+  function about() {
+    const c = world.charges, landing = c.airports.find((x) => x.iata === a.iata)?.landingPerTonne, abroad = world.internationalAirports.airports.find((x) => x.iata === a.iata), { nearbyKm, nearbyShown, surfaces } = page, isHome = a.country === world.airportTraffic.country;
+    const near = world.airports.filter((x) => x !== a).map((x) => ({ x, km: distanceKm(a, x, world.astronomy) })).filter(({ km }) => km <= nearbyKm).sort((p, q) => p.km - q.km).slice(0, nearbyShown), row = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
+    close = [a, ...near.map(({ x }) => x)];
+    return `<div class="port-about"><div class="live-map"></div><div><h2>Runways</h2>${a.runways.length ? `<dl>${a.runways.map((r) => row(esc(r.name ?? 'Runway'), `${r.lengthM ? fmt.m(r.lengthM) : 'Length Not Recorded'}<small>${esc(surfaces[plain(r.surface)] ?? 'Surface Not Recorded')}</small>`)).join('')}</dl>` : '<p class="dim">Nobody has recorded a runway here.</p>'}</div>
+      <div><h2>Rules</h2><dl>${row('Night Ban', ban ? `${ban.from} to ${ban.until}<small>No take-off or landing${ban.internationalArrivalsFrom ? `. Flights from overseas may land from ${ban.internationalArrivalsFrom}` : ''}${ban.confirmed ? '' : '. Not confirmed'}</small>` : 'None Known')}${row('Overseas Flights', abroad ? (abroad.overseasFlightsNow ? 'Yes' : 'Allowed, but None Now') : 'No')}${a.icao ? row('Four-Letter Code', esc(a.icao)) : ''}${row('Height Above Sea', a.elevationM === null || a.elevationM === undefined ? 'Not Recorded' : fmt.m(a.elevationM))}</dl></div>
+      <div><h2>What It Costs</h2><dl>${row('Landing', `${fmt.cents(landing ?? c.airTrafficControl.otherAirportsLandingPerTonne)}<small>For each tonne the aircraft weighs${landing ? '' : ', estimate'}</small>`)}${row('Each Passenger', `${fmt.cents(c.passengers.domesticEachEnd)}<small>Inside the country, estimate</small>`)}${abroad ? row('Each Passenger Overseas', `${fmt.cents(c.passengers.internationalEachEnd)}<small>Before government charges${isHome ? '' : ', estimate'}</small>`) : ''}</dl></div>
+      <div><h2>Airports Close By</h2>${near.length ? `<ul>${near.map(({ x, km }) => `<li><span class="chip">${x.iata}</span><a href="#airports/${x.iata}">${esc(placeName(x))}</a><span>${fmt.km(km)}</span></li>`).join('')}</ul>` : `<p class="dim">None within ${fmt.km(nearbyKm)}.</p>`}</div></div>`;
+  }
+  const draws = { departures: board, arrivals: board, timetable, airlines, about }, heads = { departures: ['Departures', `What just left, and the next ${page.board.after} hours, in local time.`], arrivals: ['Arrivals', `What just landed, and the next ${page.board.after} hours, in local time.`], timetable: ['This Week\'s Timetable', 'Every time is local to its own airport.'], airlines: ['Airlines', 'Most seats leaving first.'] };
+  const searchable = view in heads && view !== 'airlines' && here;
+  box.innerHTML = `${view in heads ? `<header class="card-head port-tools"><div><h2>${heads[view][0]}</h2><p>${heads[view][1]}</p></div>${searchable ? `<div class="picker search">${icon('search')}<input type="search" id="flight-find" autocomplete="off" spellcheck="false" placeholder="${isPhone() ? 'Find a Flight' : 'City, Airline or Flight Number'}" aria-label="Find a flight"></div>` : ''}</header>` : ''}<div data-body></div>`;
+  const draw = () => { $('[data-body]').innerHTML = draws[view](); map?.destroy(); map = null; if (close) { map = createLiveMap($('.live-map'), { ...world, settings: { ...world.settings, liveMap: { ...world.settings.liveMap, ...page.map } } }); map.draw({ places: close, routes: [], flying: [], label: `Map of ${placeName(a)} and the airports close by` }); } }, tick = () => { $('[data-time]').textContent = fmt.time(ctx.now(), a.zone); $('[data-day]').textContent = fmt.day(ctx.now(), a.zone); };
+  $('#flight-find')?.addEventListener('input', (e) => { find = e.target.value; most = page.boardRows; places = page.placesShown; draw(); });
+  box.addEventListener('click', (e) => { if (e.target.closest('[data-more]')) { if (view === 'timetable') places += page.placesShown; else most += page.boardRows; draw(); } });
+  ctx.relayout = draw; draw(); tick();
+  const timers = [setInterval(tick, world.settings.ui.clockRefreshMs), ...(draws[view] === board ? [setInterval(draw, page.refreshMs)] : [])]; return () => { timers.forEach(clearInterval); map?.destroy(); };
+}
