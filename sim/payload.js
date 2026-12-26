@@ -8,6 +8,7 @@ export const personWeight = ({ cargo }) => cargo.personKg + cargo.bagsPerPerson 
 export const usualLoad = (world, craft) => typeOf(world, craft).typicalSeats * personWeight(world);
 // The most it can carry at any distance: people, bags and freight together.
 export function mostLoad(world, craft) {
+  if (craft.freight) return world.freighters.types[craft.type].payloadKg;
   const { holds, otherTypes } = world.cargo, { typicalSeats } = typeOf(world, craft);
   return Math.max(usualLoad(world, craft), holds[craft.type]?.payloadKg ?? otherTypes.find((x) => typicalSeats <= x.upToSeats).kgPerSeat * typicalSeats);
 }

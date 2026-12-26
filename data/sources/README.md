@@ -115,6 +115,8 @@
 | marketing.json, everything else | Image, awareness, campaign prices, and people near places without a published figure | Estimate and game design |
 | lounges.json | Building prices, rent, staff, food, wear, and what a lounge is worth to a passenger | Estimate and game design |
 | cargo.json | Hold sizes, weights, rates, how much freight there is and when it is booked. Set so freight earns about what the old $8 a passenger did | Estimate and game design |
+| cargo.json, freighters | How much freight goes by freighter only (1.38 times what goes under passenger flights): freighters carried nearly 58% of international air cargo in 2025, from IATA's December 2025 air cargo market analysis, read through a search summary. Used for flights at home too, which is our guess. usualHoldM3 and closesHours are game design | Estimate |
+| turnaround.json, freighters | m3APallet and minutesAPallet. No published loading times were found | Estimate |
 | cargo.json, holds of the 787-8, A330-800, E175 and C909 | E175: Embraer's spec sheet (most weight, AR) and planning manual (volume). C909: ICAO paper on the ARJ21, 2021 (most weight) and COMAC, 2010 (volume). 787-8: ultimatespecs.com, the lower of two figures found. A330-800: aircraftinvestigation.info (weight) and an Airbus comparison sheet (volume). Read through search results, 26 Dec 2026 | E175 published. The C909's most weight is given as 8,900 to 10,000 kg. The 787-8 and A330-800 weights aren't from their makers |
 | partnerships.json | What deals with other airlines cost, bring and need. No airline publishes these | Estimate and game design |
 | alliance-rules.json | What joining or starting an alliance costs, and what one looks for | Estimate and game design |

@@ -3,6 +3,7 @@ import { esc, icon, photo, pill, pageHead } from '../dom.js';
 import { showEditor } from './editor.js';
 import { typeFacts, typeOf as typeOfPlane } from '../../sim/fleet.js';
 import { find, freeName } from '../../sim/cabin.js';
+import { stillHere } from '../../sim/aircraft-market.js';
 
 export const styles = ['cabins.tokens', 'cabins'];
 export const needs = ['seat-explorer'];
@@ -18,7 +19,8 @@ function showList(root, ctx) {
   let asking = null, words = '';
   const yours = (a) => { const n = save.fleet.filter((p) => typeOf(p) === a.id).length; return n ? `You Have ${fmt.whole(n)}` : 'None Yet'; };
   // Without a search: the types you fly or have picked, and the ones with a photo. A search looks through every type.
-  const shown = () => { const asked = words.trim().toLowerCase(); return world.aircraft.filter((a) => (asked ? a.name.toLowerCase().includes(asked) : has(a) || a === aircraft || save.fleet.some((p) => typeOf(p) === a.id))); };
+  // One that has left the game shows only to a player who still has it, or a cabin made for it.
+  const shown = () => { const asked = words.trim().toLowerCase(), here = stillHere(world, save); return world.aircraft.filter((a) => here(a) || save.cabins.some((d) => d.aircraft === a.id)).filter((a) => (asked ? a.name.toLowerCase().includes(asked) : has(a) || a === aircraft || save.fleet.some((p) => typeOf(p) === a.id))); };
   const cards = () => shown().map((a) => { const shot = world.photos[photoOf(a)]; return `<button type="button" class="craft ${shot ? '' : 'is-text'}" data-aircraft="${esc(a.id)}" aria-pressed="${a === aircraft}">${shot ? `<img src="${esc(shot.file)}" alt="" style="--focus:${esc(shot.focus ?? 'center')}">` : ''}<span class="craft-text"><b>${esc(a.short)}</b><small class="craft-state">${yours(a)}</small></span></button>`; }).join('') || '<p class="dim">No aircraft has that name.</p>';
   const row = (name, value) => `<tr><th scope="row">${name}</th><td>${value}</td></tr>`;
   const mix = (d, plan) => `<ul class="mix">${d.cabins.map((c, i) => `<li style="--c:var(--class-${esc(c.class)})">${esc(find(world.cabin.classes, c.class).name)} <b>${fmt.whole(plan.cabins[i].seats)}</b></li>`).join('')}</ul>`;

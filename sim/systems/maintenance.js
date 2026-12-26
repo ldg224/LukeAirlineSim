@@ -7,7 +7,7 @@ import { airportOf } from '../demand.js';
 import { KINDS, checkCost, enginePrice, familyOfType, faultOn, hourlyUpkeep, isInCheck, makesFor, newRecord, planCheck, recordOf, ruleOf, sharesOf, EVERY, limitOf, shopsOf } from '../maintenance.js';
 import { stateOf } from '../aircraft-market.js';
 import { coverFor } from '../maintenance-plans.js';
-import { planFor } from '../live.js';
+import { carries, planFor } from '../live.js';
 import { flightsBetween } from '../timetable.js';
 const RULES = ['care', 'early', 'prefer', 'cover'], MINUTE = 60 * 1000, windowMs = (world) => world.bookings.openDaysAhead * DAY;
 
@@ -53,7 +53,7 @@ export const maintenance = {
   holds(world, save, plane, flight) {
     const r = save.maintenance?.planes[plane.id]; if (!r) return null; const { job } = r;
     if (job && flight.leavesAt >= job.startsAt && flight.leavesAt < job.until) return { until: job.until, why: job.kind === 'repair' ? world.maintenance.faults.why : world.maintenance.inCheck };
-    const fault = flight.seats ? faultOn(world, save, plane, flight) : null; return fault ? { until: flight.leavesAt + fault.minutes * MINUTE, why: world.maintenance.faults.why } : null;
+    const fault = carries(flight) ? faultOn(world, save, plane, flight) : null; return fault ? { until: flight.leavesAt + fault.minutes * MINUTE, why: world.maintenance.faults.why } : null;
   },
   tells: {
     checked: (world, save, note, fmt) => ({ title: `${world.maintenance.checks[note.check].name} Done`, text: `${note.registration} is out of its ${world.maintenance.checks[note.check].name.toLowerCase()} by ${note.name}. It cost ${fmt.money(note.cost)}.`, page: 'maintenance' }),

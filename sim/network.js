@@ -150,7 +150,7 @@ export function appealOf(world, save, f) {
 // What it carries, in kilograms, beside the most it can lift over that distance. waiting is the freight that wanted to come and doesn't fit.
 export function loadOf(world, save, f) {
   const plane = planeOf(save, f.aircraft); if (!plane || !carries(f)) return null; const { craft, ...plan } = planFor(world, plane, save), { km } = plan.trip(f.from, f.to), { personKg, bagsPerPerson, bagKg } = world.cargo, { sold } = outlook(world, save, f), freight = freightOn(world, save, { craft, from: f.from, to: f.to, km, day: f.day, number: f.number }, sold);
-  return { people: sold * personKg, bags: sold * bagsPerPerson * bagKg, freight: freight.kg, waiting: Math.max(0, freight.asked - freight.kg), most: loadLimit(world, craft, km) };
+  return { people: sold * personKg, bags: sold * bagsPerPerson * bagKg, freight: freight.kg, waiting: Math.max(0, freight.asked - freight.kg), room: freight.room, most: loadLimit(world, craft, km) };
 }
 // Who flies it, and the gate it uses at each end. A gate is null where the airport's gates aren't known or none was free.
 export function crewAndGates(world, save, f) {

@@ -1,7 +1,7 @@
 // The figures on the dashboard, worked out from the save. Times are always passed in; nothing here reads a clock.
 // A flight is { number, aircraft, from, to, km, leavesAt, landsAt, lateMinutes, seats, sold, profit }, with the times it really leaves and lands.
 // A bill in the ledger is { at, kind: 'bill', bill, amount }, where bill is an id in data/bills.json and the amount is below zero.
-import { advance, bookedBy } from './live.js';
+import { advance, bookedBy, carries } from './live.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const add = (list, value) => list.reduce((total, x) => total + value(x), 0);
@@ -26,12 +26,12 @@ export function cashLately(save, now, days, points) {
   return { change: add(save.ledger.filter((x) => x.at > now - days * DAY && x.at <= now && x.kind !== 'founding'), (x) => x.amount), line: line.some((v) => v !== line[0]) ? line : [] };
 }
 
-// Today so far at home. Only flights that have left count for punctuality and load factor. A flight without passengers, to get an aircraft to its route,
+// Today so far at home. Only flights that have left count for punctuality and load factor. A flight with nobody and nothing on board, to get an aircraft to its route,
 // costs money like any other, but it is counted on its own.
 export function today(save, now, zone, lateAfterMinutes) {
   const day = dayOf(now, zone), recent = save.flights.filter((f) => f.leavesAt <= now && f.landsAt > now - 2 * DAY);
-  const left = recent.filter((f) => f.seats && dayOf(f.leavesAt, zone) === day), landed = recent.filter((f) => f.landsAt <= now && dayOf(f.landsAt, zone) === day);
-  const late = left.filter((f) => f.lateMinutes >= lateAfterMinutes).length, seatKm = add(left, (f) => f.seats * f.km), full = landed.filter((f) => f.seats);
+  const left = recent.filter((f) => carries(f) && dayOf(f.leavesAt, zone) === day), landed = recent.filter((f) => f.landsAt <= now && dayOf(f.landsAt, zone) === day);
+  const late = left.filter((f) => f.lateMinutes >= lateAfterMinutes).length, seatKm = add(left, (f) => f.seats * f.km), full = landed.filter(carries);
   return { profit: add(landed, (f) => f.profit), landed: full.length, empty: landed.length - full.length, left: left.length, late,
     onTime: left.length ? 1 - late / left.length : null, load: seatKm ? add(left, (f) => f.sold * f.km) / seatKm : null };
 }
@@ -60,11 +60,11 @@ export function billsAhead(save, now, days, weeklyOf, more = []) {
   return [...new Set(due.map((b) => b.kind))].map((kind) => { const mine = due.filter((b) => b.kind === kind), at = mine.map((b) => b.at); return { kind, at: Math.min(...at), last: Math.max(...at), amount: add(mine, (b) => b.amount) }; });
 }
 
-// What happened between two moments, or null if nothing did. empty holds the flights without passengers: their cost is in the profit, but they are not counted as flights landed.
+// What happened between two moments, or null if nothing did. empty holds the flights with nothing on board: their cost is in the profit, but they are not counted as flights landed.
 export function whileAway(save, since, now, lateAfterMinutes) {
-  const down = save.flights.filter((f) => f.landsAt > since && f.landsAt <= now), landed = down.filter((f) => f.seats), empty = down.filter((f) => !f.seats), bills = save.ledger.filter((x) => x.kind === 'bill' && x.at > since && x.at <= now);
+  const down = save.flights.filter((f) => f.landsAt > since && f.landsAt <= now), landed = down.filter(carries), empty = down.filter((f) => !carries(f)), bills = save.ledger.filter((x) => x.kind === 'bill' && x.at > since && x.at <= now);
   if (!down.length && !bills.length) return null;
-  const late = save.flights.filter((f) => f.seats && f.leavesAt > since && f.leavesAt <= now && f.lateMinutes >= lateAfterMinutes);
+  const late = save.flights.filter((f) => carries(f) && f.leavesAt > since && f.leavesAt <= now && f.lateMinutes >= lateAfterMinutes);
   const most = (list, value) => list.reduce((top, x) => (top === null || value(x) > value(top) ? x : top), null);
   return { landed: landed.length, empty, profit: add(down, (f) => f.profit), passengers: add(landed, (f) => f.sold), best: most(landed, (f) => f.profit), worst: most(late, (f) => f.lateMinutes), bills };
 }
