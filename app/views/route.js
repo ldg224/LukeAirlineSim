@@ -117,7 +117,7 @@ export function showRoute(root, ctx, id) {
   const legsOf = (a) => (a.id === plane.id ? draft.legs : (draftOf(a) ?? runs(a))?.legs ?? []);
   function cannot(a) {
     const { craft } = planFor(world, a, save), c = routeChecks(world, save, craft, ...ends);
-    return !c.rights.ok ? 'Not Allowed to Fly Here' : isFull(world, save, craft, a.id, c.limit) ? 'Route Full' : !c.range.ok ? `${fmt.km(c.range.over)} Too Far` : !c.runway.ok ? (c.runway.ok === null ? 'Runway Not Recorded' : 'Runway Too Short') : !runs(a) && !canReach(world, craft, a.at, ends) ? `Stuck in ${city(a.at)}` : '';
+    return !c.rights.ok ? 'Not Allowed to Fly Here' : isFull(world, save, craft, a.id, c.limit) ? 'Route Full' : !c.range.ok ? `${fmt.km(c.range.over)} Too Far` : !c.runway.ok ? (c.runway.ok === null ? 'Runway Not Recorded' : 'Runway Too Short') : !runs(a) && !canReach(world, save, a, ends) ? `Stuck in ${city(a.at)}` : '';
   }
   const group = (a) => (cannot(a) ? 'out' : !legsOf(a).length ? 'free' : flies(legsOf(a)) ? 'here' : 'busy'), order = ['here', 'free', 'busy', 'out'].flatMap((kind) => fleet.filter((a) => group(a) === kind).map((a) => a.id)); let everyCraft = false;
   // Green can fly this route any time, orange only at some times, and red can't. One whose whole week is on this route is simply full.

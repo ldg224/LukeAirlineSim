@@ -6,6 +6,7 @@ import { effectOn, usualTimes } from './service.js';
 import { cabinFare, cabinsOn } from './seating.js';
 import { airlinesOn, airlineOf } from './airlines.js';
 import { cabinOf } from './rival-planes.js';
+import { wayThere } from './stops.js';
 import { check, flightsBetween, refMonday } from './timetable.js';
 import { canChange, changeMs, joinUp } from './connections.js';
 import { limitFor, usedBy } from './rights.js';
@@ -23,8 +24,8 @@ export function routeChecks(world, save, craft, from, to) {
   return { limit, range: { ok: km <= craft.rangeKm, over: km - craft.rangeKm }, runway: { ok: short ? false : unknown ? null : true, at: short ?? unknown ?? null }, curfews: shut, rights: { ok: limit.allowed } };
 }
 
-// Can the aircraft get to this route from where it is parked, by flying there empty?
-export const canReach = (world, craft, at, ends) => ends.some((x) => x === at || marketOf(world, at, x).km <= craft.rangeKm);
+// Can the aircraft get to this route from where it is parked, by flying there empty, with stops for fuel?
+export const canReach = (world, save, plane, ends) => ends.some((x) => x === plane.at || wayThere(world, planFor(world, plane, save), plane.at, x, longEnough));
 
 // Out-and-back flights a week under one limit, across every aircraft. If the two directions differ, the larger counts.
 function rightsUsed(world, save, weeks) {
