@@ -3,5 +3,6 @@
   "hoursBase": 24,
   "hoursPerSeat": 0.5,
   "resaleShare": 0.4,
+  "why": "Cabin Being Fitted",
   "estimate": ["hoursBase", "hoursPerSeat", "resaleShare"]
 }

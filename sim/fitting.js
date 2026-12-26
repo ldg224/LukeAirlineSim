@@ -29,8 +29,15 @@ export function quoteFitting(world, store, mine, design) {
   ];
   return { plan, seats, out, lines, total: add(lines.map((l) => l.amount)), saved: add(seats.map((s) => s.stored * price(cat.seats, s.seat))), ms: (rules.hoursBase + rules.hoursPerSeat * plan.seats) * HOUR, same: Boolean(mine) && sameCabin(mine, design) };
 }
-// Two designs an aircraft couldn't tell apart, whatever they are called.
-export const sameCabin = (a, b) => { const key = ({ front, rear, wifi, cabins }) => JSON.stringify([front, rear, wifi, cabins.map((c) => [c.class, c.seat, c.layout, c.rows, c.pitchM, c.screens, c.power])]); return key(a) === key(b); };
+// Everything about a design except what it is called. Two designs with the same key are the same cabin.
+export const cabinKey = ({ front, rear, wifi, cabins }) => JSON.stringify([front, rear, wifi, cabins.map((c) => [c.class, c.seat, c.layout, c.rows, c.pitchM, c.screens, c.power])]);
+export const sameCabin = (a, b) => cabinKey(a) === cabinKey(b);
+// Is this a cabin the game could have fitted?
+export function isUsableCabin({ aircraft, cabin: cat }, d) {
+  const known = (list, id) => list.some((x) => x.id === id);
+  return typeof d.name === 'string' && known(aircraft, d.aircraft) && known(cat.front, d.front) && known(cat.rear, d.rear) && known(cat.wifi, d.wifi) && Array.isArray(d.cabins) && d.cabins.length > 0
+    && d.cabins.every((c) => known(cat.classes, c.class) && known(cat.seats, c.seat) && known(cat.layouts, c.layout) && known(cat.screens, c.screens) && known(cat.power, c.power) && Number.isInteger(c.rows) && c.rows >= 0 && c.pitchM > 0);
+}
 
 // The storage after a fitting: used seats gone, seats taken out added.
 export function storeAfter(store, quote) {
