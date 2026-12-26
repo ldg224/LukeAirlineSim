@@ -1,5 +1,5 @@
 [
-  { "page": "dashboard", "count": "problems", "name": "Dashboard", "icon": "gauge", "tab": true },
+  { "page": "dashboard", "showsCash": true, "count": "problems", "name": "Dashboard", "icon": "gauge", "tab": true },
   { "page": "inbox", "count": "messages", "name": "Inbox", "icon": "mail" },
   { "page": "news", "name": "News", "icon": "newspaper" },
   { "page": "airlines", "name": "Airlines", "icon": "building" },
@@ -57,7 +57,7 @@
     { "page": "alliance-settings", "name": "Settings", "title": "Alliance Settings" }
   ] },
   { "folder": "finance", "name": "Finance", "icon": "wallet", "holds": [
-    { "page": "finance", "name": "Overview", "title": "Finance Overview" },
+    { "page": "finance", "showsCash": true, "name": "Overview", "title": "Finance Overview" },
     { "page": "profit-and-loss", "name": "Profit & Loss" },
     { "page": "flight-results", "name": "Flights", "title": "Flight Results" },
     { "page": "ledger", "name": "Ledger" },

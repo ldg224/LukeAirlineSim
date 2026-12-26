@@ -1,26 +1,51 @@
-// The menu: pages in folders that open and close, all from data/menu.json. On a phone the folders are tabs along the bottom, and each opens a sheet.
+// The menu: the player's favourite pages, then every page in folders that open and close, all from data/menu.json. On a phone the folders are tabs along the bottom, and each opens a sheet.
 import { esc, icon } from './dom.js';
 import { pagesIn } from './pages.js';
 import { readText, writeText } from './store.js';
 
-let scrolled = 0;
+let scrolled = 0, choosing = false;
 
-export function drawMenu(nav, { menu, key, page, isPhone }) {
+// kept is what was open, when the menu is drawn again without the player going anywhere.
+export function drawMenu(nav, options, kept = null) {
+  const { menu, key, favouritesKey, page, isPhone, drawn } = options, stored = (name, none) => { try { return JSON.parse(readText(name)) ?? none; } catch { return none; } };
+  // Only pages inside folders can be favourites: the others are always in view.
+  const within = pagesIn(menu.filter((x) => x.holds)), liked = stored(favouritesKey, []).map((name) => within.find((x) => x.page === name)).filter(Boolean), likes = (name) => liked.some((x) => x.page === name);
   // What the player opened or closed. A folder nobody has touched starts closed, and the folders inside it start open.
-  const chosen = (() => { try { return JSON.parse(readText(key)) ?? {}; } catch { return {}; } })(), holds = (x) => pagesIn([x]).some((p) => p.page === page), id = (x) => `menu-${esc(x.folder)}`;
-  const link = (x) => `<a href="#${esc(x.page)}" ${x.page === page ? 'aria-current="page"' : ''}>${x.icon ? icon(x.icon) : ''}<span>${esc(x.name)}</span>${x.count ? `<em class="count" data-count="${esc(x.count)}" hidden></em>` : ''}</a>`;
+  const chosen = stored(key, {}), holds = (x) => pagesIn([x]).some((p) => p.page === page), id = (x) => `menu-${esc(x.folder)}`;
+  const heart = (x) => `<button type="button" class="like" data-like="${esc(x.page)}" aria-pressed="${likes(x.page)}" aria-label="Favourite ${esc(x.title ?? x.name)}">${icon(likes(x.page) ? 'heart-full' : 'heart')}</button>`;
+  // A favourite is marked as the page you are on in one place only: among the favourites.
+  const link = (x, name = x.name, current = x.page === page && !likes(page)) => `<a href="#${esc(x.page)}" ${current ? 'aria-current="page"' : ''}>${x.icon ? icon(x.icon) : ''}<span>${esc(name)}</span>${x.count ? `<em class="count" data-count="${esc(x.count)}" hidden></em>` : ''}</a>`;
   const button = (x, open, mark) => `<button type="button" data-folder="${esc(x.folder)}" class="${holds(x) ? 'has-page' : ''}" aria-expanded="${open}" aria-controls="${id(x)}">${x.icon ? icon(x.icon) : ''}<span>${esc(x.name)}</span>${mark}</button>`;
-  const list = (items, inside) => `<ul>${items.map((x) => `<li>${x.holds ? `${button(x, holds(x) || (chosen[x.folder] ?? Boolean(inside)), icon('chevron-right'))}<div class="folder" id="${id(x)}">${list(x.holds, true)}</div>` : link(x)}</li>`).join('')}</ul>`;
-  const sheet = (x) => `${button(x, false, '')}<div class="sheet" id="${id(x)}">${list(x.holds, x.tab)}</div>`;
+  const list = (items, inside) => `<ul>${items.map((x) => `<li>${x.holds ? `${button(x, kept ? kept.open.has(x.folder) : (holds(x) && !likes(page)) || (chosen[x.folder] ?? Boolean(inside)), icon('chevron-right'))}<div class="folder" id="${id(x)}">${list(x.holds, true)}</div>` : `${link(x)}${choosing && inside ? heart(x) : ''}`}</li>`).join('')}</ul>`;
+  const mover = (x, step, word, off) => `<button type="button" class="like is-${step < 0 ? 'up' : 'down'}" data-move="${step}" data-of="${esc(x.page)}" aria-label="Move ${esc(x.title ?? x.name)} ${word}" ${off ? 'disabled' : ''}>${icon('chevron-right')}</button>`;
+  const favourites = `<section class="likes" aria-label="Favourites"><header><b>Favourites</b><button type="button" data-choose aria-pressed="${choosing}">${choosing ? 'Done' : 'Choose'}</button></header>
+    ${liked.length ? `<ul class="liked">${liked.map((x, i) => `<li>${link(x, x.title ?? x.name, x.page === page)}${choosing ? `${mover(x, -1, 'up', !i)}${mover(x, 1, 'down', i === liked.length - 1)}${heart(x)}` : ''}</li>`).join('')}</ul>` : ''}${choosing && !liked.length ? '<p>Open a folder and press the heart beside a page to keep it here.</p>' : ''}</section>`;
+  const sheet = (x) => `${button(x, kept?.open.has(x.folder) ?? false, '')}<div class="sheet" id="${id(x)}">${x.top ?? ''}${list(x.holds, x.tab)}</div>`;
 
   if (isPhone) {
-    const tabs = [...menu.filter((x) => x.tab), { folder: 'more', name: 'More', icon: 'menu', holds: menu.filter((x) => !x.tab) }];
+    const tabs = [...menu.filter((x) => x.tab), { folder: 'more', name: 'More', icon: 'menu', top: favourites, holds: menu.filter((x) => !x.tab) }];
     nav.innerHTML = `<ul class="tabs-bar">${tabs.map((x) => `<li>${x.holds ? sheet(x) : link(x)}</li>`).join('')}</ul><div class="menu-veil"></div>`;
-  } else nav.innerHTML = `<div class="menu-list">${list(menu.filter((x) => !x.end), false)}</div>${list(menu.filter((x) => x.end), false)}`;
+  } else nav.innerHTML = `<div class="menu-list">${favourites}${list(menu.filter((x) => !x.end), false)}</div>${list(menu.filter((x) => x.end), false)}`;
 
   const box = nav.querySelector('.menu-list'), sheets = [...nav.querySelectorAll('.tabs-bar > li > button')], shut = () => sheets.forEach((b) => b.setAttribute('aria-expanded', false));
-  if (box) { box.scrollTop = scrolled; box.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); scrolled = box.scrollTop; box.onscroll = () => { scrolled = box.scrollTop; }; }
+  // Draws it again where it stands, with the button just pressed in the same place under the pointer.
+  const again = (find) => {
+    const was = nav.querySelector(find), y = was.getBoundingClientRect().top; drawMenu(nav, options, { open: new Set([...nav.querySelectorAll('[data-folder][aria-expanded="true"]')].map((b) => b.dataset.folder)), scroll: was.closest('.sheet, .menu-list').scrollTop });
+    const all = [...nav.querySelectorAll(find)], is = all.find((x) => !x.disabled) ?? nav.querySelector('[data-choose]'), pane = is.closest('.sheet, .menu-list'); pane.scrollTop += is.getBoundingClientRect().top - y; is.focus({ preventScroll: true });
+  };
+  const keepLikes = (pages) => writeText(favouritesKey, JSON.stringify(pages));
+  if (kept) for (const pane of nav.querySelectorAll('.menu-list, [aria-expanded="true"] + .sheet')) pane.scrollTop = kept.scroll;
+  else if (box) { box.scrollTop = scrolled; box.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); scrolled = box.scrollTop; }
+  if (box) box.onscroll = () => { scrolled = box.scrollTop; };
   nav.onclick = (e) => {
+    const like = e.target.closest('[data-like], [data-move], [data-choose]'), names = liked.map((x) => x.page);
+    if (like) {
+      const { like: name, move, of } = like.dataset;
+      if (name) { keepLikes(likes(name) ? names.filter((x) => x !== name) : [...names, name]); again(like.closest('.likes') ? `[data-like="${name}"]` : `li > .folder [data-like="${name}"], .sheet > ul [data-like="${name}"]`); }
+      else if (move) { const at = names.indexOf(of); names.splice(at + Number(move), 0, ...names.splice(at, 1)); keepLikes(names); again(`[data-move="${move}"][data-of="${of}"]`); }
+      else { choosing = !choosing; again('[data-choose]'); }
+      return;
+    }
     const b = e.target.closest('[data-folder]'); if (!b) { if (e.target.closest('a, .menu-veil')) shut(); return; }
     const open = b.getAttribute('aria-expanded') !== 'true'; if (sheets.includes(b)) { shut(); b.setAttribute('aria-expanded', open); return; }
     b.setAttribute('aria-expanded', open); chosen[b.dataset.folder] = open; writeText(key, JSON.stringify(chosen));
@@ -28,4 +53,5 @@ export function drawMenu(nav, { menu, key, page, isPhone }) {
     if (open) Promise.all(b.nextElementSibling.getAnimations().map((run) => run.finished)).then(() => { b.parentElement.scrollIntoView({ block: 'nearest' }); b.scrollIntoView({ block: 'nearest' }); }, () => {});
   };
   nav.onkeydown = (e) => { const b = sheets.find((x) => x.getAttribute('aria-expanded') === 'true'); if (e.key === 'Escape' && b) { shut(); b.focus(); } };
+  drawn();
 }
