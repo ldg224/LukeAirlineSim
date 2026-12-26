@@ -47,12 +47,12 @@ function keep(flown) {
   put(sisters.key(), pack(save, packFromLetters), squashFromLetters, (kept) => { if (kept) online?.changed(flown === true); else notice('This browser refused to save. Download a backup in Settings before closing.'); });
 }
 
-// Flies everything that was due since last time. Saved only when something happened, because it can always be worked out again.
-function catchUp() {
+// Flies everything that was due since last time. Saved only when something happened, because it can always be worked out again. later is true when whoever asks saves it afterwards.
+function catchUp(later = false) {
   if (!save || following) return;
   const mark = () => [save.ledger, save.flights, save.flights.filter((f) => f.known), save.flights.filter((f) => f.left), save.notes, save.cancelled].map((x) => x.length).join(), was = mark();
   Object.assign(save, advance(save, now(), world));
-  if (mark() !== was) { keep(true); showCount(); }
+  if (mark() !== was && !later) { keep(true); showCount(); }
 }
 
 // The open airline. One that can't be read is kept beside it (app/sisters.js).
@@ -177,10 +177,12 @@ try {
   // The same airline open in another tab: follow what was done there.
   addEventListener('storage', (e) => { if (e.key === sisters.key()) follow(); });
   const tell = catchUpFrom(save && (Number(readText(world.settings.game.seenKey)) || save.lastOpenedAt));
-  if (save) { catchUp(); keep(true); markSeen(); await settle(); }
-  await Promise.all([pagesIn(world.menu)[0], address()[0]].map((p) => loadPage(world, p.page)));
+  if (save) { catchUp(true); await settle(); }
+  await Promise.all([...new Set([pagesIn(world.menu)[0], address()[0]].map((p) => p.page))].map((page) => loadPage(world, page)));
   draw();
   tell();
+  // Saving a big airline takes a moment, so the page is shown first. Closing the game before then loses nothing: it is worked out again.
+  if (save) setTimeout(() => { keep(true); markSeen(); }, world.settings.ui.settleMs);
   setInterval(() => { catchUp(); markSeen(); }, world.settings.ui.dashboardRefreshMs);
   addEventListener('pagehide', markSeen);
 } catch (error) {

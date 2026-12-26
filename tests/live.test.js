@@ -1,12 +1,14 @@
 // The engine: the same result however it is played, money that adds up, aircraft that are where they should be, and how often flights are late.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Worker } from 'node:worker_threads';
+import { availableParallelism } from 'node:os';
 import { world } from './load.js';
-import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
-import { leaseAircraft } from '../sim/fleet.js';
+import { airline, faresFor, start, week } from './made-up.js';
+import { bringForward, isUsableSave } from '../sim/airline.js';
 import { craftOf } from '../sim/fleet.js';
-import { plannerFor, fillWeek, settle, check, closedFor, refMonday } from '../sim/timetable.js';
-import { advance, emptyWay, startWeek, planFor, marketOf, fareOn, bookedBy } from '../sim/live.js';
+import { plannerFor, closedFor } from '../sim/timetable.js';
+import { advance, emptyWay, startWeek, planFor, fareOn, bookedBy } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { airportWeekly } from '../sim/costs.js';
 import { chance } from '../sim/chance.js';
@@ -16,26 +18,6 @@ const add = (list, value) => list.reduce((total, x) => total + value(x), 0), rel
 const freeze = (x) => { if (x && typeof x === 'object' && !Object.isFrozen(x)) { Object.freeze(x); Object.values(x).forEach(freeze); } return x; };
 // Luck for the tests themselves, the same on every run, so a failure can be repeated.
 const luck = (name) => { let i = 0; return () => chance(`${name}/${i++}`, world.chance); };
-
-function airline(home, offers, now, iata = 'T7') {
-  let save = foundAirline({ name: 'Test Air', iata, icao: 'TST', home, colour: '#07402f' }, now, { economy: { ...world.economy, startingCash: 1e8 }, version: 1 });
-  offers.forEach((id, i) => { save = leaseAircraft(save, world.leases.offers.find((o) => o.id === id), `VH-TS${'ABCD'[i]}`, now, world.leases); });
-  return save;
-}
-const faresFor = (save, legs, times, now) => Object.fromEntries([...new Set(legs.map((x) => routeId(x.from, x.to)))].map((id) => {
-  const ends = save.routes.find((r) => r.id === id)?.ends ?? id.split('-'), market = marketOf(world, ...ends);
-  return [id, { ends, fares: ends.map((c) => Math.round(market.fare(airportOf(world, c), now) * times)) }];
-}));
-// A week of return trips for one aircraft. trips and spare minutes after each landing are as Fill the Week makes them, unless given.
-function week(save, aircraft, from, to, now, { trips, spare, times = 1 } = {}) {
-  // Filling a week leaves spare minutes by itself; these tests choose their own.
-  const none = { ...world, flying: { ...world.flying, fill: { ...world.flying.fill, extraMinutes: 0 } } }, plan = plannerFor(none, craftOf(world, save.fleet.find((a) => a.id === aircraft))), used = new Set(save.timetables.filter((t) => t.aircraft !== aircraft).flatMap((t) => t.legs.map((x) => x.n)));
-  let legs = fillWeek(plan, from, to, used, now); if (trips) { legs = legs.slice(0, trips * 2); assert.equal(legs.length, trips * 2, `${trips} return trips fit in a day`); }
-  if (spare !== undefined) legs = settle(plan, legs.map((x) => ({ ...x, extra: spare })), refMonday(now));
-  assert.deepEqual(check(plan, legs, now), [], `${from}-${to} can be flown`);
-  return { aircraft, legs, fares: faresFor(save, legs, times, now) };
-}
-function start(save, plan, now) { const { save: next, problem } = startWeek(save, plan, now, world); assert.equal(problem, undefined); return next; }
 
 // Three aircraft over 45 days, which is long enough for old flights to be tidied away. The player changes fares, times and routes, and stops an aircraft.
 const DAYS = 45;
@@ -129,15 +111,13 @@ test('people who have booked keep their seat and price when things change', () =
   assert.ok(checked > 30 && [...before.values()].some((x) => x.sold > 50));
 });
 
-test('flights are late as often as the published figure, and spare time helps', () => {
-  const { spareMinutesBetweenFlights: usual, flightsADay } = world.lateness.tunedFor, now = Date.UTC(2027, 0, 4), share = (spare) => {
-    let late = 0, all = 0;
-    for (const iata of ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8']) {
-      const save = airline('MEL', ['a220-asp'], now, iata), end = advance(start(save, week(save, 1, 'MEL', 'HBA', now, { trips: flightsADay / 2, spare }), now), now + 365 * DAY, world), days = end.days.filter((d) => d.seats);
-      late += add(days, (d) => d.late); all += add(days, (d) => d.flights);
-    }
-    return (late / all) * 100;
-  };
+test('flights are late as often as the published figure, and spare time helps', async () => {
+  // Eight airlines for a year each at three spare times. None needs another, so they fly side by side.
+  const { spareMinutesBetweenFlights: usual, flightsADay } = world.lateness.tunedFor, now = Date.UTC(2027, 0, 4), names = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8'];
+  const waiting = [0, usual, 45].flatMap((spare) => names.map((iata) => ({ iata, now, trips: flightsADay / 2, spare }))), flown = new Map([0, usual, 45].map((spare) => [spare, []]));
+  const fly = (year) => new Promise((done, failed) => { const one = new Worker(new URL('./late-year.js', import.meta.url), { workerData: year }); one.once('message', done); one.once('error', failed); one.once('exit', (code) => { if (code) failed(new Error(`a year stopped with ${code}`)); }); });
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(names.length, availableParallelism() - 1)) }, async () => { while (waiting.length) { const year = waiting.shift(); flown.get(year.spare).push(await fly(year)); } }));
+  const share = (spare) => { const years = flown.get(spare); assert.equal(years.length, names.length); return (add(years, (x) => x.late) / add(years, (x) => x.all)) * 100; };
   const [none, some, lots] = [share(0), share(usual), share(45)];
   assert.ok(Math.abs(some - world.lateness.targetLatePercent) < 1.5, `${some.toFixed(1)}% late, wanted ${world.lateness.targetLatePercent}%`);
   assert.ok(none > some + 10 && some > lots + 2, `late with no spare time ${none.toFixed(1)}%, ${usual} minutes ${some.toFixed(1)}%, 45 minutes ${lots.toFixed(1)}%`);
