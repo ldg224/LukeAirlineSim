@@ -19,7 +19,7 @@ export const backupOf = (all) => JSON.stringify(all.length > 1 ? { airlines: all
 export function makeSisters({ world, now, current, swap, changed, unread }) {
   const { game } = world.settings, places = Array.from({ length: world.sisters.most }, (_, i) => FIRST + i), keyOf = (place) => (place === FIRST ? game.saveKey : `${game.sistersKey}${place}`), used = () => places.filter((p) => readText(keyOf(p)));
   const chosen = () => { const place = Number(readText(`${game.sistersKey}${OPEN}`)); return used().includes(place) ? place : (used()[0] ?? FIRST); };
-  let place = chosen();
+  let place = chosen(); const looked = new Map();
   const write = (at, save) => new Promise((done) => { put(keyOf(at), pack(save, game.packFromLetters), game.squashFromLetters, done); });
   async function read(at) {
     const text = readText(keyOf(at)); if (!text) return null;
@@ -53,8 +53,11 @@ export function makeSisters({ world, now, current, swap, changed, unread }) {
   });
   return {
     key: () => keyOf(place), count: () => used().length, settle,
-    // Everything the player has, flown up to now to look at. Nothing is saved by looking.
-    all: async () => (await all()).map((x) => (x.open ? x : { ...x, save: advance(x.save, Math.max(now(), x.save.advancedTo), world) })), read: () => read(place), write: (save) => write(place, save),
+    // Everything the player has, flown up to now to look at. Nothing is saved by looking, and looking again only flies the time since, unless what is kept has changed.
+    all: async () => (await Promise.all(used().map(async (at) => {
+      if (at === place) return { at, open: true, get save() { return current(); } }; const text = readText(keyOf(at)), from = looked.get(at)?.text === text ? looked.get(at).save : await read(at); if (!from) return { at, open: false, save: null };
+      const save = advance(from, Math.max(now(), from.advancedTo), world); looked.set(at, { text, save }); return { at, open: false, save };
+    }))).filter((x) => x.save), read: () => read(place), write: (save) => write(place, save),
     // Looks again at which airline is open, after the saves were changed from outside.
     again(anew) { if (anew || !readText(keyOf(place))) place = chosen(); },
     choose(at) { place = at; mark(); },
