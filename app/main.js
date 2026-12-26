@@ -69,7 +69,7 @@ async function follow() { const at = scrollY; following = true; try { save = awa
 function showCount() {
   refreshBar(app.querySelector('.bar'), { save, fmt });
   const counts = { problems: [problemsToFix(save, planOf, noticesFrom(world, save, now())).length, 'problem to fix', 'problems to fix'], messages: [unread(world, save), 'message not read', 'messages not read'] };
-  for (const box of app.querySelectorAll('[data-count]')) { const [count, one, many] = counts[box.dataset.count]; box.hidden = !count; box.textContent = fmt.whole(count); box.setAttribute('aria-label', fmt.count(count, one, many)); }
+  for (const box of app.querySelectorAll('[data-count]')) { if (!counts[box.dataset.count]) continue; const [count, one, many] = counts[box.dataset.count]; box.hidden = !count; box.textContent = fmt.whole(count); box.setAttribute('aria-label', fmt.count(count, one, many)); }
 }
 
 const isPhone = () => root.dataset.layout === 'phone';

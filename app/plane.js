@@ -6,15 +6,24 @@ import { typeOf } from '../sim/fleet.js';
 
 let made = 0; const widths = new Map(), pen = () => (pen.kept ??= document.createElement('canvas').getContext('2d'));
 export const planeOf = (world, type) => { const found = world.planes.types.find((t) => t.id === type); return found?.like ? world.planes.types.find((t) => t.id === found.like) : found ?? null; };
+// Which drawing one of the player's aircraft uses: a converted freighter has its own, without cabin windows.
+const drawnAs = (world, aircraft) => { const type = typeOf(world, aircraft), freighter = `${type}-freighter`; return aircraft.freighter && planeOf(world, freighter) ? freighter : type; };
 // Everything about how an airline looks that a livery is painted with.
-export const lookOf = (save) => { const { lettering, mark, pictures } = save.brand; return { name: save.airline.name, logo: save.airline.logo, colours: coloursOf(save), lettering, mark, pictures }; };
+export const lookOf = (save) => { const { lettering, mark, pictures, art } = save.brand; return { name: save.airline.name, logo: save.airline.logo, colours: coloursOf(save), lettering, mark, pictures, art }; };
 export const paintOf = (look, colour) => look.colours[colour] ?? colour;
 export const letteringOf = (world, look) => world.liveries.letterings.find((l) => l.id === look.lettering);
 export const inLetters = ({ letters }, text) => (letters === 'upper' ? text.toUpperCase() : letters === 'lower' ? text.toLowerCase() : text);
 // The first letters of an airline's name, for a logo made of them.
 export const initialsOf = (world, name) => { const words = name.trim().split(/\s+/); return words.slice(0, world.liveries.letterSymbol.most).map((w) => w[0]).join('').toUpperCase(); };
 // How light a colour is, counting green twice because eyes do.
-const bright = (hex) => { const [red, green, blue] = hex.match(/[0-9a-f]{2}/gi).map((x) => Number(`0x${x}`)); return (red + 2 * green + blue) / (2 + 2); };
+export const lightOf = ([red, green, blue]) => (red + 2 * green + blue) / (2 + 2); const partsOf = (hex) => hex.match(/[0-9a-f]{2}/gi).map((x) => Number(`0x${x}`)), bright = (hex) => lightOf(partsOf(hex));
+const apart = (a, b) => { const other = partsOf(b), each = partsOf(a).map((x, i) => (x - other[i]) ** 2); return Math.sqrt(each.reduce((n, x) => n + x, 0) / each.length); };
+// What a plane is shown on: a colour that none of its parts disappears into. A style for the box around it. types are those whose own painted picture counts too.
+export function panelOf(world, livery, look, types) {
+  const { shows, list } = world.liveries.panels, own = types.map((type) => livery.painted?.[planeOf(world, type)?.id]).filter(Boolean), plain = own.length < types.length ? ['body', 'belly', 'fin', 'engine'].map((key) => livery.paint[key]).concat(livery.pieces.filter((p) => p.kind === 'pattern' && p.on === 'both').map((p) => p.colour)) : [], seen = [...plain.map((c) => paintOf(look, c)), ...own.flatMap((p) => p.tones)];
+  const all = list.map((panel) => ({ ...panel, least: Math.min(...seen.map((c) => apart(c, panel.back))) })), { back, ink } = all.find((x) => x.least >= shows) ?? all.reduce((a, b) => (b.least > a.least ? b : a)); return `--plane-back:${back};--plane-ink:${ink}`;
+}
+export const regHeight = (world, plane) => plane.top + world.liveries.registration.y / 100 * (plane.low - plane.top);
 
 // How wide a name is for each unit of its size, so a long one can be kept on the plane.
 function wide(style, text) {
@@ -48,18 +57,19 @@ function colourAt(world, plane, livery, look, x, y) {
 export function drawPlane(world, type, livery, look, { registration = '', small = false, label = '', over = '', id = `pl${made++}` } = {}) {
   const plane = planeOf(world, type); if (!plane) return '';
   const { liveries: rules } = world, tall = plane.low - plane.top, file = `assets/planes/${plane.id}${small ? '-small' : ''}.webp`, part = (key) => esc(paintOf(look, livery.paint[key])), plain = (d) => (d ? `<path fill="${rules.unpainted}" d="${d}"/>` : ''), on = (place) => livery.pieces.map((p, i) => (p.on === place ? pieceIn(world, plane, look, p, i) : '')).join('');
-  const reg = rules.registration, belly = plane.top + rules.bellyAt * tall, cover = `x="0" width="1000"`, regY = plane.top + reg.y / 100 * tall, dark = registration && bright(colourAt(world, plane, livery, look, plane.reg, regY)) < reg.paleBelow;
-  return `<svg class="plane-pic" viewBox="0 0 1000 ${plane.h}" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}><mask id="${id}" style="mask-type:alpha"><image href="${file}" width="1000" height="${plane.h}"/></mask><clipPath id="${id}t"><path d="${plane.fin}"/></clipPath><clipPath id="${id}a"><rect width="1000" height="${plane.h}"/></clipPath><g mask="url(#${id})" clip-path="url(#${id}a)">
+  const reg = rules.registration, belly = plane.top + rules.bellyAt * tall, cover = `x="0" width="1000"`, round = `x="-100" y="-100" width="${1000 + 2 * 100}" height="${plane.h + 2 * 100}"`, regY = regHeight(world, plane), own = livery.painted?.[plane.id], art = own && look.art?.[own.picture], dark = registration && (art && own.dark !== null ? own.dark : bright(colourAt(world, plane, livery, look, plane.reg, regY)) < reg.paleBelow);
+  return `<svg class="plane-pic" viewBox="0 0 1000 ${plane.h}" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}><mask id="${id}" maskUnits="userSpaceOnUse" ${round} style="mask-type:alpha"><image href="${file}" width="1000" height="${plane.h}"/></mask><clipPath id="${id}t"><path d="${plane.fin}"/></clipPath><clipPath id="${id}a"><rect ${round}/></clipPath><g mask="url(#${id})" clip-path="url(#${id}a)">
     <rect data-pick="body" ${cover} height="${plane.h}" fill="${part('body')}"/><rect data-pick="belly" ${cover} y="${belly}" height="${plane.h}" fill="${part('belly')}"/>${on('body')}
     <path data-pick="fin" fill="${part('fin')}" d="${plane.fin}"/>${on('both')}<g clip-path="url(#${id}t)">${on('tail')}</g>
+    ${plane.engine ? `<path data-pick="engine" fill="${part('engine')}" d="${plane.engine}"/>` : ''}${plane.tips ? `<path data-pick="tips" fill="${part('tips')}" d="${plane.tips}"/>` : ''}${art ? `<image href="${esc(art)}" width="1000" height="${plane.h}" preserveAspectRatio="none"/>` : ''}
     ${registration ? `<text x="${plane.reg}" y="${regY}" font-family="Onest" font-weight="600" text-anchor="middle" dominant-baseline="central" font-size="${reg.size / 100 * tall}" fill="${dark ? reg.pale : reg.colour}">${esc(registration)}</text>` : ''}
-    ${plain(plane.tailplane)}${plane.engine ? `<path data-pick="engine" fill="${part('engine')}" d="${plane.engine}"/>` : ''}${plain(plane.wing)}${plane.tips ? `<path data-pick="tips" fill="${part('tips')}" d="${plane.tips}"/>` : ''}
+    ${plain(plane.tailplane)}${plain(plane.wing)}
     <image class="plane-shade" href="${file}" width="1000" height="${plane.h}"/></g>${over}</svg>`;
 }
-// One of the player's own aircraft as it looks today, on the game's green, or nothing if it has no livery yet.
+// One of the player's own aircraft as it looks today, in its box, or nothing if it has no livery yet.
 export function wearsNow(world, save, aircraft, { small = true } = {}) {
-  const livery = liveryOf(save, aircraft.id), type = typeOf(world, aircraft); if (!livery || !planeOf(world, type)) return '';
-  return `<span class="plane-box">${drawPlane(world, type, livery, lookOf(save), { small, registration: aircraft.registration, label: `${aircraft.registration} in ${livery.name}` })}</span>`;
+  const livery = liveryOf(save, aircraft.id), type = drawnAs(world, aircraft); if (!livery || !planeOf(world, type)) return '';
+  const look = lookOf(save); return `<span class="plane-box" style="${panelOf(world, livery, look, [type])}">${drawPlane(world, type, livery, look, { small, registration: aircraft.registration, label: `${aircraft.registration} in ${livery.name}` })}</span>`;
 }
 // The logo made in the game as a small square picture, so every list can show it the way it shows any other.
 export async function pictureOf(world, look) {

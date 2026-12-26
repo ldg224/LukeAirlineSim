@@ -14,6 +14,6 @@ test('a stop costs what landing and leaving cost a real flight', () => {
   assert.ok(Math.abs(x.shared - lands - leaves) < 1); assert.equal(x.people, Math.round(craft.seats * 0.8));
 });
 test('your own gate starts to pay exactly where it says, and never where no gate is for rent', () => {
-  const { own } = stop(); assert.ok(own && own.from > 1); const at = (turns) => { const x = stop({ turns }); return x.own.total <= x.shared; };
+  const rents = (more) => stopCost(world, craft, airportOf(world, 'MEL'), { filled: 0.8, turns: 14, abroad: false, leavesAt, ...more }), { own } = rents(); assert.ok(own && own.from > 1); assert.equal(stop().own, null); const at = (turns) => { const x = rents({ turns }); return x.own.total <= x.shared; };
   assert.ok(at(own.from)); assert.ok(!at(own.from - 1)); assert.equal(stop({ abroad: true }).own, null); assert.equal(stopCost(world, craft, airportOf(world, 'HBA'), { filled: 0.8, turns: 14, abroad: false, leavesAt }).own, null);
 });
