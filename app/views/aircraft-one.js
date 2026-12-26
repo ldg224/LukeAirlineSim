@@ -1,6 +1,6 @@
 // One aircraft, in tabs: #aircraft/<id>/<tab>. Its facts and lease, its flights, its cabin, its engines and other equipment, its checks, and what has happened to it.
 import { esc, icon, pill, placeName } from '../dom.js';
-import { panelFor, pictureOfPlane } from '../aircraft-picture.js';
+import { pictureOfPlane } from '../aircraft-picture.js';
 import { bindPicker, searchAirports } from '../picker.js';
 import { airportOf } from '../../sim/demand.js';
 import { craftOf, listingOf, typeOf } from '../../sim/fleet.js';
@@ -32,8 +32,8 @@ export function showOne(root, ctx, plane, tab = 'overview') {
   const flights = [...save.flights, ...save.cancelled].filter((f) => f.aircraft === id), trip = flights.find((f) => f.left && !f.landed), row = (name, value, kind = '') => `<tr class="${kind}"><th scope="row">${name}</th><td>${value}</td></tr>`;
   const spot = airportOf(world, trip?.to ?? plane.at), state = free.state === 'working' ? 'On a Schedule' : free.state === 'now' ? pill('Free Now', 'is-good') : `Free from ${fmt.day(free.freeAt, home.zone)}`;
   // The aircraft itself is the banner, with its name and what it is doing now.
-  const picture = pictureOfPlane(world, save, plane, 'fo-shot', { small: false }), panel = panelFor(world, save, plane), bands = '<svg class="fo-bands" viewBox="0 0 900 240" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path class="is-1" d="M170 240 370 0H900V240Z"/><path class="is-2" d="M430 240 630 0H900V240Z"/><path class="is-3" d="M690 240 890 0H900V240Z"/></svg>';
-  const banner = `<header class="fo-hero ${panel ? 'is-painted' : ''} ${open === 'overview' ? '' : 'is-low'}" style="${panel}">${bands}<div class="fo-words"><h1>${esc(plane.registration)}</h1><p class="fo-type">${esc(craft.name)}${plane.number ? `, ${esc(plane.number)}` : ''}</p><p class="fo-now ${trip ? 'is-up' : ''}"><b>${trip ? 'Flying to' : 'Parked at'} ${esc(placeName(spot))} (${esc(spot.iata)})</b>${trip ? `<span>Lands ${fmt.time(trip.landsAt, spot.zone)}</span>` : ''}</p><p>${state}</p></div>${picture}</header>`;
+  const picture = pictureOfPlane(world, save, plane, 'fo-shot', { small: false }), bands = '<svg class="fo-bands" viewBox="0 0 900 240" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path class="is-1" d="M170 240 370 0H900V240Z"/><path class="is-2" d="M430 240 630 0H900V240Z"/><path class="is-3" d="M690 240 890 0H900V240Z"/></svg>';
+  const banner = `<header class="fo-hero ${open === 'overview' ? '' : 'is-low'}">${bands}<div class="fo-words"><h1>${esc(plane.registration)}</h1><p class="fo-type">${esc(craft.name)}${plane.number ? `, ${esc(plane.number)}` : ''}</p><p class="fo-now ${trip ? 'is-up' : ''}"><b>${trip ? 'Flying to' : 'Parked at'} ${esc(placeName(spot))} (${esc(spot.iata)})</b>${trip ? `<span>Lands ${fmt.time(trip.landsAt, spot.zone)}</span>` : ''}</p><p>${state}</p></div>${picture}</header>`;
   root.innerHTML = `<div class="page fo"><a class="am-back" href="#aircraft">${icon('arrow-left')}Fleet Overview</a>${banner}<nav class="page-tabs" aria-label="Parts of this page">${Object.entries(TABS).filter(([key]) => key !== 'cabin' || !plane.freighter).map(([key, name]) => `<a href="#aircraft/${id}/${key}" ${key === open ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</nav><div class="fo-body" data-body></div></div>`;
   root.querySelector('.page-tabs [aria-current]').scrollIntoView({ block: 'nearest', inline: 'center' });
   const body = root.querySelector('[data-body]'), $ = (s) => body.querySelector(s);

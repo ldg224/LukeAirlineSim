@@ -1,5 +1,4 @@
-/* An aircraft's picture (app/aircraft-picture.js), fitted whole into whatever space a page gives it. A white one sits on a pale colour it stands out from. */
-.plane-box.is-white { --plane-back: var(--band-2); }
+/* An aircraft's picture (app/aircraft-picture.js), fitted whole into whatever space a page gives it. */
 .plane-fit { display: block; min-width: 0; overflow: hidden; border-radius: var(--round-s); } .plane-fit > .plane-box { height: 100%; border-radius: 0; } .plane-fit > .plane-box > :is(img, .plane-pic) { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 /* On the cards for choosing an aircraft */
 .craft:has(> .plane-fit) { grid-template-columns: var(--craft-photo) minmax(0, 1fr); padding-left: 0; } .craft > .plane-fit { height: 100%; border-radius: 0; } .craft > .plane-fit > .plane-box { padding: var(--s2); } .craft > .plane-fit > .plane-box > img { clip-path: none; } .craft.is-out > .plane-fit { filter: grayscale(1); opacity: var(--craft-dim); } .craft.is-out > .plane-fit > .plane-box > img { filter: none; opacity: 1; }
