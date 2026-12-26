@@ -28,7 +28,7 @@ export function rateFor(world, credit, amount) { const { lowestRate: low, highes
 export const payOffCost = (world, loan, day) => { const left = owed(world, loan, day); return { left, interest: Math.round(left * aWeek(world, loan.rate) * world.loans.payOffWeeks) }; };
 
 export function borrow(world, save, mine, out, { amount, weeks }) {
-  const credit = creditOf(world, save, out.at); if (!Number.isInteger(amount) || amount < world.loans.least || amount > credit.left || !world.loans.terms.some((t) => t.weeks === weeks)) return { problem: 'limit' };
+  const credit = creditOf(world, save, out.at); if (!Number.isInteger(amount) || amount < world.loans.least || amount > credit.left || !Number.isInteger(weeks) || weeks < world.loans.weeksLeast || weeks > world.loans.weeksMost) return { problem: 'limit' };
   const rate = rateFor(world, credit, amount), loan = { id: mine.nextId, at: out.at, amount, base: amount, rate, weeks, weekly: weeklyFor(world, amount, rate, weeks), start: out.day };
   mine.nextId += 1; mine.list.push(loan); out.receive('loans', amount, { loan: loan.id }); return { loan };
 }
@@ -38,6 +38,19 @@ export function repay(world, save, mine, out, id, amount) {
   const { left, interest } = payOffCost(world, loan, out.day), whole = amount >= left, pays = whole ? left : amount; if (!Number.isInteger(pays) || pays <= 0) return { problem: 'amount' }; if (!out.canPay(pays + (whole ? interest : 0))) return { problem: 'cash' };
   out.pay('loan-payments', pays, { loan: id }); if (whole) { out.pay('interest', interest, { loan: id }); mine.list = mine.list.filter((x) => x !== loan); return { done: true }; }
   const gone = weeksGone(world, loan, out.day); loan.start += gone * world.loans.everyDays; loan.weeks -= gone; loan.base = left - pays; loan.weekly = weeklyFor(world, loan.base, loan.rate, loan.weeks); return { weekly: loan.weekly };
+}
+
+// Every payment still to come: { n, day, back, interest, left }, with day counted from the founding.
+export const paymentsLeft = (world, loan, day) => { const gone = weeksGone(world, loan, day); return Array.from({ length: loan.weeks - gone }, (_, i) => ({ n: gone + i + 1, day: loan.start + (gone + i + 1) * world.loans.everyDays, ...payment(world, loan, gone + i + 1) })); };
+// What paying some back early would change: the weekly payment, and the interest that is no longer owed.
+export function afterPaying(world, loan, day, amount) {
+  const { left, interest: fee } = payOffCost(world, loan, day), due = (x, at) => add(paymentsLeft(world, x, at), (p) => p.interest), before = due(loan, day); if (amount >= left) return { all: true, pays: left + fee, weekly: 0, saves: before - fee };
+  const weeks = weeksLeft(world, loan, day), next = { ...loan, start: day, weeks, base: left - amount, weekly: weeklyFor(world, left - amount, loan.rate, weeks) }; return { all: false, pays: amount, left: next.base, weekly: next.weekly, saves: before - due(next, day) };
+}
+// Every loan there has been, from the ledger: what was borrowed, what has been paid, and when the last payment was.
+export function loanHistory(save) {
+  const loans = new Map(), open = new Set(mineOf(save).list.map((x) => x.id)); for (const x of save.ledger) { if (!x.loan) continue; if (x.bill === 'loans') loans.set(x.loan, { id: x.loan, at: x.at, amount: x.amount, paid: 0, interest: 0, last: null, open: open.has(x.loan) }); const l = loans.get(x.loan); if (!l || x.bill === 'loans') continue; l[x.bill === 'interest' ? 'interest' : 'paid'] -= x.amount; l.last = Math.max(l.last ?? x.at, x.at); }
+  return [...loans.values()].sort((a, b) => b.at - a.at);
 }
 
 // How long the airline has been below $0, and what happens next.

@@ -29,18 +29,20 @@ function showAll(root, { world, fmt }, types, flown) {
   const makers = [...Map.groupBy(types, (t) => t.maker)].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])); let find = '';
   root.innerHTML = `<div class="page">${pageHead('Aircraft Manufacturers', `${fmt.whole(types.length)} types from ${fmt.whole(makers.length)} makers. Seats is the most it can hold, and In Use is how many fly in the region.`)}
     <section class="card"><div class="make-tools"><div class="picker search">${icon('search')}<input type="search" id="make-find" autocomplete="off" spellcheck="false" placeholder="Maker, Family or Type" aria-label="Find an aircraft"></div>
-      <label class="tick"><input type="checkbox" data-made ${made ? 'checked' : ''}><span>Only Ones Still Made</span></label></div></section><div class="makers" data-list></div></div>`;
+      <label class="tick"><input type="checkbox" data-made ${made ? 'checked' : ''}><span>Only Ones Still Made</span></label></div><nav class="make-jump" aria-label="Makers" data-makers></nav></section><div class="makers" data-list></div></div>`;
   const $ = (s) => root.querySelector(s);
   function draw() {
     const fits = (t) => (!made || !t.noLongerMade) && plain(find).split(/\s+/).filter(Boolean).every((w) => plain(`${t.maker} ${t.family} ${t.name} ${BODY[t.body]}`).includes(w));
     const cards = makers.map(([maker, list]) => [maker, list.filter(fits)]).filter(([, list]) => list.length);
-    $('[data-list]').innerHTML = cards.map(([maker, list]) => `<section class="card maker"><header class="card-head"><div><h2>${esc(maker)}</h2><p>${esc(world.aircraftTypes.makers[maker])}</p></div><p>${fmt.count(list.length, 'type', 'types')}</p></header>
+    $('[data-makers]').innerHTML = cards.map(([maker]) => `<button type="button" class="text-button" data-jump="${esc(maker)}">${esc(maker)}</button>`).join('');
+    $('[data-list]').innerHTML = cards.map(([maker, list]) => `<section class="card maker" data-maker="${esc(maker)}" tabindex="-1"><header class="card-head"><div><h2>${esc(maker)}</h2><p>${esc(world.aircraftTypes.makers[maker])}</p></div><p>${fmt.count(list.length, 'type', 'types')}</p></header>
       <table><thead><tr><th scope="col">Type</th><th scope="col" class="num">Seats</th><th scope="col" class="num">Range</th><th scope="col" class="num">In Use</th></tr></thead>
       ${[...Map.groupBy(list, (t) => t.family)].map(([family, group]) => `<tbody><tr class="make-family"><th scope="rowgroup" colspan="4">${esc(family)}<span>${BODY[group[0].body]}</span></th></tr>${group.map((t) => `<tr><td><a class="row-button" href="#manufacturers/${t.id}">${esc(t.name.startsWith(`${maker} `) ? t.name.slice(maker.length + 1) : t.name)}</a>${t.noLongerMade ? `<small>Made Until ${t.noLongerMade}</small>` : ''}</td><td class="num">${fmt.whole(t.mostSeats)}</td><td class="num">${fmt.km(t.rangeKm)}</td><td class="num">${flown.has(t.id) ? fmt.whole(add(flown.get(t.id), (x) => x.aircraft)) : '<span class="dim">-</span>'}</td></tr>`).join('')}</tbody>`).join('')}</table></section>`).join('')
       || '<section class="card"><p class="empty make-none"><b>No Aircraft Found</b>Try a maker, such as Airbus, or part of a name.</p></section>';
   }
   $('#make-find').addEventListener('input', (e) => { find = e.target.value; draw(); });
   $('[data-made]').addEventListener('change', (e) => { made = e.target.checked; draw(); });
+  $('[data-makers]').onclick = (e) => { const maker = e.target.closest('[data-jump]')?.dataset.jump, card = maker && [...root.querySelectorAll('[data-maker]')].find((x) => x.dataset.maker === maker); if (card) { card.scrollIntoView({ block: 'start' }); card.focus({ preventScroll: true }); } };
   draw();
 }
 

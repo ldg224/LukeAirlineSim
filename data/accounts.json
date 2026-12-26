@@ -11,11 +11,13 @@
   {"id": "flights", "name": "Flights", "bills": ["cancelled"]},
   {"id": "aircraft", "name": "Aircraft", "bills": ["leases", "deposits", "deposits-back", "aircraft-bought", "aircraft-sold", "refits", "seats", "maintenance", "hangars"]},
   {"id": "people", "name": "People", "bills": ["wages", "hiring", "training"]},
-  {"id": "airports", "name": "Airports", "bills": ["airports", "gates", "slots", "ground", "lounges"]},
+  {"id": "airports", "name": "Airports", "bills": ["airports", "gates", "slots", "ground"]},
+  {"id": "lounges", "name": "Lounges", "bills": ["lounges"]},
+  {"id": "marketing", "name": "Marketing", "bills": ["marketing", "partners", "alliance"]},
   {"id": "loans", "name": "Loans", "bills": ["loans", "loan-payments", "interest"]},
   {"id": "other", "name": "Other", "bills": []}
  ],
  "writeDown": {"aircraft": {"years": 20, "left": 0.1}, "lounges": {"years": 10, "left": 0}},
- "weeksShown": 6, "longWeeks": 4, "routeDays": 28, "aheadDays": 14, "topRoutes": 3, "ledgerDays": 14, "rowsShown": 50,
+ "weeksShown": 6, "longWeeks": 4, "routeDays": 28, "aheadDays": 14, "topRoutes": 3, "ledgerDays": 14, "backDays": {"28": "4 Weeks", "91": "3 Months", "364": "1 Year"}, "types": {"own": "You Own", "owe": "You Owe", "earned": "Earned", "spent": "Spent"}, "rowsShown": 50,
  "sources": {"writeDown": "Straight line, in the way airlines report it. Years and what is left are estimates"}
 }

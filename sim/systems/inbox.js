@@ -1,8 +1,9 @@
 // Messages, and the good news nobody else sends: a route's first flight, a route that keeps selling out, and the best week yet. What this can plug into is listed at the top of sim/systems.js.
-// save.inbox is { off, read, flip, flown, told, best }. The first three are explained in sim/story.js. flown is every route that has had a first flight, told is when each full route was last mentioned, and best is the most a week of flying has made.
+// save.inbox is { off, read, flip, flown, told, best, top }. The first three are explained in sim/story.js. flown is every route that has had a first flight, told is when each full route was last mentioned, best is the most a week of flying has made, and top is { at, iata }: when and where the airline was first the biggest at an airport.
 import { airportOf } from '../demand.js';
 import { DAY, WEEK, localAt, weekday } from '../clock.js';
-import { daysFlown } from '../story.js';
+import { busyness } from '../boards.js';
+import { biggestAt, daysFlown } from '../story.js';
 
 const places = (world, id) => id.split('-').map((x) => airportOf(world, x).city).join(' to ');
 const flownIn = (save) => [...new Set([...(save.days ?? []).map((d) => d.route), ...(save.flights ?? []).filter((f) => f.landed && f.seats).map((f) => f.route)])].filter((r) => r && r !== 'none');
@@ -13,7 +14,7 @@ const mineOf = (world, save) => (save.inbox = inbox.fill(world, save, save.inbox
 
 export const inbox = {
   fill: (world, save, mine) => (mine?.flown ? mine : { off: [], read: 0, flip: [], ...mine, flown: flownIn(save), told: {}, best: bestSoFar(world, save) }),
-  usable: (world, mine) => [mine.off, mine.flip ?? [], mine.flown ?? []].every(Array.isArray) && Number.isFinite(mine.read) && Number.isFinite(mine.best ?? 0),
+  usable: (world, mine) => [mine.off, mine.flip ?? [], mine.flown ?? []].every(Array.isArray) && Number.isFinite(mine.read) && Number.isFinite(mine.best ?? 0) && Number.isFinite(mine.top?.at ?? 0),
   landed(world, save, flight, out) {
     if (!flight.route || !flight.seats) return; const { flown } = mineOf(world, save); if (flown.includes(flight.route)) return;
     flown.push(flight.route); out.tell('maiden', { flight: flight.number, from: flight.from, to: flight.to, sold: flight.sold, seats: flight.seats });
@@ -21,6 +22,7 @@ export const inbox = {
   // Looked at once a week, on Monday, about the week before.
   daily(world, save, at, out) {
     const { good } = world.story, mine = mineOf(world, save); if (weekday(localAt(at, airportOf(world, save.airline.home).zone).day) !== WEEK[0]) return;
+    if (!mine.top) { const iata = biggestAt(busyness(world, save, localAt(at, airportOf(world, save.airline.home).zone).day)); if (iata) mine.top = { at, iata }; }
     const since = at - WEEK.length * DAY, week = save.flights.filter((f) => f.landed && f.landsAt > since && f.landsAt <= at), profit = week.reduce((sum, f) => sum + f.profit, 0);
     if (profit > mine.best) { if (mine.best > 0 && !(out.day < good.recordAfterDays) && profit >= mine.best * good.recordBy && at - (mine.recordAt ?? 0) >= good.quietDays * DAY) { out.tell('record', { profit, before: mine.best }); mine.recordAt = at; } mine.best = profit; }
     for (const { id } of save.routes) {
