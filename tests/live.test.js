@@ -6,7 +6,7 @@ import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { leaseAircraft } from '../sim/fleet.js';
 import { craftOf } from '../sim/fleet.js';
 import { plannerFor, fillWeek, settle, check, closedFor, refMonday } from '../sim/timetable.js';
-import { advance, startWeek, planFor, marketOf, fareOn, bookedBy } from '../sim/live.js';
+import { advance, emptyWay, startWeek, planFor, marketOf, fareOn, bookedBy } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { airportWeekly } from '../sim/costs.js';
 import { chance } from '../sim/chance.js';
@@ -166,9 +166,17 @@ test('a route opened from its other end keeps each fare with its own direction',
   const [route] = save.routes; assert.deepEqual([fareOn(route, 'BNE'), fareOn(route, 'MEL')], [111, 222]);
   for (const f of save.flights) if (f.seats && !f.left) assert.equal(f.fare, f.from === 'BNE' ? 111 : 222);
 });
-test('an aircraft too far from one end of a week starts at the end it can reach', () => {
+test('an aircraft too far from its week flies there empty, landing for fuel on the way', () => {
   const now = seasons[0][1], save = airline('SYD', ['a321neo-sin'], now), plan = plannerFor(world, craftOf(world, save.fleet[0])), { at } = save.fleet[0];
   assert.ok(plan.trip(at, 'HBA').km > plan.craft.rangeKm && plan.trip(at, 'SYD').km <= plan.craft.rangeKm);
   const { problem, start: first } = startWeek(save, week(save, 1, 'HBA', 'SYD', now), now, world);
-  assert.equal(problem, undefined); assert.equal(first.empty.to, 'SYD');
+  assert.equal(problem, undefined); assert.ok(['HBA', 'SYD'].includes(first.empty.to));
+  const plane = save.fleet[0], way = emptyWay(world, save, plane, 'HBA'), codes = [at, ...way.stops, 'HBA']; assert.ok(way.stops.length); assert.deepEqual(way.legs.map((x) => [x.from, x.to]), codes.slice(1).map((iata, i) => [codes[i], iata]));
+  way.legs.forEach((x, i) => { assert.ok(x.km <= plan.craft.rangeKm); assert.ok(!i || x.leavesAt > way.legs[i - 1].landsAt); }); assert.equal(way.cost, Math.round(add(way.legs, (x) => x.cost)));
+  assert.equal(emptyWay(world, save, plane, at), null); assert.equal(emptyWay({ ...world, airports: world.airports.filter((a) => [at, 'HBA'].includes(a.iata)) }, save, plane, 'HBA'), null);
+});
+test('an aircraft sent through fuel stops ends up where its week starts, and is paid for once', () => {
+  const now = seasons[0][1], save = airline('SYD', ['a321neo-sin'], now), { save: sent, start } = startWeek(save, week(save, 1, 'HBA', 'MEL', now), now, world), empty = sent.flights.filter((f) => !f.seats); assert.deepEqual(empty.map((f) => f.to), [...start.empty.stops, start.empty.to]);
+  const after = advance(sent, start.at + DAY, world), mine = after.flights.filter((f) => f.aircraft === 1 && f.landed).sort((a, b) => a.leavesAt - b.leavesAt); assert.ok(mine.length > empty.length); mine.forEach((f, i) => assert.ok(!i || mine[i - 1].to === f.from, f.id));
+  assert.deepEqual(advance(advance(sent, start.at - HOUR, world), start.at + DAY, world), after);
 });

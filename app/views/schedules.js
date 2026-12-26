@@ -2,7 +2,7 @@
 // One flight opens the same box as on its route's page. Its fares are on that page only.
 import { esc, icon, pageHead, pill, placeName } from '../dom.js';
 import { bindPicker, searchAirports } from '../picker.js';
-import { allDay, axis, beginWeek, busyTimes, isChanged, layOutWeek, pieces, place, problemText, refused, share } from '../week.js';
+import { allDay, axis, beginWeek, busyTimes, emptyFirst, isChanged, layOutWeek, pieces, place, problemText, refused, share } from '../week.js';
 import { slotLine } from '../ground.js';
 import { craftCard, crewOf, fixButtons, flightBox, placeBox, queuedOf, startDate, waitingWeek, weekOf } from '../planner.js';
 import { MINUTE, DAY, WEEK, localAt, weekday } from '../../sim/clock.js';
@@ -226,7 +226,7 @@ function showWeek(root, ctx, id) {
 
   function drawBar() {
     const now = ctx.now(), runs = running(), dirty = isChanged(save, draft), empty = !draft.legs.some((x) => x.days.length), ready = !problems.length && dirty && (!empty || runs), begins = ready && !empty ? startOf(world, save, planeNow(), draft.legs, now, starts.from) : null, { is, was } = weekResult(world, save, draft, now), by = Math.round((is - was) / 1000) * 1000, money = (v) => fmt.money(Math.round(v / 1000) * 1000), next = runs && save.flights.filter((x) => x.aircraft === id && !x.left).sort((a, b) => a.leavesAt - b.leavesAt)[0], date = (ms, at) => `${fmt.weekday(ms, at)} at ${fmt.time(ms, at)}`;
-    const hint = problems.length ? 'Fix the problem in the week first.' : begins ? `First ${runs ? 'changed ' : ''}flight ${date(begins.at, begins.first.zones[0])}.${begins.empty ? ` It flies there empty from ${city(begins.empty.from)} first, for ${fmt.money(begins.empty.cost)}.` : runs ? " Today's flights stay as they are." : ''}` : empty && runs ? "It stops after today's flights." : next ? `Next flight ${date(next.leavesAt, airport(next.from).zone)}.` : 'Its week needs at least one trip.';
+    const hint = problems.length ? 'Fix the problem in the week first.' : begins ? `First ${runs ? 'changed ' : ''}flight ${date(begins.at, begins.first.zones[0])}.${begins.empty ? emptyFirst(ctx, begins.empty) : runs ? " Today's flights stay as they are." : ''}` : empty && runs ? "It stops after today's flights." : next ? `Next flight ${date(next.leavesAt, airport(next.from).zone)}.` : 'Its week needs at least one trip.';
     $('.forecast').hidden = empty && !runs && !dirty; $('.likely').innerHTML = `<small>Likely Profit on Its Routes in a Normal Week</small><div class="range ${is < 0 ? 'is-loss' : ''}">${fig(money(is))}</div>`;
     $('.sc-change').innerHTML = dirty && runs ? `<small>Against the Week It Flies Now</small><b class="${by < 0 ? 'bad' : by > 0 ? 'good' : ''}">${by ? fmt.change(by) : 'No Change'}</b>` : '';
     $('.begin').innerHTML = `<div class="actions">${runs && dirty ? '<button type="button" class="button" data-undo>Undo</button>' : ''}${runs && !dirty ? pill('Flying', 'is-good', 'check') : `<button type="button" class="button is-main" data-start ${ready ? '' : 'disabled'}>${!runs ? 'Start Flying' : empty ? 'Stop Flying' : 'Save Changes'}</button>`}</div><p class="hint">${esc(hint)}${ready && !empty ? ` ${slotLine(ctx, draft)}` : ''}</p><p class="answer"><small>Likely Profit a Week</small><b class="${is < 0 ? 'bad' : ''}">${money(is)}</b></p>`;
