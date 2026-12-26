@@ -1,6 +1,7 @@
-// The other airlines: invented names flying what the real airlines fly, the same way every time.
+// The other airlines: invented and joke names flying what the real airlines fly, the same way every time.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { world } from './load.js';
 import { airlinesIn, airlinesOn, airlinesAt, networkOf, fleetOf, flightsOn, changesIn, weekOf, typeOf } from '../sim/airlines.js';
 import { rivals } from '../sim/systems/rivals.js';
@@ -51,4 +52,14 @@ test('the player hears when an airline joins, leaves or has a sale on a route of
   const player = { seed: save.seed, airline: { home: 'MEL' }, routes: [{ id: 'MEL-SYD' }, { id: 'HBA-MEL' }] }, kinds = {}; let resold = 0;
   for (let d = 0; d < 7 * 80; d++) rivals.daily(world, player, (day + d) * 864e5 + 13 * 36e5, { tell: (kind, details) => { (kinds[kind] ??= []).push(details); const words = rivals.tells[kind](world, player, details); assert.ok(words.title && words.text && !/undefined|NaN/.test(words.title + words.text)); }, resell: (...r) => { resold += 1; for (const id of r) assert.ok(player.routes.some((x) => x.id === id)); } });
   assert.ok(kinds.sale.length > 5 && resold > 5); for (const all of [kinds.joined ?? [], kinds.left ?? []]) for (const x of all) assert.ok(player.routes.some((r) => r.id === x.route));
+});
+
+test('every airline has a tail that can be read', () => {
+  const drawn = readFileSync(new URL('../assets/tails.svg', import.meta.url), 'utf8'), light = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  for (const x of airlinesIn(world)) {
+    assert.match(x.colour, /^#[0-9a-f]{6}$/, x.name);
+    if (!x.symbol) continue;
+    assert.ok(drawn.includes(`<symbol id="${x.symbol}"`), x.name); assert.ok(1.05 / (light(x.colour) + 0.05) >= 3, `${x.name}: white on ${x.colour}`);
+  }
+  assert.equal(airlinesIn(world).filter((x) => x.symbol).length, airlinesIn(world).filter((x) => x.nations.includes('AU')).length, 'every Australian airline has a symbol');
 });

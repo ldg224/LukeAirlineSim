@@ -10,7 +10,7 @@
 //   left      (world, save, flight, out), landed (the same): as each flight leaves and lands, in time order.
 //   changed   (world, save, what, out): what.kind is aircraft-joined, aircraft-left, week-stopped, route-opened, route-closed or cancelled.
 //   sway      (world, save, { from, to, day, at, craft }) => { pay, times }: dollars more a passenger would pay, and how many times likelier they are to choose us.
-//   market    (world, save, market, { from, to, at, day }) => the route's market, changed. Asked for often, so remember what is slow to work out.
+//   market    (world, save, market, { from, to, at, day, normal }) => the route's market, changed. When normal is true, leave out anything that only happens on some dates. Asked for often, so remember what is slow to work out.
 //   fare      (world, save, route, from, day, fare) => the fare for one day.
 //   earns     (world, save, flight, sold) => { freight: 900 }, and costs (the same) => { crew: 700 }: money for one flight, both above zero.
 //   replaces  names of money the shared rules only estimate, and this part really works out: ['freight'].

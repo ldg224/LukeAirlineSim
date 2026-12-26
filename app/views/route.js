@@ -1,9 +1,11 @@
 // One route: who flies it already, a week of flights for one aircraft, the fares, and what it is likely to earn.
 // Changes are a draft, kept in the save, until the player starts it.
 import { esc, icon, pill, placeName } from '../dom.js';
+import { named } from '../tail.js';
 import { createLiveMap } from '../livemap.js';
 import { MINUTE, DAY, WEEK, weekday, localAt, momentOf, minutesOf } from '../../sim/clock.js';
-import { airportOf, routeId, rivalsOn } from '../../sim/demand.js';
+import { airportOf, routeId } from '../../sim/demand.js';
+import { airlinesOn, airlineOf } from '../../sim/airlines.js';
 import { settle, canFollow, flightsBetween, refMonday, partnerOf, fillWeek, setDays, hoursByDay } from '../../sim/timetable.js';
 import { tripAt, roomFor } from '../../sim/placing.js';
 import { planFor, marketAt, startWeek, startOf, bookedBy, fareOn, hoursLeftAt, homeZone } from '../../sim/live.js';
@@ -223,16 +225,16 @@ export function showRoute(root, ctx, id) {
   function drawMoney() {
     const f = forecast(world, save, draft, key, now), flying = f.flights > 0; drawDays(f.days);
     for (const i of [0, 1]) { const v = fares().fares[i], off = Math.round((v / usual[i] - 1) * 100), r = $(`[data-fare="${i}"]`); $(`[data-price="${i}"]`).textContent = fmt.money(v); r.value = v; r.style.setProperty('--v', (v - r.min) / (r.max - r.min)); $(`[data-against="${i}"]`).textContent = off ? `${Math.abs(off)}% ${off > 0 ? 'Above' : 'Below'} the Usual Fare` : 'Same as the Usual Fare'; }
-    const colours = ['one', 'two', 'three'], parts = [{ name: save.airline.name, share: f.share, colour: 'var(--accent)', flights: f.flights }, ...rivalsOn(world, A, B, market).map((r, i) => ({ ...r, share: (1 - f.share) * r.share, colour: `var(--rival-${colours[i]})` }))];
-    $('.choice-bar').innerHTML = parts.map((p) => `<i style="--v:${p.share};--c:${p.colour}"></i>`).join('');
-    $('.rivals').innerHTML = parts.map((p) => `<li style="--c:${p.colour}"><b>${esc(p.name)}</b><span>${fmt.count(p.flights, 'Flight', 'Flights')} a Week</span><b>${fmt.percent(p.share)}</b></li>`).join('');
+    const others = airlinesOn(world, save, key, localAt(now, zone).day), parts = [{ airline: save.airline, share: f.share, flights: f.flights }, ...others.map((r) => ({ airline: airlineOf(world, r.airline), fare: r.fareTimes * usual[0], flights: 2 * r.flights, share: (1 - f.share) * r.share }))];
+    $('.choice-bar').innerHTML = parts.map((p) => `<i style="--v:${p.share};--c:${esc(p.airline.colour)}"></i>`).join('');
+    $('.rivals').innerHTML = parts.map((p) => `<li><b>${named(p.airline)}</b><span>${fmt.count(p.flights, 'Flight', 'Flights')} a Week${p.fare ? `, About ${fmt.money(Math.round(p.fare))}` : ''}</span><b>${p.share && !Math.round(p.share * 100) ? '&lt;1%' : fmt.percent(p.share)}</b></li>`).join('');
     const say = (x) => { const n = Math.round((x - 1) * 100); return n && flying ? `<b class="${n > 0 ? 'good' : 'bad'}">${Math.abs(n)}% ${n > 0 ? 'More' : 'Fewer'} Passengers</b>` : '<b>No Change</b>'; }, served = profileOn(world, save, ...ends);
     $('.reasons').innerHTML = `<div><dt>Effect of Your Fares</dt><dd>${say(f.fareEffect)}</dd></div><div><dt>Effect of Your Times</dt><dd>${say(f.timeEffect)}</dd></div><div><dt>Effect of Your Service: ${esc(served.name)}</dt><dd>${say(f.serviceEffect)}</dd></div>`;
     roll(flying ? [f.low, f.high] : null);
     all('.filled').forEach((e) => { e.hidden = !flying; e.innerHTML = `<p><span>Seats Filled <b>${fmt.percent(f.load)}</b></span><span>${f.even === null || f.even > 1 ? 'No Break Even at This Fare' : `Break Even at ${fmt.percent(f.even)}`}</span></p><div class="gauge-line"><span class="meter ${f.load > (f.even ?? 1) ? '' : 'is-bad'}"><i style="--v:${f.load}"></i></span><u style="left:${Math.min(1, f.even ?? 1) * 100}%"></u></div>`; });
     const { sums } = f, row = (n, v) => `<tr><th scope="row">${n}</th><td>${money(v)}</td></tr>`; $('.sums').hidden = !flying; $('.no-money').hidden = flying;
-    const named = (sign) => ([kind, v]) => { const b = world.bills.find((x) => x.id === kind); return row(esc(b.long ?? b.name), sign * v); };
-    $('.sums tbody').innerHTML = [...Object.entries(f.made).map(named(1)), ...Object.entries(sums).map(named(-1))].join('') + row('Middle of the Range', f.profit);
+    const billRow = (sign) => ([kind, v]) => { const b = world.bills.find((x) => x.id === kind); return row(esc(b.long ?? b.name), sign * v); };
+    $('.sums tbody').innerHTML = [...Object.entries(f.made).map(billRow(1)), ...Object.entries(sums).map(billRow(-1))].join('') + row('Middle of the Range', f.profit);
     const running = runs(plane), dirty = changed(), empty = !draft.legs.some((x) => x.days.length), ready = !problems.length && dirty && (!empty || running), next = running && save.flights.filter((x) => x.aircraft === plane.id && !x.left).sort((a, b) => a.leavesAt - b.leavesAt)[0], date = (ms, at) => `${fmt.weekday(ms, at)} at ${fmt.time(ms, at)}`;
     const begins = ready && !empty ? startOf(world, save, plane, draft.legs, ctx.now()) : null;
     const hint = problems.length ? 'Fix the problem in your week of flights first.' : begins ? `First ${running ? 'changed ' : ''}flight ${date(begins.at, begins.first.zones[0])}.${begins.empty ? ` It flies there empty from ${city(begins.empty.from)} first, for ${fmt.money(begins.empty.cost)}.` : running ? " Today's flights stay as they are." : ' Nothing to pay today.'}` : empty && !running ? (cannot(plane) ? '' : 'Your week needs at least one flight each way.') : empty ? "It stops after today's flights." : running && !dirty && !flies(draft.legs) ? `${plane.registration} flies other routes. Add a flight here, or choose another aircraft.` : next ? `Next flight ${date(next.leavesAt, airport(next.from).zone)}.` : '';
