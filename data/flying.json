@@ -11,6 +11,7 @@
  "attention": {"about": "A flight is worth a look when it is likely to be less full than this, or sold every seat this many hours before it left, so its fare could have been higher", "emptyBelow": 0.5, "soldOutHours": 48},
  "noticeMinutes": 120,
  "keepDays": 28,
+ "keepDaily": {"about": "After keepDays a route keeps one line for each day. After this many days those are added together: a line for each route and this many days together, and a line a day for the whole airline. It has to be longer than the furthest back any page looks at one route", "days": 189, "together": 28},
  "mostExtraMinutes": 180,
  "quiet": {"about": "A place is quiet for an aircraft when fewer passengers a week want to fly there than this many times the seats of one trip there and back every day. Tried on 384 suggestions, 100 of the 111 quiet ones lost money, and 9 of the other 273", "seatsTimes": 1},
  "checkWeeks": 52,

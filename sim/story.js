@@ -1,6 +1,7 @@
 // What has happened to the airline: its messages, its milestones, and the region's news. All worked out from what the save already keeps.
 import { DAY, WEEK, localAt, mondayOf } from './clock.js';
 import { changesIn } from './airlines.js';
+import { daysGone } from './days.js';
 import { airportOf, isAbroad } from './demand.js';
 import { periodsOf, profitAndLoss } from './finance.js';
 import { distanceKm } from './geo.js';
@@ -25,8 +26,7 @@ export const turn = (save, topic, on) => { const off = (save.inbox?.off ?? []).f
 // ---- Milestones
 // Every day with a landing: { at, flights, passengers, profit, abroad }, oldest first. Days are counted in UTC, as the save keeps them.
 export function daysFlown(world, save) {
-  const days = new Map(), put = (at, route, flights, passengers, profit) => { const d = days.get(at) ?? { at, flights: 0, passengers: 0, profit: 0, abroad: false }; d.flights += flights; d.passengers += passengers; d.profit += profit; if (route && passengers && isAbroad(world, ...route.split('-').map((c) => airportOf(world, c)))) d.abroad = true; days.set(at, d); };
-  for (const d of save.days ?? []) put(d.at, d.route === 'none' ? null : d.route, d.flights, d.sold, d.profit);
+  const days = new Map(daysGone(world, save).map((d) => [d.at, d])), put = (at, route, flights, passengers, profit) => { const d = days.get(at) ?? { at, flights: 0, passengers: 0, profit: 0, abroad: false }; d.flights += flights; d.passengers += passengers; d.profit += profit; if (route && passengers && isAbroad(world, ...route.split('-').map((c) => airportOf(world, c)))) d.abroad = true; days.set(at, d); };
   for (const f of save.flights) if (f.landed) put(dayStart(f.landsAt), f.route, 1, f.sold, f.profit);
   return [...days.values()].sort((a, b) => a.at - b.at);
 }

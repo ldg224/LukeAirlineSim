@@ -1,6 +1,6 @@
 // A big airline's save would be more than a browser will keep, because every flight repeats the same names. Past a certain size, each long list is kept
 // as rows, with the names once. A smaller save stays as it is, and so does every backup.
-const LISTS = ['flights', 'ledger', 'days', 'cancelled', 'notes'], isGroup = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+const LISTS = ['flights', 'ledger', 'days', 'months', 'dayTotals', 'cancelled', 'notes'], isGroup = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const flat = (x) => Object.entries(x).flatMap(([key, v]) => (isGroup(v) && Object.keys(v).length ? Object.entries(v).map(([k, w]) => [`${key}.${k}`, w]) : [[key, v]]));
 
 function rowsOf(list) {

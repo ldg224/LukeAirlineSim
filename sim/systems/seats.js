@@ -20,7 +20,7 @@ export function fittingFor(world, save, plane, design, now) {
 export function fitCabin(world, save, out, planeId, design, now) {
   const plane = save.fleet.find((a) => a.id === planeId), job = fittingFor(world, save, plane, design, now); if (job.why) return { problem: { kind: job.why } };
   save.seats.store = storeAfter(save.seats.store, job); plane.cabin = structuredClone(design); plane.readyAt = job.readyAt; delete plane.cabin.id;
-  out.pay('refits', job.total, { aircraft: plane.id }); return { job };
+  out.pay('refits', job.total, { aircraft: plane.id }); out.chosen(); return { job };
 }
 export function sellSeats(world, save, out, seat, count) {
   const store = sellStored(save.seats.store, seat, count); if (!store) return { problem: { kind: 'count' } };

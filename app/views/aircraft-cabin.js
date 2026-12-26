@@ -4,7 +4,8 @@ import { craftOf, typeOf } from '../../sim/fleet.js';
 import { find } from '../../sim/cabin.js';
 import { sameCabin } from '../../sim/fitting.js';
 import { fittingFor, fitCabin } from '../../sim/systems/seats.js';
-import { act, bookedBy } from '../../sim/live.js';
+import { act, startDates } from '../../sim/live.js';
+import { droppedLine } from '../week.js';
 
 export function showCabin(box, ctx, plane) {
   const { world, save, fmt, home, planOf } = ctx, cat = world.cabin, now = ctx.now(), craft = craftOf(world, plane), type = find(world.aircraft, typeOf(world, plane));
@@ -23,20 +24,18 @@ export function showCabin(box, ctx, plane) {
   // Tries the change on a copy of the airline, so the flights it would cost are the ones that really go.
   function lost(q, d) {
     const done = act(save, now, world, 'seats', (_, copy, out) => fitCabin(world, copy, out, plane.id, d, now)); if (done.problem) return { problem: done.problem };
-    const gone = save.flights.filter((f) => f.aircraft === plane.id && f.seats && !f.known && f.plannedLeavesAt < q.readyAt && f.id !== q.last?.id), kept = new Set(done.save.flights.map((f) => f.id)), mostLate = world.flying.cancelled.afterMinutes * 60 * 1000;
-    const sum = (list) => list.reduce((n, f) => n + bookedBy(world, f, now).sold, 0), late = gone.filter((f) => kept.has(f.id) && f.plannedLeavesAt < q.readyAt - mostLate);
-    return { flights: gone.length, people: sum(gone), cost: sum(late) * world.flying.cancelled.perPassenger };
+    const kept = new Set(done.save.flights.map((f) => f.id)); return { flights: save.flights.filter((f) => f.aircraft === plane.id && f.seats && !f.left && !kept.has(f.id)).length, dropped: done.dropped };
   }
   const line = (name, value, kind = '') => `<tr class="${kind}"><th scope="row">${name}</th><td>${value}</td></tr>`;
   const reasons = (q) => ({ fits: 'This design does not fit. Open it in Cabin Configuration to see what is wrong.', busy: `Its new cabin is still being fitted, until ${when(plane.readyAt)}.`, cash: `You are ${fmt.money(q.total - save.cash)} short.` })[q.why];
   function side() {
     if (!chosen) return `<h3>${esc(plane.cabin?.name ?? 'The Layout It Came With')}</h3><table class="facts"><tbody>${line('Seats', fmt.whole(craft.seats))}${line('Screens', esc(find(cat.screens, craft.screens).name))}${line('Wi-Fi', esc(find(cat.wifi, craft.wifi).name))}${line('Meals It Can Carry', fmt.whole(craft.meals))}</tbody></table>
       ${designs.length ? '<p class="hint">Pick one of your designs to see what it would take.</p>' : `<p class="hint">You have no other designs for the ${esc(type.short)}. Make one in Cabin Configuration, then come back to fit it.</p>`}`;
-    const q = quotes.get(chosen), gone = q.why && q.why !== 'cash' ? null : q.why === 'cash' ? {} : lost(q, chosen), stored = q.seats.reduce((n, s) => n + s.stored, 0), out = q.out.reduce((n, s) => n + s.count, 0);
+    const q = quotes.get(chosen), gone = q.why && q.why !== 'cash' ? null : q.why === 'cash' ? {} : lost(q, chosen), told = gone?.dropped?.lost ? droppedLine(ctx, gone.dropped) : null, all = q.total + (gone?.dropped?.cost ?? 0), short = !q.why && all > save.cash, stored = q.seats.reduce((n, s) => n + s.stored, 0), out = q.out.reduce((n, s) => n + s.count, 0);
     return `<h3>${esc(chosen.name)}</h3><table class="facts ac-sums"><tbody>${q.lines.filter((l) => l.amount).map((l) => line(l.name, fmt.money(l.amount))).join('')}${line('Total', fmt.money(q.total), 'is-total')}</tbody></table>
-      <table class="facts"><tbody>${stored ? line('From Your Storage', `${fmt.count(stored, 'seat', 'seats')}, saving ${fmt.money(q.saved)}`) : ''}${out ? line('Goes into Storage', fmt.count(out, 'seat', 'seats')) : ''}${plane.cabin ? '' : line('Seats It Came With', 'Go back to the company you lease from')}${line('Work Takes', fmt.lastsFull(q.ms))}${q.last ? line('Starts', `When it lands, ${when(q.startsAt)}`) : ''}${line('Back in Service', when(q.readyAt))}${gone?.flights ? line('Flights Lost', `${fmt.whole(gone.flights)}${gone.people ? `, with ${fmt.count(gone.people, 'passenger', 'passengers')} booked` : ''}`) : ''}${gone?.cost ? line('Moving Passengers', `About ${fmt.money(gone.cost)}`) : ''}</tbody></table>
-      ${gone?.problem ? '<p class="problem">Its week could not start again with this cabin. Change its flights first.</p>' : ''}${q.why ? `<p class="problem">${reasons(q)}</p>` : ''}
-      <button type="button" class="button is-main" data-fit ${q.why || gone?.problem ? 'disabled' : ''}>Fit It for ${fmt.money(q.total)}</button><p class="hint">Prices and days are estimates.</p>`;
+      <table class="facts"><tbody>${stored ? line('From Your Storage', `${fmt.count(stored, 'seat', 'seats')}, saving ${fmt.money(q.saved)}`) : ''}${out ? line('Goes into Storage', fmt.count(out, 'seat', 'seats')) : ''}${plane.cabin ? '' : line('Seats It Came With', 'Go back to the company you lease from')}${line('Work Takes', fmt.lastsFull(q.ms))}${q.last ? line('Starts', `When it lands, ${when(q.startsAt)}`) : ''}${line('Back in Service', when(q.readyAt))}${gone?.flights ? line('Flights Lost', fmt.whole(gone.flights)) : ''}</tbody></table>${told ? `<p class="${told.bad ? 'bad' : 'hint'}">${told.text}</p>${told.bad ? `<p class="hint">To lose nobody, stop its week from ${fmt.day(startDates(world, save, now).at(-1), home.zone)}, then fit the cabin.</p>` : ''}` : ''}
+      ${gone?.problem ? '<p class="problem">Its week could not start again with this cabin. Change its flights first.</p>' : ''}${q.why ? `<p class="problem">${reasons(q)}</p>` : short ? `<p class="problem">You are ${fmt.money(all - save.cash)} short.</p>` : ''}
+      <button type="button" class="button is-main" data-fit ${q.why || gone?.problem || short ? 'disabled' : ''}>Fit It for ${fmt.money(all)}</button><p class="hint">Prices and days are estimates.</p>`;
   }
   function draw() {
     const shown = chosen ?? plane.cabin;
