@@ -9,7 +9,7 @@ import { landTabs, showCities, showCity, showRegion, showRegions } from './count
 import { cityOf, regionsIn } from '../../sim/places.js';
 import { localAt } from '../../sim/clock.js';
 
-export const styles = ['airports.tokens', 'airports', 'countries.tokens', 'countries'];
+export const styles = ['airports.tokens', 'airports', 'countries'];
 export const needs = ['airport-pages', 'countries', 'cities', 'country-pages'];
 
 const add = (list, value) => list.reduce((n, x) => n + value(x), 0), plain = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

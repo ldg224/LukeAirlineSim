@@ -2,4 +2,3 @@
 :root { --wo-row: 2rem 4.75rem minmax(0, 1.4fr) minmax(0, 1fr) 5.5rem; --wo-facts: repeat(3, minmax(0, 1fr)); --wo-turn: 90deg; --wo-arrow: 1em; }
 :root[data-layout="phone"] { --wo-row: 1.75rem minmax(0, 1fr) auto; --wo-facts: repeat(2, minmax(0, 1fr)); }
 /* Three in a row: the first of each row lines up with the edge */
-:root:not([data-layout="phone"]) .wo-facts div:nth-child(3n + 1) { padding-left: 0; border-left: 0; }

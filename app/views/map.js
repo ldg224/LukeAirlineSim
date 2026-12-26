@@ -50,7 +50,7 @@ export function show(root, ctx, focus = null) {
         <div class="segment" role="group" aria-label="Map style"><button type="button" data-view="map">Map</button><button type="button" data-view="satellite">Satellite</button></div></header>
         <div class="map"><div class="map-host"></div><div class="air-card" hidden></div><p class="map-credit"></p></div></section>
       <section class="card spot" aria-label="Airport" aria-live="polite"></section></div>
-    <div class="pair"><section class="card"><header class="card-head"><div><h2>Biggest Airports in View</h2><p>Move the map to change the list.</p></div></header><div data-top></div></section>
+    <div class="pair air-lists"><section class="card"><header class="card-head"><div><h2>Biggest Airports in View</h2><p>Move the map to change the list.</p></div></header><div data-top></div></section>
     <section class="card"><header class="card-head"><div><h2>Nearest Airports in Range</h2></div></header><div class="near"></div></section></div></div>`;
   const $ = (s) => root.querySelector(s);
   const map = createMap($('.map-host'), { settings, outline: world.outline, astro, airports: world.airports, home, onSelect: (a) => choose(a), onHover: point, onView: () => { point(null); waiting ||= setTimeout(drawTop, world.airportPages.topWaitMs); } });
