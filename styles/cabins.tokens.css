@@ -3,3 +3,6 @@
 :root { --cb-cols: var(--cb-pic) minmax(0, 1fr) auto; --cb-end: 3; --cb-side: end; --cb-flow: column; --cb-field: 150px; }
 /* On a phone, what a seat would change goes under its name, on one line. */
 @media (max-width: 720px) { :root { --cb-pic: 64px; --cb-cols: var(--cb-pic) minmax(0, 1fr); --cb-end: 2; --cb-side: start; --cb-flow: row wrap; --cb-effect-w: 0; --cb-field: 110px; --cb-space-w: 130px; } }
+:root { --cb-design: 21rem; --cb-find: 16rem; --cb-type: 11rem; --cb-small: 4rem; --cb-big: 11rem; --cb-chosen: minmax(0, 1fr) minmax(0, 1.4fr); --cb-code: 2rem; --cb-figure: 4.5rem; --cb-fields: repeat(4, minmax(0, 1fr)); --cb-bar: 5.5rem; --cb-score: 2.25rem; --cb-wifi: 13rem; }
+:root[data-layout="laptop"] { --cb-design: 18rem; --cb-type: 9.5rem; }
+:root[data-layout="phone"] { --cb-chosen: minmax(0, 1fr); --cb-big: 9rem; --cb-fields: 1fr 1fr; --cb-figure: 3rem; }
