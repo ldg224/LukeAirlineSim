@@ -1,10 +1,10 @@
 // Changes to one aircraft's whole week at once: trips with several stops, moving everything, making days alike, and swapping weeks with another aircraft.
 // Everything here only plans. Nothing flies differently until the week is started.
-import { DAY, WEEK } from './clock.js';
+import { DAY, WEEK, localAt, minutesOf, weekday } from './clock.js';
 import { airportOf, routeId } from './demand.js';
 import { layWeeks, marketAt, nextMidnight, planFor } from './live.js';
 import { forecast, weekProblems } from './routes.js';
-import { flightsOn, moveDays, newLeg, nextNumbers, refMonday, settle } from './timetable.js';
+import { canFollow, flightsOn, moveDays, newLeg, nextNumbers, partnerOf, refMonday, settle, tidyTimes, timeOn } from './timetable.js';
 
 const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0), allDay = 24 * 60;
 const planeOf = (save, id) => save.fleet.find((a) => a.id === id);
@@ -37,14 +37,19 @@ export function faresFor(world, save, { legs, fares }, now) {
   }));
 }
 
-// Moves every flight earlier or later by the same amount. Flights that wait for another move with it.
+// One leg earlier or later, on every day it flies. Gives back null when a day with a time of its own would end up on another date than the rest.
+function nudge(leg, minutes) {
+  const by = Math.floor((leg.at + minutes) / allDay), inDay = (m) => m + minutes - by * allDay, times = Object.entries(leg.times ?? {}).filter(([d]) => leg.days.includes(d)).map(([d, m]) => [moveDays([d], by)[0], inDay(m)]);
+  return times.every(([, m]) => m >= 0 && m < allDay) ? { ...leg, at: inDay(leg.at), days: moveDays(leg.days, by), ...(times.length && { times: Object.fromEntries(times) }) } : null;
+}
+// Moves every flight earlier or later by the same amount. Flights that wait for another move with it. Null when it can't be done to all of them.
 export function shiftWeek(plan, legs, minutes, now) {
-  return settle(plan, legs.map((x) => { if (x.follows !== null) return x; const at = x.at + minutes, by = Math.floor(at / allDay); return { ...x, at: at - by * allDay, days: moveDays(x.days, by) }; }), refMonday(now));
+  const moved = legs.map((x) => (x.follows === null ? nudge(x, minutes) : x)); return moved.includes(null) ? null : settle(plan, moved, refMonday(now));
 }
 // Makes some days the same as another. A flight that waits for others belongs to the day the first of them leaves.
 export function copyDay(legs, from, to) {
   const late = (leg) => { let days = 0; for (let x = leg; x && x.follows !== null; x = legs.find((y) => y.n === x.follows)) days += x.shift; return days; };
-  return legs.map((leg) => { const by = late(leg), starts = moveDays(leg.days, -by), next = WEEK.filter((d) => (to.includes(d) ? starts.includes(from) : starts.includes(d))); return { ...leg, days: WEEK.filter((d) => moveDays(next, by).includes(d)) }; }).filter((leg) => leg.days.length);
+  return legs.map((leg) => { const by = late(leg), starts = moveDays(leg.days, -by), next = WEEK.filter((d) => (to.includes(d) ? starts.includes(from) : starts.includes(d))); const own = timeOn(leg, from), times = leg.follows === null && starts.includes(from) ? { ...leg.times, ...Object.fromEntries(to.map((d) => [d, own])) } : leg.times; return tidyTimes({ ...leg, days: WEEK.filter((d) => moveDays(next, by).includes(d)), ...(times && { times }) }); }).filter((leg) => leg.days.length);
 }
 
 // The profit of a normal week with this plan, and with the week the aircraft flies now, on every route either of them touches.
@@ -62,4 +67,22 @@ export function swapWeeks(before, one, other, clock, world) {
   }
   const done = layWeeks(before, weeks, clock, world); if (done.problem) return { save: before, problem: { problems: [{ kind: 'start', problem: done.problem, to: done.to, place: planeOf(before, done.aircraft).at }], aircraft: done.aircraft } };
   return { save: done.save, starts: done.starts, lost: done.lost };
+}
+
+// Ways to put right the first thing wrong with a week, best first. Each is tried on the whole week, and only offered when that fault goes and no more turn up.
+// what is later or earlier (n, by minutes), wait (n leaves when the aircraft is ready), join (a new flight, from and to), remove (numbers) or leave-route (route).
+export function fixesFor(world, save, draft, now) {
+  const problems = weekProblems(world, save, draft, now), [p] = problems; if (!p) return [];
+  const plan = planFor(world, planeOf(save, draft.aircraft), save), { stepMinutes: step, wholeWeek: { mostFixes } } = world.flying, { legs } = draft, monday = refMonday(now), up = (m) => Math.ceil(m / step) * step, legOf = (f) => f && legs.find((x) => x.n === f.n), leg = legOf(p.f), same = (x) => x.kind === p.kind && x.f?.n === p.f?.n && x.route === p.route, tries = [];
+  const put = (what, next) => { if (next) tries.push({ ...what, legs: settle(plan, next, monday) }); }, swap = (one) => one && legs.map((x) => (x.n === one.n ? one : x));
+  const move = (x, by) => put({ what: by > 0 ? 'later' : 'earlier', n: x.n, by: Math.abs(by) }, swap(nudge({ ...x, follows: null, shift: 0 }, by))), without = (gone) => legs.filter((x) => !gone.includes(x)).map((x) => (gone.some((g) => g.n === x.follows) ? { ...x, follows: null, shift: 0 } : x));
+  const join = (after, to) => { const used = new Set([...save.timetables, ...save.drafts, draft].flatMap((t) => t.legs.map((x) => x.n))), [n] = nextNumbers(world, used), days = problems.filter(same).map((x) => weekday((x.before ?? x.f).day)); put({ what: 'join', n, from: after.to, to }, [...legs, newLeg(n, after.to, to, { days: WEEK.filter((d) => days.includes(d)), follows: after.n, extra: world.flying.fill.extraMinutes })]); };
+  if (p.kind === 'soon') { const before = legOf(p.before); if (canFollow(legs, leg, before)) put({ what: 'wait', n: leg.n }, swap({ ...leg, follows: before.n })); move(leg, up(p.need - p.has)); if (before !== leg) move(before, -up(p.need - p.has)); }
+  if (p.kind === 'stuck') join(legOf(p.f), p.start);
+  if (p.kind === 'away') join(legOf(p.before), p.where);
+  if (p.kind === 'closed') { const at = localAt(p.at, airportOf(world, p.where).zone).minutes, wrap = (m) => ((m % allDay) + allDay) % allDay; move(leg, up(wrap(minutesOf(p.hours.until) - at))); move(leg, -(up(wrap(at - minutesOf(p.hours.from))) + step)); tries.sort((a, b) => a.by - b.by); }
+  if (p.route) put({ what: 'leave-route', route: p.route }, without(legs.filter((x) => routeId(x.from, x.to) === p.route)));
+  if (leg) { const other = partnerOf(legs, leg), gone = [leg, other].filter(Boolean); put({ what: 'remove', numbers: gone.map((x) => x.n) }, without(gone)); if (other) put({ what: 'remove', numbers: [leg.n] }, without([leg])); }
+  const after = tries.map((x) => ({ ...x, left: x.legs.length ? weekProblems(world, save, { ...draft, legs: x.legs }, now) : [] })).filter((x) => !x.left.some(same) && x.left.length < Math.max(problems.length, 1) + (x.left[0]?.kind === p.kind ? 0 : 1));
+  return after.map((x) => ({ ...x, left: x.left.length })).sort((a, b) => Boolean(a.left) - Boolean(b.left)).slice(0, mostFixes);
 }

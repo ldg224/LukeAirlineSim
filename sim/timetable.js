@@ -1,7 +1,7 @@
 // One aircraft's week, repeated. The save keeps a list of legs, and this turns them into real flights, checks them and changes them.
 // A leg is { n, from, to, at, days, follows, shift, extra }: flight number n leaves at a local time (minutes after midnight) on some weekdays.
 // follows is the number of the leg it waits for, or null for a set time. It then leaves as soon as the aircraft is ready, so clock changes never break it,
-// and at is kept up to date for days when that leg doesn't fly. shift is how many days later its local date is, and extra is spare minutes after the leg lands.
+// and at is kept up to date for days when that leg doesn't fly. times holds the days that leave at another time than at: { Tue: 615 }. shift is how many days later its local date is, and extra is spare minutes after the leg lands.
 import { distanceKm } from './geo.js';
 import { MINUTE, DAY, WEEK, weekday, mondayOf, localAt, momentOf, minutesOf, isWithin } from './clock.js';
 import { airportOf, isAbroad } from './demand.js';
@@ -29,11 +29,19 @@ export function plannerFor(world, craft, foodTimes = () => 1) {
   return { world, craft, trip, ground };
 }
 
+// When a leg with a set time leaves on one weekday.
+export const timeOn = (leg, day) => leg.times?.[day] ?? leg.at;
+// Times for days it no longer flies, or that are the same as the others, aren't worth keeping. A flight that waits for another has no times of its own.
+export function tidyTimes({ times, ...leg }) {
+  const kept = leg.follows === null ? WEEK.filter((d) => leg.days.includes(d) && times?.[d] !== undefined && times[d] !== leg.at) : [];
+  return kept.length ? { ...leg, times: Object.fromEntries(kept.map((d) => [d, times[d]])) } : leg;
+}
+
 // The flight a leg makes on one local day, or null if it doesn't fly then. Set plan to ignore which days it flies.
 function flightOn(plan, legs, leg, day, always = false) {
   if (!always && !leg.days.includes(weekday(day))) return null;
   const { ms, from, to, km, abroad, hours } = plan.trip(leg.from, leg.to), before = leg.follows === null ? null : legs.find((x) => x.n === leg.follows), first = before && flightOn(plan, legs, before, day - leg.shift, always);
-  const leavesAt = first ? first.landsAt + (plan.ground(before, leg).minutes + before.extra) * MINUTE : momentOf(day, leg.at, from.zone);
+  const leavesAt = first ? first.landsAt + (plan.ground(before, leg).minutes + before.extra) * MINUTE : momentOf(day, timeOn(leg, weekday(day)), from.zone);
   return { leg, n: leg.n, day, from: leg.from, to: leg.to, km, abroad, hours, leavesAt, landsAt: leavesAt + ms, zones: [from.zone, to.zone] };
 }
 const inOrder = (a, b) => a.leavesAt - b.leavesAt || a.n - b.n;
@@ -59,7 +67,12 @@ export function settle(plan, legs, day) {
     leg.at = at.minutes; leg.shift = shift;
   };
   next.forEach(fix);
-  return next;
+  return next.map(tidyTimes);
+}
+// Gives one flight a time of its own on one weekday. Gives back null when a flight that waits for it would then leave on another date.
+export function setTimeOn(plan, legs, leg, day, minutes, monday) {
+  const next = settle(plan, legs.map((x) => (x.n === leg.n ? { ...x, follows: null, shift: 0, times: { ...x.times, [day]: minutes } } : x)), monday);
+  return flightsOn(plan, next, monday, monday + WEEK.length - 1).every((f) => localAt(f.leavesAt, f.zones[0]).day === f.day) ? next : null;
 }
 // Would waiting for this leg go round in a circle?
 export function canFollow(legs, leg, before) { for (let x = before, tries = 0; x && tries <= legs.length; x = legs.find((y) => y.n === x.follows), tries++) if (x.n === leg.n) return false; return before.to === leg.from; }

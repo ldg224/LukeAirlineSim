@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import { world } from './load.js';
 import { foundAirline, bringForward } from '../sim/airline.js';
 import { leaseAircraft } from '../sim/fleet.js';
-import { fillWeek, check } from '../sim/timetable.js';
+import { fillWeek, check, flightsOn, refMonday, setTimeOn, timeOn } from '../sim/timetable.js';
 import { advance, startWeek, planFor, marketOf, bookedBy } from '../sim/live.js';
 import { weekProblems } from '../sim/routes.js';
 import { airportOf, routeId } from '../sim/demand.js';
-import { DAY, WEEK } from '../sim/clock.js';
-import { weekFacts, tripLegs, timeFor, withTrip, faresFor, shiftWeek, copyDay, weekResult, swapWeeks } from '../sim/schedule.js';
+import { DAY, WEEK, localAt, weekday } from '../sim/clock.js';
+import { fixesFor, weekFacts, tripLegs, timeFor, withTrip, faresFor, shiftWeek, copyDay, weekResult, swapWeeks } from '../sim/schedule.js';
 
 const start = Date.parse('2026-12-07T00:00:00Z'), now = start + 6 * DAY, add = (list, of) => list.reduce((sum, x) => sum + of(x), 0);
 const base = () => { let s = bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, start, { economy: { ...world.economy, startingCash: 1e8 }, version: 1 }), world); world.leases.offers.slice(0, 2).forEach((o, i) => { s = leaseAircraft(s, o, `VH-TS${'AB'[i]}`, start, world.leases); }); return s; };
@@ -46,4 +46,21 @@ test('swapped weeks keep every booking that fits, and both aircraft carry on wit
 test('a swap that an aircraft is too far away for says where it is and where it had to be', () => {
   const away = world.airports.map((a) => a.iata).filter(Boolean).find((iata) => plan.trip(iata, 'MEL').km > plan.craft.rangeKm), far = { ...save, fleet: [...save.fleet, { ...planeOne, id: 9, registration: 'VH-TSZ', at: away }] };
   const { save: same, problem } = swapWeeks(far, 1, 9, now, world), [first] = problem.problems; assert.equal(same, far); assert.deepEqual([problem.aircraft, first.kind, first.problem, first.place], [9, 'start', 'range', away]); assert.ok(airportOf(world, first.to));
+});
+test('a flight can leave at another time on one day, and what waits for it follows', () => {
+  const [first, back] = draft.legs, monday = refMonday(now), late = first.at + 60, next = setTimeOn(plan, draft.legs, first, 'Tue', late, monday), out = (legs, n) => Object.fromEntries(flightsOn(plan, legs, monday, monday + 6).filter((f) => f.n === n).map((f) => [weekday(f.day), localAt(f.leavesAt, f.zones[0]).minutes]));
+  assert.equal(back.follows, first.n); const was = [out(draft.legs, first.n), out(draft.legs, back.n)], is = [out(next, first.n), out(next, back.n)];
+  for (const d of WEEK) for (const i of [0, 1]) assert.equal(is[i][d] - was[i][d], d === 'Tue' ? 60 : 0);
+  const same = setTimeOn(plan, next, next[0], 'Tue', first.at, monday); assert.equal(same[0].times, undefined);
+  const copied = copyDay(next, 'Tue', ['Fri']); assert.equal(timeOn(copied[0], 'Fri'), late); assert.equal(timeOn(copied[0], 'Mon'), first.at);
+  const moved = shiftWeek(plan, next, 30, now); assert.equal(timeOn(moved[0], 'Tue'), late + 30); assert.equal(timeOn(moved[0], 'Mon'), first.at + 30);
+});
+test('a week with a fault is offered ways to put it right, and each one does', () => {
+  const [first, back, ...rest] = draft.legs, alone = { ...back, follows: null, shift: 0 }, broken = { soon: [first, { ...alone, at: first.at + 30 }], away: [first, ...rest.map((x, i) => (i ? x : { ...x, follows: null, shift: 0 }))], closed: [{ ...first, at: 0 }, back] };
+  for (const [name, legs] of Object.entries(broken)) {
+    const week = { ...draft, legs }, [problem] = weekProblems(world, save, week, now); if (!problem) { assert.equal(name, 'closed'); continue; }
+    const fixes = fixesFor(world, save, week, now); assert.ok(fixes.length, `${name} (${problem.kind}) has no fix`); assert.equal(fixes[0].left, 0, name);
+    for (const x of fixes) assert.ok(!weekProblems(world, save, { ...draft, legs: x.legs }, now).some((y) => y.kind === problem.kind && y.f?.n === problem.f?.n), `${name}: ${x.what}`);
+  }
+  assert.deepEqual(fixesFor(world, save, draft, now), []);
 });

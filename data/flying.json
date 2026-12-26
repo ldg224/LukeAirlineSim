@@ -3,7 +3,7 @@
  "boardingMinutes": 40,
  "lateAfterMinutes": 15,
  "estimate": ["groundAndClimbHours", "boardingMinutes", "noticeMinutes", "quiet", "cancelled", "attention"],
- "wholeWeek": {"about": "Moving a whole week: the buttons on the schedule page, in minutes. mostStops is how many airports one trip can call at before it goes back", "moves": [-60, -15, 15, 60], "mostStops": 4},
+ "wholeWeek": {"about": "Moving a whole week: the buttons on the schedule page, in minutes. mostStops is how many airports one trip can call at before it goes back, and mostFixes how many ways to put a fault right are offered", "moves": [-60, -15, 15, 60], "mostStops": 4, "mostFixes": 3},
  "stepMinutes": 5, "placeMinutes": 15, "joinMinutes": 30,
  "firstNumber": 101,
  "emptyNumber": 901,
