@@ -1,0 +1,11 @@
+{
+ "about": "Local time. No take-off or landing from \"from\" until \"until\". Airports not listed are treated as open, but most have not been checked",
+ "curfews": [
+  {"iata": "ADL", "from": "23:00", "until": "06:00", "confirmed": true},
+  {"iata": "MEB", "from": "23:00", "until": "06:00", "confirmed": true},
+  {"iata": "OOL", "from": "23:00", "until": "06:00", "confirmed": true},
+  {"iata": "SYD", "from": "23:00", "until": "06:00", "confirmed": true},
+  {"iata": "WLG", "from": "00:00", "until": "06:00", "internationalArrivalsFrom": "01:00", "confirmed": true},
+  {"iata": "ZQN", "from": "22:00", "until": "07:00", "confirmed": false}
+ ]
+}

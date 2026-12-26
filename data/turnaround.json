@@ -1,0 +1,71 @@
+{
+ "about": "Shortest time on the ground, worked out from the jobs. Every number has a unit, a state (published, second hand or estimate) and a reason",
+ "oneLine": "Passengers get off, the cabin is cleaned and restocked, passengers get on. Bags and fuel go on beside that, and the slowest chain sets the time.",
+ "inputs": {
+  "passengers": "seats fitted, so the minimum never depends on tonight's bookings",
+  "aisles": "1 or 2",
+  "doors": "doors passengers use at once: 1 with a bridge, 2 with stairs front and back",
+  "holdDoors": "1 on small turboprops, 2 on jets",
+  "hoursLanded": "length of the flight just landed, for cleaning",
+  "hoursNext": "length of the next flight, for food",
+  "fuelKg": "fuel for the next flight",
+  "overseas": "true if either flight crosses a border"
+ },
+ "jobs": [
+  {"id": "open", "name": "Doors Open", "after": []},
+  {"id": "off", "name": "Passengers Off", "after": ["open"]},
+  {"id": "clean", "name": "Cleaning", "after": ["off"]},
+  {"id": "food", "name": "Food and Drink", "after": ["off"]},
+  {"id": "fuel", "name": "Fuel", "after": ["open"], "note": "Runs beside everything else, as Boeing's 787 and 777-9 charts show. Airbus, and Boeing's 737 chart, wait until passengers are off or nearly off. Australia's safety authority allows fuelling with passengers aboard when the airline has set procedures (guidance read through a search service)"},
+  {"id": "water", "name": "Water and Toilets", "after": ["open"]},
+  {"id": "bagsOff", "name": "Bags Off", "after": ["open"]},
+  {"id": "bagsOn", "name": "Bags On", "after": ["bagsOff"]},
+  {"id": "on", "name": "Passengers On", "after": ["clean", "food"]},
+  {"id": "close", "name": "Head Count and Doors", "after": ["on"]},
+  {"id": "leave", "name": "Push Back", "after": ["close", "fuel", "water", "bagsOn"]}
+ ],
+ "numbers": {
+  "open": {"value": 2, "unit": "minutes", "state": "published", "why": "Airbus A320, A321 and A350, Boeing 787 and 777: 2. Airbus A330: 3. Boeing 737: 1"},
+  "offPerQueue": {
+   "value": 20,
+   "unit": "passengers a minute, each queue",
+   "state": "published",
+   "why": "Airbus 18 to 20 a door on one aisle, 25 a door on two. Boeing 18 on the 737, and 40 through one door feeding two aisles"
+  },
+  "onPerQueue": {"value": 12.5, "unit": "passengers a minute, each queue", "state": "published", "why": "Airbus 12 a door on one aisle, 15 on two. Boeing 12 on the 737, and 25 through one door feeding two aisles"},
+  "queuesOnTwoAisles": {"value": 2, "unit": "queues", "state": "published", "why": "Both makers. On one aisle, queues = doors used"},
+  "cleanShort": {"value": 0.03, "unit": "minutes a seat", "state": "estimate", "why": "A tidy by the cabin crew. Chosen so 180 seats take about 5 minutes"},
+  "cleanLong": {"value": 0.07, "unit": "minutes a seat", "state": "published", "why": "Boeing 737-800: 11 minutes for 160. The 777-9 chart works out at 0.08"},
+  "trolleysShort": {"value": 0.02, "unit": "trolleys a passenger", "state": "estimate", "why": "A top-up, not a full change"},
+  "trolleysLong": {"value": 0.075, "unit": "trolleys a passenger", "state": "published", "why": "Airbus full service: 11 for 150 (A320), 14 for 185 (A321)"},
+  "trolleysLongest": {"value": 0.125, "unit": "trolleys a passenger", "state": "published", "why": "Airbus: 39 for 332 (A330-300), 42 for 315 (A350)"},
+  "shortHours": {"value": 1.5, "unit": "hours", "state": "estimate", "why": "Flights up to this get the short clean and top-up. In between, a straight line"},
+  "longHours": {"value": 5, "unit": "hours", "state": "estimate", "why": "From here, the full clean and full food"},
+  "longestHours": {"value": 12, "unit": "hours", "state": "estimate", "why": "From here, the most food"},
+  "minutesATrolley": {"value": 1.6, "unit": "minutes, moving the truck included", "state": "published", "why": "Worked out from Airbus: A320 18.7 minutes for 11, A321 22.3 for 14. The exchange alone is 1.2 to 1.5"},
+  "trucksOnTwoAisles": {"value": 2.5, "unit": "trucks", "state": "published", "why": "Average of makers' charts, which use 2 or 3. One truck on one aisle"},
+  "fuelSetUp": {"value": 2.5, "unit": "minutes", "state": "published", "why": "Airbus A320 family. 3 on the A330 and A350"},
+  "fuelPerAisle": {
+   "value": 1350,
+   "unit": "litres a minute, each aisle",
+   "state": "published",
+   "why": "Worked out from the charts: 1,136 (737, 300 US gallons), about 1,400 (A321), 1,325 (A330), 1,395 (A350), 1,435 (777-9), 1,600 (787-9)"
+  },
+  "fuelKgALitre": {"value": 0.8, "unit": "kg", "state": "estimate", "why": "Usual figure for jet fuel; it changes with temperature"},
+  "waterAndToilets": {"value": 0.07, "unit": "minutes a seat", "state": "published", "why": "Boeing 737-800: 10 minutes for 160. Never the slowest chain in any test"},
+  "waterSetUp": {"value": 4, "unit": "minutes", "state": "published", "why": "Boeing 737-800: 2 before and 2 after"},
+  "bagSetUp": {"value": 1.5, "unit": "minutes, before and again after", "state": "published", "why": "Airbus 1.5 to 2.5"},
+  "bagsAPassenger": {"value": 1, "unit": "bags", "state": "published", "why": "Boeing's planning figure. Real short flights carry fewer"},
+  "bagsOff": {"value": 15, "unit": "bags a minute, each hold door", "state": "published", "why": "Boeing 737-800"},
+  "bagsOn": {"value": 10, "unit": "bags a minute, each hold door", "state": "published", "why": "Boeing 737-800"},
+  "bagsAContainer": {"value": 40, "unit": "bags", "state": "estimate", "why": "Two-aisle aircraft only"},
+  "containerOff": {"value": 1.1, "unit": "minutes, each hold door", "state": "published", "why": "Boeing 1.0, Airbus 1.2"},
+  "containerOn": {"value": 1.2, "unit": "minutes, each hold door", "state": "published", "why": "Boeing 1.0, Airbus 1.4"},
+  "headCountOneAisle": {"value": 2, "unit": "minutes", "state": "published", "why": "Airbus A320 and A321"},
+  "headCountTwoAisles": {"value": 4, "unit": "minutes", "state": "published", "why": "Airbus A330 and A350"},
+  "closeDoors": {"value": 1.5, "unit": "minutes", "state": "published", "why": "Airbus A320 family. Boeing 1"},
+  "leave": {"value": 2, "unit": "minutes", "state": "published", "why": "Boeing 737-800 chart. Airbus leaves this out"},
+  "overseasExtra": {"value": 5, "unit": "minutes", "state": "estimate", "why": "Cabin search and paperwork at a border. No source found for the length"}
+ },
+ "notCovered": ["Buses to a remote stand", "Towing to another gate", "Wheelchair passengers", "Weather and de-icing", "Longer cleaning for bigger premium seats: no figure found"]
+}

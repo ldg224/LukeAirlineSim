@@ -1,0 +1,9 @@
+{
+ "farePower": 2.5,
+ "travelTimePower": 1,
+ "baselineTimes": 1,
+ "departures": [{"from": "07:00", "until": "09:00", "times": 1.15}, {"from": "16:00", "until": "20:00", "times": 1.15}, {"from": "22:00", "until": "05:00", "times": 0.6}],
+ "arrivals": [{"from": "01:00", "until": "05:00", "times": 0.7}],
+ "otherTimes": 1,
+ "estimate": "Everything here is an estimate"
+}

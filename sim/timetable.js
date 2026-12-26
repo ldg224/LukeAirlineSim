@@ -1,0 +1,144 @@
+// One aircraft's week, repeated. The save keeps a list of legs, and this turns them into real flights, checks them and changes them.
+// A leg is { n, from, to, at, days, follows, shift, extra }: flight number n leaves at a local time (minutes after midnight) on some weekdays.
+// follows is the number of the leg it waits for, or null for a set time. It then leaves as soon as the aircraft is ready, so clock changes never break it,
+// and at is kept up to date for days when that leg doesn't fly. shift is how many days later its local date is, and extra is spare minutes after the leg lands.
+import { distanceKm } from './geo.js';
+import { MINUTE, DAY, WEEK, weekday, mondayOf, localAt, momentOf, minutesOf, isWithin } from './clock.js';
+import { airportOf, isAbroad } from './demand.js';
+import { groundTime } from './ground.js';
+
+const wrap = (value, size) => ((value % size) + size) % size;
+export const moveDays = (days, by) => days.map((d) => WEEK[wrap(WEEK.indexOf(d) + by, WEEK.length)]);
+
+// Everything known about one aircraft: the listing it came from, what it costs to run and which one it is.
+export function craftOf(world, plane) {
+  const offer = world.leases.offers.find((o) => o.id === plane.offer);
+  return { ...world.aircraftRunning.aircraft.find((a) => a.id === plane.offer), ...offer, plane: plane.id, registration: plane.registration };
+}
+
+// Works out trips and turnarounds for one aircraft once and remembers them.
+export function plannerFor(world, craft) {
+  const trips = new Map(), grounds = new Map(), step = world.flying.stepMinutes;
+  const trip = (from, to) => {
+    const key = `${from}-${to}`;
+    if (!trips.has(key)) {
+      const a = airportOf(world, from), b = airportOf(world, to), km = distanceKm(a, b, world.astronomy), minutes = Math.ceil(((km / craft.cruiseKmh + world.flying.groundAndClimbHours) * 60) / step) * step;
+      trips.set(key, { from: a, to: b, km, minutes, ms: minutes * MINUTE, hours: minutes / 60, abroad: isAbroad(world, a, b) });
+    }
+    return trips.get(key);
+  };
+  const ground = (landed, next) => {
+    const key = `${landed.from}-${landed.to}-${next.to}`;
+    if (!grounds.has(key)) grounds.set(key, groundTime(world, craft, trip(landed.from, landed.to), trip(next.from, next.to)));
+    return grounds.get(key);
+  };
+  return { world, craft, trip, ground };
+}
+
+// The flight a leg makes on one local day, or null if it doesn't fly then. Set plan to ignore which days it flies.
+function flightOn(plan, legs, leg, day, always = false) {
+  if (!always && !leg.days.includes(weekday(day))) return null;
+  const { ms, from, to, km, abroad, hours } = plan.trip(leg.from, leg.to), before = leg.follows === null ? null : legs.find((x) => x.n === leg.follows), first = before && flightOn(plan, legs, before, day - leg.shift, always);
+  const leavesAt = first ? first.landsAt + (plan.ground(before, leg).minutes + before.extra) * MINUTE : momentOf(day, leg.at, from.zone);
+  return { leg, n: leg.n, day, from: leg.from, to: leg.to, km, abroad, hours, leavesAt, landsAt: leavesAt + ms, zones: [from.zone, to.zone] };
+}
+const inOrder = (a, b) => a.leavesAt - b.leavesAt || a.n - b.n;
+// Every flight whose local day at the airport it leaves is in this stretch of days, first to last.
+export function flightsOn(plan, legs, firstDay, lastDay) {
+  const list = [];
+  for (let day = firstDay; day <= lastDay; day++) for (const leg of legs) { const f = flightOn(plan, legs, leg, day); if (f) list.push(f); }
+  return list.sort(inOrder);
+}
+// Every flight that leaves from one moment until another.
+export const flightsBetween = (plan, legs, from, until) => flightsOn(plan, legs, Math.floor(from / DAY) - 1, Math.floor(until / DAY) + 1).filter((f) => f.leavesAt >= from && f.leavesAt < until);
+
+// After a change: legs that wait for another get their new time, and their days move along if that is now a different date.
+export function settle(plan, legs, day) {
+  const next = legs.map((x) => ({ ...x })), ready = new Set();
+  const fix = (leg) => {
+    if (ready.has(leg.n)) return; ready.add(leg.n);
+    const before = next.find((x) => x.n === leg.follows);
+    if (!before || before.to !== leg.from) { leg.follows = null; leg.shift = 0; return; }
+    fix(before);
+    const f = flightOn(plan, next, before, day, true), at = localAt(f.landsAt + (plan.ground(before, leg).minutes + before.extra) * MINUTE, plan.trip(leg.from, leg.to).from.zone), shift = at.day - day;
+    if (shift !== leg.shift) leg.days = moveDays(leg.days, shift - leg.shift);
+    leg.at = at.minutes; leg.shift = shift;
+  };
+  next.forEach(fix);
+  return next;
+}
+// Would waiting for this leg go round in a circle?
+export function canFollow(legs, leg, before) { for (let x = before, tries = 0; x && tries <= legs.length; x = legs.find((y) => y.n === x.follows), tries++) if (x.n === leg.n) return false; return before.to === leg.from; }
+
+// The hours an airport is closed, if this take-off or landing falls inside them.
+export function closedFor(world, iata, ms, { landing, abroad }) {
+  const rule = world.curfews.curfews.find((c) => c.iata === iata); if (!rule) return null;
+  const hours = { from: landing && abroad ? rule.internationalArrivalsFrom ?? rule.from : rule.from, until: rule.until };
+  return isWithin(localAt(ms, airportOf(world, iata).zone).minutes, hours) ? hours : null;
+}
+// Late flights wait until both airports are open.
+export function openFrom(world, { from, to, abroad, ms }, leavesAt) {
+  let at = leavesAt;
+  for (const _ of WEEK) {
+    const shut = [[from, 0, false], [to, ms, true]].map(([a, after, landing]) => { const hours = closedFor(world, a.iata, at + after, { landing, abroad }); return hours && wrap(minutesOf(hours.until) - localAt(at + after, a.zone).minutes, 24 * 60); }).find((x) => x);
+    if (!shut) break;
+    at += shut * MINUTE;
+  }
+  return at;
+}
+
+// The Monday that starts the next whole week, used as a normal week to plan with.
+export const refMonday = (now) => mondayOf(Math.floor(now / DAY)) + WEEK.length;
+
+// What stops a week from working, for the days given. The week after is looked at too, because the last flight has to end where the first begins.
+function faults(plan, legs, monday) {
+  // Counted in moments, not local days, because a flight over the date line can land the day before it left.
+  const start = momentOf(monday, 0, plan.trip(legs[0].from, legs[0].to).from.zone), all = flightsBetween(plan, legs, start, start + 2 * WEEK.length * DAY), list = [];
+  all.filter((f) => f.leavesAt < start + WEEK.length * DAY).forEach((f, i) => {
+    const next = all[i + 1];
+    for (const [iata, ms, landing] of [[f.from, f.leavesAt, false], [f.to, f.landsAt, true]]) { const hours = closedFor(plan.world, iata, ms, { landing, abroad: f.abroad }); if (hours) list.push({ kind: 'closed', f, day: weekday(f.day), where: iata, at: ms, landing, hours }); }
+    if (!next) return;
+    const need = next.from === f.to ? plan.ground(f, next).minutes : 0, has = (next.leavesAt - f.landsAt) / MINUTE;
+    if (next.from !== f.to) list.push(next.day === f.day ? { kind: 'away', f: next, before: f, day: weekday(next.day), where: next.from } : { kind: 'stuck', f, next, day: weekday(f.day), where: f.to, start: next.from });
+    else if (has < need) list.push({ kind: 'soon', f: next, before: f, day: weekday(next.day), where: f.to, need, has });
+  });
+  return list;
+}
+// Checks a normal week first, then every week that has different clocks, so a timetable that breaks when daylight saving starts is caught now.
+export function check(plan, legs, now) {
+  if (!legs.some((x) => x.days.length)) return [];
+  const monday = refMonday(now), usual = faults(plan, legs, monday);
+  if (usual.length) return usual;
+  const zones = [...new Set(legs.flatMap((x) => { const t = plan.trip(x.from, x.to); return [t.from.zone, t.to.zone]; }))], seen = new Set();
+  for (let i = 0; i <= plan.world.flying.checkWeeks; i++) {
+    const start = monday + i * WEEK.length, clocks = [0, 1, 2].map((k) => zones.map((z) => momentOf(start + k * WEEK.length, 0, z) - (start + k * WEEK.length) * DAY).join()).join('|');
+    if (seen.has(clocks)) continue; seen.add(clocks);
+    const [bad] = faults(plan, legs, start); if (bad) return [{ ...bad, date: bad.f.leavesAt }];
+  }
+  return [];
+}
+
+// Two new flight numbers nobody has used: odd going out, even coming back.
+export function nextNumbers(world, used) { let n = world.flying.firstNumber; while (used.has(n) || used.has(n + 1)) n += 2; return [n, n + 1]; }
+export const newLeg = (n, from, to, more = {}) => ({ n, from, to, at: 0, days: [...WEEK], follows: null, shift: 0, extra: 0, ...more });
+
+// A full week of return trips between two airports: each one leaves as soon as the aircraft is ready, until the last would land too late.
+export function fillWeek(plan, from, to, used, now) {
+  const { world } = plan, day = refMonday(now), { from: start, until, extraMinutes: spare } = world.flying.fill, zone = airportOf(world, from).zone, taken = new Set(used), works = (legs) => !check(plan, legs, now).length;
+  const pair = (more, extra = spare) => { const [out, back] = nextNumbers(world, taken); return [newLeg(out, from, to, { extra, ...more }), newLeg(back, to, from, { extra: spare, follows: out, days: more.days ?? [...WEEK] })]; };
+  const build = (legs, more, extra) => settle(plan, [...legs, ...pair(more, extra)], day);
+  const homeBy = (legs) => { const out = legs.find((x) => x.n === legs.at(-1).follows), left = flightOn(plan, legs, legs[0], day, true), back = flightOn(plan, legs, legs.at(-1), day + out.shift + legs.at(-1).shift, true), lands = localAt(back.landsAt, zone); return lands.day === localAt(left.leavesAt, zone).day && lands.minutes <= minutesOf(until); };
+  let legs = build([], { at: minutesOf(start) });
+  if (!works(legs)) {
+    // Long trips can land when an airport is closed, so try leaving later, then waiting longer, then flying every second day.
+    const later = []; for (const days of [[...WEEK], WEEK.filter((_, i) => i % 2)]) for (let extra = spare; extra <= world.flying.mostExtraMinutes; extra += 60) for (let at = minutesOf(start); at <= minutesOf(until); at += 60) later.push({ days, extra, at });
+    const found = later.find(({ days, extra, at }) => works(build([], { at, days }, extra)));
+    return found ? build([], { at: found.at, days: found.days }, found.extra) : legs;
+  }
+  for (;;) {
+    for (const x of legs) taken.add(x.n);
+    const next = build(legs, { follows: legs.at(-1).n });
+    if (!homeBy(next) || !works(next)) return legs;
+    legs = next;
+  }
+}

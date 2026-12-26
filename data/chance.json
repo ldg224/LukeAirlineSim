@@ -1,0 +1,9 @@
+{
+ "about": "Luck comes from names, not from a running list, so one flight is never changed by another. Constants of the FNV-1a hash and the MurmurHash3 finisher, both public domain",
+ "start": 2166136261,
+ "prime": 16777619,
+ "mixOne": 2246822507,
+ "mixTwo": 3266489909,
+ "shifts": [16, 13, 16],
+ "size": 4294967296
+}

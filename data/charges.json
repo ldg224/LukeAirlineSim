@@ -1,0 +1,62 @@
+{
+ "currency": "AUD",
+ "airTrafficControl": {
+  "includesGst": true,
+  "gstPercent": 10,
+  "from": "2025-08-01",
+  "otherAirportsLandingPerTonne": 16.36,
+  "minimumLanding": 21,
+  "minimumLandingAt": ["ADL", "BNE", "MEL", "PER", "SYD"],
+  "fireServiceFromTonnes": 5.7
+ },
+ "enRoute": {"heavyFromTonnes": 20, "heavyPer100KmPerRootTonne": 4.04, "lightPer100KmPerTonne": 0.9, "includesGst": true, "only": "Distance flown in Australian airspace", "estimateElsewhere": true},
+ "passengers": {
+  "includesGst": false,
+  "publishedFor": "MEL",
+  "from": "2026-07-01",
+  "until": "2027-06-30",
+  "domesticEachEnd": 10.56,
+  "internationalEachEnd": 37.98,
+  "securityWhenLeaving": 1.3,
+  "internationalScreeningWhenLeaving": 9.2,
+  "estimateElsewhere": true
+ },
+ "departureCharge": [
+  {"leaving": "AU", "from": null, "perPassenger": 70, "confirmed": true},
+  {"leaving": "AU", "from": "2027-01-01", "perPassenger": 80, "confirmed": false, "note": "Proposed. The bill was still before Parliament when read on 26 Dec 2026"}
+ ],
+ "estimate": ["airTrafficControl.otherAirportsLandingPerTonne", "enRoute outside Australia", "passengers outside Melbourne"],
+ "airports": [
+  {"iata": "ABX", "landingPerTonne": 16.36},
+  {"iata": "ADL", "landingPerTonne": 12.78, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 3.46}},
+  {"iata": "ASP", "landingPerTonne": 16.36, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 2.46}},
+  {"iata": "AVV", "landingPerTonne": 5.79, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 2.46}},
+  {"iata": "AYQ", "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 2.46}},
+  {"iata": "BME", "landingPerTonne": 16.36, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 2.46}},
+  {"iata": "BNE", "landingPerTonne": 6.64, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 2.72}},
+  {"iata": "BNK", "landingPerTonne": 16.36, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 2.46}, "interimFrom": "2026-07-09"},
+  {"iata": "CBR", "landingPerTonne": 12.56, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 7.72}},
+  {"iata": "CFS", "landingPerTonne": 16.36, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 2.46}},
+  {"iata": "CNS", "landingPerTonne": 13.12, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 3.91}},
+  {"iata": "DRW", "landingPerTonne": 1.86, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 5.79}},
+  {"iata": "GLT", "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 2.46}},
+  {"iata": "HBA", "landingPerTonne": 9.1, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 8.5}},
+  {"iata": "HTI", "landingPerTonne": 10.37, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 13.64}},
+  {"iata": "KTA", "landingPerTonne": 14.71, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 2.46}},
+  {"iata": "LST", "landingPerTonne": 13.77, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 13.64}},
+  {"iata": "MCY", "landingPerTonne": 13.36, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 7.48}},
+  {"iata": "MEB", "landingPerTonne": 16.36},
+  {"iata": "MEL", "landingPerTonne": 5.85, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 2.67}},
+  {"iata": "MKY", "landingPerTonne": 12.85, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 13.64}},
+  {"iata": "OOL", "landingPerTonne": 9.14, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 4.02}},
+  {"iata": "PER", "landingPerTonne": 8.13, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 2.98}},
+  {"iata": "PHE", "landingPerTonne": 6.85, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 2.46}},
+  {"iata": "PPP", "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 2.46}},
+  {"iata": "ROK", "landingPerTonne": 14.48, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 2.46}},
+  {"iata": "SYD", "landingPerTonne": 6.04, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 2.63}},
+  {"iata": "TMW", "landingPerTonne": 16.36},
+  {"iata": "TSV", "landingPerTonne": 2.41, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 13.64}},
+  {"iata": "WSI", "landingPerTonne": 6.04, "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 2.63}, "interimFrom": "2026-07-09"},
+  {"iata": "ZNE", "fireServicePerTonne": {"category6OrLess": 2.46, "category7": 2.46}}
+ ]
+}

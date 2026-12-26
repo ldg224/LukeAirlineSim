@@ -1,0 +1,16 @@
+{
+ "openDaysAhead": 10,
+ "everyMinutes": 60,
+ "firstDaysSqueezed": 7,
+ "curve": [
+  {"hoursToGo": 240, "share": 0.1},
+  {"hoursToGo": 168, "share": 0.25},
+  {"hoursToGo": 120, "share": 0.4},
+  {"hoursToGo": 72, "share": 0.6},
+  {"hoursToGo": 48, "share": 0.72},
+  {"hoursToGo": 24, "share": 0.85},
+  {"hoursToGo": 12, "share": 0.93},
+  {"hoursToGo": 0, "share": 1}
+ ],
+ "estimate": "Game design"
+}

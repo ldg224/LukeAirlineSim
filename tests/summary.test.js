@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { json } from './load.js';
 import { foundAirline, bringForward } from '../sim/airline.js';
 import { leaseAircraft } from '../sim/fleet.js';
-import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, whileAway, stepsDone, balanceAt } from '../sim/summary.js';
+import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, whileAway, stepsDone, balanceAt, problemsToFix } from '../sim/summary.js';
 const H = 60 * 60 * 1000, zone = 'Australia/Brisbane', noon = Date.UTC(2026, 11, 26, 2), economy = json('data/economy.json'), leases = json('data/leases.json');
 const start = (at = noon - 48 * H) => foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'BNE', colour: '#07402f' }, at, { economy, version: 1 });
 const flight = (leave, hours, more = {}) => ({ number: 1, aircraft: 1, from: 'BNE', to: 'SYD', km: 750, leavesAt: noon + leave * H, landsAt: noon + (leave + hours) * H, lateMinutes: 0, seats: 100, sold: 80, profit: 1000, ...more });
 
 test('a new airline shows no figures it has not earned', () => {
   const s = start(); assert.deepEqual(today(s, noon, zone, 15), { profit: 0, landed: 0, left: 0, late: 0, onTime: null, load: null });
-  assert.deepEqual(cashLately(s, noon, 7, 9), { change: 0, line: [] }); assert.deepEqual(profitByDay(s, noon, zone, 7), []); assert.deepEqual(billsAhead(s, noon, 7, 7), []); assert.equal(whileAway(s, 0, noon, 15), null);
+  assert.deepEqual(cashLately(s, noon, 7, 9), { change: 0, line: [] }); assert.deepEqual(profitByDay(s, noon, zone, 7), []); assert.deepEqual(billsAhead(s, noon, 7, () => 0), []); assert.equal(whileAway(s, 0, noon, 15), null);
 });
 test('the list of payments always adds up to the cash, in new and older saves', () => {
   const s = leaseAircraft(start(), leases.offers[2], 'VH-TST', noon - H, leases); assert.equal(balanceAt(s, noon), s.cash);
@@ -31,10 +31,12 @@ test('the board puts late flights first, then landings, then departures', () => 
   const s = { ...start(), flights: [flight(2, 1, { number: 5 }), flight(-1, 3, { number: 2 }), flight(-1, 2, { number: 3 }), flight(-1, 4, { number: 1, lateMinutes: 36 }), flight(1, 1, { number: 4 })] };
   assert.deepEqual(flightBoard(s, noon, 6).map((f) => f.number), [1, 3, 2, 4, 5]); assert.equal(flightBoard(s, noon, 2).length, 2);
 });
-test('rent is due from the first flight, then every week', () => {
-  const s = leaseAircraft(start(), leases.offers[0], 'VH-TST', noon - 40 * H, leases); assert.deepEqual(billsAhead(s, noon, 7, 7), []);
-  const flown = { ...s, flights: [flight(-30, 1)] }, [bill] = billsAhead(flown, noon, 7, 7); assert.equal(bill.amount, leases.offers[0].weekly); assert.equal(bill.at, noon - 30 * H + 7 * 24 * H);
-  assert.equal(billsAhead(flown, noon + 7 * 24 * H, 7, 7)[0].at, noon - 30 * H + 14 * 24 * H);
+const weekly = (iata) => ({ BNE: 900, SYD: 1500 })[iata], leg = (from, to) => ({ n: 101, from, to, at: 0, days: ['Mon'], follows: null, shift: 0, extra: 0 });
+test('rent and airport bills are due only once they have a day', () => {
+  const s = leaseAircraft(start(), leases.offers[0], 'VH-TST', noon - 40 * H, leases); assert.deepEqual(billsAhead(s, noon, 7, weekly), []);
+  const flown = { ...s, fleet: [{ ...s.fleet[0], billAt: noon + 30 * H }], stations: [{ iata: 'BNE', billAt: noon + 20 * H }, { iata: 'SYD', billAt: noon + 40 * H }, { iata: 'CBR', billAt: noon + 40 * H }], timetables: [{ aircraft: 1, legs: [leg('BNE', 'SYD')] }] };
+  assert.deepEqual(billsAhead(flown, noon, 7, weekly), [{ kind: 'leases', at: noon + 30 * H, last: noon + 30 * H, amount: leases.offers[0].weekly }, { kind: 'airports', at: noon + 20 * H, last: noon + 40 * H, amount: 2400 }], 'an airport nobody flies to any more sends no bill');
+  assert.deepEqual(billsAhead(flown, noon + 41 * H, 7, weekly), []);
 });
 test('the away report covers only the time away', () => {
   const s = { ...start(), flights: [flight(-20, 1, { profit: 9999 }), flight(-5, 1), flight(-3, 1, { profit: 5000, sold: 90 }), flight(-1, 3, { lateMinutes: 36 })] }, r = whileAway(s, noon - 6 * H, noon, 15);
@@ -42,13 +44,16 @@ test('the away report covers only the time away', () => {
   assert.equal(whileAway(s, noon - 0.5 * H, noon, 15), null);
 });
 test('every step on the checklist can be checked', () => {
-  const done = stepsDone({ ...start(), flights: [flight(-3, 1, { to: 'AKL' })] }, noon, (c) => (c === 'AKL' ? 'NZ' : 'AU'));
-  for (const step of json('data/checklist.json')) assert.equal(typeof done[step.id], 'boolean', step.id); assert.equal(done.abroad, true); assert.equal(done.leased, false);
+  const s = start(), done = stepsDone({ ...s, milestones: { ...s.milestones, abroad: noon } });
+  for (const step of json('data/checklist.json')) assert.equal(typeof done[step.id], 'boolean', step.id); assert.equal(done.abroad, true); assert.equal(done.leased, false); assert.equal(done.route, false);
 });
-
+test('an aircraft that costs rent but has no flights is a problem to fix', () => {
+  const s = leaseAircraft(start(), leases.offers[0], 'VH-TST', noon - H, leases), fine = () => ({ problems: [] });
+  assert.deepEqual(problemsToFix(s, fine), [], 'rent has not started yet'); const flown = { ...s, fleet: [{ ...s.fleet[0], firstFlightAt: noon }] };
+  assert.deepEqual(problemsToFix(flown, fine).map((p) => p.kind), ['idle']); assert.deepEqual(problemsToFix({ ...flown, timetables: [{ aircraft: 1, legs: [leg('BNE', 'SYD')] }] }, fine), []);
+});
 test('bills say when the first and the last payment are due', () => {
   let s = start(); leases.offers.slice(0, 2).forEach((o, i) => { s = leaseAircraft(s, o, `VH-TS${i}`, noon - 240 * H, leases); });
-  s = { ...s, flights: [{ ...flight(-30, 1), aircraft: 1 }, { ...flight(-100, 1), aircraft: 2 }] };
-  const [bill, ...more] = billsAhead(s, noon, 7, 7); assert.equal(more.length, 0); assert.equal(bill.amount, leases.offers[0].weekly + leases.offers[1].weekly);
-  assert.equal(bill.at, noon + (7 * 24 - 100) * H); assert.equal(bill.last, noon + (7 * 24 - 30) * H);
+  s = { ...s, fleet: s.fleet.map((a, i) => ({ ...a, billAt: noon + (i ? 60 : 130) * H })) };
+  assert.deepEqual(billsAhead(s, noon, 7, weekly), [{ kind: 'leases', at: noon + 60 * H, last: noon + 130 * H, amount: leases.offers[0].weekly + leases.offers[1].weekly }]);
 });

@@ -1,0 +1,23 @@
+{
+ "maker": [
+  {"name": "Airbus A320, full service", "published": 44, "in": {"passengers": 150, "aisles": 1, "doors": 1, "holdDoors": 2, "hoursLanded": 5, "hoursNext": 5, "fuelKg": 16000}, "source": "Airbus A320 manual, May 2017, 5-2-0", "pushBackIncluded": false},
+  {"name": "Airbus A321, full service", "published": 52, "in": {"passengers": 185, "aisles": 1, "doors": 1, "holdDoors": 2, "hoursLanded": 5, "hoursNext": 5, "fuelKg": 16000}, "source": "Airbus A321 manual, May 2017, 5-2-0", "pushBackIncluded": false},
+  {"name": "Airbus A320, quick, two stairs", "published": 22, "in": {"passengers": 180, "aisles": 1, "doors": 2, "holdDoors": 2, "hoursLanded": 1, "hoursNext": 1, "fuelKg": 0}, "source": "Airbus A320 manual, May 2017, 5-3-0", "pushBackIncluded": false},
+  {"name": "Airbus A321, quick, two stairs", "published": 23, "in": {"passengers": 220, "aisles": 1, "doors": 2, "holdDoors": 2, "hoursLanded": 1, "hoursNext": 1, "fuelKg": 0}, "source": "Airbus A321 manual, May 2017, 5-3-0. Its boarding bar is 7.5 minutes; its own rate gives 9.2", "pushBackIncluded": false},
+  {"name": "Boeing 737-800, full service", "published": 38, "in": {"passengers": 160, "aisles": 1, "doors": 1, "holdDoors": 2, "hoursLanded": 5, "hoursNext": 5, "fuelKg": 8176}, "source": "Boeing 737 manual D6-58325-6, page 363, push back included", "pushBackIncluded": true},
+  {"name": "Airbus A330-200, full service", "published": 51, "in": {"passengers": 293, "aisles": 2, "doors": 2, "holdDoors": 2, "hoursLanded": 12, "hoursNext": 12, "fuelKg": 72000}, "source": "Airbus A330 manual, April 2013, 5-2-0", "pushBackIncluded": false},
+  {"name": "Airbus A330-300, full service", "published": 55, "in": {"passengers": 332, "aisles": 2, "doors": 2, "holdDoors": 2, "hoursLanded": 12, "hoursNext": 12, "fuelKg": 72000}, "source": "Airbus A330 manual, April 2013, 5-2-0", "pushBackIncluded": false},
+  {"name": "Airbus A350-900, full service", "published": 62, "in": {"passengers": 315, "aisles": 2, "doors": 2, "holdDoors": 2, "hoursLanded": 12, "hoursNext": 12, "fuelKg": 64800}, "source": "Airbus A350 manual, preliminary, December 2012, 5-2-0", "pushBackIncluded": false},
+  {"name": "Boeing 787-9, full service", "published": 51, "in": {"passengers": 360, "aisles": 2, "doors": 1, "holdDoors": 2, "hoursLanded": 12, "hoursNext": 12, "fuelKg": 89802}, "source": "Boeing 787 manual D6-58333 Rev O, page 5-9", "pushBackIncluded": true},
+  {"name": "Boeing 777-9, full service", "published": 68, "in": {"passengers": 426, "aisles": 2, "doors": 1, "holdDoors": 2, "hoursLanded": 12, "hoursNext": 12, "fuelKg": 142543}, "source": "Boeing 777X manual D6-86073 Rev G, page 5-3, read off the chart. Fuels while passengers get off", "pushBackIncluded": true}
+ ],
+ "airline": [
+  {"name": "Ryanair, 737-800, two stairs", "published": 25, "state": "published", "in": {"passengers": 189, "aisles": 1, "doors": 2, "holdDoors": 2, "hoursLanded": 1.5, "hoursNext": 1.5, "fuelKg": 5000}, "source": "ryanair.com, 25 minute turnaround. Aircraft, seats, stairs and fuel are assumeds"},
+  {"name": "Qantas, 737-800, domestic", "published": 35, "state": "published", "in": {"passengers": 174, "aisles": 1, "doors": 1, "holdDoors": 2, "hoursLanded": 1.5, "hoursNext": 1.5, "fuelKg": 5000}, "source": "Australian Aviation, 15 May 2015, from Qantas's investor day. 40 the year before. One bridge and fuel are assumeds"},
+  {"name": "Jetstar, A320, domestic", "published": 30, "state": "second hand", "in": {"passengers": 186, "aisles": 1, "doors": 2, "holdDoors": 2, "hoursLanded": 1.5, "hoursNext": 1.5, "fuelKg": 5000}, "source": "Forum, and Australian Aviation 2015"},
+  {"name": "Air New Zealand, ATR 72, small airport", "published": 20, "state": "second hand", "in": {"passengers": 68, "aisles": 1, "doors": 1, "holdDoors": 1, "hoursLanded": 1, "hoursNext": 1, "fuelKg": 800}, "source": "Forum. 25 at Auckland, Wellington and Christchurch"},
+  {"name": "Northwest Airlink, Saab 340, late running", "published": 15, "state": "second hand", "in": {"passengers": 34, "aisles": 1, "doors": 1, "holdDoors": 1, "hoursLanded": 1, "hoursNext": 1, "fuelKg": 500}, "source": "Forum, 2000. The only Saab 340 figure found"},
+  {"name": "Air Canada, 787-8, long", "published": 80, "state": "published", "in": {"passengers": 251, "aisles": 2, "doors": 2, "holdDoors": 2, "hoursLanded": 10, "hoursNext": 10, "fuelKg": 49800, "overseas": true}, "source": "Skies magazine, November 2015. Seats are assumed"}
+ ],
+ "note": "Airbus charts also supplied many of the numbers, so they are a check of the sums more than a blind test. cleanShort and trolleysShort were chosen with Qantas's 35 minutes in view. The other airline figures were not used to set anything."
+}

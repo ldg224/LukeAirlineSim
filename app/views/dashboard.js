@@ -2,6 +2,7 @@
 import { esc, pill, icon, placeName } from '../dom.js';
 import { createLiveMap } from '../livemap.js';
 import { readText, writeText } from '../store.js';
+import { airportWeekly } from '../../sim/costs.js';
 import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, problemsToFix, stepsDone, dayOf } from '../../sim/summary.js';
 
 const setHtml = (el, html) => { if (el.dataset.was !== html) { el.innerHTML = html; el.dataset.was = html; } };
@@ -29,7 +30,7 @@ export function showDashboard(root, ctx) {
   $('.steps').onclick = (e) => { const b = e.target.closest('[data-step]'); if (b) { told = b.dataset.step; drawSteps(ctx.now()); } };
 
   function drawSteps(now) {
-    const done = stepsDone(save, now, (iata) => airport(iata).country), count = steps.filter((s) => done[s.id]).length, left = steps.filter((s) => !done[s.id]);
+    const done = stepsDone(save), count = steps.filter((s) => done[s.id]).length, left = steps.filter((s) => !done[s.id]);
     $('[data-checklist]').hidden = !left.length;
     if (!left.length) return;
     const next = left.find((s) => !s.notBuilt), look = (s) => (done[s.id] ? 'is-done' : s === next ? 'is-next' : ''), state = (s) => (done[s.id] ? 'Done' : s === next ? 'Next' : s.notBuilt ? 'Coming Soon' : 'Later');
@@ -55,9 +56,10 @@ export function showDashboard(root, ctx) {
 
   const wrong = { length: (p) => `Its rows are ${fmt.whole(p.byM * world.cabin.cmPerM)} cm too long for the cabin`, seats: (p) => `It has ${fmt.count(p.by, 'seat', 'seats')} more than the aircraft may carry`, width: () => 'Its seats leave no room for the aisle', empty: () => 'It has no seats' };
   function drawProblems() {
-    const list = problemsToFix(save, ctx.planOf);
-    setHtml($('[data-problems]'), list.length ? `<ul class="problems">${list.map(({ cabin, problem }) => `<li><div><b>${esc(cabin.name)} Does Not Fit</b><small>${wrong[problem.kind](problem)}</small></div><a class="button" href="#cabins/${cabin.id}">Edit Cabin</a></li>`).join('')}</ul>`
-      : empty('Nothing to Fix', 'Late flights, idle aircraft and cabins that do not fit will be listed here.'));
+    // Straight to the route the aircraft flew last.
+    const list = problemsToFix(save, ctx.planOf), lastRoute = (plane) => (save.routes.find((r) => r.id === save.flights.findLast((f) => f.aircraft === plane.id && f.route)?.route) ?? save.routes[0]).ends.join('-');
+    setHtml($('[data-problems]'), list.length ? `<ul class="problems">${list.map(({ kind, plane, cabin, problem }) => kind === 'idle' ? `<li><div><b>${esc(plane.registration)} Has No Flights</b><small>It is in ${esc(city(plane.at))}, and its rent is still due.</small></div><a class="button" href="#routes/${lastRoute(plane)}">Plan Flights</a></li>` : `<li><div><b>${esc(cabin.name)} Does Not Fit</b><small>${wrong[problem.kind](problem)}</small></div><a class="button" href="#cabins/${cabin.id}">Edit Cabin</a></li>`).join('')}</ul>`
+      : empty('Nothing to Fix', 'Aircraft that pay rent without flying, and cabins that do not fit, will be listed here.'));
   }
 
   function drawProfit(now) {
@@ -86,7 +88,7 @@ export function showDashboard(root, ctx) {
 
   const sameDay = (a, b) => dayOf(a, home.zone) === dayOf(b, home.zone), dueOn = (b, now) => `${sameDay(b.at, b.last) ? '' : 'First '}Due ${sameDay(b.at, now) ? 'Today' : fmt.dayName(b.at, home.zone)}`;
   function drawBills(now) {
-    const bills = billsAhead(save, now, ui.lookAheadDays, world.leases.rentEveryDays), colour = (b) => `--c:var(--bill-${esc(b.kind)})`;
+    const bills = billsAhead(save, now, ui.lookAheadDays, (iata) => airportWeekly(world, airport(iata))), colour = (b) => `--c:var(--bill-${esc(b.kind)})`;
     $('[data-owed]').textContent = bills.length ? fmt.money(bills.reduce((total, b) => total + b.amount, 0)) : '';
     setHtml($('[data-bills]'), bills.length ? `<div class="bill-split">${bills.map((b) => `<i style="--v:${b.amount};${colour(b)}"></i>`).join('')}</div><ul class="bills">${bills.map((b) => `<li style="${colour(b)}">${esc(world.bills.find((x) => x.id === b.kind).name)}<b>${fmt.money(b.amount)}</b><small>${dueOn(b, now)}</small></li>`).join('')}</ul>`
       : empty('No Bills Due', 'Rent on an aircraft starts with its first flight.'));

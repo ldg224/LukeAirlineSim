@@ -1,0 +1,11 @@
+{
+ "about": "Invented airlines that fly the real airlines' flights. shares is how a busy route is split",
+ "estimate": ["shares", "flightsPerRival"],
+ "shares": [0.52, 0.3, 0.18],
+ "flightsPerRival": 20,
+ "groups": [
+  {"countries": ["AU", "NZ"], "names": ["Bluegum Air", "Swift Coast", "Longreach Airlines"]},
+  {"countries": ["BN", "ID", "KH", "LA", "MM", "MY", "PH", "SG", "TH", "TL", "VN"], "names": ["Straits Wing", "Monsoon Air", "Lotus Skyways"]},
+  {"countries": [], "names": ["Trade Wind Airways", "Lagoon Air", "Outrigger Airlines"]}
+ ]
+}

@@ -1,0 +1,36 @@
+{
+ "about": "Yearly passengers, both directions, for pairs not in routes.json: scale x (A x B)^airportPower x km^distancePower x road, with A and B in thousands a year. road = 1 / (1 + (roadHalfKm / km)^roadPower), or 1 when no road joins the two airports",
+ "scale": 0.13,
+ "airportPower": 0.695,
+ "distancePower": -0.524,
+ "roadHalfKm": 225,
+ "roadPower": 3,
+ "miningTimes": 3.6,
+ "notFlownTodayTimes": 0.5,
+ "noRoadToRestOfCountry": [
+  {"name": "Tasmania", "airports": ["HBA", "LST", "DPO", "BWT", "FLS", "KNS"], "joinedToEachOther": ["HBA", "LST", "DPO", "BWT"]},
+  {"name": "Hamilton Island", "airports": ["HTI"], "joinedToEachOther": []}
+ ],
+ "weekdayTimes": {"Mon": 1.05, "Tue": 0.98, "Wed": 0.99, "Thu": 0.98, "Fri": 1.15, "Sat": 0.8, "Sun": 1.05},
+ "flightVariationPercent": 12,
+ "totalDemandFarePower": 1.2,
+ "fit": {"routes": 57, "typicalMissTimes": 1.32, "withinDoubleOrHalf": 51},
+ "estimate": "Everything here is an estimate, fitted to the official routes in routes.json",
+ "overseas": {
+  "about": "For flights between countries not in routes-overseas.json: scale x (A x B)^airportPower x km^distancePower x outsideAsiaTimes, with A and B all passengers a year in thousands. outsideAsiaTimes applies unless both countries are in asia. No road part. Inside another country use the formula above with domestic passengers",
+  "scale": 0.23,
+  "airportPower": 0.695,
+  "distancePower": -1.03,
+  "outsideAsiaTimes": 6,
+  "asia": ["BN", "ID", "KH", "LA", "MM", "MY", "PH", "SG", "TH", "TL", "VN"]
+ },
+ "daysAYear": 365,
+ "roadCountries": ["AU", "KH", "LA", "MM", "MY", "NZ", "TH", "VN"],
+ "assumedFlownAbove": 50000,
+ "rivals": {
+  "about": "How the real airlines on a route are treated. usualTimes is how good their departure times are on average. Speed goes by the average size of their aircraft",
+  "usualTimes": 1.06,
+  "speeds": [{"upToSeats": 90, "cruiseKmh": 500}, {"upToSeats": 1000, "cruiseKmh": 830}]
+ },
+ "forecastSwing": 0.06
+}

@@ -15,6 +15,10 @@
   --strip-h: 9.25rem; --strip-pad: 1.25rem; --strip-gap: .5rem; --figure-h: 2rem; --figure-cash-h: 2.5rem; --cash-line-w: 34%; --cash-line-h: 3.75rem; --cash-line-mark: 5px; --bar-h: .4375rem; --bar-w: 8rem; --bar-gap: .25rem; --live-h: 27.875rem; --row-h: 3.4375rem; --problem-h: 4.25rem; --problem-button-w: 8.375rem; --chart-h: 15.625rem; --chart-bar: 66%; --chart-gap: .875rem; --split-h: 1rem; --track-code: 2.5rem; --track-line: 9.375rem; --track-h: .25rem; --track-dot: .6875rem; --step-bar-h: .5625rem; --mini-w: 1.375rem; --mini-h: .5rem; --next-w: 20.625rem; --next-h: 8.375rem;
   --away-w: 40rem; --away-label: 6.5rem; --away-first: 1.25fr; --away-second: .9fr; --away-third: 1.1fr;
   --map-h: 36rem; --map-h-phone: 20rem; --photo-h-phone: 13rem; --plan-h-phone: 32rem; --tile-min: 11rem; --card-min: 26rem; --field-cols: 6; --list-h: 22rem; --thumb-w: 6.5rem; --thumb-h: 4rem; --facts-label: 9.5rem; --reg-w: 6rem; --lease-photo-h: 30rem;
+  --route-map-w: 42%; --route-top-h: 15.5rem; --route-map-h: 13rem; --route-strip-h: 8.75rem; --ends-gap: 10rem; --ends-text: clamp(1.75rem, 2.5vw, 2.75rem); --ends-line-h: 2.5rem; --ends-line-end: 1.35rem; --ends-line: 3; --ends-dots: .5 7; --route-line: 2.5px; --route-dots: 1 7; --leading-head: 1.1;
+  --week-label: 3.25rem; --axis-h: 3.25rem; --axis-end: .3rem; --lane-h: 4.5rem; --hop-in: .5625rem; --hop-x: .6rem; --hop-leading: 1.2; --hop-lift: 1.12; --now-w: 2px; --picked-in: 2px; --picked-out: 5px; --key-w: 1.375rem; --key-h: .875rem; --choose-w: 16rem; --busy-h: 1.25rem; --turn-x: .2rem; --tight-x: .3rem; --hop-mark-w: .5rem; --hop-mark-h: 2.25rem; --turn-mark-h: 1.25rem; --lines-turn: 135deg;
+  --pop-w: 21rem; --pop-wide: 27rem; --pop-step-w: 9.5rem; --day-button: 2.375rem; --job-name: 9.75rem; --job-min: 1.5rem; --job-h: .875rem; --pop-phone-end: 8.75rem; --pop-phone-h: calc(100dvh - 10rem);
+  --fare-rail: .625rem; --fare-thumb-w: 1.125rem; --fare-thumb-h: 1.75rem; --fare-thumb-up: -.5625rem; --fare-note: 1.35rem; --fare-mark-h: .5rem; --choice-h: 1.75rem; --rival-share: 3.25rem; --sums-h: 2.125rem; --sums-end: 3rem; --forecast-figure: 1.7rem; --forecast-loss: 1.45rem; --even-h: 1.25rem; --even-up: -.25rem; --filled-h: .75rem; --filled-min: 12rem; --begin-w: 15rem; --forecast-room: 7rem; --results: 12;
   --found-w: 36rem; --found-logo-w: 15rem; --touch: 2.75rem; --faded: .4; --rest: .82; --press: .96; --tint: 9%;
   --quick: 150ms; --slow: 420ms;
   --film-shot: 2600ms; --film-wipe: 700ms; --film-line: 800ms; --film-line-wait: 450ms;
@@ -27,10 +31,11 @@
   --base: #e9eeeb; --panel: #ffffff; --sunk: #f1f6f3; --line: #e6ece9; --dash: #cbd6d0; --edge: #c3cfc9; --ink: #0e1c17; --ink-dim: #5b6a63; --heading: #07402f;
   --accent: #07402f; --accent-ink: #ffffff; --accent-text: #0f7a57;
   --good: #0f7a57; --good-bar: #2b9b74; --warn: #8f5200; --warn-soft: #fdf0d8; --warn-bar: #e3a13c; --bad: #b93306; --bad-soft: #ffe9e0; --bad-bar: #e8622f;
-  --bill-leases: #07402f;
+  --bill-leases: #07402f; --bill-airports: #3f9676; --rival-one: #8ba89b; --rival-two: #cfe3d9; --rival-three: #cbd6d0;
   --class-business: #0b5a43; --class-premium: #3f9676; --class-plus: #d9983a; --class-economy: #8ba89b; --class-business-ink: #ffffff; --class-premium-ink: #07130e; --class-plus-ink: #1f1303; --class-economy-ink: #07130e;
   --toilet: #4f7d92; --galley: #56665f; --wardrobe: #9a6a35; --hull: #ffffff; --hull-line: #a7b5ae; --aisle: #f4f7f5; --divider: #4a5a53; --door: #b93306; --exit: #f0997a;
   --sea: #e8ecea; --land: #ffffff; --border: #c3cbc7; --state: #dfe4e1; --route: #a7b2ac; --map-dot: #6f7f77; --map-dot-out: #b7c1bc; --map-halo: #ffffff; --map-label: #26352e; --map-label-out: #5f6e67; --map-night: rgb(7 64 47 / .07);
+  --lined: color-mix(in srgb, var(--go) 55%, var(--panel)); --lines: repeating-linear-gradient(var(--lines-turn), var(--lined) 0 1.5px, transparent 1.5px 8px); --lines-close: repeating-linear-gradient(var(--lines-turn), var(--lined) 0 1.5px, transparent 1.5px 6px); --lines-bad: repeating-linear-gradient(var(--lines-turn), var(--late) 0 1.5px, transparent 1.5px 8px); --busy: color-mix(in srgb, var(--go-soft) 45%, transparent); --on-late: #ffffff;
   --headrest: rgb(255 255 255 / .38); --shade: rgb(10 24 18 / .62); --on-photo: #ffffff; --film-veil: linear-gradient(to top, rgb(4 16 11 / .82), rgb(4 16 11 / .38) 32%, transparent 62%), linear-gradient(to bottom, rgb(4 16 11 / .5), transparent 24%); --veil: rgb(14 28 23 / .5);
   --shadow: 0 1px 2px rgb(14 28 23 / .06); --shadow-l: 0 18px 50px rgb(14 28 23 / .25);
 }
@@ -38,17 +43,19 @@
   --menu-w: 12.5rem; --menu-pad: 1.125rem; --logo-w: 9.375rem; --text-airline: 1.03rem;
   --page-x: 1.375rem; --page-top: 1.125rem; --page-end: 2.5rem; --gap: 1.125rem; --card-x: 1.25rem; --card-y: 1.125rem;
   --text-beside: .875rem; --strip-h: 8.625rem; --figure-h: 1.625rem; --figure-cash-h: 2rem; --cash-line-w: 28%; --live-h: 26.875rem; --track-code: 2.375rem; --track-line: 4.875rem; --problem-button-w: 7.625rem; --chart-gap: .5rem; --next-w: 16.875rem; --next-h: 8rem; --side-w: 20rem;
+  --route-strip-h: 7.5rem; --ends-gap: 6.5rem; --ends-line-h: 1.65rem; --forecast-figure: 1.4rem; --forecast-loss: 1.2rem; --begin-w: 12rem;
 }
 :root[data-size="small"] { --strip-pad: 1rem; --strip-gap: .25rem; --text-beside: .75rem; --track-line: 3.5rem; --figure-h: 1.5rem; --figure-cash-h: 1.875rem; --text-l: 1rem; }
 :root[data-layout="phone"] {
   --page-x: .875rem; --page-top: .875rem; --page-end: 1.5rem; --gap: .875rem; --card-x: 1.125rem; --card-y: 1.125rem; --text-xl: 1.25rem; --text-xxl: 1.625rem; --text-hero: 1.875rem; --logo-w: 8.75rem;
   --figure-h: 1.625rem; --figure-cash-h: 2.25rem; --text-beside: .9375rem; --cash-line-w: 34%; --cash-line-h: 1.375rem; --text-bar: .72rem; --live-h: 20rem; --track-line: 1fr; --chart-gap: .4rem; --chart-h: 13rem; --next-h: 0; --away-label: 5.5rem; --thumb-w: 5rem; --thumb-h: 3.25rem; --lease-photo-h: 15rem; --film-x: 1.25rem; --film-y: 1.25rem; --film-end: 5rem; --film-credit: none; --film-logo-w: 9.5rem;
+  --route-strip-h: 6.5rem; --route-map-h: 12rem; --ends-gap: minmax(3rem, 7rem); --ends-text: 1.625rem; --ends-line-end: 1rem; --job-name: 8.5rem; --job-min: 1.25rem;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
   --green: #052e22; --base: #0b1411; --panel: #13201b; --sunk: #1a2a24; --line: #24352e; --dash: #35493f; --edge: #3d5248; --ink: #eef4f1; --ink-dim: #9fb2a9; --heading: #dcefe5;
   --late: #ff9d78; --late-soft: #3b1e12; --go: #5cc79c; --go-ink: #8fdcbb; --go-soft: #17382c; --chart: #2b5444; --wait: #22322b; --wait-ink: #c4d3cc;
-  --accent: #24805f; --accent-text: #6bd0a7; --good: #6bd0a7; --warn: #f3bd62; --warn-soft: #35280f; --bad: #ff9d78; --bad-soft: #3b1e12; --bill-leases: #24805f;
+  --accent: #24805f; --accent-text: #6bd0a7; --good: #6bd0a7; --warn: #f3bd62; --warn-soft: #35280f; --bad: #ff9d78; --bad-soft: #3b1e12; --bill-leases: #24805f; --rival-one: #6f8d80; --rival-two: #2b5444; --rival-three: #35493f; --on-late: #1d0700;
   --class-economy: #6f8d80; --hull: #17251f; --hull-line: #4d6258; --aisle: #1c2b25; --divider: #9fb2a9;
   --sea: #101b17; --land: #22322b; --border: #43574d; --state: #2e4138; --route: #60766b; --map-dot: #9fb2a9; --map-dot-out: #55695f; --map-halo: #101b17; --map-label: #e4eee9; --map-label-out: #879b91; --map-night: rgb(0 6 4 / .34);
   --headrest: rgb(255 255 255 / .22); --veil: rgb(0 6 4 / .66); --shadow: 0 0 0 transparent; --shadow-l: 0 18px 50px rgb(0 0 0 / .55);

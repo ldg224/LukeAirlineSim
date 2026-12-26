@@ -1,0 +1,173 @@
+// The engine: the same result however it is played, money that adds up, aircraft that are where they should be, and how often flights are late.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { world } from './load.js';
+import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
+import { leaseAircraft } from '../sim/fleet.js';
+import { craftOf, plannerFor, fillWeek, settle, check, closedFor, refMonday } from '../sim/timetable.js';
+import { advance, startWeek, planFor, marketOf, fareOn, bookedBy } from '../sim/live.js';
+import { airportOf, routeId } from '../sim/demand.js';
+import { airportWeekly } from '../sim/costs.js';
+import { chance } from '../sim/chance.js';
+import { MINUTE, HOUR, DAY } from '../sim/clock.js';
+
+const add = (list, value) => list.reduce((total, x) => total + value(x), 0), reload = (save) => JSON.parse(JSON.stringify(save)), rentEvery = world.leases.rentEveryDays * DAY;
+const freeze = (x) => { if (x && typeof x === 'object' && !Object.isFrozen(x)) { Object.freeze(x); Object.values(x).forEach(freeze); } return x; };
+// Luck for the tests themselves, the same on every run, so a failure can be repeated.
+const luck = (name) => { let i = 0; return () => chance(`${name}/${i++}`, world.chance); };
+
+function airline(home, offers, now, iata = 'T7') {
+  let save = foundAirline({ name: 'Test Air', iata, icao: 'TST', home, colour: '#07402f' }, now, { economy: { ...world.economy, startingCash: 1e8 }, version: 1 });
+  offers.forEach((id, i) => { save = leaseAircraft(save, world.leases.offers.find((o) => o.id === id), `VH-TS${'ABCD'[i]}`, now, world.leases); });
+  return save;
+}
+const faresFor = (save, legs, times, now) => Object.fromEntries([...new Set(legs.map((x) => routeId(x.from, x.to)))].map((id) => {
+  const ends = save.routes.find((r) => r.id === id)?.ends ?? id.split('-'), market = marketOf(world, ...ends);
+  return [id, { ends, fares: ends.map((c) => Math.round(market.fare(airportOf(world, c), now) * times)) }];
+}));
+// A week of return trips for one aircraft. trips and spare minutes after each landing are as Fill the Week makes them, unless given.
+function week(save, aircraft, from, to, now, { trips, spare, times = 1 } = {}) {
+  // Filling a week leaves spare minutes by itself; these tests choose their own.
+  const none = { ...world, flying: { ...world.flying, fill: { ...world.flying.fill, extraMinutes: 0 } } }, plan = plannerFor(none, craftOf(world, save.fleet.find((a) => a.id === aircraft))), used = new Set(save.timetables.filter((t) => t.aircraft !== aircraft).flatMap((t) => t.legs.map((x) => x.n)));
+  let legs = fillWeek(plan, from, to, used, now); if (trips) { legs = legs.slice(0, trips * 2); assert.equal(legs.length, trips * 2, `${trips} return trips fit in a day`); }
+  if (spare !== undefined) legs = settle(plan, legs.map((x) => ({ ...x, extra: spare })), refMonday(now));
+  assert.deepEqual(check(plan, legs, now), [], `${from}-${to} can be flown`);
+  return { aircraft, legs, fares: faresFor(save, legs, times, now) };
+}
+function start(save, plan, now) { const { save: next, problem } = startWeek(save, plan, now, world); assert.equal(problem, undefined); return next; }
+
+// Three aircraft over 45 days, which is long enough for old flights to be tidied away. The player changes fares, times and routes, and stops an aircraft.
+const DAYS = 45;
+const changes = [
+  { day: 0, do: (s, now) => start(s, week(s, 1, 'MEL', 'HBA', now, { trips: 3 }), now) },
+  { day: 1.31, do: (s, now) => start(s, week(s, 2, 'SYD', 'BNK', now, { spare: 20 }), now) },
+  { day: 2.6, do: (s, now) => start(s, week(s, 3, 'CHC', 'WLG', now), now) },
+  // A new fare, in the middle of a day with flights already booked.
+  { day: 9.4777, do: (s, now) => start(s, { aircraft: 1, legs: s.timetables.find((t) => t.aircraft === 1).legs, fares: faresFor(s, s.timetables.find((t) => t.aircraft === 1).legs, 1.35, now) }, now) },
+  // New times on the same route, then a second aircraft beside the first, then a different route.
+  { day: 14.2, do: (s, now) => start(s, week(s, 1, 'MEL', 'HBA', now, { trips: 2, spare: 45 }), now) },
+  { day: 20.05, do: (s, now) => start(s, week(s, 2, 'HBA', 'MEL', now, { trips: 2, times: 0.9 }), now) },
+  { day: 29.9, do: (s, now) => start(s, week(s, 1, 'BNE', 'SYD', now), now) },
+  { day: 36.5, do: (s, now) => start(s, { aircraft: 3, legs: [], fares: {} }, now) },
+];
+// Plays it through. stops says how far to go each time, and every few stops the game is saved, closed and opened again. Without it, each stretch is one jump.
+function play(from, stops, reloadEvery = 1) {
+  let save = airline('MEL', ['a220-asp', 'saab340-wga', 'atr72-chc'], from); const flights = new Map(), paid = new Map(), bills = new Map(); let count = 0;
+  const look = () => {
+    for (const f of save.flights) flights.set(f.id, f);
+    for (const x of save.ledger) if (x.flight) paid.set(x.flight, [...new Set([...(paid.get(x.flight) ?? []), `${x.at} ${x.amount}`])]); else if (x.kind === 'bill') bills.set(`${x.bill} ${x.aircraft ?? x.airport} ${x.at}`, x);
+    const ids = save.ledger.filter((x) => x.flight).map((x) => x.flight); assert.equal(new Set(ids).size, ids.length, 'no flight is paid twice');
+    assert.equal(add(save.ledger, (x) => x.amount), save.cash, 'the ledger adds up to the cash');
+  };
+  const go = (until) => { while (save.advancedTo < until) { save = advance(save, stops ? Math.min(until, save.advancedTo + stops()) : until, world); if (count++ % reloadEvery) continue; if (stops) save = reload(save); look(); } look(); };
+  for (const change of changes) { const now = from + Math.round(change.day * DAY); go(now); save = change.do(save, now); look(); }
+  go(from + DAYS * DAY);
+  return { save: reload(save), flights: [...flights.values()].sort((a, b) => a.leavesAt - b.leavesAt), paid, bills };
+}
+// Clocks go back in April and forward in October in Sydney, Melbourne and Hobart, but not in Brisbane. New Zealand changes a week before in spring.
+const seasons = [['April', Date.UTC(2027, 2, 12, 3)], ['October', Date.UTC(2027, 8, 9, 21)]], played = new Map();
+const hourly = (name, from) => { if (!played.has(name)) played.set(name, play(from, () => HOUR, 12)); return played.get(name); };
+
+for (const [name, from] of seasons) test(`live or a month later, the save is the same: ${name}`, () => {
+  const once = play(from), random = luck(name), live = hourly(name, from);
+  assert.ok(once.save.days.length && once.save.flights.length, 'old flights were tidied away and newer ones kept');
+  assert.ok(once.save.advancedTo - from > world.flying.keepDays * DAY && live.flights.filter((f) => f.landed).length > 300);
+  assert.deepEqual(live.save, once.save, 'every hour');
+  // Mostly short stops, sometimes days apart, and never on a round time.
+  assert.deepEqual(play(from, () => 1 + Math.floor(random() ** 3 * 4 * DAY)).save, once.save, 'at random moments');
+});
+test('nothing is ever changed in the save that was given', () => {
+  const now = seasons[0][1]; let save = freeze(airline('MEL', ['a220-asp', 'saab340-wga'], now));
+  save = freeze(start(save, freeze(week(save, 1, 'MEL', 'HBA', now)), now)); save = freeze(advance(save, now + 12 * DAY, world));
+  save = freeze(start(save, freeze(week(save, 2, 'HBA', 'MEL', save.advancedTo)), save.advancedTo)); save = freeze(advance(save, now + 50 * DAY, world));
+  assert.ok(save.days.length); assert.equal(advance(save, save.advancedTo, world), save); assert.equal(advance(save, save.advancedTo - DAY, world), save, 'a clock that goes back changes nothing');
+});
+
+for (const [name, from] of seasons) test(`every flight is paid once and bills come weekly: ${name}`, () => {
+  const { save, flights, paid, bills } = hourly(name, from), landed = flights.filter((f) => f.landed), rows = [...bills.values()];
+  assert.equal(paid.size, landed.length); for (const f of landed) assert.deepEqual(paid.get(f.id), [`${f.landsAt} ${f.profit}`]);
+  assert.equal(add(save.ledger.filter((x) => x.kind === 'flight'), (x) => x.amount), add(landed, (f) => f.profit), 'nothing is lost when old flights are tidied away');
+  const kept = save.flights.filter((f) => f.landed), sums = { flights: () => 1, seats: (f) => f.seats, sold: (f) => f.sold, sales: (f) => f.sales, profit: (f) => f.profit, late: (f) => Number(f.lateMinutes >= world.flying.lateAfterMinutes) };
+  for (const [name, value] of Object.entries(sums)) assert.equal(add(save.days, (d) => d[name]) + add(kept, value), add(landed, value), `${name} of old flights are kept`);
+  assert.equal(save.cash, 1e8 - add(save.fleet, (a) => a.deposit) + add(landed, (f) => f.profit) + add(rows, (x) => x.amount));
+  const weekly = (first) => { const list = []; for (let at = first + rentEvery; at <= save.advancedTo; at += rentEvery) list.push(at); return list; };
+  for (const a of save.fleet) {
+    const first = flights.find((f) => f.aircraft === a.id && f.left).leavesAt, mine = rows.filter((x) => x.aircraft === a.id);
+    assert.equal(a.firstFlightAt, first); assert.deepEqual(mine.map((x) => x.at), weekly(first), 'rent goes on when the aircraft stops flying'); assert.ok(mine.every((x) => x.amount === -a.weekly));
+  }
+  for (const place of save.stations) {
+    const here = flights.filter((f) => f.left && f.seats && (f.from === place.iata || f.to === place.iata)), first = here[0].leavesAt, mine = rows.filter((x) => x.airport === place.iata);
+    assert.deepEqual(mine.map((x) => x.at), weekly(first).filter((at) => here.some((f) => f.leavesAt <= at && f.leavesAt > at - rentEvery)), `${place.iata} is paid for in weeks it is used`);
+    assert.ok(mine.every((x) => x.amount === -airportWeekly(world, airportOf(world, place.iata))));
+  }
+});
+for (const [name, from] of seasons) test(`aircraft leave from where they are, when they are ready and the airports are open: ${name}`, () => {
+  const { save, flights } = hourly(name, from);
+  for (const a of save.fleet) {
+    const plan = planFor(world, a), offer = world.leases.offers.find((o) => o.id === a.offer); let at = offer.at, before = null;
+    for (const f of flights.filter((x) => x.aircraft === a.id && x.left)) {
+      const { abroad } = plan.trip(f.from, f.to); assert.equal(f.from, at, f.id);
+      if (before) assert.ok(f.leavesAt >= before.landsAt + plan.ground(before, f).minutes * MINUTE, `${f.id} leaves before it is ready`);
+      assert.equal(closedFor(world, f.from, f.leavesAt, { landing: false, abroad }), null, `${f.id} takes off while ${f.from} is closed`); assert.equal(closedFor(world, f.to, f.landsAt, { landing: true, abroad }), null, `${f.id} lands while ${f.to} is closed`);
+      assert.ok(f.leavesAt >= f.plannedLeavesAt && f.sold >= 0 && f.sold <= f.seats, f.id); at = f.to; before = f;
+    }
+    assert.equal(a.at, before.landed ? before.to : before.from);
+  }
+});
+for (const [name, from] of seasons) test(`flights keep to the clock on the wall when it changes: ${name}`, () => {
+  const read = (zoneName, options) => { const f = new Intl.DateTimeFormat('en-GB', { timeZone: zoneName, ...options }); return (ms) => f.format(ms); }, { zone } = airportOf(world, 'MEL');
+  const time = read(zone, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }), clock = read(zone, { timeZoneName: 'longOffset' }), save = airline('MEL', ['a220-asp'], from);
+  const first = advance(start(save, week(save, 1, 'MEL', 'HBA', from), from), from + 30 * DAY, world).flights.filter((f) => f.number === world.flying.firstNumber);
+  assert.ok(first.length > 25 && new Set(first.map((f) => clock(f.plannedLeavesAt).split('GMT')[1])).size === 2, 'the clocks changed');
+  for (const f of first) assert.equal(time(f.plannedLeavesAt), world.flying.fill.from, f.id);
+});
+test('people who have booked keep their seat and price when things change', () => {
+  let save = airline('MEL', ['a220-asp'], seasons[0][1]); const now = seasons[0][1] + 9 * DAY; save = advance(start(save, week(save, 1, 'MEL', 'HBA', seasons[0][1]), seasons[0][1]), now, world);
+  const before = new Map(save.flights.filter((f) => !f.left && f.seats).map((f) => [f.id, bookedBy(world, f, now)])), after = start(save, week(save, 1, 'MEL', 'HBA', now, { times: 1.6 }), now);
+  let checked = 0; for (const f of after.flights) if (!f.left && before.has(f.id)) { checked++; assert.deepEqual(bookedBy(world, f, now), before.get(f.id)); }
+  assert.ok(checked > 30 && [...before.values()].some((x) => x.sold > 50));
+});
+
+test('flights are late as often as the published figure, and spare time helps', () => {
+  const { spareMinutesBetweenFlights: usual, flightsADay } = world.lateness.tunedFor, now = Date.UTC(2027, 0, 4), share = (spare) => {
+    let late = 0, all = 0;
+    for (const iata of ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8']) {
+      const save = airline('MEL', ['a220-asp'], now, iata), end = advance(start(save, week(save, 1, 'MEL', 'HBA', now, { trips: flightsADay / 2, spare }), now), now + 365 * DAY, world), days = end.days.filter((d) => d.seats);
+      late += add(days, (d) => d.late); all += add(days, (d) => d.flights);
+    }
+    return (late / all) * 100;
+  };
+  const [none, some, lots] = [share(0), share(usual), share(45)];
+  assert.ok(Math.abs(some - world.lateness.targetLatePercent) < 1.5, `${some.toFixed(1)}% late, wanted ${world.lateness.targetLatePercent}%`);
+  assert.ok(none > some + 10 && some > lots + 2, `late with no spare time ${none.toFixed(1)}%, ${usual} minutes ${some.toFixed(1)}%, 45 minutes ${lots.toFixed(1)}%`);
+});
+
+test('airlines saved by every earlier version still open, and can fly', () => {
+  const now = seasons[0][1], full = airline('MEL', ['a220-asp'], now), first = ['version', 'foundedAt', 'lastOpenedAt', 'airline', 'cash', 'currency', 'nextCabinId', 'cabins'];
+  for (const [kept, fleet] of [[first, false], [[...first, 'nextAircraftId', 'fleet'], true], [[...first, 'nextAircraftId', 'fleet', 'flights', 'ledger'], true]]) {
+    const old = reload(Object.fromEntries(kept.map((k) => [k, full[k]]))); assert.ok(isUsableSave(old, 1, world));
+    const save = bringForward(old); assert.equal(save.seed, full.seed, 'the same luck as if it had always been there'); assert.ok(isUsableSave(reload(save), 1, world));
+    const later = advance(save, now + 100 * DAY, world); assert.equal(later.cash, full.cash); if (!fleet) { assert.deepEqual(later.fleet, []); continue; }
+    const flown = advance(start(later, week(later, 1, 'MEL', 'HBA', later.advancedTo), later.advancedTo), later.advancedTo + 40 * DAY, world);
+    assert.ok(flown.milestones.landed && flown.days.length); assert.equal(add(flown.ledger, (x) => x.amount), flown.cash); assert.ok(isUsableSave(reload(flown), 1, world), 'and opens again after flying');
+  }
+});
+
+test('a change made while the clock is behind loses no flights', () => {
+  const from = seasons[0][1]; let save = airline('MEL', ['a220-asp'], from); save = advance(start(save, week(save, 1, 'MEL', 'HBA', from), from), from + 5 * DAY, world);
+  const now = save.advancedTo - 7 * HOUR, changed = advance(start(save, week(save, 1, 'MEL', 'HBA', now, { trips: 3 }), now), from + 25 * DAY, world), flown = changed.flights.filter((f) => f.left).sort((a, b) => a.leavesAt - b.leavesAt);
+  flown.slice(1).forEach((f, i) => assert.equal(f.from, flown[i].to, `${f.id} leaves from where ${flown[i].id} landed`));
+});
+test('a route opened from its other end keeps each fare with its own direction', () => {
+  const now = seasons[0][1]; let save = airline('MEL', ['a220-asp', 'a321neo-sin'], now); const one = week(save, 1, 'MEL', 'BNE', now), id = routeId('MEL', 'BNE');
+  one.fares[id] = { ends: ['MEL', 'BNE'], fares: [200, 100] }; save = start(save, one, now);
+  const two = week(save, 2, 'BNE', 'MEL', now); two.fares[id] = { ends: ['BNE', 'MEL'], fares: [111, 222] }; save = start(save, two, now);
+  const [route] = save.routes; assert.deepEqual([fareOn(route, 'BNE'), fareOn(route, 'MEL')], [111, 222]);
+  for (const f of save.flights) if (f.seats && !f.left) assert.equal(f.fare, f.from === 'BNE' ? 111 : 222);
+});
+test('an aircraft too far from one end of a week starts at the end it can reach', () => {
+  const now = seasons[0][1], save = airline('SYD', ['a321neo-sin'], now), plan = plannerFor(world, craftOf(world, save.fleet[0])), { at } = save.fleet[0];
+  assert.ok(plan.trip(at, 'HBA').km > plan.craft.rangeKm && plan.trip(at, 'SYD').km <= plan.craft.rangeKm);
+  const { problem, start: first } = startWeek(save, week(save, 1, 'HBA', 'SYD', now), now, world);
+  assert.equal(problem, undefined); assert.equal(first.empty.to, 'SYD');
+});

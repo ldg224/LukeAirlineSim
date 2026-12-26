@@ -11,7 +11,8 @@ test('the airport you mean comes first', () => {
   assert.deepEqual(codes('  '), []); assert.deepEqual(codes('zzzz'), []);
 });
 test('words are matched from their start', () => {
-  const save = { fleet: [{ id: 1, offer: world.leases.offers[2].id, registration: 'ZK-WHK' }], cabins: [{ id: 1, name: 'Business and Economy' }] };
+  const save = { fleet: [{ id: 1, offer: world.leases.offers[2].id, registration: 'ZK-WHK' }], cabins: [{ id: 1, name: 'Business and Economy' }], routes: [{ id: 'HBA-MEL', ends: ['MEL', 'HBA'] }] };
   const titles = (text) => searchAll(all, save, text).map((x) => x.title);
   assert.equal(titles('sin')[0], 'Singapore'); assert.equal(titles('business')[0], 'Business and Economy'); assert.equal(titles('econ')[0], 'Business and Economy'); assert.equal(titles('zk')[0], 'ZK-WHK');
+  assert.equal(titles('hobart')[0], 'Hobart'); assert.ok(titles('hobart').includes('Melbourne to Hobart')); assert.equal(titles('melbourne to')[0], 'Melbourne to Hobart');
 });

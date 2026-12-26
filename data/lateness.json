@@ -1,0 +1,16 @@
+{
+ "lateAfterMinutes": 15,
+ "targetLatePercent": 22.2,
+ "knownMinutesBefore": 60,
+ "ownDelay": [
+  {"share": 0.74, "fromMinutes": 0, "toMinutes": 5},
+  {"share": 0.104, "fromMinutes": 5, "toMinutes": 15},
+  {"share": 0.117, "fromMinutes": 15, "toMinutes": 40},
+  {"share": 0.0312, "fromMinutes": 40, "toMinutes": 90},
+  {"share": 0.0078, "fromMinutes": 90, "toMinutes": 180}
+ ],
+ "tunedFor": {"spareMinutesBetweenFlights": 20, "flightsADay": 6},
+ "cancelledPercent": 0,
+ "publishedCancelledPercent": 2.2,
+ "estimate": ["ownDelay", "tunedFor", "knownMinutesBefore", "cancelledPercent"]
+}

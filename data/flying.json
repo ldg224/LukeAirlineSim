@@ -1,1 +1,14 @@
-{ "groundAndClimbHours": 0.5, "boardingMinutes": 40, "lateAfterMinutes": 15, "estimate": ["groundAndClimbHours", "boardingMinutes"] }
+{
+ "groundAndClimbHours": 0.5,
+ "boardingMinutes": 40,
+ "lateAfterMinutes": 15,
+ "estimate": ["groundAndClimbHours", "boardingMinutes", "noticeMinutes"],
+ "stepMinutes": 5,
+ "firstNumber": 101,
+ "emptyNumber": 901,
+ "noticeMinutes": 120,
+ "keepDays": 28,
+ "mostExtraMinutes": 180,
+ "checkWeeks": 52,
+ "fill": {"about": "Fill the Week adds return trips from the first time until the last landing", "from": "06:30", "until": "22:30", "extraMinutes": 20, "extraAbout": "Spare minutes after each landing, so one late flight does not make the rest late. The lateness figures are tuned for this many"}
+}

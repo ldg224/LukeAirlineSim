@@ -18,16 +18,17 @@ export function searchAirports({ airports, region, settings }, text) {
     .map((a) => ({ value: a, code: a.iata, title: placeName(a), note: `${a.name}, ${region.countries[a.country]}`, go: `#map/${a.iata}` }));
 }
 
-// The player's own aircraft and cabins first, then aircraft for lease, then airports.
+// The player's own aircraft and cabins first, then aircraft for lease, then the best airport, the routes and the other airports.
 export function searchAll(world, save, text) {
   const q = plain(text);
   if (!q) return [];
-  const offer = (id) => world.leases.offers.find((o) => o.id === id);
+  const offer = (id) => world.leases.offers.find((o) => o.id === id), [best = [], ...airports] = searchAirports(world, text), fits = (x) => matches(`${x.title} ${x.note}`, q);
+  const routes = save.routes.map((r) => ({ mark: 'route', title: r.ends.map((iata) => placeName(world.airports.find((a) => a.iata === iata))).join(' to '), note: `Your route, ${r.ends.join(' to ')}`, go: `#routes/${r.ends.join('-')}` }));
   return [
     ...save.fleet.map((a) => ({ mark: 'plane', title: a.registration, note: `Your ${offer(a.offer).name}`, go: `#aircraft/${a.id}` })),
     ...save.cabins.map((c) => ({ mark: 'armchair', title: c.name, note: 'Your cabin design', go: `#cabins/${c.id}` })),
     ...offersLeft(save, world.leases).map((o) => ({ mark: 'plane', title: o.name, note: 'Aircraft for lease', go: `#aircraft/${o.id}` })),
-  ].filter((x) => matches(`${x.title} ${x.note}`, q)).concat(searchAirports(world, text)).slice(0, world.settings.ui.searchResults);
+  ].filter(fits).concat(best, routes.filter(fits), airports).slice(0, world.settings.ui.searchResults);
 }
 
 export function bindPicker(box, list, { find, nothing, onPick, onType = () => {} }) {

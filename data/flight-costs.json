@@ -1,0 +1,11 @@
+{
+ "currency": "AUD",
+ "fuelPerKg": 1.95,
+ "crewPerHour": 500,
+ "crewPerSeatHour": 4,
+ "upkeepPerHour": 200,
+ "upkeepPerSeatHour": 8,
+ "sellingPerPassenger": 20,
+ "airportWeekly": {"small": 3000, "medium": 8000, "large": 15000},
+ "estimate": ["crewPerHour", "crewPerSeatHour", "upkeepPerHour", "upkeepPerSeatHour", "sellingPerPassenger", "airportWeekly"]
+}

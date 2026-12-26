@@ -1,4 +1,6 @@
 // Founding an airline. Returns plain data that can be saved as it is.
+import { WEEK } from './clock.js';
+
 export function checkFounding(input, rules, airports) {
   const problems = {};
   const name = String(input.name ?? '').trim();
@@ -24,14 +26,18 @@ export function foundAirline(input, now, { economy, version }) {
     fleet: [],
     flights: [],
     ledger: [{ at: now, kind: 'founding', amount: economy.startingCash }],
+    ...freshPlans(now, input.iata),
   };
 }
+
+// What flying needs in a save. The seed decides the airline's luck, and comes from when it was founded, so a backup always plays out the same way.
+const freshPlans = (at, iata) => ({ seed: `${iata}${at}`, advancedTo: at, stations: [], routes: [], timetables: [], drafts: [], days: [], milestones: {} });
 
 // Older saves have no fleet, flights or list of payments. The payments can be worked out: the starting money, then each deposit.
 export function bringForward(save) {
   const fleet = save.fleet ?? [], paid = fleet.reduce((total, a) => total + a.deposit, 0);
   const ledger = [{ at: save.foundedAt, kind: 'founding', amount: save.cash + paid }, ...fleet.map((a) => ({ at: a.leasedAt, kind: 'deposit', amount: -a.deposit, aircraft: a.id }))];
-  return { nextAircraftId: 1, fleet, flights: [], ledger, ...save };
+  return { nextAircraftId: 1, fleet, flights: [], ledger, ...freshPlans(save.foundedAt, save.airline.iata), ...save };
 }
 
 // Is this something we saved, with everything in it known to the game? Used for the save in this browser and for a backup file,
@@ -43,7 +49,13 @@ export function isUsableSave(save, version, { founding, airports, aircraft, cabi
   const isDesign = (d) => whole(d.id) && words(d.name) && known(aircraft, d.aircraft) && known(parts.front, d.front) && known(parts.rear, d.rear) && known(parts.wifi, d.wifi) && all(d.cabins, isPart) && d.cabins.length > 0;
   const isAircraft = (a) => whole(a.id) && known(leases.offers, a.offer) && words(a.registration) && place(a.at) && [a.leasedAt, a.deposit, a.weekly].every(real);
   const isFlight = (f) => whole(f.aircraft) && place(f.from) && place(f.to) && [f.km, f.leavesAt, f.landsAt, f.lateMinutes, f.seats, f.sold, f.profit].every(real);
+  const isLeg = (x) => whole(x.n) && place(x.from) && place(x.to) && whole(x.at) && whole(x.shift) && whole(x.extra) && x.extra >= 0 && Array.isArray(x.days) && x.days.every((d) => WEEK.includes(d)) && (x.follows === null || whole(x.follows));
+  const ofMine = (id) => (save.fleet ?? []).some((a) => a.id === id), isWeek = (t) => ofMine(t.aircraft) && all(t.legs, isLeg), isFares = (x) => Array.isArray(x.fares) && x.fares.length === 2 && x.fares.every((v) => real(v) && v > 0) && Array.isArray(x.ends) && x.ends.length === 2 && x.ends.every(place);
+  const isRoute = (r) => words(r.id) && isFares(r), isDraft = (d) => isWeek(d) && all(Object.values(d.fares ?? {}), isFares), isStation = (x) => place(x.iata) && real(x.openedAt);
+  // Every flight with passengers needs its route, or the rules could not work out its fares.
+  const joined = () => all(save.timetables ?? [], (t) => t.legs.every((x) => (save.routes ?? []).some((r) => r.ends.includes(x.from) && r.ends.includes(x.to)))) && all((save.flights ?? []).filter((f) => f.route), (f) => ofMine(f.aircraft) && save.routes.some((r) => r.id === f.route));
   const isPayment = (x) => words(x.kind) && real(x.at) && real(x.amount) && (x.kind !== 'bill' || known(bills, x.bill));
   return Boolean(save && save.version === version && save.airline && !Object.keys(checkFounding(save.airline, founding, airports)).length && real(save.cash) && real(save.foundedAt) && whole(save.nextCabinId)
-    && all(save.cabins, isDesign) && optional(save.fleet, isAircraft) && optional(save.flights, isFlight) && optional(save.ledger, isPayment));
+    && all(save.cabins, isDesign) && optional(save.fleet, isAircraft) && optional(save.flights, isFlight) && optional(save.ledger, isPayment)
+    && optional(save.routes, isRoute) && optional(save.stations, isStation) && optional(save.timetables, (t) => isWeek(t) && real(t.since)) && optional(save.drafts, isDraft) && joined());
 }

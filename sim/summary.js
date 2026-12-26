@@ -47,17 +47,11 @@ export function profitByDay(save, now, zone, days) {
 }
 
 // Bills due soon, one entry for each kind: when the first payment is due, when the last is, and what they come to.
-// Rent starts with an aircraft's first flight and comes round every few days after that.
-export function billsAhead(save, now, days, rentEveryDays) {
-  const began = new Map();
-  for (const f of save.flights) if (!(began.get(f.aircraft) <= f.leavesAt)) began.set(f.aircraft, f.leavesAt);
-  const due = save.fleet.flatMap((a) => {
-    const first = began.get(a.id), every = rentEveryDays * DAY;
-    if (!(first <= now)) return [];
-    const next = first + Math.ceil((now - first) / every || 1) * every;
-    return next <= now + days * DAY ? [{ kind: 'leases', at: next, amount: a.weekly }] : [];
-  });
-  return due.length ? [{ kind: 'leases', at: Math.min(...due.map((b) => b.at)), last: Math.max(...due.map((b) => b.at)), amount: add(due, (b) => b.amount) }] : [];
+// Each aircraft and airport has its own day, which starts with its first flight. weeklyOf gives an airport's bill.
+export function billsAhead(save, now, days, weeklyOf) {
+  const soon = (x) => x.billAt > now && x.billAt <= now + days * DAY, inUse = (iata) => save.timetables.some((t) => t.legs.some((x) => x.from === iata || x.to === iata));
+  const due = [...save.fleet.filter(soon).map((a) => ({ kind: 'leases', at: a.billAt, amount: a.weekly })), ...save.stations.filter((x) => soon(x) && inUse(x.iata)).map((x) => ({ kind: 'airports', at: x.billAt, amount: weeklyOf(x.iata) }))];
+  return [...new Set(due.map((b) => b.kind))].map((kind) => { const mine = due.filter((b) => b.kind === kind), at = mine.map((b) => b.at); return { kind, at: Math.min(...at), last: Math.max(...at), amount: add(mine, (b) => b.amount) }; });
 }
 
 // What happened while the game was closed, or null if nothing did.
@@ -69,11 +63,11 @@ export function whileAway(save, since, now, lateAfterMinutes) {
   return { landed: landed.length, profit: add(landed, (f) => f.profit), passengers: add(landed, (f) => f.sold), best: most(landed, (f) => f.profit), worst: most(late, (f) => f.lateMinutes), bills };
 }
 
-// What needs the player's attention. For now that is any cabin design its aircraft could not fly with.
-export const problemsToFix = (save, planOf) => save.cabins.flatMap((cabin) => { const [problem] = planOf(cabin).problems; return problem ? [{ kind: 'cabin', cabin, problem }] : []; });
+// What needs the player's attention: aircraft that cost rent but have no flights, and cabin designs that could not fly.
+export const problemsToFix = (save, planOf) => [
+  ...save.fleet.filter((a) => a.firstFlightAt && !save.timetables.some((t) => t.aircraft === a.id)).map((plane) => ({ kind: 'idle', plane })),
+  ...save.cabins.flatMap((cabin) => { const [problem] = planOf(cabin).problems; return problem ? [{ kind: 'cabin', cabin, problem }] : []; }),
+];
 
 // Which first steps are done. Each step in data/checklist.json names one of these.
-export function stepsDone(save, now, countryOf) {
-  const landed = save.flights.filter((f) => f.landsAt <= now);
-  return { leased: save.fleet.length > 0, designed: save.cabins.length > 0, route: save.flights.length > 0, landed: landed.length > 0, abroad: landed.some((f) => countryOf(f.from) !== countryOf(f.to)), base: false };
-}
+export const stepsDone = (save) => ({ leased: save.fleet.length > 0, designed: save.cabins.length > 0, route: Boolean(save.milestones.route), landed: Boolean(save.milestones.landed), abroad: Boolean(save.milestones.abroad), base: false });

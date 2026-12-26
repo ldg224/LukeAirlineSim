@@ -8,11 +8,14 @@ import { planCabin, find } from '../sim/cabin.js';
 import { isUsableSave, bringForward } from '../sim/airline.js';
 import { countriesIn } from '../sim/geo.js';
 import { problemsToFix, whileAway } from '../sim/summary.js';
+import { advance } from '../sim/live.js';
 import { showDashboard } from './views/dashboard.js';
 import { showAway } from './views/away.js';
 import { takeOff } from './takeoff.js';
 import { loadFilm, playFilm } from './film.js';
 import { showMap } from './views/map.js';
+import { showRoutes } from './views/routes.js';
+import { showRoute } from './views/route.js';
 import { showFounding } from './views/found.js';
 import { showCabins } from './views/cabins.js';
 import { showEditor } from './views/editor.js';
@@ -39,6 +42,14 @@ function keep() {
   if (!writeText(world.settings.game.saveKey, JSON.stringify(save))) notice('This browser refused to save. Download a backup in Settings before closing.');
 }
 
+// Flies everything that was due since last time. Saved only when something happened, because it can always be worked out again.
+function catchUp() {
+  if (!save) return;
+  const mark = () => [save.ledger, save.flights, save.flights.filter((f) => f.known), save.flights.filter((f) => f.left)].map((x) => x.length).join(), was = mark();
+  Object.assign(save, advance(save, now(), world));
+  if (mark() !== was) { keep(); showCount(); }
+}
+
 function readSave() {
   const text = readText(world.settings.game.saveKey);
   if (!text) return null;
@@ -54,14 +65,14 @@ function showCount() {
   if (box) { box.hidden = !count; box.textContent = fmt.whole(count); box.setAttribute('aria-label', fmt.count(count, 'problem to fix', 'problems to fix')); }
 }
 
-const isPhone = () => root.dataset.layout === 'phone', searchHint = () => (isPhone() ? 'Search' : 'Search Airports, Aircraft and Cabins');
+const isPhone = () => root.dataset.layout === 'phone', searchHint = () => (isPhone() ? 'Search' : 'Search Airports, Routes, Aircraft and Cabins');
 
 function shell(home) {
   const a = save.airline, link = (page, name, mark, extra = '') => `<a href="#${page}">${icon(mark)}<span>${name}</span>${extra}</a>`;
   app.innerHTML = `<a class="skip" href="#main">Skip to the Page</a>
   <aside class="menu">${logo(world.settings.game.name)}<div class="airline"><b>${esc(a.name)}</b><span>${esc(homeLine(home))}</span></div>
-    <nav aria-label="Main">${link('dashboard', 'Dashboard', 'gauge', '<em class="count" data-count-problems hidden></em>')}${link('aircraft', 'Aircraft', 'plane')}${link('cabins', 'Cabins', 'armchair')}${link('settings', 'Settings', 'settings')}</nav></aside>
-  <header class="bar"><div class="picker search">${icon('search')}<input id="find" type="search" autocomplete="off" spellcheck="false" placeholder="${searchHint()}" aria-label="Search airports, aircraft and cabins" role="combobox" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list"><ul id="find-list" role="listbox" aria-label="Results" hidden></ul></div>
+    <nav aria-label="Main">${link('dashboard', 'Dashboard', 'gauge', '<em class="count" data-count-problems hidden></em>')}${link('routes', 'Routes', 'route')}${link('aircraft', 'Aircraft', 'plane')}${link('cabins', 'Cabins', 'armchair')}${link('settings', 'Settings', 'settings')}</nav></aside>
+  <header class="bar"><div class="picker search">${icon('search')}<input id="find" type="search" autocomplete="off" spellcheck="false" placeholder="${searchHint()}" aria-label="Search airports, routes, aircraft and cabins" role="combobox" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list"><ul id="find-list" role="listbox" aria-label="Results" hidden></ul></div>
     <p class="clocks"><b data-clock-home></b><span data-clock-utc></span></p></header>
   <main id="main" tabindex="-1"></main>`;
   const box = document.getElementById('find');
@@ -96,12 +107,13 @@ function context() {
 
 // moved is true when the player has gone somewhere, so the keyboard should carry on from the new page.
 function draw(moved = false) {
-  leave(); leave = () => {}; clearInterval(clock);
+  leave(); leave = () => {}; clearInterval(clock); catchUp();
   const ctx = context(); screen = ctx;
   if (!save) { document.title = world.settings.game.name; film = loadFilm(world); leave = showFounding(app, ctx) ?? leave; scrollTo(0, 0); return; }
   shell(ctx.home);
   const main = document.getElementById('main'), [page, id] = location.hash.slice(1).split('/'), design = save.cabins.find((c) => String(c.id) === id);
-  const screens = { map: () => showMap(main, ctx, id), aircraft: () => showAircraft(main, ctx, id), cabins: () => (design ? showEditor(main, ctx, design) : showCabins(main, ctx)), settings: () => showSettings(main, ctx) };
+  const pair = (id ?? '').split('-'), isPair = pair.length === 2 && pair[0] !== pair[1] && pair.every((c) => world.airports.some((a) => a.iata === c));
+  const screens = { routes: () => (isPair ? showRoute(main, ctx, id) : showRoutes(main, ctx)), map: () => showMap(main, ctx, id), aircraft: () => showAircraft(main, ctx, id), cabins: () => (design ? showEditor(main, ctx, design) : showCabins(main, ctx)), settings: () => showSettings(main, ctx) };
   leave = (screens[page] ?? (() => showDashboard(main, ctx)))() ?? leave;
   // The map opens from the dashboard, so Dashboard stays marked in the menu.
   (app.querySelector(`.menu nav a[href="#${page}"]`) ?? app.querySelector('.menu nav a')).setAttribute('aria-current', 'page');
@@ -126,11 +138,12 @@ try {
   addEventListener('hashchange', () => draw(true));
   // The same airline open in another tab: follow what was done there.
   addEventListener('storage', (e) => { if (e.key === world.settings.game.saveKey) { save = readSave(); draw(); } });
-  const since = save && (Number(readText(world.settings.game.seenKey)) || save.lastOpenedAt), opened = now(), report = save && opened - since >= world.settings.ui.awayMinMinutes * 60 * 1000 && whileAway(save, since, opened, world.flying.lateAfterMinutes);
-  if (save) { keep(); markSeen(); }
+  const since = save && (Number(readText(world.settings.game.seenKey)) || save.lastOpenedAt), opened = now(), isAway = save && opened - since >= world.settings.ui.awayMinMinutes * 60 * 1000;
+  if (save) { catchUp(); keep(); markSeen(); }
+  const report = isAway && whileAway(save, since, opened, world.flying.lateAfterMinutes);
   draw();
   if (report) showAway(context(), report, since, opened);
-  setInterval(markSeen, world.settings.ui.dashboardRefreshMs);
+  setInterval(() => { catchUp(); markSeen(); }, world.settings.ui.dashboardRefreshMs);
   addEventListener('pagehide', markSeen);
 } catch (error) {
   console.error(error); clearInterval(clock);
