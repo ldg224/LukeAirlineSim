@@ -49,3 +49,8 @@ test('an aircraft without extras is exactly as it was, and every type listed is 
   for (const kind of ['winglets', 'tanks']) for (const type of Object.keys(world.equipment[kind].types)) assert.ok(world.aircraftTypes.types.some((t) => t.id === type), type);
   const craft = craftOf(world, airline().fleet[0]), trip = planFor(world, airline().fleet[0], airline()).trip('MEL', 'HBA'); assert.equal(routeCheck(world, craft, trip).can, true); assert.equal(routeCheck(world, { ...craft, rangeKm: 10 }, trip).can, false);
 });
+test('an empty flight too long for one go lands for fuel, and costs all of its parts', () => {
+  const save = airline(), [plane] = save.fleet, go = (to) => does(save, (s, out) => ferry(world, s, out, id, to, begun)), far = world.airports.map((a) => a.iata).filter((iata) => iata !== plane.at).map((iata) => ({ iata, km: planFor(world, plane, save).trip(plane.at, iata).km })).sort((a, b) => b.km - a.km).map((x) => ({ ...x, done: go(x.iata) })).find((x) => !x.done.problem);
+  assert.ok(far.km > craftOf(world, plane).rangeKm, `${far.iata} ${far.km}`); const { flight, cost } = far.done.answer; assert.ok(flight.stops.length); assert.equal(cost, flight.cost); assert.equal(flight.legs.length, flight.stops.length + 1);
+  const after = advance(far.done.save, flight.landsAt + DAY, world); assert.equal(after.fleet[0].at, far.iata); sound(after);
+});

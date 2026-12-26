@@ -31,6 +31,8 @@ export const nameFor = (world, save, key) => { const { given, family } = world.p
 export const payTimes = (world, mine, group) => mine.pay[group] * world.economy.costTimes.crew;
 export const headcount = (mine, group) => (group === 'pilots' ? mine.people.length : group === 'ground' ? count(Object.values(mine.ground)) : mine[group]);
 export const neededIn = (need, group) => (group === 'pilots' ? count(Object.values(need.pilots)) : group === 'ground' ? count(Object.values(need.ground)) : need[group]);
+// Handling goes by size. A freighter has no seats, so it counts as many as its type usually has.
+export const handledSeats = (craft) => (craft.freight ? craft.typicalSeats : craft.seats);
 export const contractTurn = (world, seats) => (world.personnel.contract.perTurn + world.personnel.contract.perSeat * seats) * world.economy.costTimes.crew;
 
 // What a normal week asks for, with one set of weeks or another. The pilots of one licence are counted together, so nobody is rounded up for every aircraft.
@@ -42,7 +44,7 @@ export function needOf(world, save, timetables = save.timetables) {
     ratings.add(rating); for (const c of craft.cabins) classes.add(c.class);
     week.forEach((f, i) => {
       const pilots = pilotsOn(world, f.hours); hours[rating] = (hours[rating] ?? 0) + f.hours * pilots; crewHours += f.hours * cabin; flights += 1;
-      const at = (places[f.from] ??= { turns: 0, seats: 0, contract: 0 }); at.turns += 1; at.seats += craft.seats; at.contract += contractTurn(world, craft.seats);
+      const at = (places[f.from] ??= { turns: 0, seats: 0, contract: 0 }); at.turns += 1; at.seats += handledSeats(craft); at.contract += contractTurn(world, handledSeats(craft));
       const next = week[i + 1]?.leavesAt ?? week[0].leavesAt + WEEK.length * DAY; if (next - f.landsAt >= rules.nights.gapHours * HOUR) away.push({ iata: f.to, people: pilots + cabin });
     });
   }

@@ -18,3 +18,6 @@ test('only the top of the menu has icons, and they all exist', () => {
 test('a page names its own sizes, but never its own colours', () => {
   for (const f of files('styles/', '.tokens.css')) assert.doesNotMatch(text(f), /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i, f);
 });
+test('no file brings in the same name twice, which would stop its page from opening', () => {
+  for (const f of [...files('app/', '.js'), ...files('app/views/', '.js')]) { const names = [...text(f).matchAll(/^import \{([^}]*)\} from/gm)].flatMap(([, list]) => list.split(',').map((x) => x.trim().split(' as ').at(-1)).filter(Boolean)); assert.equal(names.find((x, i) => names.indexOf(x) !== i), undefined, f); }
+});

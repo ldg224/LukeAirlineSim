@@ -21,7 +21,7 @@ export function inTheAir(world, save, now) {
       if (leavesAt <= now && landsAt > now) list.push({ id: `${f.number}-${day}`, airline: f.airline, number: f.number, from: f.from, to: f.to, leavesAt, landsAt, lateMinutes, type: f.type, seats: f.seats });
     }
   }
-  const mine = flyingNow(save, now).map((f) => { const plane = save.fleet.find((a) => a.id === f.aircraft), { craft } = planFor(world, plane, save); return { id: f.id, airline: null, number: `${save.airline.iata}${f.number}`, from: f.from, to: f.to, leavesAt: f.leavesAt, landsAt: f.landsAt, lateMinutes: f.lateMinutes, type: craft.type, seats: f.seats, registration: plane.registration }; });
+  const mine = flyingNow(save, now).map((f) => { const plane = save.fleet.find((a) => a.id === f.aircraft), { craft } = planFor(world, plane, save); return { id: f.id, airline: null, number: `${save.airline.iata}${f.number}`, from: f.from, to: f.to, leavesAt: f.leavesAt, landsAt: f.landsAt, lateMinutes: f.lateMinutes, type: craft.type, seats: f.seats, ...(f.freight && { freight: true }), registration: plane.registration }; });
   return [...mine, ...list.sort((a, b) => a.landsAt - b.landsAt || (a.id < b.id ? -1 : 1))];
 }
 export const shareFlown = (f, now) => Math.min(1, Math.max(0, (now - f.leavesAt) / (f.landsAt - f.leavesAt)));

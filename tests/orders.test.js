@@ -7,7 +7,7 @@ import { fillAll } from '../sim/systems.js';
 import { act, advance, planFor } from '../sim/live.js';
 import { aircraftToTry, placesFrom } from '../sim/routes.js';
 import { craftOf, typeOf } from '../sim/fleet.js';
-import { deliveriesOf, leavingOf, newQuote, stateOf, stillMade, typesNow, usedOn, usedTerms, valueOf, rentOf, yearMs } from '../sim/aircraft-market.js';
+import { deliveriesOf, leavingOf, newQuote, stateOf, stillHere, stillMade, typesNow, usedOn, usedTerms, valueOf, rentOf, yearMs } from '../sim/aircraft-market.js';
 import { orderNew, takeUsed, takeSeveral, giveUp, nextLetters } from '../sim/systems/orders.js';
 const DAY = 24 * 60 * 60 * 1000, now = Date.UTC(2026, 11, 28, 2), types = world.aircraftTypes.types;
 const start = (cash = 5e8) => fillAll(world, bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, now, { economy: { ...world.economy, startingCash: cash }, version: 1 }), world));
@@ -93,6 +93,7 @@ test('a type that has left the game is never offered, no airline flies it, and o
   for (const a of world.airlines.airlines) assert.ok(!a.types.some((t) => gone.includes(t)), a.id);
   for (const seed of ['one', 'two', 'three']) assert.ok(usedOn(world, { ...start(), seed }, now).every((x) => !gone.includes(x.type)));
   const save = start(), type = gone.find((t) => world.cabin.starts.some((s) => s.aircraft === t)), cabin = structuredClone(world.cabin.starts.find((s) => s.aircraft === type)); delete cabin.id; save.fleet.push({ id: save.nextAircraftId++, type, built: now, checkedAt: now, leasedAt: now, hours: 0, cycles: 0, at: 'MEL', registration: 'VH-OLD', engines: world.aircraftMarket.types.find((t) => t.id === type).engines[0], cabin, weekly: 0, deposit: 0, bought: { price: 1 } });
+  const listed = (s) => world.aircraftTypes.types.filter(stillHere(world, s)).map((t) => t.id); assert.deepEqual(listed(start()), typesNow(world).map((t) => t.id)); assert.deepEqual(listed(save).filter((t) => gone.includes(t)), [type], 'one you still have stays on the lists, and only that one');
   assert.ok(isUsableSave(JSON.parse(JSON.stringify(save)), 1, world)); assert.ok(planFor(world, save.fleet.at(-1), save).craft.seats > 0);
 });
 test('aircraft bought at the lowest price for a big order can\'t be sold on for a profit, now or later', () => {
