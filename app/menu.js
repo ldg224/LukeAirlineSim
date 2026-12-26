@@ -3,7 +3,20 @@ import { esc, icon } from './dom.js';
 import { pagesIn } from './pages.js';
 import { readText, writeText } from './store.js';
 
-let scrolled = 0, choosing = false;
+let scrolled = 0, choosing = false, press = null;
+
+// While a page is changing, the browser stands still for a moment and the menu is drawn again, so a quick second press can land on nothing.
+// It is given to whatever is in the menu at that place, once the new page is there. Only the menu gets it, never a button on the new page.
+const root = document.documentElement, soon = (then) => requestAnimationFrame(() => requestAnimationFrame(then));
+const under = ({ x, y, mouse }) => document.elementFromPoint(x, y)?.closest(mouse ? '.menu nav :is(a, button)' : '.menu nav a'), at = (e) => ({ x: e.clientX, y: e.clientY, mouse: e.pointerType === 'mouse' });
+addEventListener('pointerdown', (e) => { press = e.isPrimary && !e.button && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) && (e.target === root || e.target.closest?.('.menu nav')) ? at(e) : null; }, true);
+addEventListener('click', (e) => { if (e.target !== root) press = null; }, true);
+addEventListener('pointercancel', () => { press = null; }, true);
+addEventListener('pointerup', (e) => {
+  const from = press, to = at(e); if (!from) return;
+  // A press the browser finished itself has been a click by now. Any other must have started and ended on the same thing.
+  soon(() => { if (press !== from) return; press = null; const one = under(from); if (one && one === under(to)) one.click(); });
+}, true);
 
 // kept is what was open, when the menu is drawn again without the player going anywhere.
 export function drawMenu(nav, options, kept = null) {
@@ -26,6 +39,15 @@ export function drawMenu(nav, options, kept = null) {
     const tabs = [...menu.filter((x) => x.tab), { folder: 'more', name: 'More', icon: 'menu', top: favourites, holds: menu.filter((x) => !x.tab) }];
     nav.innerHTML = `<ul class="tabs-bar">${tabs.map((x) => `<li>${x.holds ? sheet(x) : link(x)}</li>`).join('')}</ul><div class="menu-veil"></div>`;
   } else nav.innerHTML = `<div class="menu-list">${liked.length || choosing ? favourites : ''}${list(menu.filter((x) => !x.end), false)}${liked.length || choosing ? '' : favourites}</div>${list(menu.filter((x) => x.end), false)}`;
+
+  // On a short window, folders inside a folder start closed when they would push the last one out of view. The one with this page in it stays open.
+  if (!isPhone && !kept) {
+    const pane = nav.querySelector('.menu-list'), tops = [...pane.querySelectorAll(':scope > ul:not(.liked) > li')], rows = tops.at(-1).firstElementChild.getBoundingClientRect().bottom - tops[0].getBoundingClientRect().top - tops.reduce((sum, li) => sum + (li.querySelector(':scope > .folder')?.offsetHeight ?? 0), 0);
+    for (const list of tops.map((li) => li.querySelector(':scope > .folder > ul')).filter(Boolean)) {
+      if (rows + list.scrollHeight <= pane.clientHeight) continue;
+      for (const b of list.querySelectorAll('[data-folder][aria-expanded="true"]:not(.has-page)')) { b.setAttribute('aria-expanded', false); b.nextElementSibling.getAnimations().forEach((run) => run.finish()); }
+    }
+  }
 
   const box = nav.querySelector('.menu-list'), sheets = [...nav.querySelectorAll('.tabs-bar > li > button')], shut = () => sheets.forEach((b) => b.setAttribute('aria-expanded', false));
   // Draws it again where it stands, with the button just pressed in the same place under the pointer.

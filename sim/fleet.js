@@ -41,7 +41,7 @@ export function typeFacts(world, id) {
   if (!known.has(world)) known.set(world, new Map());
   const all = known.get(world); if (all.has(id)) return all.get(id);
   const t = find(world.aircraftTypes.types, id), { name: _, many, ...body } = world.orders.bodies[t.body], [, fireCategory] = world.orders.fireCategories.filter(([from]) => t.lengthM >= from).at(-1) ?? world.orders.fireCategories[0];
-  const facts = { type: id, name: t.name, body: t.body, engines: t.engines, seats: t.typicalSeats, rangeKm: t.rangeKm, cruiseKmh: t.cruiseKmh, runwayM: t.runwayM, photo: world.photos[id] ? id : world.aircraft.find((a) => a.id === id)?.photo, fuelKgPerKm: t.fuelKgPerKm, maxTakeOffTonnes: t.maxTakeOffKg / 1000, fireCategory, aisles: t.aisles, ...body };
+  const facts = { type: id, name: t.name, body: t.body, engines: t.engines, seats: t.typicalSeats, rangeKm: t.rangeKm, cruiseKmh: t.cruiseKmh, runwayM: t.runwayM, fuelKgPerKm: t.fuelKgPerKm, maxTakeOffTonnes: t.maxTakeOffKg / 1000, fireCategory, aisles: t.aisles, ...body };
   all.set(id, facts); return facts;
 }
 // The facts of one aircraft in the airline: its listing if it was one of the first four, and otherwise its type with its own age and place.

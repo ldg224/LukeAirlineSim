@@ -1,7 +1,7 @@
 // The Finance pages: every dollar is counted once, loans come out even, and running out of money goes one step at a time.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { world } from './load.js';
+import { json, world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { leaseAircraft } from '../sim/fleet.js';
 import { fillWeek } from '../sim/timetable.js';
@@ -75,4 +75,14 @@ test('what paying early would change is what then happens, and the payments to c
   assert.equal(coming.length, 37); assert.equal(add(coming, (p) => p.back), 1e6); assert.equal(coming.at(-1).left, 0);
   const said = afterPaying(world, loan, day, 4e5), paid = act(s, now, world, 'loans', (mine, copy, out) => repay(world, copy, mine, out, loan.id, 4e5)).save, [next] = paid.loans.list; assert.equal(next.weekly, said.weekly); assert.ok(said.saves > 0); assert.equal(add(paymentsLeft(world, next, day), (p) => p.interest), add(coming, (p) => p.interest) - said.saves);
   const off = act(paid, now, world, 'loans', (mine, copy, out) => repay(world, copy, mine, out, loan.id, 1e9)).save, [past] = loanHistory(off); assert.equal(past.paid, 1e6); assert.equal(past.open, false); assert.equal(loanHistory(s)[0].open, true);
+});
+
+test('the cash chart has round, different amounts up its side, and starts at zero only when it should', async () => {
+  const { scaleOf } = await import('../app/money.js'), settings = json('config/settings.json');
+  for (const values of [[30e6, 30e6, 29759638], [26.1e6, 31.8e6], [100, 5e6], [-2e6, 3e6], [0, 0], [5e5]]) { const { low, top, marks } = scaleOf(settings, values); assert.ok(low <= Math.min(...values) && top >= Math.max(...values), String(values)); assert.equal(new Set(marks).size, marks.length); assert.ok(marks.length > 1); }
+  assert.equal(scaleOf(settings, [100, 5e6]).low, 0); assert.ok(scaleOf(settings, [26.1e6, 31.8e6]).low > 0); assert.ok(scaleOf(settings, [30e6, 29759638]).low <= 27e6);
+});
+
+test("today's cash is the airline's cash, and the likely line starts from it, even when the payments add up to something else", () => {
+  for (const extra of [0, 5e8]) { const s = { ...save, cash: save.cash + extra }, { was, next } = cashAhead(world, s, now, 28, 14), plain = cashAhead(world, save, now, 28, 14); assert.equal(was.at(-1).cash, s.cash); assert.deepEqual(next.map((d) => d.cash - s.cash), plain.next.map((d) => d.cash - save.cash)); }
 });

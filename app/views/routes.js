@@ -9,7 +9,8 @@ import { levelOf } from '../../sim/pricing.js';
 import { aircraftToTry, placesFrom, dailySeats, routeTotals, routeWeeks } from '../../sim/routes.js';
 import { profileOn } from '../../sim/service.js';
 
-export const styles = ['network.tokens', 'network', 'schedules.tokens', 'schedules'];
+export const styles = ['network.tokens', 'network', 'schedules.tokens', 'schedules', 'plane.tokens', 'plane', 'aircraft-picture'];
+export const needs = ['planes'];
 let chosenFrom = null, chosenType = null;
 const SORTS = { profit: 'Highest Profit', full: 'Fullest', passenger: 'Best Sales per Passenger km', seat: 'Best Sales per Seat km', flights: 'Most Flights', name: 'Name' }, LEVELS = { airline: "The Airline's", route: 'Its Own' };
 const view = { weeks: 0, sort: 'profit', text: '', country: '', full: '', service: '', level: '' };
