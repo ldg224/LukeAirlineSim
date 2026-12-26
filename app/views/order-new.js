@@ -13,6 +13,7 @@ import { checkRegistration, nextLetters, orderNew } from '../../sim/systems/orde
 
 const HOURS = 24;
 export const styles = ['aircraft-market.tokens', 'aircraft-market', 'plane.tokens', 'plane', 'aircraft-picture'];
+export const needs = ['planes'];
 // What the list was last asked for, and the order being made for each type, kept while the player looks at other pages.
 const nothing = () => ({ words: '', body: '', gate: '', runway: '', maker: '', least: {}, most: {} }), asked = { ...nothing(), made: 'now', from: null, to: null, seats: null, sort: 'family', look: 'families', more: false }, orders = new Map();
 // Each order the list can be in. x is a type with its price, its fuel for each seat, its next delivery and how it does on the route being checked.
@@ -80,8 +81,8 @@ function showList(root, ctx, types) {
     const on = moreOn(); $('[data-on]').textContent = on ? fmt.whole(on) : ''; $('[data-clear]').hidden = !(on || asked.words || asked.body || asked.seats || asked.to);
     // In family order each family is together under its picture. In any other order it is one plain list.
     const groups = asked.sort === 'family' ? [...new Set(list.map((t) => t.family))].map((f) => list.filter((t) => t.family === f)) : list.length ? [list] : [];
-    $('[data-list]').innerHTML = !list.length ? '<section class="card"><p class="empty am-none"><b>No Aircraft Match</b>Take off a filter, or press Clear All.</p></section>' : look === 'table' ? table(list, r) : look === 'chart' ? chart(list, r) : groups.map((some) => { const shot = asked.sort === 'family' && some.map((t) => pictureOfType(world, t.id)).find(Boolean), fresh = some.find((t) => t.canOrder);
-      return `<section class="card am-family">${asked.sort === 'family' ? `<header>${shot || ''}<div><h2>${esc(some[0].family)}</h2><p class="dim">${esc(some[0].maker)}</p><p class="dim">${fresh ? waitOf(ctx, fresh) : 'No longer made'}</p></div></header>` : ''}<ul>${some.map((t) => row(t, r)).join('')}</ul></section>`; }).join('');
+    $('[data-list]').innerHTML = !list.length ? '<section class="card"><p class="empty am-none"><b>No Aircraft Match</b>Take off a filter, or press Clear All.</p></section>' : look === 'table' ? table(list, r) : look === 'chart' ? chart(list, r) : groups.map((some) => { const fresh = some.find((t) => t.canOrder);
+      return `<section class="card am-family">${asked.sort === 'family' ? `<header>${pictureOfType(world, (fresh ?? some[0]).id)}<div><h2>${esc(some[0].family)}</h2><p class="dim">${esc(some[0].maker)}</p><p class="dim">${fresh ? waitOf(ctx, fresh) : 'No longer made'}</p></div></header>` : ''}<ul>${some.map((t) => row(t, r)).join('')}</ul></section>`; }).join('');
   }
   const setPort = (key, iata) => { asked[key] = iata; $(`#am-${key}`).value = iata ? placeName(portOf(iata)) : ''; }, onClick = (e) => {
     const b = e.target.closest('button'); if (!b) return; const { set, to } = b.dataset;
@@ -116,7 +117,7 @@ function showType(root, ctx, type) {
   const tile = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`, line = (name, value, look = '') => `<tr class="${look}"><th scope="row">${name}</th><td>${value}</td></tr>`, choice = (name, value, on, title, note, price = '') => `<label class="am-choice"><input type="radio" name="${name}" value="${esc(value)}" ${on ? 'checked' : ''}><b>${esc(title)}</b><b>${price}</b><small>${note}</small></label>`;
   const mix = (d) => planOf(d).cabins.map((c, i) => `${fmt.whole(c.seats)} ${find(world.cabin.classes, d.cabins[i].class).name}`).join(', '), leaseOne = () => newQuote(world, { type: type.id, count: 1, finance: 'lease', years: want.years }), buyOne = newQuote(world, { type: type.id, count: 1, finance: 'buy' });
   root.innerHTML = `<div class="page am"><a class="am-back" href="#order-new">${icon('arrow-left')}All New Aircraft</a><div class="am-order"><div class="am-build">
-    <section class="card am-top ${facts.drawing ? '' : 'is-plain'}">${pictureOfType(world, type.id, 'am-photo', { small: false })}<div class="am-title"><h1>${esc(type.name)}</h1><p class="dim">${waitOf(ctx, type)}</p><p><a href="#manufacturers/${esc(type.id)}">Sizes, Weights and Who Flies It</a></p>
+    <section class="card am-top">${pictureOfType(world, type.id, 'am-photo', { small: false })}<div class="am-title"><h1>${esc(type.name)}</h1><p class="dim">${waitOf(ctx, type)}</p><p><a href="#manufacturers/${esc(type.id)}">Sizes, Weights and Who Flies It</a></p>
       <dl class="am-tiles">${tile('Seats', `${fmt.whole(type.typicalSeats)} to ${fmt.whole(type.mostSeats)}`)}${tile('Range', '<span data-range></span>')}${tile('Runway', fmt.m(type.runwayM))}${tile('Cruise', `${fmt.whole(type.cruiseKmh)} km/h`)}${tile('Fuel a Km', '<span data-fuel></span>')}${tile('Pilots', fmt.whole(type.crewPilots))}</dl></div></section>
     <section class="card am-step"><h2>Lease or Buy</h2><div class="am-choices is-pair" data-finance></div><div class="field am-years" data-years><label for="years">Lease Length <b></b></label><input id="years" type="range" min="0" max="${rules.leaseNew.years.length - 1}" value="${rules.leaseNew.years.indexOf(want.years)}"><small class="dim">A longer lease has a lower rent, but leaving early costs up to ${fmt.count(rules.breakWeeks, 'week', 'weeks')} of rent.</small></div></section>
     ${engines.length > 1 ? `<section class="card am-step"><h2>Engines</h2><div class="am-choices is-pair">${engines.map((e) => choice('engines', e, e === want.engines, e, says(e))).join('')}</div></section>` : ''}

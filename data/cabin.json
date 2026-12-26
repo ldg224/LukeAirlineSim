@@ -458,7 +458,7 @@
   ],
   "pitchStepM": 0.01,
   "maxRows": 60,
-  "maxCabins": 4,
+  "maxCabins": 4, "typesShown": 5,
   "defaultRows": 3,
   "dividerM": 0.12,
   "cmPerM": 100,

@@ -7,22 +7,22 @@ import { find, freeName } from '../../sim/cabin.js';
 import { stillHere } from '../../sim/aircraft-market.js';
 
 export const styles = ['cabins.tokens', 'cabins', 'plane.tokens', 'plane', 'aircraft-picture'];
-export const needs = ['seat-explorer'];
+export const needs = ['seat-explorer', 'planes'];
 // The aircraft the player last picked to design for, kept while they look at other pages.
 let lastAircraft = null;
 // #cabins is the list, and #cabins/3 is design 3 in the editor.
 export const show = (root, ctx, id) => { const design = ctx.save.cabins.find((c) => String(c.id) === id); return design ? showEditor(root, ctx, design) : showList(root, ctx); };
 
 function showList(root, ctx) {
-  const { world, save, fmt, keep, go, planOf } = ctx, typeOf = (plane) => typeOfPlane(world, plane), has = (a) => Boolean(a.drawing);
+  const { world, save, fmt, keep, go, planOf } = ctx, typeOf = (plane) => typeOfPlane(world, plane);
   let aircraft = world.aircraft.find((a) => a.id === (lastAircraft ?? typeOf(save.fleet[0] ?? {}))) ?? world.aircraft[0];
   const add = (from) => { const design = structuredClone({ ...from, id: save.nextCabinId++, name: freeName(from.name, save.cabins.map((d) => d.name), world.founding.name.max), aircraft: from.aircraft }); save.cabins.push(design); keep(); return design; };
   let asking = null, words = '';
   const yours = (a) => { const n = save.fleet.filter((p) => typeOf(p) === a.id).length; return n ? `You Have ${fmt.whole(n)}` : 'None Yet'; };
-  // Without a search: the types you fly or have picked, and the ones with a picture. A search looks through every type.
+  // Without a search: the types you fly or have picked, and the first few. A search looks through every type.
   // One that has left the game shows only to a player who still has it, or a cabin made for it.
-  const shown = () => { const asked = words.trim().toLowerCase(), here = stillHere(world, save); return world.aircraft.filter((a) => here(a) || save.cabins.some((d) => d.aircraft === a.id)).filter((a) => (asked ? a.name.toLowerCase().includes(asked) : has(a) || a === aircraft || save.fleet.some((p) => typeOf(p) === a.id))); };
-  const cards = () => shown().map((a) => { const shot = pictureOfType(world, a.id); return `<button type="button" class="craft ${shot ? '' : 'is-text'}" data-aircraft="${esc(a.id)}" aria-pressed="${a === aircraft}">${shot}<span class="craft-text"><b>${esc(a.short)}</b><small class="craft-state">${yours(a)}</small></span></button>`; }).join('') || '<p class="dim">No aircraft has that name.</p>';
+  const shown = () => { const asked = words.trim().toLowerCase(), here = stillHere(world, save); return world.aircraft.filter((a) => here(a) || save.cabins.some((d) => d.aircraft === a.id)).filter((a, i) => (asked ? a.name.toLowerCase().includes(asked) : i < world.cabin.typesShown || a === aircraft || save.fleet.some((p) => typeOf(p) === a.id))); };
+  const cards = () => shown().map((a) => `<button type="button" class="craft" data-aircraft="${esc(a.id)}" aria-pressed="${a === aircraft}">${pictureOfType(world, a.id)}<span class="craft-text"><b>${esc(a.short)}</b><small class="craft-state">${yours(a)}</small></span></button>`).join('') || '<p class="dim">No aircraft has that name.</p>';
   const row = (name, value) => `<tr><th scope="row">${name}</th><td>${value}</td></tr>`;
   const mix = (d, plan) => `<ul class="mix">${d.cabins.map((c, i) => `<li style="--c:var(--class-${esc(c.class)})">${esc(find(world.cabin.classes, c.class).name)} <b>${fmt.whole(plan.cabins[i].seats)}</b></li>`).join('')}</ul>`;
   const card = (d, plan, title, actions, saved = false) => `<li class="card design">${ctx.cabinPlan(d)}<div class="design-text"><div class="design-title"><h3>${title}</h3>${plan.problems.length ? pill('Does Not Fit', 'is-bad') : ''}</div>${saved ? `<p class="dim">${esc(find(world.aircraft, d.aircraft).name)}</p>` : ''}${mix(d, plan)}
@@ -36,8 +36,8 @@ function showList(root, ctx) {
       : `<a class="button" href="#cabins/${d.id}">${icon('pencil')}Edit</a><button type="button" class="button" data-copy="${d.id}">${icon('copy')}Duplicate</button><button type="button" class="button" data-ask="${d.id}">${icon('trash')}Delete</button>`, true)).join('')}</ul>` : ''}
     <h2 class="section-title">Start a New Design</h2><div class="picker search craft-find">${icon('search')}<input type="search" data-find value="${esc(words)}" placeholder="Find an aircraft" aria-label="Find an aircraft" autocomplete="off"></div><div class="crafts cabin-crafts" role="group" aria-label="Aircraft to design for">${cards()}</div>
     ${starts(false)}${starts(true)}
-    <div class="${has(aircraft) ? 'split' : ''}">${pictureOfType(world, aircraft.id, 'cb-type', { small: false })}<section class="card lease"><header><h2>${esc(aircraft.name)}</h2><p class="dim">${yours(aircraft)}</p></header>
-      <table class="facts"><tbody>${row('Most Seats Allowed', fmt.whole(aircraft.maxSeats))}${row('Cabin Length', `${fmt.one(aircraft.cabinLengthM)} m`)}${row('Cabin Width', `${fmt.one(aircraft.cabinWidthM)} m`)}${row('Range', fmt.km(typeFacts(world, aircraft.id).rangeKm))}${row('Cruise Speed', `${fmt.whole(typeFacts(world, aircraft.id).cruiseKmh)} km/h`)}</tbody></table>${has(aircraft) ? '<p class="hint">The picture shows the aircraft type, not your airline’s colours.</p>' : ''}</section></div></div>`;
+    <div class="split">${pictureOfType(world, aircraft.id, 'cb-type', { small: false })}<section class="card lease"><header><h2>${esc(aircraft.name)}</h2><p class="dim">${yours(aircraft)}</p></header>
+      <table class="facts"><tbody>${row('Most Seats Allowed', fmt.whole(aircraft.maxSeats))}${row('Cabin Length', `${fmt.one(aircraft.cabinLengthM)} m`)}${row('Cabin Width', `${fmt.one(aircraft.cabinWidthM)} m`)}${row('Range', fmt.km(typeFacts(world, aircraft.id).rangeKm))}${row('Cruise Speed', `${fmt.whole(typeFacts(world, aircraft.id).cruiseKmh)} km/h`)}</tbody></table><p class="hint">The picture shows the aircraft type, not your airline’s colours.</p></section></div></div>`;
   };
   const on = (e) => {
     const b = e.target.closest('button'); if (!b) return;

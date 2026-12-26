@@ -7,7 +7,7 @@ import { localAt } from '../../sim/clock.js';
 import { marketOf, stillMade, typesNow, usedOn } from '../../sim/aircraft-market.js';
 
 export const styles = ['manufacturers.tokens', 'manufacturers', 'plane.tokens', 'plane', 'aircraft-picture'];
-export const needs = ['airline-pages'];
+export const needs = ['airline-pages', 'planes'];
 const BODY = { turboprop: 'Turboprop', regional: 'Regional Jet', narrow: 'Single Aisle', wide: 'Twin Aisle' };
 const plain = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(), add = (list, value) => list.reduce((n, x) => n + value(x), 0);
 let made = false;
