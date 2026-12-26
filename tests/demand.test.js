@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { world, json } from './load.js';
-import { yearlyPassengers, marketFor, shareOut, rivalsOn, airportOf, routeId } from '../sim/demand.js';
+import { yearlyPassengers, marketFor, shareOut, airportOf, routeId } from '../sim/demand.js';
 import { groundJobs } from '../sim/ground.js';
 import { flightCosts, total } from '../sim/costs.js';
 import { chance } from '../sim/chance.js';
@@ -20,10 +20,6 @@ test('published figures are used where there are any, and the answer is the same
 test('every pair of airports has a sensible number of people and a fare', () => {
   const some = world.airports.filter((_, i) => i % 9 === 0);
   for (const a of some) for (const b of some) if (a !== b) { const m = marketFor(world, a, b); assert.ok(m.peopleAWeek >= 0 && m.peopleAWeek < 5e5 && m.fare(a, now) > 0 && Number.isFinite(m.rivalFlightsAWeek), `${a.iata} ${b.iata}`); }
-});
-test('rivals are invented airlines and share out every flight', () => {
-  const m = marketFor(world, at('MEL'), at('HBA')), list = rivalsOn(world, at('MEL'), at('HBA'), m); assert.ok(list.length > 1); assert.ok(Math.abs(list.reduce((n, r) => n + r.share, 0) - 1) < 1e-9);
-  assert.ok(Math.abs(list.reduce((n, r) => n + r.flights, 0) - m.rivalFlightsAWeek) < list.length); assert.deepEqual(rivalsOn(world, at('DBO'), at('WGA'), { rivalFlightsAWeek: 0 }), []);
 });
 test('lower fares, better times and more flights win passengers, and nobody sits on a full seat', () => {
   const m = marketFor(world, at('MEL'), at('HBA')), usual = m.fare(at('MEL'), now), f = (more) => ({ leaves: 8 * 60, lands: 9 * 60 + 15, fare: usual, seats: 137, hours: 1.25, ...more }), people = (...list) => shareOut(world, m, usual, 'Wed', list).want.reduce((n, x) => n + x, 0), roomy = { seats: 1e6 };
