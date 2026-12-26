@@ -3,7 +3,7 @@ import { loadWorld, readText, writeText } from './store.js';
 import { pack, unpack } from './pack.js';
 import { formats, esc, icon, logo, placeName } from './dom.js';
 import { drawFigures } from './figures.js';
-import { bindPicker, searchAll } from './picker.js';
+import { drawBar, refreshBar, shapeBar } from './topbar.js';
 import { pagesIn, pageReady, loadPage } from './pages.js';
 import { drawMenu } from './menu.js';
 import { drawPlan } from './plan.js';
@@ -59,28 +59,25 @@ function readSave() {
 }
 
 function showCount() {
+  refreshBar(app.querySelector('.bar'), { save, fmt });
   const counts = { problems: [problemsToFix(save, planOf, noticesFrom(world, save, now())).length, 'problem to fix', 'problems to fix'], messages: [unread(world, save), 'message not read', 'messages not read'] };
   for (const box of app.querySelectorAll('[data-count]')) { const [count, one, many] = counts[box.dataset.count]; box.hidden = !count; box.textContent = fmt.whole(count); box.setAttribute('aria-label', fmt.count(count, one, many)); }
 }
 
-const isPhone = () => root.dataset.layout === 'phone', searchHint = () => (isPhone() ? 'Search' : 'Search Airports, Routes, Aircraft and Cabins');
+const isPhone = () => root.dataset.layout === 'phone';
 
 function shell(home) {
   const a = save.airline;
   app.innerHTML = `<a class="skip" href="#main">Skip to the Page</a>
   <aside class="menu">${logo(world.settings.game.name)}<div class="airline"><b>${esc(a.name)}</b><span>${esc(homeLine(home))}</span></div>
     <nav aria-label="Main"></nav></aside>
-  <header class="bar"><div class="picker search">${icon('search')}<input id="find" type="search" autocomplete="off" spellcheck="false" placeholder="${searchHint()}" aria-label="Search airports, routes, aircraft and cabins" role="combobox" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list"><ul id="find-list" role="listbox" aria-label="Results" hidden></ul></div>
-    <p class="clocks"><b data-clock-home></b><span data-clock-utc></span></p></header>
+  <header class="bar"></header>
   <main id="main" tabindex="-1"></main>`;
-  const box = document.getElementById('find');
-  bindPicker(box, document.getElementById('find-list'), { find: (text) => searchAll(world, save, text), nothing: 'Nothing found. Try a city, an airport code or an aircraft.', onPick: (x) => { box.value = ''; box.blur(); if (location.hash === x.go) draw(true); else location.hash = x.go; } });
+  clock = drawBar(app.querySelector('.bar'), { world, save, fmt, home, now, isPhone, page: address()[0], open: (go) => { if (location.hash === go) draw(true); else location.hash = go; } });
   app.querySelector('.skip').onclick = (e) => { e.preventDefault(); document.getElementById('main').focus(); };
-  const tick = () => { app.querySelector('[data-clock-home]').textContent = `${fmt.time(now(), home.zone)} ${placeName(home)}`; app.querySelector('[data-clock-utc]').textContent = `${fmt.time(now(), 'UTC')} UTC`; };
-  tick(); clock = setInterval(tick, world.settings.ui.clockRefreshMs);
   showMenu();
 }
-function showMenu() { drawMenu(app.querySelector('.menu nav'), { menu: world.menu, key: world.settings.game.menuKey, page: address()[0].page, isPhone: isPhone() }); showCount(); }
+function showMenu() { drawMenu(app.querySelector('.menu nav'), { menu: world.menu, key: world.settings.game.menuKey, favouritesKey: world.settings.game.favouritesKey, page: address()[0].page, isPhone: isPhone(), drawn: showCount }); }
 
 const homeLine = (at) => `${save.airline.iata} · ${placeName(at)} (${at.iata})`;
 // Swaps in another airline, or none at all.
@@ -142,7 +139,7 @@ function watchSize() {
   const set = () => { root.dataset.layout = phone.matches ? 'phone' : laptop.matches ? 'laptop' : 'desktop'; root.dataset.size = tablet.matches ? 'tablet' : small.matches ? 'small' : 'full'; };
   set(); for (const query of [phone, laptop, small, tablet]) query.addEventListener('change', () => { set(); if (query === phone) relayout(); });
   // Pages keep what the player has typed and only redraw the parts that are different on a phone.
-  function relayout() { const box = document.getElementById('find'); if (box) { box.placeholder = searchHint(); showMenu(); } screen.relayout?.(); }
+  function relayout() { if (app.querySelector('.bar')) { shapeBar(app.querySelector('.bar'), isPhone()); showMenu(); } screen.relayout?.(); }
 }
 
 try {
