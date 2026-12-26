@@ -1,2 +1,2 @@
 /* Sizes only the schedule pages use */
-:root { --sc-ribbon-h: 1.75rem; --sc-ribbon-in: .3125rem; --sc-to-w: 9rem; --sc-tool-gap: 1.125rem; --sc-days: 7; --sc-figures: 4; --sc-days-w: 26rem; --sc-off: .4; --sc-label: 5rem; --sc-between: var(--chart); }
+:root { --sc-ribbon-h: 1.75rem; --sc-ribbon-in: .3125rem; --sc-to-w: 9rem; --sc-tool-gap: 1.125rem; --sc-days: 7; --sc-crew-n: 3; --sc-num: 5rem; --sc-text: 14rem; --sc-figures: 4; --sc-days-w: 26rem; --sc-off: .4; --sc-label: 5rem; --sc-between: var(--chart); }

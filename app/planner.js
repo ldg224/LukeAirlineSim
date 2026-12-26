@@ -1,10 +1,12 @@
 // What planning a week has in common on the route page and the schedule page: the box for one flight or turnaround, ways to put a fault right, and when a new week starts.
 import { esc, icon, placeName } from './dom.js';
 import { MINUTE, DAY, WEEK, weekday, localAt, minutesOf } from '../sim/clock.js';
-import { airportOf } from '../sim/demand.js';
-import { bookedBy, cancelQueued, homeZone, nextMidnight, upsetBy } from '../sim/live.js';
+import { airportOf, routeId } from '../sim/demand.js';
+import { bookedBy, cancelQueued, homeZone, nextMidnight, planFor, upsetBy } from '../sim/live.js';
 import { canFollow, partnerOf, refMonday, setDays, setTimeOn, settle, timeOn } from '../sim/timetable.js';
 import { fixesFor } from '../sim/schedule.js';
+import { airlineOf, flightsOn as othersOn } from '../sim/airlines.js';
+import { needOf, hotelsWeekly, isBase } from '../sim/personnel.js';
 
 const allDay = 24 * 60, clock = (ctx, m) => ctx.fmt.time(m * MINUTE, 'UTC'), fullDay = (ctx, d) => ctx.fmt.weekday((refMonday(ctx.now()) + WEEK.indexOf(d)) * DAY, 'UTC');
 export const queuedOf = (save, id) => (save.queued ?? []).find((q) => q.aircraft === id);
@@ -20,12 +22,18 @@ export function flightBox(ctx, { at, put, redraw, extra = () => '' }) {
   function earlier(f) { const { week, draft } = at(), before = week[week.findIndex((x) => x.n === f.n && x.day === f.day) - 1]; return before && before.row === f.row && canFollow(draft.legs, f.leg, before.leg) ? before.leg : null; }
   const isOne = (open, leg) => leg.days.length > 1 && (open.one ?? leg.times?.[open.day] !== undefined);
 
+  // When other airlines leave the same way that day, nearest first, and whether one is close enough to share the same passengers.
+  function others(f, day) {
+    const { closeMinutes, othersShown } = rules.wholeWeek, at = localAt(f.leavesAt, f.zones[0]).minutes, gap = (x) => Math.abs(x.leaves - at), list = othersOn(world, save, routeId(f.from, f.to), f.day).filter((x) => x.from === f.from && x.days.includes(day)).sort((a, b) => gap(a) - gap(b)); if (!list.length) return '';
+    const near = list.filter((x) => gap(x) <= closeMinutes).length; return `<p class="hint">${near ? `<b class="bad">${fmt.count(near, 'other flight leaves', 'other flights leave')} within ${closeMinutes} minutes.</b> ` : ''}Nearest: ${list.slice(0, othersShown).map((x) => `${clock(ctx, x.leaves)} ${esc(airlineOf(world, x.airline).name)}`).join(', ')}.</p>`;
+  }
+
   function flight(f, open) {
     const { plane, draft } = at(), { leg } = f, partner = partnerOf(draft.legs, leg), one = isOne(open, leg), own = leg.times?.[open.day] !== undefined, day = esc(fullDay(ctx, open.day)), real = save.flights.find((x) => x.number === f.n && x.aircraft === plane.id && !x.landed && x.seats && weekday(x.day) === open.day);
     return `${head(`${code} ${f.n}`, `${city(f.from)} to ${city(f.to)}`)}<div class="pop-row"><div><label for="leaves">Leaves</label>${step('move', `<input id="leaves" data-time value="${fmt.time(f.leavesAt, f.zones[0])}" inputmode="numeric" autocomplete="off">`)}</div><dl><dt>Lands</dt><dd>${fmt.time(f.landsAt, f.zones[1])}</dd></dl></div>
       ${leg.days.length > 1 ? `<div><span class="label">This Time Is For</span><div class="segment pop-scope"><button type="button" data-scope="all" aria-pressed="${!one}">Every Day</button><button type="button" data-scope="one" aria-pressed="${one}">Only ${day}</button></div>${own ? `<p class="hint">Other days leave at ${clock(ctx, leg.at)}. <button type="button" class="as-link" data-same-time>Use That on ${day} Too</button></p>` : ''}</div>` : ''}
       ${leg.follows !== null || earlier(f) ? `<label class="tick"><input type="checkbox" data-asap ${leg.follows !== null ? 'checked' : ''}>Leave as Soon as the Aircraft Is Ready</label>` : ''}<div><span class="label">${partner ? 'Both Ways Fly On' : 'Flies On'}</span><div class="days">${WEEK.map((d) => `<button type="button" data-day="${d}" aria-label="${fullDay(ctx, d)}" aria-pressed="${leg.days.includes(d)}">${d.slice(0, 2)}</button>`).join('')}</div></div>
-      ${real ? `<p class="verdict">${icon('users')}<span>${fmt.whole(bookedBy(world, real, ctx.now()).sold)} of ${fmt.whole(real.seats)} seats booked for ${fmt.day(real.leavesAt, f.zones[0])}.</span></p>` : ''}<div class="actions">${partner ? '<button type="button" class="button is-bad" data-remove="both">Remove Both Ways</button><button type="button" class="button is-bad" data-remove="one">Remove Only This</button>' : '<button type="button" class="button is-bad" data-remove="one">Remove Flight</button>'}</div>${extra(f)}`;
+      ${real ? `<p class="verdict">${icon('users')}<span>${fmt.whole(bookedBy(world, real, ctx.now()).sold)} of ${fmt.whole(real.seats)} seats booked for ${fmt.day(real.leavesAt, f.zones[0])}.</span></p>` : ''}<div class="actions">${partner ? '<button type="button" class="button is-bad" data-remove="both">Remove Both Ways</button><button type="button" class="button is-bad" data-remove="one">Remove Only This</button>' : '<button type="button" class="button is-bad" data-remove="one">Remove Flight</button>'}</div>${others(f, open.day)}${extra(f)}`;
   }
   function turn(f) {
     const { work, next } = f, total = work.minutes, then = `${code} ${next.n}`, zone = homeZone(world, save), away = next.from !== f.to, sameRow = next.leavesAt - f.landsAt < DAY && localAt(next.leavesAt, zone).day === localAt(f.landsAt, zone).day;
@@ -105,4 +113,14 @@ export function waitingWeek(ctx, { plane, redraw }) {
       Object.assign(save, done.save); save.drafts = save.drafts.filter((x) => x.aircraft !== plane().id); ctx.keep(); ctx.notice(`${plane().registration} keeps the week it had.`); redraw(); return true;
     },
   };
+}
+
+// One aircraft as a photo card. look is is-free, is-some or is-out, and state says why in a few words.
+export function craftCard({ world, save, fmt }, plane, { look, state, hours, pressed, hook }) {
+  const { craft } = planFor(world, plane, save), pic = world.photos[craft.photo], sum = hours.reduce((x, y) => x + y, 0);
+  return `<button type="button" class="craft ${look}" ${hook}="${plane.id}" aria-pressed="${pressed}">${pic ? `<img src="${esc(pic.file)}" alt="" title="Photo: ${esc(pic.by)}, ${esc(pic.licence)}" style="--focus:${esc(pic.focus ?? 'center')}">` : ''}<span class="craft-text"><b>${esc(plane.registration)}</b><span class="craft-bars" aria-hidden="true">${hours.map((h) => `<i style="--v:${Math.min(1, h / world.settings.ui.fullDayHours)}"></i>`).join('')}</span><span class="craft-type">${esc(craft.name)}</span><small class="craft-hours">${sum ? `${fmt.whole(Math.round(sum))} h a Week` : 'Empty Week'}</small><small class="craft-state">${state}</small></span></button>`;
+}
+// The crew one week needs by itself: { pilots, crew, nights, hotels }, with hotels in dollars a week.
+export function crewOf({ world, save }, aircraft, legs) {
+  const need = needOf(world, save, [{ aircraft, legs, since: 0 }]); return { pilots: Object.values(need.pilots).reduce((n, x) => n + x, 0), crew: need.crew, nights: need.away.filter((x) => !isBase(save, x.iata)).length, hotels: hotelsWeekly(world, save, need.away) };
 }

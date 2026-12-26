@@ -3,7 +3,7 @@
  "boardingMinutes": 40,
  "lateAfterMinutes": 15,
  "estimate": ["groundAndClimbHours", "boardingMinutes", "noticeMinutes", "quiet", "cancelled", "attention"],
- "wholeWeek": {"about": "Moving a whole week: the buttons on the schedule page, in minutes. mostStops is how many airports one trip can call at before it goes back, and mostFixes how many ways to put a fault right are offered", "moves": [-60, -15, 15, 60], "mostStops": 4, "mostFixes": 3},
+ "wholeWeek": {"about": "Moving a whole week: the buttons on the schedule page, in minutes. mostStops is how many airports one trip can call at before it goes back, and mostFixes how many ways to put a fault right are offered. mostIdeas is how many trips are suggested, from the nearest triedPlaces. Another airline leaving within closeMinutes is pointed out, and othersShown of them are named. nameLetters is the longest name or label for a week, and mostLabels how many labels one can have", "moves": [-60, -15, 15, 60], "mostStops": 4, "mostFixes": 3, "mostIdeas": 3, "triedPlaces": 8, "closeMinutes": 30, "othersShown": 3, "nameLetters": 32, "mostLabels": 5},
  "stepMinutes": 5, "placeMinutes": 15, "joinMinutes": 30,
  "firstNumber": 101,
  "emptyNumber": 901,

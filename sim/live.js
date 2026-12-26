@@ -354,9 +354,9 @@ export function upsetBy(before, week, clock, world) {
 export function layWeeks(before, weeks, clock, world) {
   const now = Math.max(clock, before.advancedTo), save = copy(world, advance(before, now, world)), was = outline(save), mine = new Set(weeks.map((w) => w.aircraft)), starts = new Map(), booked = () => save.flights.filter((f) => mine.has(f.aircraft) && f.seats && waiting(f)).reduce((sum, f) => sum + bookedBy(world, f, now).sold, 0), had = booked();
   const kept = new Map(save.flights.filter((f) => mine.has(f.aircraft) && f.seats && waiting(f)).map((f) => [f.id, { ...bookedBy(world, f, now), onSaleAt: f.onSaleAt }]));
-  for (const { aircraft } of weeks) layWeek(world, save, { aircraft, legs: [], fares: {} }, now);
-  for (const week of weeks) { const start = layWeek(world, save, week, now, kept); if (start.problem) return { save: before, ...start, aircraft: week.aircraft }; if (week.legs.length) starts.set(week.aircraft, start.at); }
-  tellAll(world, save, now, weeks.map((w) => ({ kind: 'week-started', aircraft: w.aircraft, swapped: true })));
+  const at = weeks[0].from ?? 0, later = at > nextMidnight(world, save, now); for (const { aircraft } of weeks) layWeek(world, save, { aircraft, legs: [], fares: {}, ...(later && { from: at, later }) }, now);
+  for (const week of weeks) { if (later && !week.legs.length) continue; const start = layWeek(world, save, { ...week, later }, now, kept); if (start.problem) return { save: before, ...start, aircraft: week.aircraft }; if (week.legs.length) starts.set(week.aircraft, start.at); }
+  if (!later) tellAll(world, save, now, weeks.map((w) => ({ kind: 'week-started', aircraft: w.aircraft, swapped: true })));
   tellChanges(world, save, now, was); return { save, starts, lost: Math.max(0, had - booked()) };
 }
 

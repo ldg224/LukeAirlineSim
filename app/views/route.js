@@ -5,7 +5,7 @@ import { named } from '../tail.js';
 import { createLiveMap } from '../livemap.js';
 import { allDay, axis, beginWeek, busyTimes, isChanged, layOutWeek, pieces, place, problemText, refused, share } from '../week.js';
 import { slotLine } from '../ground.js';
-import { fixButtons, flightBox, placeBox, startDate, waitingWeek, weekOf } from '../planner.js';
+import { craftCard, fixButtons, flightBox, placeBox, startDate, waitingWeek, weekOf } from '../planner.js';
 import { slotsFor } from '../../sim/slots.js';
 import { MINUTE, DAY, WEEK, weekday, localAt, minutesOf } from '../../sim/clock.js';
 import { airportOf, routeId } from '../../sim/demand.js';
@@ -132,8 +132,8 @@ export function showRoute(root, ctx, id) {
   function drawCrafts() {
     const most = ui.craftsShown, shown = everyCraft || fleet.length <= most ? order : [...new Set([...order.slice(0, most - 1), plane.id, ...order])].slice(0, most);
     $('.crafts').innerHTML = shown.map((id) => {
-      const a = fleet.find((x) => x.id === id) && save.fleet.find((x) => x.id === id), p = planFor(world, a, save), { craft } = p, pic = world.photos[craft.photo], [look, state] = standing(a), hours = hoursByDay(p, legsOf(a)), sum = hours.reduce((x, y) => x + y, 0);
-      return `<button type="button" class="craft ${look}" data-craft="${id}" aria-pressed="${id === plane.id}">${pic ? `<img src="${esc(pic.file)}" alt="" title="Photo: ${esc(pic.by)}, ${esc(pic.licence)}" style="--focus:${esc(pic.focus ?? 'center')}">` : ''}<span class="craft-text"><b>${esc(a.registration)}</b><span class="craft-bars" aria-hidden="true">${hours.map((h) => `<i style="--v:${Math.min(1, h / ui.fullDayHours)}"></i>`).join('')}</span><span class="craft-type">${esc(craft.name)}</span><small class="craft-hours">${sum ? `${fmt.whole(Math.round(sum))} h a Week` : 'Empty Week'}</small><small class="craft-state">${state}</small></span></button>`;
+      const a = fleet.find((x) => x.id === id) && save.fleet.find((x) => x.id === id), [look, state] = standing(a);
+      return craftCard(ctx, a, { look, state, hours: hoursByDay(planFor(world, a, save), legsOf(a)), pressed: id === plane.id, hook: 'data-craft' });
     }).join('') + (fleet.length > most ? `<button type="button" class="button craft-more" data-crafts>${everyCraft ? 'Show Fewer' : `Show All ${fmt.whole(fleet.length)} Aircraft`}</button>` : '');
   }
 

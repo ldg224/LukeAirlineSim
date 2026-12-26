@@ -9,7 +9,7 @@ import { advance, startWeek, planFor, marketOf, bookedBy, cancelQueued, nextMidn
 import { weekProblems } from '../sim/routes.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { DAY, WEEK, localAt, weekday } from '../sim/clock.js';
-import { fixesFor, weekFacts, tripLegs, timeFor, withTrip, faresFor, shiftWeek, copyDay, weekResult, swapWeeks } from '../sim/schedule.js';
+import { copyWeek, exchangeFlights, fixesFor, ideasFor, tripsIn, weekFacts, tripLegs, timeFor, withTrip, faresFor, shiftWeek, copyDay, weekResult, swapWeeks } from '../sim/schedule.js';
 
 const start = Date.parse('2026-12-07T00:00:00Z'), now = start + 6 * DAY, add = (list, of) => list.reduce((sum, x) => sum + of(x), 0);
 const base = () => { let s = bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, start, { economy: { ...world.economy, startingCash: 1e8 }, version: 1 }), world); world.leases.offers.slice(0, 2).forEach((o, i) => { s = leaseAircraft(s, o, `VH-TS${'AB'[i]}`, start, world.leases); }); return s; };
@@ -83,4 +83,20 @@ test('people who would lose their booking are counted, and the safe date loses n
   const [a, b, ...rest] = draft.legs, less = { ...draft, legs: rest.map((x) => (x.follows === b.n ? { ...x, follows: null, shift: 0 } : x)) }, booked = save.flights.filter((f) => noSeats(f) && [a.n, b.n].includes(f.number) && f.plannedLeavesAt >= daysOn(1)).map((f) => bookedBy(world, f, now).sold);
   const upset = upsetBy(save, less, now, world); assert.equal(upset.lost, add(booked, (n) => n)); assert.equal(upset.flights, booked.filter(Boolean).length); assert.ok(upset.lost > 0);
   assert.equal(upsetBy(save, { ...less, from: upset.safe }, now, world).lost, 0); assert.equal(upsetBy(save, { ...draft, legs: shiftWeek(plan, draft.legs, 15, now) }, now, world).lost, 0);
+});
+test('one trip can go to another aircraft with everyone who booked, today or on a later date', () => {
+  const trips = tripsIn(plan, draft.legs, now), last = trips.at(-1); assert.equal(trips.length, draft.legs.length / 2); assert.deepEqual(last.stops, ['MEL', 'HBA', 'MEL']);
+  const idle = { ...save, timetables: save.timetables.filter((t) => t.aircraft === 1), flights: save.flights.filter((f) => f.aircraft === 1) };
+  for (const from of [0, daysOn(5)]) {
+    const { save: next, problem, lost } = exchangeFlights(idle, { kind: 'trip', one: 1, other: 2, numbers: last.numbers, from }, now, world); assert.equal(problem, undefined); assert.equal(lost, 0);
+    const later = advance(next, now + 12 * DAY, world); assert.equal(later.cancelled.length, 0); assert.deepEqual(later.queued, []);
+    for (const f of later.flights.filter((x) => x.seats && !x.left)) assert.equal(f.aircraft === 2, last.numbers.includes(f.number)); assert.deepEqual(later.timetables.map((t) => t.legs.length), [draft.legs.length - 2, 2]);
+  }
+});
+test('a copied week has numbers of its own and the same times', () => {
+  const legs = copyWeek(world, save, draft.legs, 1, now); assert.ok(!legs.some((x) => used.includes(x.n))); assert.deepEqual(legs.map((x) => [x.from, x.to, x.at, x.days]), draft.legs.map((x) => [x.from, x.to, x.at, x.days])); assert.equal(legs.filter((x) => x.follows !== null).length, draft.legs.filter((x) => x.follows !== null).length);
+});
+test('suggested trips fit in the week and earn what they say', () => {
+  const small = { ...draft, legs: draft.legs.slice(0, 2) }, list = ideasFor(world, save, small, [...WEEK], now); assert.ok(list.length); for (const x of list) { assert.deepEqual(weekProblems(world, save, { ...small, legs: x.legs }, now), []); assert.ok(x.adds > 0); }
+  assert.ok(weekFacts(plan, small.legs, now).idle > weekFacts(plan, draft.legs, now).idle);
 });
