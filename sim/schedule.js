@@ -89,7 +89,6 @@ export function exchangeFlights(before, change, clock, world) {
   const done = layWeeks(before, weeks.map((w) => ({ ...w, from })), clock, world); if (done.problem) return { save: before, problem: { problems: [{ kind: 'start', problem: done.problem, to: done.to, place: planeOf(before, done.aircraft).at }], aircraft: done.aircraft } };
   return { save: done.save, starts: done.starts, dropped: done.dropped };
 }
-export const swapWeeks = (before, one, other, clock, world, from = 0) => exchangeFlights(before, { kind: 'swap', one, other, from }, clock, world);
 // The same week for another aircraft, with flight numbers nobody uses.
 export function copyWeek(world, save, legs, aircraft, now) {
   const taken = numbersTaken(save), names = new Map(), pair = (n) => Math.floor((n - 1) / 2); for (const x of legs) if (!names.has(pair(x.n))) { const [first, second] = nextNumbers(world, taken); taken.add(first).add(second); names.set(pair(x.n), first); }

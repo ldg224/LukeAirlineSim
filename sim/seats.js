@@ -38,8 +38,6 @@ export function acrossFor(seat, aircraft, catalog) {
   const fits = layoutsFor(seat, aircraft, catalog); if (!fits.length) return null;
   const count = (l) => add(l.letters.map((group) => group.length)); return fits.reduce((top, l) => (count(l) > count(top) ? l : top));
 }
-// Rows of this seat in one metre of cabin, times seats across: how many people a metre of floor carries.
-export const seatsPerMetre = (seat, layout) => add(layout.letters.map((group) => group.length)) / seat.standardPitchM;
 
 export const SORTS = {
   simple: (a, b) => a.price - b.price || a.comfort - b.comfort,
