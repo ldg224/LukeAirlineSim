@@ -4,7 +4,7 @@ import { block, cashChart, financeStyles, fuelChart, paymentName, routeName, seg
 import { DAY } from '../../sim/clock.js';
 import { byRoute, cashAhead, comingUp, flightResults, periodsOf, profitAndLoss } from '../../sim/finance.js';
 import { perLitre, pricesBetween, usualPerLitre, weekAt } from '../../sim/fuel.js';
-import { GROUPS, headcount } from '../../sim/personnel.js';
+import { staffIn } from '../../sim/personnel.js';
 import { creditOf } from '../../sim/systems/loans.js';
 
 export const styles = financeStyles;
@@ -18,7 +18,7 @@ export function show(root, ctx) {
   }
   back ??= routeDays;
   // What the bills of one kind on one day are for.
-  function covers(g, about) { const many = (key, one, more) => { const n = new Set(g.map((b) => b[key]).filter(Boolean)).size; return n > 1 ? fmt.count(n, one, more) : ''; }; return (g[0].bill === 'wages' && save.personnel ? fmt.count(GROUPS.reduce((n, x) => n + headcount(save.personnel, x), 0), 'Person', 'People') : '') || many('aircraft', 'Aircraft', 'Aircraft') || many('airport', 'Airport', 'Airports') || many('loan', 'Loan', 'Loans') || about || (g.length > 1 ? fmt.count(g.length, 'Bill', 'Bills') : ''); }
+  function covers(g, about) { const many = (key, one, more) => { const n = new Set(g.map((b) => b[key]).filter(Boolean)).size; return n > 1 ? fmt.count(n, one, more) : ''; }; return (g[0].bill === 'wages' && save.personnel ? fmt.count(staffIn(save.personnel), 'Person', 'People') : '') || many('aircraft', 'Aircraft', 'Aircraft') || many('airport', 'Airport', 'Airports') || many('loan', 'Loan', 'Loans') || about || (g.length > 1 ? fmt.count(g.length, 'Bill', 'Bills') : ''); }
   function draw() {
     const now = ctx.now(), week = profitAndLoss(world, save, periodsOf(world, save, now, 1, 1)), group = (id) => week.groups.find((g) => g.id === id).totals[0], [revenue] = week.revenue, [operating] = week.operating, [change] = week.change, credit = creditOf(world, save, now), rows = flightResults(world, save, now, routeDays), due = comingUp(world, save, now, aheadDays);
     const steps = [['Revenue', 0, revenue], ['Flight Costs', revenue, group('flights')], ['Fixed Costs', revenue + group('flights'), group('fixed')], ['Operating Profit', 0, operating, true], ['Loans and Aircraft', operating, group('assets')], ['Change in Cash', 0, change, true]], edges = steps.flatMap(([, from, by]) => [from, from + by]), low = Math.min(...edges), span = Math.max(...edges) - low || 1;

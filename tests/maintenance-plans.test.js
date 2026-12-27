@@ -12,7 +12,8 @@ import { usedOn } from '../sim/aircraft-market.js';
 import { takeUsed, nextLetters } from '../sim/systems/orders.js';
 import { airlinesIn } from '../sim/airlines.js';
 import { bodyOf, familyOfType, faultChance, faultOn, healthOf, placesFor } from '../sim/maintenance.js';
-import { maintenance, setAirportRule, setContract, setLimit, setRule, soldUntil, waitingFor } from '../sim/systems/maintenance.js';
+import { maintenance, setAirportRule, setContract, setLimit, setRule, waitingFor } from '../sim/systems/maintenance.js';
+import { changeStay, waysFor } from '../sim/hangars.js';
 import { baysBetween, bookNight, dropCheck, flightsOut, mayCover, monthOf, nightsFor, setSpare, waysOn } from '../sim/maintenance-plans.js';
 const startIt = (save, plan) => { const done = startWeek(save, plan, now, world); assert.equal(done.problem, undefined); return done.save; };
 const DAY = 24 * 60 * 60 * 1000, now = Date.UTC(2026, 11, 28, 2), rules = world.maintenance;
@@ -24,8 +25,8 @@ const pair = () => { const one = take(blank()); one.fleet = [...one.fleet, { ...
 
 test('every night offered can be booked, and the best one takes out the fewest flights', () => {
   const save = fly(take(blank())), [plane] = save.fleet, small = nightsFor(world, save, plane, 'small', now); assert.ok(small.length > 1); assert.equal(small.filter((n) => n.best).length, 1); assert.ok(small.every((n) => !n.fits || !n.out.length));
-  const big = nightsFor(world, save, plane, 'medium', now), least = Math.min(...big.filter((n) => !n.late).map((n) => n.out.length)); assert.ok(big.every((n) => n.fits || n.job.startsAt >= soldUntil(world, save, now))); assert.equal(big.find((n) => n.best).out.length, least);
-  for (const n of [small.at(-1), big[0]]) { const s = structuredClone(save), done = bookNight(world, s, plane.id, { kind: n.job.kind, day: n.day }, now); assert.deepEqual(done.job, n.job); assert.ok(isUsableSave(s, 1, world)); assert.equal(flightsOut(world, s, s.fleet[0], done.job).length, n.out.length); const begun = n.job.startsAt <= now; assert.equal(dropCheck(world, s, plane.id, now).problem?.kind, begun ? 'started' : undefined); if (!begun) assert.equal(s.maintenance.planes[plane.id].job, null); }
+  for (const n of [small.at(-1), small[0]]) { const s = structuredClone(save), done = bookNight(world, s, plane.id, { kind: n.job.kind, day: n.day }, now); assert.deepEqual(done.job, n.job); assert.ok(isUsableSave(s, 1, world)); assert.equal(flightsOut(world, s, s.fleet[0], done.job).length, n.out.length); assert.equal(dropCheck(world, s, plane.id, now).problem, undefined); assert.equal(s.maintenance.planes[plane.id].job, null); }
+  assert.equal(bookNight(world, structuredClone(save), plane.id, { kind: 'small', day: 1 }, now).problem.kind, 'full'); assert.equal(bookNight(world, structuredClone(save), plane.id, { kind: 'medium', day: small[0].day }, now).problem.kind, 'bay');
 });
 test('a spare flies instead of an aircraft in the workshop, there and back, and nobody is cancelled', () => {
   const save = pair(), first = save.flights.filter((f) => f.aircraft === save.fleet[0].id && f.from === 'MEL').sort((a, b) => a.plannedLeavesAt - b.plannedLeavesAt)[2], job = { kind: 'small', place: 'call-out', name: 'Test', iata: 'MEL', cost: 1000, startsAt: first.plannedLeavesAt - 1, until: first.plannedLeavesAt + 16 * DAY / 24, resumesAt: first.plannedLeavesAt }; save.maintenance.planes[save.fleet[0].id].job = job;
@@ -48,11 +49,11 @@ test('keeping, restoring and replacing add up, and a big check means fewer fault
 test('a spare has its own luck with faults', () => { const save = pair(), f = save.flights[0]; assert.doesNotThrow(() => faultOn(world, save, save.fleet[1], { ...f, instead: 1 })); });
 
 test('a bay in another airline’s hangar can only be used once it is rented, and it is kept while an aircraft is booked in', () => {
-  const s = fly(take(blank())), [plane] = s.fleet, body = bodyOf(world, plane), hangar = world.maintenance.airlineHangars.find((h) => h.bodies.includes(body) && h.heavy), at = (x) => placesFor(world, x, plane, 'big', 'MEL', now).find((p) => p.id === hangar.id), out = { canPay: () => true, pay: (_, n) => { paid += n; } }; let paid = 0;
+  let s = fly(take(blank())); const [plane] = s.fleet, body = bodyOf(world, plane), hangar = world.maintenance.airlineHangars.find((h) => h.bodies.includes(body) && h.heavy), at = (x) => placesFor(world, x, plane, 'big', 'MEL', now).find((p) => p.id === hangar.id), out = { canPay: () => true, pay: (_, n) => { paid += n; } }; let paid = 0;
   for (const h of world.maintenance.airlineHangars) { assert.ok(airlinesIn(world).some((a) => a.id === h.airline), h.id); assert.ok(world.airports.some((a) => a.iata === h.iata), h.id); assert.ok(h.bodies.every((b) => world.orders.bodies[b]), h.id); }
   assert.equal(at(s), undefined); assert.equal(setContract(world, s, out, hangar.id, hangar.bays + 1).problem.kind, 'bays'); assert.deepEqual(setContract(world, s, out, hangar.id, 1), {}); assert.ok(paid > 0); assert.ok(at(s).free);
-  const night = nightsFor(world, s, plane, 'big', now, hangar.id)[0]; assert.ok(!bookNight(world, s, plane.id, { kind: 'big', day: night.day, only: hangar.id }, now).problem); assert.equal(setContract(world, s, out, hangar.id, 0).problem.kind, 'busy');
-  const rows = baysBetween(world, s, night.job.startsAt, night.job.until); assert.equal(rows.filter((r) => r.place === hangar.id).length, 1); assert.equal(rows.find((r) => r.place === hangar.id).jobs[0].plane.id, plane.id);
+  const way = waysFor(world, s, plane, 'big', now).ways.find((w) => w.job.place === hangar.id), done = changeStay(s, { aircraft: plane.id, kind: 'big', place: hangar.id, day: way.day }, now, world); assert.equal(done.problem, undefined); s = done.save; assert.equal(setContract(world, s, out, hangar.id, 0).problem.kind, 'busy');
+  const rows = baysBetween(world, s, way.job.startsAt, way.job.until); assert.equal(rows.filter((r) => r.place === hangar.id).length, 1); assert.equal(rows.find((r) => r.place === hangar.id).jobs[0].plane.id, plane.id);
 });
 
 test('a spending limit or an airport’s rule holds a check back, and it can still be booked by hand', () => {

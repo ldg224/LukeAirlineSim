@@ -69,7 +69,12 @@ export const usualWeekly = (world, group, rating) => (group === 'pilots' ? tierO
 export const pilotWeekly = (world, pilot) => usualWeekly(world, 'pilots', pilot.rating) * pilot.times;
 export const weeklyEach = (world, mine, group) => world.personnel.groups[group].weekly * payTimes(world, mine, group);
 export const groupWeekly = (world, mine, group) => (group === 'pilots' ? count(Object.entries(tallyOf(mine)).map(([r, t]) => t.times * usualWeekly(world, 'pilots', r))) : headcount(mine, group) * weeklyEach(world, mine, group));
-export const wagesWeekly = (world, mine) => count(GROUPS.map((g) => groupWeekly(world, mine, g)));
+// Maintenance planners are an office job the player chooses to fill. One looks after so many aircraft, the ones the airline has had longest first (sim/planner.js).
+export const plannersIn = (mine) => mine?.planners ?? 0;
+export const staffIn = (mine) => count(GROUPS.map((g) => headcount(mine, g))) + plannersIn(mine);
+export const plannersWeekly = (world, mine) => plannersIn(mine) * world.personnel.planners.weekly;
+export const caredFor = (world, save) => save.fleet.slice(0, plannersIn(save.personnel) * world.personnel.planners.aircraftEach);
+export const wagesWeekly = (world, mine) => count(GROUPS.map((g) => groupWeekly(world, mine, g))) + plannersWeekly(world, mine);
 // Paid for each hour flown, on top of the weekly wage.
 export function flyingPay(world, save, craft, plane, hours) {
   const mine = save.personnel, rating = ratingOf(world, plane), pay = (g) => (mine ? payTimes(world, mine, g) : world.economy.costTimes.crew), those = mine && tallyOf(mine)[rating], pilots = those ? (those.times / those.n) * world.economy.costTimes.crew : pay('pilots');

@@ -28,7 +28,7 @@ test('the parts of upkeep add up to the old estimate', () => {
   const save = take(blank()), craft = craftOf(world, save.fleet[0]), trip = { from: airportOf(world, 'MEL'), to: airportOf(world, 'HBA'), km: 600, abroad: false, hours: 1, leavesAt: now }; assert.equal(Math.round(flightCosts(world, craft, trip, 100).upkeep), Math.round(hourlyUpkeep(world, craft)));
 });
 test('a big check is planned before flights are sold, cancels nothing, and ends the same live or closed', () => {
-  let save = fly(take(blank())); const [plane] = save.fleet, cycle = world.orders.heavyCheck.narrow * yearMs(world); plane.checkedAt = Math.round(now - cycle * 0.93);
+  let save = fly(take(blank())); const [plane] = save.fleet, cycle = world.orders.heavyCheck.narrow * yearMs(world); plane.checkedAt = Math.round(now - cycle + 20 * DAY);
   const once = advance(save, now + 60 * DAY, world); let live = save; for (let at = now; at < now + 60 * DAY; at += 7.3 * 60 * 60 * 1000) live = JSON.parse(JSON.stringify(advance(live, at, world))); live = advance(live, now + 60 * DAY, world);
   assert.deepEqual(live, JSON.parse(JSON.stringify(once))); const big = once.maintenance.log.find((x) => x.kind === 'big'); assert.ok(big, 'the big check was done');
   assert.equal(once.cancelled.filter((c) => c.why === world.flying.cancelled.away || c.why === rules.inCheck).length, 0, 'nothing was cancelled'); assert.ok(once.flights.some((f) => f.seats && !f.landed), 'it flies again afterwards'); assert.ok(once.fleet[0].checkedAt > now);
