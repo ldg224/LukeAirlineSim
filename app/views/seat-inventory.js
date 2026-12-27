@@ -3,6 +3,7 @@ import { esc, icon, pageHead } from '../dom.js';
 import { seatPicture } from '../seat.js';
 import { find, layoutsFor } from '../../sim/cabin.js';
 import { stillHere } from '../../sim/aircraft-market.js';
+import { typeOf } from '../../sim/fleet.js';
 import { resaleOf } from '../../sim/fitting.js';
 import { sellSeats } from '../../sim/systems/seats.js';
 
@@ -12,7 +13,8 @@ export function show(root, ctx) {
   const { world, save, fmt } = ctx, cat = world.cabin; let selling = null;
   const rows = () => save.seats.store.map(({ seat, count }) => ({ ...find(cat.seats, seat), count })).sort((a, b) => b.price * b.count - a.price * a.count);
   // A seat can fit dozens of types, so a long list opens when it is asked for.
-  const fits = (s) => { const all = world.aircraft.filter(stillHere(world, ctx.save)).filter((a) => layoutsFor(s, a, cat).length).map((a) => esc(a.short)); return all.length <= 2 ? all.join(', ') || 'None' : `<details><summary>${fmt.whole(all.length)} Types${icon('chevron-right')}</summary><p>${all.join(', ')}</p></details>`; };
+  const mine = new Set(save.fleet.map((p) => typeOf(world, p))), types = world.aircraft.filter(stillHere(world, save)).sort((a, b) => mine.has(b.id) - mine.has(a.id) || a.short.localeCompare(b.short));
+  const fits = (s) => { const all = types.filter((a) => layoutsFor(s, a, cat).length).map((a) => esc(a.short)); return all.length <= 2 ? all.join(', ') || 'None' : `<details><summary>${fmt.whole(all.length)} Types${icon('chevron-right')}</summary><p>${all.join(', ')}</p></details>`; };
   const sell = (s) => (selling !== s.id ? `<button type="button" class="button" data-ask="${esc(s.id)}">Sell<span class="only-read"> ${esc(s.name)}</span></button>`
     : `<form class="si-sell" data-form="${esc(s.id)}" novalidate><label class="only-read" for="si-count">How many to sell</label><input id="si-count" type="number" inputmode="numeric" min="1" max="${s.count}" value="${s.count}"><button type="submit" class="button">Sell for <span data-worth>${fmt.money(resaleOf(world, s.id, s.count))}</span></button><button type="button" class="button" data-keep>Keep</button></form>`);
   function draw() {
