@@ -8,8 +8,9 @@ import { craftOf } from '../sim/fleet.js';
 import { fillWeek } from '../sim/timetable.js';
 import { advance, startWeek, act, planFor, marketOf, billsDue } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
-import { effectOn } from '../sim/service.js';
+import { effectOn, routeHours, usualTimes } from '../sim/service.js';
 import { weekProfit } from '../sim/routes.js';
+import { comfortMark, marksFor, routeReasons } from '../sim/ratings.js';
 import { loungeFacts, guestsFor, qualityNow, refitCost, designOf, loungeFor, accessOf, tiersOf, terminalsAt, roleOf, comesFor, areaFor } from '../sim/lounges.js';
 import { buildLounge, refitLounge, closeLounge, addTier, changeTier, moveTier, deleteTier } from '../sim/systems/lounges.js';
 import { DAY } from '../sim/clock.js';
@@ -34,7 +35,7 @@ test('guests from flights close together share the room, and crowds or wear lowe
 test('a lounge takes days to build, then only the cabins with that tier feel it', () => {
   const plain = flying(), done = build(plain, small); assert.ok(!done.problem); const save = done.save, craft = craftOf(world, save.fleet[0]), { days, cost } = loungeFacts(world, small); assert.equal(plain.cash - save.cash, cost);
   const see = (s) => effectOn(world, s, craft, 'HBA', 'MEL'); assert.deepEqual(see(save), see(plain)); const open = later(save, days + 1), before = later(plain, days + 1); assert.ok(open.lounges.list[0].open && open.lounges.list[0].guests > 0); assert.ok(open.notes.some((n) => n.kind === 'opened'));
-  const [mine, old] = [see(open).cabins, see(before).cabins]; assert.ok(mine[0].pay > old[0].pay && mine[0].score > old[0].score && mine[0].score <= world.service.marks); assert.equal(mine.at(-1).pay, old.at(-1).pay);
+  const [mine, old] = [see(open).cabins, see(before).cabins]; assert.ok(mine[0].pay > old[0].pay && mine[0].comfort > 0 && mine[0].comfort <= 1); assert.equal(mine[0].score, old[0].score); assert.equal(mine.at(-1).pay, old.at(-1).pay); assert.equal(mine.at(-1).comfort, 0);
   assert.ok(billsDue(world, open, now + (days + 1) * DAY, now + (days + 12) * DAY).some((b) => b.bill === 'lounges')); const flown = later(open, days + 4).flights.filter((f) => f.landed && f.from === 'MEL' && f.leftAt !== null); assert.ok(flown.some((f) => f.money.lounges));
 });
 test('nothing is built without the cash, or with no room for seats', () => {
@@ -84,4 +85,26 @@ test('the size advice seats the busiest time', () => { const area = areaFor(worl
 test('a terminal says which flights use it', () => {
   const at = (iata) => terminalsAt(world, iata), find = (iata, name) => at(iata).find((t) => t.name === name);
   assert.ok(at('ADL').every((t) => t.home && t.abroad)); assert.deepEqual(find('MEL', 'T2'), { name: 'T2', home: false, abroad: true }); assert.deepEqual(find('MEL', 'T3'), { name: 'T3', home: true, abroad: false });
+});
+const front = (s) => craftOf(world, s.fleet[0]).cabins[0].class, seesOn = (s) => effectOn(world, s, craftOf(world, s.fleet[0]), 'HBA', 'MEL'), letIn = (s, tier, kind = last) => { const next = reload(s); for (const p of next.service.profiles) p.cabins[kind].lounge = tier; return next; };
+test('a lounge lifts the comfort of the cabins it lets in, and the more it lets in the less each gets', () => {
+  const plain = later(flying(), 9), save = opened(small, { tier: low }), mark = (s, kind) => comfortMark(world, craftOf(world, s.fleet[0]), seesOn(s), kind), some = mark(save, front(save)), usual = mark(plain, front(save));
+  assert.ok(some > usual && some <= world.ratings.marks); assert.equal(mark(save, last), mark(plain, last)); const all = letIn(save, low); assert.ok(mark(all, front(save)) < some && mark(all, front(save)) > usual && mark(all, last) > mark(plain, last));
+  const [a, b, c] = [small, hub, flagship].map((d) => mark(opened(d, { tier: low }), front(save))); assert.ok(a < b && b < c);
+});
+test('a cabin with a lounge of its own takes nothing from the one in front', () => {
+  const save = opened(small, { tier: middle }), two = later(act(save, save.advancedTo, world, 'lounges', (mine, s, out) => buildLounge(world, s, mine, out, { at: 'MEL', name: 'Second', ...base, tier: low, design: small })).save, 2 * loungeFacts(world, small).days + 9);
+  const apart = seesOn(letIn(two, low)).cabins, alone = seesOn(two).cabins; assert.ok(apart.at(-1).comfort > 0 && alone.at(-1).comfort === 0); assert.equal(apart[0].comfort, alone[0].comfort);
+});
+test('people on a flight mark comfort higher with a lounge, and the page says it draws them', () => {
+  const save = opened(small, { tier: middle }, 6), f = save.flights.find((x) => x.landed && x.by?.[front(save)]), at = (s) => marksFor(world, s, f)[front(save)].marks, bare = { ...reload(save), lounges: { ...reload(save).lounges, list: [], spots: {} } };
+  assert.ok(at(save).seat > at(bare).seat); assert.equal(at(save).service, at(bare).service); const [mine] = routeReasons(world, save, save.advancedTo), [none] = routeReasons(world, bare, save.advancedTo); assert.ok(mine.reasons.seat > none.reasons.seat); assert.ok(Math.abs(mine.reasons.service - none.reasons.service) < 0.01);
+});
+test('what a lounge is worth in fares is counted for each cabin by itself, however many share it, and loading food takes as long', () => {
+  const save = letIn(opened(small, { tier: low }), low), ends = ['HBA', 'MEL'], got = seesOn(save), bare = seesOn({ ...save, lounges: { ...save.lounges, list: [], spots: {} } }), hours = routeHours(world, ...ends);
+  got.cabins.forEach((c, i) => {
+    const worth = rules.roles.flatMap((role) => ends.map((at) => (rules.worth[c.id] * role.worthTimes * comesFor(world, role, hours) * (loungeFor(world, save, { at, role: role.id, kind: c.id, ends })?.quality ?? 0)) / 100 / 2)).reduce((x, y) => x + y);
+    assert.ok(worth > 0 && Math.abs(c.pay - bare.cabins[i].pay - worth) < 1e-9);
+  });
+  const mean = (value) => got.cabins.reduce((n, c) => n + c.seats * value(c), 0), times = (c) => usualTimes(world, c.id, ...ends); assert.ok(Math.abs(got.fare - mean((c) => c.pay) / mean(times)) < 1e-9); assert.equal(got.foodTimes, bare.foodTimes);
 });
