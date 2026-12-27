@@ -60,6 +60,7 @@
     { "page": "alliance", "name": "Overview", "title": "Alliance Overview" },
     { "page": "alliance-members", "name": "Members", "title": "Alliance Members" },
     { "page": "alliance-lounges", "name": "Shared Lounges" },
+    { "page": "alliances", "name": "All Alliances", "title": "Alliances" },
     { "page": "alliance-settings", "name": "Settings", "title": "Alliance Settings" }
   ] },
   { "folder": "airlines-all", "name": "Airlines", "icon": "building", "holds": [
@@ -72,7 +73,6 @@
     { "page": "airports", "name": "Airports" },
     { "page": "map", "name": "Airport Map" },
     { "page": "flight-map", "name": "Flight Map" },
-    { "page": "alliances", "name": "Alliances" },
     { "page": "manufacturers", "name": "Aircraft Manufacturers" },
     { "page": "world-overview", "name": "World Overview" },
     { "page": "flight-search", "name": "Flight Search" }
