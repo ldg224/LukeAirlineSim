@@ -8,7 +8,7 @@ import { gatesAt, holderOf, rentOf, gateUse, gatePlan, clash, hoursAWeek, window
 import { loungeFacts } from '../lounges.js';
 import { recount } from './lounges.js';
 import { moveGate } from './gates.js';
-import { airlinesNow, isLiving } from '../living.js';
+import { airlinesNow, isLiving, planesOf } from '../living.js';
 import { leadOf, moreFor, remember, rivalFor, wishFor, wishKind } from '../wishes.js';
 
 const whole = Number.isInteger, real = Number.isFinite, today = (world, save, at) => localAt(at, airportOf(world, save.airline.home).zone).day;
@@ -47,7 +47,7 @@ function comeWishing(world, save, mine, out, day) {
 // What happens once the player has said no, or nothing at all.
 function turnedAway(world, save, mine, out, offer, how, day) {
   if (!isLiving(save) || !offer.because) return; remember(world, save, mine, offer.airline, how, day); const { days, kept } = world.wishes.rivals, rival = rivalFor(world, save, offer, day); if (!rival) return;
-  mine.rivals = [{ airline: offer.airline, with: rival, kind: offer.kind, day, until: day + days }, ...(mine.rivals ?? [])].slice(0, kept); out.tell('rival', { airline: offer.airline, with: rival, deal: offer.kind });
+  mine.rivals = [{ airline: offer.airline, with: rival, kind: offer.kind, at: offer.because.facts.airport, day, until: day + days }, ...(mine.rivals ?? [])].slice(0, kept); out.tell('rival', { airline: offer.airline, with: rival, deal: offer.kind });
 }
 // An airline that has closed takes its deals with it. New owners start afresh, without its feelings.
 function closedDown(world, save, mine, out) {
@@ -89,9 +89,10 @@ export const partnerships = {
   // asks wait for their answer, offers for ours. signed holds deals that start on a later date, past those that are over. refused remembers who said no and when they can be asked again.
   fill: (world, save, mine) => ({ deals: [], asks: [], refused: [], offers: [], signed: [], past: [], nextId: 1, ...mine }),
   usable: (world, mine) => { const list = (l) => l === undefined || Array.isArray(l); return whole(mine.nextId) && [mine.deals, mine.asks, mine.refused].every(Array.isArray) && [mine.offers, mine.signed, mine.past].every(list) && mine.refused.every((x) => isDeal(world, x)) && [mine.deals, mine.asks, mine.offers, mine.signed, mine.past].flatMap((l) => l ?? []).every((x) => isSound(world, x)) && mine.deals.every((d) => whole(d.since) && (d.kind !== 'host' || real(d.guests))) && Object.values(mine.feelings ?? {}).every((f) => real(f.points) && whole(f.day) && Array.isArray(f.why)) && Object.values(mine.wished ?? {}).every(whole) && list(mine.rivals) && (mine.rivals ?? []).every((x) => isDeal(world, x) && Boolean(airlineOf(world, x.with)) && whole(x.until)); },
-  sway: (world, save, { from, to, day }) => ({ times: feedTimes(world, save, from, to, day) }),
+  // Partners' passengers choose our flights over other airlines'. After The Great Reset, where we are often alone on a route, they are people of their own on top of everyone else.
+  sway: (world, save, { from, to, day }) => (isLiving(save) ? null : { times: feedTimes(world, save, from, to, day) }),
   // On a route we fly for someone else, they sell the seats and pay us for each flight.
-  market: (world, save, market, { from, to }) => (flyingFor(save, routeId(from, to)) ? { ...market, peopleAWeek: 0 } : market),
+  market: (world, save, market, { from, to, day }) => (flyingFor(save, routeId(from, to)) ? { ...market, peopleAWeek: 0, ...(isLiving(save) && { feeds: 0 }) } : isLiving(save) ? { ...market, feeds: feedTimes(world, save, from, to, day) } : market),
   earns(world, save, f) { const d = flyingFor(save, routeId(f.from, f.to)); return d ? { partners: flightPay(world, save, d, f.craft) } : null; },
   daily(world, save, at, out) {
     const mine = save.partnerships; if (!mine) return; const day = today(world, save, at), living = isLiving(save); let changed = living && closedDown(world, save, mine, out);
@@ -105,6 +106,8 @@ export const partnerships = {
     for (const o of mine.offers.filter((x) => x.until <= out.day)) { mine.offers = mine.offers.filter((x) => x !== o); file(world, mine, o, 'lapsed', out.day); turnedAway(world, save, mine, out, o, 'silent', day); }
     if (living) for (const d of mine.deals) if (out.day > d.since && !((out.day - d.since) % world.wishes.feelings.keptDays)) remember(world, save, mine, d.airline, 'running', day);
     for (const d of mine.signed.filter((x) => x.begins <= out.day)) { mine.signed = mine.signed.filter((x) => x !== d); if (standing(world, save, d)) { begin(world, save, mine, out, d); out.tell('begun', { airline: d.airline, deal: d.kind }); changed = true; } else { file(world, mine, d, 'gone', out.day); out.tell('gone', { airline: d.airline, deal: d.kind }); } }
+    // An aircraft that flew for us may leave its airline.
+    for (const d of mine.deals.filter((x) => living && x.registration && !planesOf(world, save, x.airline).some((a) => a.registration === x.registration))) { mine.deals = mine.deals.filter((x) => x !== d); file(world, mine, d, 'ended', out.day); out.tell('sent', { airline: d.airline, deal: d.kind, registration: d.registration, from: d.from, to: d.to }); }
     // Once the airline flies a route itself, nobody else flies it for us.
     for (const d of mine.deals.filter((x) => x.kind === 'regional' && save.routes.some((r) => r.id === routeId(x.from, x.to)))) { mine.deals = mine.deals.filter((x) => x !== d); file(world, mine, d, 'ended', out.day); out.tell('replaced', { airline: d.airline, deal: d.kind }); }
     // A deal's money for the week goes in on the same day its bill goes out.
@@ -121,6 +124,7 @@ export const partnerships = {
     // offer is the number of the wish, so the message can be answered where it is read.
     wish: (world, save, note, fmt) => ({ title: `${airlineOf(world, note.airline).name} ${world.wishes.kinds[wishKind(note.deal)].title}`, text: leadOf(world, save, note, note.offer, fmt), page: `partnerships/${note.offer}`, offer: note.offer }),
     rival: (world, save, note) => { const [name, other] = [note.airline, note.with].map((id) => airlineOf(world, id).name); return { title: `${name} Went to ${other}`, text: `You didn't take the offer ${name} made you, so it made the same one to ${other}. They have a deal now.`, page: 'partnerships' }; },
+    sent: (world, save, note) => { const { name } = airlineOf(world, note.airline), [from, to] = [note.from, note.to].map((x) => airportOf(world, x).city); return { title: `${name}: Deal Ended`, text: `${note.registration} has left ${name}, so nobody flies ${from} to ${to} for you any more.`, page: 'regional' }; },
     closed: (world, save, note) => { const { name } = airlineOf(world, note.airline); return { title: `${name}: Deal Ended`, text: `${name} has closed, so your deal with it is over.`, page: 'partnerships' }; } },
 };
 // Why a deal can't be asked for, or null. ask is { kind, airline, ... }.

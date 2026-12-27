@@ -1,20 +1,20 @@
 {
- "about": "What the other airlines ask the player for after The Great Reset, and how they feel about the answers. About aWeek of them ask in a week, never more than most at once, one from each airline, and none again within restDays. An offer stands for answerDays",
+ "about": "What the other airlines ask the player for after The Great Reset, and how they feel about the answers. About aWeek of them ask in a week, never more than most at once, one from each airline, and none again within restDays. After quietDays without one, the next is quietTimes as likely each day. An offer stands for answerDays",
  "estimate": ["everything"],
- "aWeek": 2.5, "most": 3, "answerDays": 7, "restDays": 21, "least": 40,
+ "aWeek": 2.5, "most": 3, "answerDays": 7, "restDays": 14, "quietDays": 3, "quietTimes": 2, "least": 40,
  "sizes": [
   { "id": "small", "from": 0, "kinds": ["codeshare", "gate", "regional"] },
   { "id": "growing", "from": 5, "kinds": ["codeshare", "gate", "regional", "host"] },
   { "id": "big", "from": 15, "kinds": ["codeshare", "regional", "host", "flying", "lease"] }
  ],
  "reasons": {
-  "about": "What has to be true before an airline asks. Shares are in percent of its seats sold last week. looks is how many of the busiest routes from an airport it thinks about for an idle aircraft, and leastProfit what one of them must leave the player in a week. A codeshare is only asked for when it brings the player leastWorth a week, looking at the tries most likely airlines. A gate is wanted for quietShare of its day at most in use, from leasesFrom flights a week",
-  "emptyUntil": 75, "fullFrom": 92, "onwardFrom": 7, "onwardMost": 100, "guestsFrom": 14, "guestsMost": 140, "looks": 8, "leastProfit": 5000, "leastWorth": 500, "tries": 4, "gateMostHours": 5, "leasesFrom": 40, "quietShare": 0.3, "leasePays": 0.6
+  "about": "What has to be true before an airline asks. Shares are in percent of its seats sold last week. looks is how many of the busiest routes from an airport it thinks about for an idle aircraft, regionalSeats is the biggest aircraft it lends, leastProfit what the route must leave the player in a week, and keepsShare how much of what is left at the usual price the player keeps. A codeshare is only asked for when it brings the player leastWorth a week, looking at the tries most likely airlines. A gate is wanted for quietShare of its day at most in use, from leasesFrom flights a week",
+  "emptyUntil": 75, "fullFrom": 92, "onwardFrom": 7, "onwardMost": 100, "guestsFrom": 14, "guestsMost": 140, "looks": 8, "regionalSeats": 80, "keepsShare": 0.3, "leastProfit": 5000, "leastWorth": 500, "tries": 4, "gateMostHours": 5, "leasesFrom": 40, "quietShare": 0.3, "leasePays": 0.6
  },
  "more": {
   "about": "Ask for More: how likely a better offer and a goodbye are, before how badly they want it and how they feel are counted, and how much better the offer gets",
   "better": 0.35, "betterUrgent": 0.4, "betterFeeling": 0.2, "goodbye": 0.2, "goodbyeUrgent": 0.15, "goodbyeFeeling": 0.15,
-  "commission": 2.5, "gateTimes": 1.2, "fee": 8, "pay": 10, "leaseTimes": 1.4
+  "commission": 2.5, "keepsShare": 0.42, "gateTimes": 1.2, "fee": 8, "pay": 10, "leaseTimes": 1.4
  },
  "feelings": {
   "about": "From -most to most. Each thing the player does moves it, and halfDays later half of what is left has faded. At its furthest it moves the chance of a yes by points out of 100. A deal is remembered every keptDays it runs",

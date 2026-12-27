@@ -6,6 +6,7 @@ import { airportOf } from '../demand.js';
 import { playerAlliance, codeFor, duesFor, hasRoom, needsOf, newRequest, joinChance, inviteChance } from '../alliance.js';
 import { isLogo } from './company.js';
 import { answerFor, isWeekDay } from '../partnerships.js';
+import { airlinesNow, isLiving } from '../living.js';
 
 // A save from before a part existed doesn't have it yet: it is checked first and filled in after.
 const whole = Number.isInteger, text = (x) => typeof x === 'string', maybe = (x, test) => x === undefined || test(x), listOf = (test) => (list) => Array.isArray(list) && list.every(test);
@@ -16,6 +17,11 @@ export const alliance = {
   usable: (world, mine) => (mine.joined === null || world.alliances.alliances.some((x) => x.id === mine.joined)) && whole(mine.since) && Array.isArray(mine.asks) && Array.isArray(mine.refused) && maybe(mine.open, (x) => typeof x === 'boolean') && maybe(mine.requests, listOf((r) => Boolean(airlineOf(world, r.airline)) && whole(r.until))) && maybe(mine.log, listOf((x) => Number.isFinite(x.at) && text(x.kind) && text(x.ally) && (x.airline === null || Boolean(airlineOf(world, x.airline))))) && (mine.own === null || ([mine.own.name, mine.own.motto, mine.own.colour].every(text) && [mine.own.code, mine.own.about].every((x) => maybe(x, text)) && maybe(mine.own.logo, (x) => isLogo(world, x)) && Array.isArray(mine.own.members) && mine.own.members.every((id) => Boolean(airlineOf(world, id))))),
   daily(world, save, at, out) {
     const mine = save.alliance; if (!mine) return; mine.refused = mine.refused.filter((r) => r.again > out.day); let changed = false; const { joining, askAgainDays } = world.allianceRules;
+    // An airline that has closed is no longer a member, and can't join.
+    if (isLiving(save)) {
+      const open = new Set(airlinesNow(world, save)), gone = mine.own?.members.filter((id) => !open.has(id)) ?? []; for (const airline of gone) out.tell('shut', { airline }); if (gone.length) { mine.own.members = mine.own.members.filter((id) => open.has(id)); changed = true; }
+      mine.requests = mine.requests.filter((r) => open.has(r.airline)); mine.asks = mine.asks.filter((a) => !a.invite || open.has(a.invite));
+    }
     for (const ask of mine.asks.filter((a) => a.answers <= out.day)) {
       mine.asks = mine.asks.filter((a) => a !== ask); const { id, invite, yes } = ask;
       if (!yes) { mine.refused.push({ id: id ?? null, invite: invite ?? null, again: out.day + askAgainDays }); out.tell(id ? 'refused' : 'declined', { alliance: id ?? null, airline: invite ?? null }); continue; }
@@ -28,6 +34,7 @@ export const alliance = {
   bills: (world, save, at, day) => { const a = playerAlliance(world, save); return a && isWeekDay(save.alliance.since, day) ? [{ bill: 'alliance', amount: duesFor(world, save, a.members.length) }] : []; },
   tells: {
     joined: (world, save, note) => ({ title: `Welcome to ${named(world, note)}`, text: 'Its members now sell your flights with theirs, and you can use each other\'s lounges.', page: 'alliance' }), refused: (world, save, note) => ({ title: `${named(world, note)} Said No`, text: 'You can ask again in a few weeks.', page: 'alliance' }), unpaid: (world, save, note) => ({ title: 'Not Joined', text: `${named(world, note)} agreed, but there wasn't enough cash for the joining fee.`, page: 'alliance' }),
+    shut: (world, save, note) => { const { name } = airlineOf(world, note.airline); return { title: `${name} Left Your Alliance`, text: `${name} has closed, so it’s no longer a member.`, page: 'alliance-members' }; },
     accepted: (world, save, note) => ({ title: `${airlineOf(world, note.airline).name} Joined Your Alliance`, text: 'Its passengers can now connect to your flights.', page: 'alliance-members' }), request: (world, save, note) => ({ title: `${airlineOf(world, note.airline).name} Wants to Join`, text: 'It has asked to join your alliance. Say yes or no in Alliance Members.', page: 'alliance-members' }), declined: (world, save, note) => ({ title: `${airlineOf(world, note.airline).name} Said No`, text: 'It does not want to join your alliance now. You can ask again in a few weeks.', page: 'alliance-members' }),
   },
 };

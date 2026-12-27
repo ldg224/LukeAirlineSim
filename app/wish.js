@@ -10,11 +10,20 @@ import { tableOf } from '../sim/living-views.js';
 import { planesOf } from '../sim/living.js';
 import { flightsAt, regionalWeek } from '../sim/partnerships.js';
 import { answerOffer, askForMore, incomeFor, weeklyFor } from '../sim/systems/partnerships.js';
-import { askOf, codeshareWorth, feelingOf, feelingWord, leadOf, reasonsOf } from '../sim/wishes.js';
+import { askOf, codeshareWorth, feelingOf, feelingWord, leadOf, reasonsOf, wishKind } from '../sim/wishes.js';
 
 export const styles = ['wish.tokens', 'wish'];
 export const wishOf = (save, id) => save.partnerships?.offers.find((o) => o.id === id && o.because);
 const BARGAINED = { better: 'You asked for more, and they came back with this:', same: 'You asked for more. They say this is the best they can do.' };
+
+// The offers waiting for an answer, for the Dashboard: '' when there are none.
+export function waitingCard(ctx) {
+  const { world, save, fmt } = ctx, left = daysSince(world, save, ctx.now()), today = localAt(ctx.now(), ctx.home.zone).day, list = (save.partnerships?.offers ?? []).filter((o) => o.because); if (!list.length) return '';
+  const row = (o) => { const note = noteOf(save, o.id); return `<li><div><b>${esc(airlineOf(world, o.airline).name)} ${esc(world.wishes.kinds[wishKind(o.kind)].title)}</b><small>Answer by ${fmt.shortDay((today + o.until - left - 1) * DAY, 'UTC')}.</small></div><a class="button" href="#${note ? `inbox/${note.id}` : `partnerships/${o.id}`}">Read Message</a></li>`; };
+  return `<header class="card-head"><h2>Waiting for Your Answer</h2></header><ul class="problems">${list.map(row).join('')}</ul>`;
+}
+// The message an offer came in, while the Inbox still has it.
+export const noteOf = (save, id) => save.notes?.find((x) => x.system === 'partnerships' && x.kind === 'wish' && x.offer === id);
 
 // Draws one wish into box and answers it there. note is its message, for when it was sent.
 export function showWish(box, ctx, id, note) {
@@ -30,22 +39,22 @@ export function showWish(box, ctx, id, note) {
   }
   // Who is asking, and what has happened between the two airlines.
   function about() {
-    const why = reasonsOf(world, ctx.save, airline.id), signed = (n) => `${n > 0 ? '+' : ''}${fmt.whole(n)}`, home = placeName(airportOf(world, airline.home)), place = tableOf(world, ctx.save).find((x) => x.airline === airline.id)?.place, ends = [...new Set(ctx.save.routes.flatMap((r) => r.ends))].map((x) => [x, flightsAt(world, ctx.save, airline.id, x, day())]).filter(([, n]) => n);
-    const facts = [['Based In', esc(home)], ['Aircraft', fmt.whole(planesOf(world, ctx.save, airline.id).length)], ...(place ? [['Place in The Race', fmt.whole(place)]] : []), ...ends.map(([x, n]) => [`Flights from ${esc(placeName(airportOf(world, x)))}`, `${fmt.whole(n)}<small>a week</small>`])];
+    const why = reasonsOf(world, ctx.save, airline.id), signed = (n) => `${n > 0 ? '+' : ''}${fmt.whole(n)}`, home = placeName(airportOf(world, airline.home)), table = tableOf(world, ctx.save), place = table.find((x) => x.airline === airline.id)?.place, ends = [...new Set(ctx.save.routes.flatMap((r) => r.ends))].map((x) => [x, flightsAt(world, ctx.save, airline.id, x, day())]).filter(([, n]) => n);
+    const facts = [['Based In', esc(home)], ['Aircraft', fmt.whole(planesOf(world, ctx.save, airline.id).length)], ...(place ? [['Place in The Race', `${fmt.whole(place)} of ${fmt.whole(table.length)}`]] : []), ...ends.map(([x, n]) => [`Flights from ${esc(placeName(airportOf(world, x)))}`, `${fmt.whole(n)}<small>a week</small>`])];
     return `<section class="card wish-about"><header class="card-head"><h2>About ${esc(airline.name)}</h2></header><dl>${facts.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl><div class="wish-feel"><p><span>How It Feels About You</span><b>${feelingWord(world, feelingOf(world, ctx.save, airline.id, day()))}</b></p>${why.length ? `<ul>${why.map((x) => `<li>${esc(x.name)}<small>${fmt.shortDay(x.day * DAY, 'UTC')}</small><b>${signed(x.points)}</b></li>`).join('')}</ul>` : '<small>You haven’t dealt with each other yet. It will remember your answer.</small>'}</div></section>`;
   }
   function draw() {
     const d = wishOf(ctx.save, id), shown = d ?? first, { total, name, rows } = gets(shown);
     box.innerHTML = `<div class="wish-page"><article class="card wish" style="--c:${esc(airline.colour)}"><header class="wish-band">${tail(airline)}<a href="#airlines/${esc(airline.id)}">${esc(airline.name)}</a>${note ? `<time>${fmt.shortDay(note.at, home.zone)}, ${fmt.time(note.at, home.zone)}</time>` : ''}</header>
-      <div class="wish-body"><p>${esc(leadOf(world, ctx.save, shown, id, fmt))}</p>${shown.more ? `<p class="wish-more">${BARGAINED[shown.more]}</p>` : ''}<p>${esc(askOf(world, ctx.save, shown, fmt))}</p></div>
+      <div class="wish-body"><p>${esc(leadOf(world, ctx.save, shown, id, fmt))}</p>${shown.more ? `<p class="wish-more">${BARGAINED[shown.more]}</p>` : ''}<p data-ask tabindex="-1">${esc(askOf(world, ctx.save, shown, fmt))}</p></div>
       <div class="wish-gets"><p><b>${total}</b><span>${name}</span></p>${rows.length ? `<dl>${rows.map(([label, value, about]) => `<div><dt>${esc(label)}</dt><dd>${value}${about ? `<small>${esc(about)}</small>` : ''}</dd></div>`).join('')}</dl>` : ''}</div>
-      ${d ? `<footer class="wish-answer"><button type="button" class="button is-main" data-answer="yes">Say Yes</button>${d.more ? '' : '<button type="button" class="button" data-answer="more">Ask for More</button>'}<button type="button" class="button" data-answer="no">Say No</button><small>Answer by ${fmt.shortDay((day() + d.until - daysSince(world, ctx.save, ctx.now())) * DAY, 'UTC')}</small></footer>` : `<footer class="wish-answer" role="status"><b>${said}</b>${ctx.save.partnerships.deals.some((x) => x.id === id) ? `<a class="button" href="#partnerships/${id}">See Deal${icon('chevron-right')}</a>` : ''}</footer>`}
+      ${d ? `<footer class="wish-answer"><button type="button" class="button is-main" data-answer="yes">Say Yes</button>${d.more ? '' : '<button type="button" class="button" data-answer="more">Ask for More</button>'}<button type="button" class="button" data-answer="no">Say No</button><small>Answer by ${fmt.shortDay((day() + d.until - daysSince(world, ctx.save, ctx.now()) - 1) * DAY, 'UTC')}</small></footer>` : `<footer class="wish-answer" role="status"><b tabindex="-1">${said}</b>${ctx.save.partnerships.deals.some((x) => x.id === id) ? `<a class="button" href="#partnerships/${id}">See Deal${icon('chevron-right')}</a>` : ''}</footer>`}
       </article>${about()}</div>`;
   }
   box.onclick = (e) => {
     const how = e.target.closest('[data-answer]')?.dataset.answer; if (!how) return;
     const { problem } = ctx.act('partnerships', (mine, save, out) => (how === 'more' ? askForMore(world, save, mine, out, id) : answerOffer(world, save, mine, out, id, how === 'yes'))) ?? {}; if (problem) { ctx.notice(WRONG[problem.kind] ?? "That didn't work."); draw(); return; }
-    said = { yes: 'You said yes. The deal starts today.', no: 'You said no.', more: 'They didn’t want to bargain, and took the offer back.' }[how]; draw(); box.querySelector('[data-answer], .wish-answer a')?.focus();
+    said = { yes: 'You said yes. The deal starts today.', no: 'You said no.', more: 'They didn’t want to bargain, and took the offer back.' }[how]; draw(); box.querySelector(how === 'more' && wishOf(ctx.save, id) ? '[data-ask]' : '.wish-answer a, .wish-answer b')?.focus();
   };
   draw(); return draw;
 }

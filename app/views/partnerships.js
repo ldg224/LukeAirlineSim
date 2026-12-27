@@ -2,7 +2,7 @@
 import { esc, icon, pill, pageHead } from '../dom.js';
 import { named } from '../tail.js';
 import { dealParts, NAMES, WRONG } from '../deals.js';
-import { showWish, styles as wishStyles, wishOf } from '../wish.js';
+import { noteOf, showWish, styles as wishStyles, wishOf } from '../wish.js';
 import { airlineOf } from '../../sim/airlines.js';
 import { weekByRoute } from '../../sim/routes.js';
 import { chanceOf, chanceWord, commissionFrom, commissionTo, flightPay, flightsAt, rateOf } from '../../sim/partnerships.js';
@@ -13,8 +13,6 @@ import { answerOffer, endEarly, incomeFor, signingFor, weeklyFor, withdraw } fro
 export const styles = ['partners.tokens', 'partners', ...wishStyles];
 const WHY = { withdrawn: 'Taken Back', refused: 'They Said No', turnedDown: 'You Said No', lapsed: 'Not Answered', goodbye: 'They Took It Back', closed: 'Airline Closed', ended: 'Ended', finished: 'Finished', unpaid: 'Not Signed', gone: 'Not Started', done: 'Done' };
 let kept = null;
-// The message an offer came in, while the Inbox still has it.
-const noteFor = (save, id) => save.notes?.find((x) => x.system === 'partnerships' && x.kind === 'wish' && x.offer === id);
 
 export function show(root, ctx, id) { return id ? one(root, ctx, Number(id)) : all(root, ctx); }
 
@@ -40,7 +38,7 @@ function all(root, ctx) {
     return `<h2>${named(airlineOf(world, kept.airline))}</h2><div class="pa-terms">${kept.kind === 'codeshare' ? `${part.slide('commission', 'Commission', rules.commission, kept.commission, says)}<p class="hint">What the airline that sells a ticket keeps. It works both ways.</p><label class="tick"><input type="checkbox" data-nonstop ${kept.nonstop ? 'checked' : ''}><span>Let Them Sell Your Nonstop Flights<small>Otherwise only as part of a longer trip</small></span></label>` : ''}${part.dates(kept)}${part.more(kept)}</div><div class="pa-result" data-result aria-live="polite">${result()}</div>`;
   }
   const list = (title, note, rows) => (rows.length ? `<section class="card"><header class="card-head"><div><h2>${title}</h2>${note ? `<p>${note}</p>` : ''}</div></header><ul class="pa-list">${rows.join('')}</ul></section>` : '');
-  const line = (d, money, note, tag) => `<li><span><b>${named(airlineOf(world, d.airline))}</b><small>${part.about(d)}</small></span><span class="pa-kind">${pill(NAMES[d.kind])}<small>${tag}</small></span><span class="pa-money"><b>${money}</b><small>${note}</small></span><span class="pa-end">${d.because && noteFor(ctx.save, d.id) ? `<a class="button" href="#inbox/${noteFor(ctx.save, d.id).id}">Read Message${icon('chevron-right')}</a>` : part.see(d)}</span></li>`;
+  const line = (d, money, note, tag) => `<li><span><b>${named(airlineOf(world, d.airline))}</b><small>${part.about(d)}</small></span><span class="pa-kind">${pill(NAMES[d.kind])}<small>${tag}</small></span><span class="pa-money"><b>${money}</b><small>${note}</small></span><span class="pa-end">${d.because && noteOf(ctx.save, d.id) ? `<a class="button" href="#inbox/${noteOf(ctx.save, d.id).id}">Read Message${icon('chevron-right')}</a>` : part.see(d)}</span></li>`;
   function draw() {
     const { deals, asks, offers, signed, past } = part.mine(), day = part.day(), money = (d) => incomeFor(world, ctx.save, d, day) - weeklyFor(world, ctx.save, d, day), fees = deals.reduce((n, d) => n + weeklyFor(world, ctx.save, d, day), 0), income = deals.reduce((n, d) => n + incomeFor(world, ctx.save, d, day), 0), kinds = [...new Set(past.map((d) => NAMES[d.kind]))], old = past.filter((d) => !kept.past || NAMES[d.kind] === kept.past), n = (x) => fmt.count(Math.max(1, x), 'day', 'days');
     const net = (d) => (['flying', 'lounge'].includes(d.kind) ? line(d, d.kind === 'flying' ? 'Each Flight' : 'Each Guest', 'paid as they go', part.when(d)) : line(d, fmt.change(Math.round(money(d))), 'a week in fees', part.when(d)));
@@ -63,7 +61,7 @@ function all(root, ctx) {
 }
 
 function one(root, ctx, id) {
-  const wish = wishOf(ctx.save, id); if (wish) { root.innerHTML = `<div class="page">${pageHead('An Offer for You', '', '', ['#partnerships', 'Partnerships Overview'])}<div data-wish></div></div>`; showWish(root.querySelector('[data-wish]'), ctx, id, noteFor(ctx.save, id)); return; }
+  const wish = wishOf(ctx.save, id); if (wish) { root.innerHTML = `<div class="page">${pageHead('An Offer for You', '', '', ['#partnerships', 'Partnerships Overview'])}<div data-wish></div></div>`; showWish(root.querySelector('[data-wish]'), ctx, id, noteOf(ctx.save, id)); return; }
   const { world, fmt } = ctx, { partnerships: rules } = world, part = dealParts(root, ctx, draw), { row } = part, BACK = '<a class="button" href="#partnerships">All Deals</a>'; let sure = false;
   function find() { const m = part.mine(); for (const [state, list] of Object.entries({ running: m.deals, signed: m.signed, waiting: m.asks, offer: m.offers, past: m.past })) { const d = list.find((x) => x.id === id); if (d) return { d, state }; } return {}; }
   // The terms both sides agreed to, for any kind of deal.
