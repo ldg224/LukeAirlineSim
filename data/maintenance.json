@@ -37,6 +37,7 @@
     { "id": "none", "name": "No Spares", "text": "The flight is cancelled instead." }
   ],
   "nightsShown": 14, "flightsNamed": 3,
+  "monthDays": 30, "monthsAYear": 12,
   "compare": { "about": "How many years keeping, restoring and replacing an aircraft are compared over", "years": 3 },
   "planDays": 14, "rowsShown": { "planes": 10, "airports": 5, "hangars": 5, "workshops": 5 },
   "faults": {
