@@ -1,18 +1,13 @@
-/* The map and the flights beside it */
-.sky { display: grid; grid-template-columns: minmax(0, 1fr) var(--sky-side); gap: var(--gap); align-items: start; } .sky .map { min-height: var(--sky-map-h); margin: 0 var(--s4); } .sky .map-card, .sky-side { min-width: 0; }
-.sky-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3) var(--s4); padding: var(--s4); } .sky-tools .picker { flex: 0 1 var(--sky-find); } .sky-tools input[type="search"] { width: 100%; }
+/* The aircraft on the map, and the line of the chosen one. Route Map draws its lines with these too. The page's layout is in map-page.css */
 .sky .map-planes path { paint-order: stroke; stroke-linejoin: round; stroke-width: var(--sky-halo); } .sky .map-planes .is-other { fill: var(--map-dot); } .sky .map-planes .is-dim { fill: color-mix(in srgb, var(--live) var(--sky-dim), var(--land)); } .sky .map-planes .is-dim.is-other { fill: color-mix(in srgb, var(--map-dot) var(--sky-dim), var(--land)); } .map-track { pointer-events: none; } .map-track path { fill: none; stroke: var(--live); stroke-linejoin: round; } .map-track path.is-other { stroke: var(--map-dot); } .map-track .is-flown { stroke-width: var(--w); stroke-linecap: round; } .map-track .is-ahead { stroke-width: var(--sky-edge); }
-.sky-key .is-others::before { width: var(--s3); height: var(--s3); background: var(--map-dot); } [data-layout="phone"] .sky .map-dot.small { display: none; } .sky-side .crumb .text-button { display: inline-flex; align-items: center; gap: var(--s2); white-space: nowrap; }
+.sky-key .is-others::before { width: var(--s3); height: var(--s3); background: var(--map-dot); } [data-layout="phone"] .sky .map-dot.small { display: none; } .sky-key { margin-left: auto; padding: var(--s3) var(--s4); } .sky-fold summary { white-space: nowrap; } [data-layout="phone"] :is(.sky-fold, .sky-key) { flex: 1 0 auto; }
 
 /* The flights in the air, soonest to land first */
-.sky-list button { grid-template-columns: minmax(0, 1fr) auto; } .sky-list .airline-name .tail { width: var(--s4); height: var(--s4); }
+.sky-list button { grid-template-columns: minmax(0, 1fr) auto; } .sky-list [aria-current] { background: var(--go-soft); } .sky-list .airline-name .tail { width: var(--s4); height: var(--s4); }
 
 /* One flight */
 .sky-body { display: grid; gap: var(--s4); padding: var(--s2) var(--card-x) var(--card-y); } .sky-ends { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--s3); } .sky-ends a { display: grid; color: inherit; text-decoration: none; } .sky-ends a:last-child { text-align: right; } .sky-ends a:hover span { text-decoration: underline; } .sky-ends b { font: var(--head) var(--sky-code)/var(--leading-tight) var(--font-head); color: var(--heading); } .sky-ends span, .sky-far { color: var(--ink-dim); font-size: var(--text-s); } .sky-ends .icon { color: var(--ink-dim); }
 .sky-bar { height: var(--sky-bar); overflow: hidden; border-radius: var(--full); background: var(--line); } .sky-bar i { display: block; width: calc(100% * var(--v, 0)); height: 100%; border-radius: var(--full); background: var(--live); } .sky-far { display: flex; justify-content: space-between; gap: var(--s3); font-variant-numeric: tabular-nums; }
-.sky-body .tiles :is(b, small) { display: block; } .sky-body .tiles small { color: var(--ink-dim); font-weight: var(--regular); } .sky-do { display: flex; flex-wrap: wrap; gap: var(--s3); }
+.sky-body .tiles :is(b, small) { display: block; } .sky-body .tiles small { color: var(--ink-dim); font-weight: var(--regular); } .sky-body .tiles a span { white-space: nowrap; } .sky-do { display: flex; flex-wrap: wrap; gap: var(--s3); }
 
-[data-size="tablet"] .sky, [data-layout="phone"] .sky { grid-template-columns: minmax(0, 1fr); } [data-layout="phone"] .sky-tools .picker { flex: 1 1 100%; } [data-layout="phone"] .sky-tools .tick { min-height: var(--touch); }
-.sky-side .airline-name { text-align: left; }
-.sky-clock { justify-self: start; } .sky-tools .picker { margin-right: auto; }
-.sky-tools [hidden] { display: none; }
+.sky-clock { justify-self: start; }
