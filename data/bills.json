@@ -8,7 +8,7 @@
   {"id": "crew", "name": "Crew"},
   {"id": "upkeep", "name": "Upkeep"},
   {"id": "service", "name": "Food and Service"},
-  {"id": "selling", "name": "Selling and Handling"},
+  {"id": "selling", "name": "Selling"},
   {"id": "other", "name": "Other Flight Costs"},
   {"id": "cancelled", "name": "Cancelled Flights"},
   {"id": "wages", "name": "Wages"},
