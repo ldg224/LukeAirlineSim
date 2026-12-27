@@ -2,8 +2,8 @@
 import { DAY } from './clock.js';
 import { airportOf } from './demand.js';
 import { fuelFor } from './ground.js';
-import { leaseEnd, rentOf, stateOf, usedTerms, valueOf, yearMs } from './aircraft-market.js';
-import { typeOf } from './fleet.js';
+import { forSale, leaseEnd, rentOf, stateOf, usedTerms, valueOf, yearMs } from './aircraft-market.js';
+import { inOldPaint, paint, typeOf } from './fleet.js';
 import { equipmentFor, equipmentOf, equipmentPrice, isUsableEquipment } from './equipment.js';
 import { checkRegistration } from './systems/orders.js';
 import { cantTouch, storedMake, swapEngines } from './engine-visits.js';
@@ -27,10 +27,21 @@ export function longerLease(world, plane, years, now) {
   return { years, until, weekly: term.weekly, deposit, due: deposit - plane.deposit, tooLong: until > now + world.fleetWork.mostYearsAhead * yearMs(world) };
 }
 export function extendLease(world, save, out, planeId, years, now) {
-  const plane = save.fleet.find((a) => a.id === planeId); if (plane.bought) return { problem: { kind: 'owned' } };
+  const plane = save.fleet.find((a) => a.id === planeId); if (plane.bought || plane.lease?.yearly) return { problem: { kind: 'owned' } };
   const next = longerLease(world, plane, years, now); if (next.tooLong) return { problem: { kind: 'long' } }; if (next.due && !out.canPay(next.due)) return { problem: { kind: 'cash', short: next.due - save.cash } };
   const lessor = plane.lease?.lessor ?? world.orders.lessors[world.leases.offers.findIndex((o) => o.id === plane.offer)];
   plane.lease = { ...plane.lease, until: next.until, years, lessor }; plane.weekly = next.weekly; plane.deposit = next.deposit; note(world, plane, { at: now, kind: 'extended', until: next.until, weekly: next.weekly }); out.pay('deposits', next.due, { aircraft: plane.id }); return next;
+}
+
+// Painting an aircraft that still wears its old colours, with nothing else being done to it. It starts once the aircraft is down.
+export function paintJob(world, save, plane, now) {
+  const last = save.flights.find((f) => f.aircraft === plane.id && f.known && !f.landed), startsAt = last?.landsAt ?? now, readyAt = startsAt + world.market.repaint.days * DAY, care = save.maintenance?.planes[plane.id];
+  const why = !inOldPaint(plane) ? 'same' : forSale(save, plane.id) || plane.goesBack ? 'leaving' : plane.readyAt > now || [care?.job, care?.visit].some((job) => job && job.startsAt < readyAt && job.until > startsAt) ? 'busy' : null;
+  return { startsAt, readyAt, why, lost: save.flights.filter((f) => f.aircraft === plane.id && f.seats && !f.known && f.leavesAt < readyAt).length };
+}
+export function paintNow(world, save, out, planeId, now) {
+  const plane = save.fleet.find((a) => a.id === planeId), job = paintJob(world, save, plane, now); if (job.why) return { problem: { kind: job.why } };
+  paint(plane); plane.readyAt = plane.painting = job.readyAt; note(world, plane, { at: now, kind: 'painted' }); out.chosen(); return { job };
 }
 
 // Flies an aircraft with no week to another airport, empty.
@@ -81,6 +92,7 @@ export function historyOf(world, save, plane) {
   const list = [...(plane.log ?? [])];
   for (const x of save.maintenance?.log ?? []) if (x.aircraft === plane.id) list.push({ at: x.at, kind: 'work', check: x.kind, name: x.name, cost: x.cost });
   for (const x of save.ledger) if (x.aircraft === plane.id && (x.kind === 'deposit' || x.bill === 'deposits')) list.push({ at: x.at, kind: 'deposit', cost: -x.amount }); else if (x.aircraft === plane.id && x.bill === 'refits' && x.work !== 'equipment') list.push({ at: x.at, kind: 'cabin', cost: -x.amount });
+  if (plane.past) { list.push({ at: plane.built, kind: 'built' }); for (const x of plane.past) list.push({ at: x.until, kind: 'before', airline: x.airline }); }
   list.push({ at: plane.leasedAt, kind: 'joined', bought: Boolean(plane.bought), cost: plane.bought?.price ?? 0 });
   const rent = save.ledger.filter((x) => x.aircraft === plane.id && x.bill === 'leases' && x.kind === 'bill'); return { list: list.sort((a, b) => b.at - a.at), rent: { weeks: rent.length, paid: rent.reduce((n, x) => n - x.amount, 0) } };
 }

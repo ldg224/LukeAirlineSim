@@ -1,15 +1,18 @@
 // The cabin step when an aircraft is ordered or taken over: what there is to choose from, and the way into the builder and back. A trip is the page the builder goes back to, such as "order-new/<type>" or "used-market/<listing>".
 import { esc } from './dom.js';
 import { freeName, joined } from '../sim/cabin.js';
+import { airlineOf } from '../sim/airlines.js';
 import { sameCabin } from '../sim/fitting.js';
 
 // Designs added on the way into the builder, as they were, and the cabin chosen there for each trip.
 const fresh = new Map(), picked = new Map();
 const layoutsOf = ({ world }, type) => world.cabin.starts.filter((s) => s.aircraft === type);
 
+// What a layout is called. One that an airline had made for itself goes by that airline's name.
+export const layoutName = (world, d) => (d.like ? `${airlineOf(world, d.like).name} Layout` : d.name);
 // A copy of a layout or design, added to the player's own.
 export function addDesign({ world, save, keep }, from, name = from.name) {
-  const { id: _, ...cabin } = structuredClone(from), design = { ...cabin, id: save.nextCabinId++, name: freeName(name.slice(0, world.founding.name.max).trim(), [...save.cabins, ...(name === from.name ? [] : layoutsOf({ world }, from.aircraft))].map((d) => d.name), world.founding.name.max) };
+  const { id: _, like: __, ...cabin } = structuredClone(from), design = { ...cabin, id: save.nextCabinId++, name: freeName(name.slice(0, world.founding.name.max).trim(), [...save.cabins, ...(name === from.name ? [] : layoutsOf({ world }, from.aircraft))].map((d) => d.name), world.founding.name.max) };
   save.cabins.push(design); keep(); return design;
 }
 
@@ -30,7 +33,7 @@ export const cabinStep = ({ mine, ready }, row, before = '') => { const part = (
 export function openBuilder(ctx, trip, type, key, chosen) {
   if (key === 'change' && ctx.save.cabins.includes(chosen)) { ctx.go(`#cabins/${chosen.id}/${trip}`); return; }
   const plainest = () => layoutsOf(ctx, type).filter((s) => !s.like).reduce((best, s) => (joined(s).cabins.length < joined(best).cabins.length ? s : best)), from = key === 'change' ? chosen : plainest();
-  const design = addDesign(ctx, from, key === 'change' ? `My ${from.name}` : `My ${ctx.world.aircraft.find((a) => a.id === type).short} Cabin`); fresh.set(design.id, structuredClone(design)); ctx.go(`#cabins/${design.id}/${trip}`);
+  const design = addDesign(ctx, from, key === 'change' ? `My ${layoutName(ctx.world, from)}` : `My ${ctx.world.aircraft.find((a) => a.id === type).short} Cabin`); fresh.set(design.id, structuredClone(design)); ctx.go(`#cabins/${design.id}/${trip}`);
 }
 // Leaving the builder: a copy nobody changed or chose is not a design, so it goes.
 export function dropUntouched({ save, keep }, design) {
