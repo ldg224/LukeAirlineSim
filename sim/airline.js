@@ -7,6 +7,7 @@ import { changeService } from './live.js';
 import { giveLetters, isUsableAircraft } from './fleet.js';
 import { allUsable, fillAll } from './systems.js';
 import { airlinesIn, whoHasCode } from './airlines.js';
+import { newWorld } from './living.js';
 
 export function checkFounding(input, rules, airports) {
   const problems = {};
@@ -27,7 +28,7 @@ export function checkTaken(world, input, now = {}) {
   return problems;
 }
 
-export function foundAirline(input, now, { economy, version }) {
+export function foundAirline(input, now, { economy, version, living, airports }) {
   return {
     version,
     foundedAt: now,
@@ -42,6 +43,7 @@ export function foundAirline(input, now, { economy, version }) {
     flights: [],
     ledger: [{ at: now, kind: 'founding', amount: economy.startingCash }],
     ...freshPlans(now, input.iata),
+    ...(living?.on ? { living: newWorld(localAt(now, airports.find((a) => a.iata === input.home).zone).day) } : {}),
   };
 }
 
