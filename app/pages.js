@@ -6,7 +6,10 @@
 import { read, camel } from './store.js';
 
 const ready = new Map();
-export const pagesIn = (items) => items.flatMap((x) => (x.holds ? pagesIn(x.holds) : [x]));
+// A menu line can hold several pages as tabs: { page, name, tabs: [{ page, name }] }. A tab marked hidden can be opened and marks the line, and isn't listed anywhere.
+export const linesIn = (items) => items.flatMap((x) => (x.holds ? linesIn(x.holds) : [x]));
+export const pagesIn = (items) => linesIn(items).flatMap((x) => x.tabs ?? [x]);
+export const isOn = (line, page) => (line.tabs ? line.tabs.some((x) => x.page === page) : line.page === page);
 export const pageReady = (page) => ready.get(page);
 const style = (name) => new Promise((done, failed) => {
   const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `styles/${name}.css`, onload: done, onerror: () => { link.remove(); failed(new Error(`Could not load styles/${name}.css`)); } }); document.head.append(link);

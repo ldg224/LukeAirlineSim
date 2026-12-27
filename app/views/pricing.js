@@ -19,7 +19,7 @@ export function show(root, ctx) {
   const last = world.cabin.classes.at(-1), routeOf = (id) => save().routes.find((r) => r.id === id), today = () => Math.floor(now() / DAY);
   if (!routeRows(world, save(), now()).length) { root.innerHTML = `<div class="page">${pageHead('Pricing', 'What every seat sells for, by cabin, route and date.')}<section class="card"><header class="card-head"><h2>Nothing for Sale Yet</h2></header><p class="empty">Fares appear here once an aircraft with seats has a week of flights. Look in the menu under Network, in Routes.</p></section></div>`; return; }
   if (kept?.founded !== save().foundedAt) kept = { founded: save().foundedAt, draft: draftOf(save()), scope: '', ticked: new Set(), date: null };
-  kept.draft = { ...kept.draft, flights: draftOf(save()).flights }; // Flights' own fares are set in Flight Numbers, so they are always the saved ones here.
+  kept.draft = { ...kept.draft, flights: draftOf(save()).flights }; // A flight's own fare is set on its own page, so they are always the saved ones here.
   const same = () => JSON.stringify([kept.draft.cabins, kept.draft.routes]) === JSON.stringify([save().pricing.cabins, save().pricing.routes]) && !Object.keys(kept.draft.fares).length;
   // Every cabin of the airline moved together. Routes and flights with a fare of their own stay as they are.
   const within = (kind, v) => { const [low, high] = percentLimits(world, kind); return Math.max(low, Math.min(high, v)); }, allAt = (by) => [...pricedCabins(world, save()), last].every((c) => (kept.draft.cabins[c.id] ?? 100) === within(c.id, 100 + by));

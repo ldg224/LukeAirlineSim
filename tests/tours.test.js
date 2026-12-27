@@ -3,9 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { world, text, files } from './load.js';
 import { isAt, stopsFor } from '../app/tour.js';
+import { pagesIn } from '../app/pages.js';
 import { stepsDone } from '../sim/summary.js';
 
-const { tours } = world.tours, pages = (items) => items.flatMap((x) => (x.holds ? pages(x.holds) : [x.page])), menu = pages(world.menu), all = files('app/', '.js');
+const { tours } = world.tours, menu = pagesIn(world.menu).map((x) => x.page), all = files('app/', '.js');
 // A page's own file and the ones it is built from.
 const code = (page) => { const found = new Set([`app/views/${page}.js`]); for (const f of found) for (const [, name] of text(f).matchAll(/from '\.\.?\/([\w./-]+)'/g)) { const used = all.find((x) => x.endsWith(`/${name.split('/').at(-1)}`)); if (used && name.split('/').at(-1) !== 'dom.js') found.add(used); } return [...found].map(text).join('\n'); };
 

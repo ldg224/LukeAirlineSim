@@ -1,0 +1,26 @@
+/* LAS v2: the New Flight parts (GAME3). */
+.fp-label { font-size: var(--text-s); color: var(--ink-dim); font-weight: var(--medium); }
+.fp-why { color: var(--late); font-size: var(--text-s); } .fp-why:empty { display: none; }
+
+.fp-time { display: grid; gap: var(--s3); } .fp-clock { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s4); } .fp-clock output { font: var(--heavy) var(--text-hero)/var(--leading-tight) var(--font-head); color: var(--heading); font-variant-numeric: tabular-nums; } .fp-clock span { color: var(--ink-dim); }
+.fp-rail { position: relative; height: var(--control-h); display: grid; align-items: center; } .fp-rail i { position: absolute; bottom: 0; height: var(--bar-h); border-radius: var(--full); background: var(--edge); } .fp-rail input { position: relative; width: 100%; margin: 0; accent-color: var(--accent); }
+.fp-key { display: flex; align-items: center; gap: var(--s2); font-size: var(--text-xs); color: var(--ink-dim); } .fp-key i { width: var(--key-w); height: var(--key-h); border-radius: var(--mark-w); background: var(--edge); }
+.fp-steps { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: var(--s2); } .fp-steps .button { padding-inline: var(--s1); font-variant-numeric: tabular-nums; }
+
+.fp-days { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s2); } .fp-days :is(.days, .fp-why) { grid-column: 1 / -1; } .fp-days .days button { display: grid; place-content: center; justify-items: center; } .fp-days .days .is-blocked { box-shadow: inset 0 0 0 var(--line-w) var(--late); } .fp-days .days .icon { width: var(--icon-s); height: var(--icon-s); color: var(--late); } .fp-days .days [aria-pressed="true"] .icon { color: var(--accent-ink); }
+
+.fp-extra { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s1) var(--s4); } .fp-step { display: flex; align-items: center; gap: var(--s3); } .fp-step output { min-width: var(--number-w); text-align: center; font-weight: var(--strong); font-variant-numeric: tabular-nums; } .fp-range { grid-column: 1 / -1; font-size: var(--text-s); color: var(--ink-dim); }
+
+.fp-crafts { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--craft-w), 1fr)); gap: var(--s3); }
+.fp-craft { display: grid; align-content: start; padding: 0; border: var(--craft-line) solid var(--can); border-radius: var(--round); overflow: hidden; background: var(--panel); color: var(--ink); text-align: left; } .fp-craft:hover { background: var(--sunk); } .fp-craft[aria-pressed="true"] { box-shadow: var(--craft-pick); }
+.fp-craft > .plane-fit { display: block; width: 100%; height: var(--craft-h); min-height: 0; overflow: hidden; } .fp-craft > .plane-fit > .plane-box { padding: var(--s2); } .fp-craft.is-out { border-color: var(--cannot); cursor: default; } .fp-craft.is-out > .plane-fit { filter: grayscale(1); }
+.fp-craft-text { display: grid; gap: var(--s1); padding: var(--s3) var(--s4) var(--s4); } .fp-craft-text > b { font: var(--heavy) var(--text-l)/var(--leading-tight) var(--font-head); color: var(--heading); } .fp-craft small { color: var(--ink-dim); font-size: var(--text-s); }
+.fp-facts { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); margin-block: var(--s2); } .fp-facts > span { display: grid; font-weight: var(--strong); font-variant-numeric: tabular-nums; }
+.fp-used { height: var(--bar-h); border-radius: var(--full); background: var(--line); overflow: hidden; } .fp-used i { display: block; width: calc(var(--v) * 100%); height: 100%; background: var(--go); }
+
+.fp-cal { display: grid; grid-template-columns: var(--week-label) 1fr; grid-template-rows: auto var(--map-h); row-gap: var(--s2); font-size: var(--text-xs); } .fp-cal-days { grid-column: 2; display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--job-min), 1fr)); text-align: center; color: var(--ink-dim); }
+.fp-cal-hours { position: relative; color: var(--ink-dim); font-variant-numeric: tabular-nums; } .fp-cal-hours span { position: absolute; left: 0; }
+.fp-cal-grid { position: relative; border-bottom: var(--line-w) solid var(--line); } .fp-cal-grid > i { position: absolute; left: 0; right: 0; border-top: var(--line-w) solid var(--line); }
+.fp-block { position: absolute; display: grid; place-items: center; overflow: hidden; border: var(--line-w) solid var(--panel); border-radius: var(--mark-w); background: var(--wait); color: var(--wait-ink); transition: top var(--quick), height var(--quick), left var(--quick); }
+.fp-block.is-mine { z-index: 1; background: var(--go); color: var(--accent-ink); } .fp-block.is-clash { background: var(--late); color: var(--on-late); }
+[data-layout="phone"] .fp-cal { grid-template-rows: auto var(--plan-h-phone); } [data-layout="phone"] :is(.fp-steps .button, .fp-step .button, .fp-days .days button) { min-height: var(--touch); }

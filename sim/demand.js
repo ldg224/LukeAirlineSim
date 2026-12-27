@@ -128,7 +128,7 @@ export function shareOut(world, market, usualFare, day, mine) {
   // A slower trip is worth less, beside the other airlines or, when nobody else flies, beside a nonstop flight for a trip with a change (directHours).
   const slow = (f) => { const quick = them ? market.rivalHours : f.directHours; return quick ? Math.min(1, quick / f.hours) ** appeal.travelTimePower : 1; };
   const feels = (f) => Math.max(f.fare - (f.pay ?? 0), f.fare * demand.leastFeltShare), weights = mine.map((f) => (f.times ?? 1) * appeal.baselineTimes * leavingAppeal(world, f.leaves) * landingAppeal(world, f.lands) * (usualFare / feels(f)) ** appeal.farePower * slow(f));
-  const us = add(weights, (w) => w); if (!us) return { want: [], by: [], asked: [], us, them };
+  const us = add(weights, (w) => w); if (!us) return { want: [], by: [], asked: [], all: people, us, them };
   // Fares also change how many people travel at all, as far as this airline carries them. Where only trips with a change exist, some people stay at home.
   const mood = add(mine.map((f, i) => weights[i] * (usualFare / feels(f)) ** demand.totalDemandFarePower), (x) => x) / us, all = people * (them ? 1 : Math.max(...mine.map(slow))) * (1 + (us / (us + them)) * (mood - 1));
   // Where it is known how many seats the others have, some of the people who find them full come to this airline instead.
@@ -145,5 +145,5 @@ export function shareOut(world, market, usualFare, day, mine) {
     want.forEach((w, i) => { if (cabin[i]) by[i][kind] = w; });
   }
   // asked is how many would have come if there had been a seat for everyone.
-  return { want: by.map((x) => add(Object.values(x), (w) => w)), by, asked, us, them };
+  return { want: by.map((x) => add(Object.values(x), (w) => w)), by, asked, all, us, them };
 }

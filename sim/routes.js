@@ -68,7 +68,7 @@ export function weekProblems(world, save, { aircraft, legs }, now) {
 }
 
 // Every aircraft's flights in one week from the Monday the forecasts use.
-function layOut(world, save, weeks, now) {
+export function layOut(world, save, weeks, now) {
   const zone = homeZone(world, save), monday = refMonday(now), start = momentOf(monday, 0, zone), end = momentOf(monday + WEEK.length, 0, zone);
   return weeks.map(({ plane, legs }) => { const plan = planFor(world, plane, save); return { plane, plan, flights: flightsBetween(plan, legs, start, end) }; });
 }
@@ -78,7 +78,7 @@ export const forecast = (world, save, plan, id, now) => { const { aircraft, legs
 // One way on one route on one weekday of the week in all: its flights, what they cost and how many people want each.
 // Kept for as long as that week is, because the forecast of each route and the people who change planes both need it.
 const dayKept = new WeakMap();
-function oneDay(world, save, all, route, ends, i, now, real) {
+export function oneDay(world, save, all, route, ends, i, now, real) {
   if (!dayKept.has(all)) dayKept.set(all, new Map()); const known = dayKept.get(all), key = `${ends} ${i} ${real}`; if (known.get(key)?.route !== route) known.set(key, { route, day: dayFor(world, save, all, route, ends, i, now, real) }); return known.get(key).day;
 }
 function dayFor(world, save, all, route, [from, to], i, now, real) {
@@ -117,7 +117,7 @@ export function meetings(world, save, n, now, { planned = null, day = null } = {
 function forecastOn(world, save, all, route, id, now, real = false, planned = {}) {
   const [a, b] = id.split('-'), monday = refMonday(now), start = momentOf(monday, 0, homeZone(world, save)), market = marketAt(world, save, a, b, start, monday, !real);
   const mine = all.flatMap(({ plan, plane, flights }) => flights.filter((f) => routeId(f.from, f.to) === id).map((f) => ({ ...f, plan, plane })));
-  const sums = { leases: 0 }, made = {}, into = (all, more) => { for (const [kind, x] of Object.entries(more)) all[kind] = (all[kind] ?? 0) + x; }, days = Object.fromEntries(WEEK.map((d) => [d, { flights: 0, seats: 0, sold: 0, asked: 0 }])), served = new Map(mine.map((f) => [f.plane, effectOn(world, save, f.plan.craft, a, b)])); const joins = joinsIn(world, save, all, planned, now, real); let sold = 0, us = 0, them = 0, fixed = 0, changing = 0; const cabins = {};
+  const flightsBy = {}, sums = { leases: 0 }, made = {}, into = (all, more) => { for (const [kind, x] of Object.entries(more)) all[kind] = (all[kind] ?? 0) + x; }, days = Object.fromEntries(WEEK.map((d) => [d, { flights: 0, seats: 0, sold: 0, asked: 0 }])), served = new Map(mine.map((f) => [f.plane, effectOn(world, save, f.plan.craft, a, b)])); const joins = joinsIn(world, save, all, planned, now, real); let sold = 0, us = 0, them = 0, fixed = 0, changing = 0; const cabins = {};
   for (const from of [a, b]) for (const [i, day] of WEEK.entries()) {
     const to = from === a ? b : a, { list, rows, share } = oneDay(world, save, all, route, [from, to], i, now, real);
     us += share.us; them += share.them;
@@ -126,7 +126,7 @@ function forecastOn(world, save, all, route, id, now, real = false, planned = {}
       if (some) by[last.id] += some; const people = add(Object.values(by), (x) => x), one = { plane: f.plane, craft, number: f.n, from, to, km: f.km, abroad: f.abroad, hours: f.hours, leavesAt: f.leavesAt, day: f.day, by };
       for (const c of rows[i]) { const all = (cabins[c.id] ??= { seats: 0, sold: 0, asked: 0, tickets: 0 }); all.seats += c.seats; all.asked += share.asked[i] * c.share; all.sold += by[c.id]; all.tickets += tickets(c); }
       const full = flightMoney(world, save, one, people, add(rows[i], tickets)), empty = flightMoney(world, save, one, 0, 0), d = days[day];
-      into(made, full.made); into(sums, full.spent); sold += people; fixed += total(empty.spent) - total(empty.made); d.flights += 1; d.seats += craft.seats; d.sold += people; d.asked += share.asked[i];
+      into(made, full.made); into(sums, full.spent); const by_ = (flightsBy[f.n] ??= { flights: 0, sold: 0, seats: 0, profit: 0 }); by_.flights += 1; by_.sold += people; by_.seats += craft.seats; by_.profit += total(full.made) - total(full.spent); sold += people; fixed += total(empty.spent) - total(empty.made); d.flights += 1; d.seats += craft.seats; d.sold += people; d.asked += share.asked[i];
     });
   }
   // Flights with freight only: no passengers, but everything else a flight makes and costs.
@@ -140,7 +140,7 @@ function forecastOn(world, save, all, route, id, now, real = false, planned = {}
   into(sums, { airports: bills }); fixed += bills + sums.leases;
   const seats = add(mine, (f) => f.plan.craft.seats), earned = total(made), perHead = sold ? (earned - (total(sums) - fixed)) / sold : 0, profit = earned - total(sums), swing = seats * world.demand.forecastSwing * perHead, loads = freightWorth * world.demand.forecastSwing;
   const seated = mine.filter((f) => !f.plan.craft.freight), good = seated.length ? add(seated, (f) => leavingAppeal(world, localAt(f.leavesAt, f.zones[0]).minutes)) / seated.length / world.demand.rivals.usualTimes : 1, usualBoth = add([a, b], (c) => market.fare(airportOf(world, c), start)) / 2, askBoth = add(route.fares, (v) => v) / 2, pay = seated.length ? add(seated, (f) => served.get(f.plane).fare) / seated.length : 0;
-  return { flights: mine.length, sold, changing, seats, load: seats ? sold / seats : 0, days, cabins, market, made, sums, profit, low: profit - swing - loads, high: profit + Math.min(swing, (seats - sold) * perHead) + loads, even: perHead > 0 && seats ? fixed / perHead / seats : null,
+  return { flightsBy, flights: mine.length, sold, changing, seats, load: seats ? sold / seats : 0, days, cabins, market, made, sums, profit, low: profit - swing - loads, high: profit + Math.min(swing, (seats - sold) * perHead) + loads, even: perHead > 0 && seats ? fixed / perHead / seats : null,
     share: us + them ? us / (us + them) : 0, timeEffect: good, fareEffect: (usualBoth / askBoth) ** world.appeal.farePower, serviceEffect: (askBoth / Math.max(askBoth - pay, askBoth * world.demand.leastFeltShare)) ** world.appeal.farePower };
 }
 
@@ -213,6 +213,18 @@ export const dailySeats = (craft) => 2 * craft.seats * WEEK.length;
 export function placesFrom(world, save, craft, from, most, find = marketToday) {
   const here = airportOf(world, from), home = airportOf(world, save.airline.home).country, hasRoom = (limit) => limit.allowed && (limit.unlimited || limit.left + limit.over >= usedBy(limit, craft, 1));
   return world.airports.filter((a) => a !== here && longEnough(a, craft) && hasRoom(limitNow(world, save, limitFor(world, home, here, a)))).map((a) => ({ a, market: find(world, save, from, a.iata) })).filter((x) => x.market.km <= craft.rangeKm).sort((x, y) => y.market.peopleAWeek - x.market.peopleAWeek).slice(0, most).map((x) => ({ ...x, quiet: x.market.peopleAWeek < dailySeats(craft) * world.flying.quiet.seatsTimes }));
+}
+// Where a new route could go from an airport, with no aircraft chosen: every place at least one of them could fly to, with the most passengers first.
+// able is how many of the aircraft could: runways long enough at both ends, close enough, and room left under the flying rights.
+export function destinationsFrom(world, save, crafts, from) {
+  const here = airportOf(world, from), home = airportOf(world, save.airline.home).country, list = [];
+  for (const a of world.airports) {
+    if (a === here) continue;
+    const limit = limitNow(world, save, limitFor(world, home, here, a)); if (!limit.allowed) continue;
+    const { km } = marketOf(world, from, a.iata), able = crafts.filter((craft) => km <= craft.rangeKm && longEnough(here, craft) && longEnough(a, craft) && (limit.unlimited || limit.left + limit.over >= usedBy(limit, craft, 1))).length;
+    if (able) list.push({ a, able, market: marketToday(world, save, from, a.iata) });
+  }
+  return list.sort((x, y) => y.market.peopleAWeek - x.market.peopleAWeek);
 }
 // The aircraft a player can try a route with: their own, or a few they could start with while they have none. plan is how each one flies.
 export function aircraftToTry(world, save) {

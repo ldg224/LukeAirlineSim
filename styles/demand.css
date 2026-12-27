@@ -1,0 +1,20 @@
+/* LAS v2: demand bars and the before-you-open panel (GAME2). --c is the cabin's colour. */
+.demand-facts { display: flex; flex-wrap: wrap; gap: var(--s6); margin: 0; padding: 0 var(--card-x) var(--s4); }
+.demand-facts dt { font-size: var(--text-s); color: var(--ink-dim); }
+.demand-facts dd { margin: 0; font-size: var(--text-l); font-weight: var(--bold); }
+.demand-none { padding: 0 var(--card-x) var(--card-y); }
+.demand-tabs { display: flex; flex-wrap: wrap; gap: var(--s2); padding: 0 var(--card-x) var(--s4); }
+.demand-tabs button { flex: 1 1 auto; display: grid; justify-items: start; gap: var(--s1); padding: var(--s2) var(--s3); text-align: left; font: inherit; color: var(--ink); cursor: pointer; background: var(--panel); border: var(--line-w) solid var(--edge); border-top: var(--s2) solid var(--c); border-radius: var(--round); }
+.demand-tabs button span { font-size: var(--text-s); font-weight: var(--bold); }
+.demand-tabs button b { font-family: var(--font-head); font-size: var(--text-l); }
+.demand-tabs button[aria-selected="true"] { background: var(--sunk); border-color: var(--c); box-shadow: 0 0 0 var(--line-w) var(--c); }
+.demand-ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); padding: 0 var(--card-x) var(--card-y); }
+.demand-way { display: grid; align-content: start; gap: var(--s2); padding: var(--s3) var(--s4); background: var(--sunk); border-radius: var(--round); }
+.demand-way h3 { font-size: var(--text-m); margin: 0; }
+.demand-way p { margin: 0; }
+.demand-way p b { font-family: var(--font-head); font-size: var(--figure-h); line-height: var(--leading-tight); }
+.demand-way .meter { height: var(--s3); background: var(--panel); }
+.demand-way .meter i { background: var(--c); }
+.demand-way .dim { font-size: var(--text-s); }
+[data-layout="phone"] .demand-ways { gap: var(--s2); }
+[data-layout="phone"] .demand-way { padding: var(--s3); }
