@@ -3,7 +3,7 @@ export const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ 
 export const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="assets/icons.svg#${name}"/></svg>`;
 export const logo = (name) => `<svg class="logo" role="img" aria-label="${esc(name)}"><use href="assets/logo.svg#full"/></svg>`;
 export const placeName = (airport) => airport.city || airport.name;
-// A small leaning label, such as a flight's status.
+// A small label, such as a flight's status.
 export const pill = (text, look = '', mark = '') => `<span class="pill ${look}"><span>${mark ? icon(mark) : ''}${text}</span></span>`;
 
 export function formats(locale, currency, shortMoney) {
