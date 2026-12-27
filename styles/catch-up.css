@@ -1,0 +1,5 @@
+/* The window while the airline is flown up to now: how far along it is, and the day it has come to. */
+.is-catching-up { width: min(var(--catching-w), calc(100% - 2 * var(--page-x))); }
+.is-catching-up header { border: 0; padding-bottom: var(--s4); }
+.is-catching-up > div { display: grid; grid-template-columns: minmax(0, 1fr) var(--away-label); align-items: center; gap: var(--s4); padding: 0 var(--page-x) var(--s6); }
+.is-catching-up b { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }

@@ -25,18 +25,22 @@ function endsOf(world, home, a, b) {
 export function tripsFrom(world, home, flights, firsts) {
   const { mostFlights, longestHours } = world.connections, out = new Map(), trips = new Map();
   for (const f of [...flights].sort((a, b) => a.leavesAt - b.leavesAt)) { if (!out.has(f.from)) out.set(f.from, new Map()); const to = out.get(f.from); if (!to.has(f.to)) to.set(f.to, []); to.get(f.to).push(f); }
+  const limits = new Map(), onward = new Map();
+  // The first flight to each place that someone on this one could change to. Many trips share a flight, so it is only looked up once.
+  const nextFrom = (last) => { if (!onward.has(last)) onward.set(last, [...(out.get(last.to) ?? [])].flatMap(([to, list]) => { const f = list.find((x) => x.leavesAt >= last.landsAt + changeMs(world, last, x)); return f ? [[to, f]] : []; })); return onward.get(last); };
   for (const first of firsts) {
-    const start = first.from, until = first.leavesAt + longestHours * HOUR, soonest = new Map([[first.to, first.landsAt]]), found = new Map(); let ways = [[first]];
+    const start = first.from, until = first.leavesAt + longestHours * HOUR, soonest = new Map([[first.to, first.landsAt]]), found = new Map(); let ways = [{ way: [first], km: first.km }];
+    if (!limits.has(start)) limits.set(start, new Map()); const farTo = limits.get(start);
     for (let n = 1; n < mostFlights && ways.length; n++) {
       const next = [];
-      for (const way of ways) {
+      for (const { way, km } of ways) {
         const last = way.at(-1);
-        for (const [to, list] of out.get(last.to) ?? []) {
-          if (to === start || way.some((f) => f.from === to)) continue;
-          const f = list.find((x) => x.leavesAt >= last.landsAt + changeMs(world, last, x)); if (!f || f.landsAt > until) continue;
-          const longer = [...way, f], far = endsOf(world, home, start, to);
-          if (add(longer, (x) => x.km) <= far && !(found.get(to)?.at(-1).landsAt <= f.landsAt)) found.set(to, longer);
-          if (!(soonest.get(to) <= f.landsAt)) { soonest.set(to, f.landsAt); next.push(longer); }
+        for (const [to, f] of nextFrom(last)) {
+          if (f.landsAt > until || to === start || way.some((x) => x.from === to)) continue;
+          const better = !(found.get(to)?.at(-1).landsAt <= f.landsAt), sooner = !(soonest.get(to) <= f.landsAt); if (!better && !sooner) continue;
+          if (!farTo.has(to)) farTo.set(to, endsOf(world, home, start, to)); const longer = [...way, f], all = km + f.km;
+          if (better && all <= farTo.get(to)) found.set(to, longer);
+          if (sooner) { soonest.set(to, f.landsAt); next.push({ way: longer, km: all }); }
         }
       }
       ways = next;
@@ -53,11 +57,15 @@ const partOf = (world, f) => fareInTrip(world, f, f.cabins.at(-1)?.fare ?? f.far
 
 // Who changes on to which flight: { trips, on }. on is { want, each } by flight id, and trips is every trip with how many people take it.
 // straight(from, to, first) gives { market, usual, mine } for the trip's two ends that day, with the airline's own flights straight there. room(flight) is how many seats are left once the people who only want that flight have one.
-export function joinUp(world, home, { flights, firsts, straight, room }) {
+// only is the ids of the flights being asked about, when not every flight is. The others may then be missing from the answer, or have too few people.
+export function joinUp(world, home, { flights, firsts, straight, room, only }) {
   const groups = new Map(), on = new Map(), rooms = new Map(), roomOn = (f) => { if (!rooms.has(f.id)) rooms.set(f.id, Math.max(0, room(f))); return rooms.get(f.id); };
-  for (const way of tripsFrom(world, home, flights, firsts)) { const key = `${way[0].from} ${way.at(-1).to} ${way[0].day}`; groups.set(key, [...(groups.get(key) ?? []), way]); }
+  for (const way of tripsFrom(world, home, flights, firsts)) { const key = `${way[0].from} ${way.at(-1).to} ${way[0].day}`; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(way); }
+  // The flights asked about share their trips with others, and how full those are counts too. Trips that touch none of them can't change the answer.
+  const near = only && new Set([...groups.values()].flat().filter((way) => way.some((f) => only.has(f.id))).flatMap((way) => way.map((f) => f.id)));
   const trips = [];
   for (const ways of groups.values()) {
+    if (near && !ways.some((way) => way.some((f) => near.has(f.id)))) continue;
     const [first] = ways[0], to = ways[0].at(-1).to, { market, usual, mine } = straight(first.from, to, first);
     const list = ways.map((way) => ({ way, pays: way.map((f) => partOf(world, f)) })), rows = list.map(({ way, pays }) => ({ leaves: way[0].leaves, lands: way.at(-1).lands, fare: add(pays, (x) => x), pay: add(way, (f) => f.pay), times: (add(way, (f) => f.times) / way.length) * world.connections.changeTimes ** (way.length - 1), seats: Infinity, hours: (way.at(-1).landsAt - way[0].leavesAt) / HOUR, directHours: market.rivalHours }));
     const { want } = shareOut(world, market, usual, weekday(first.day), [...mine, ...rows]); if (!want.length) continue;
