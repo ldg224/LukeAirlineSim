@@ -3,11 +3,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
-import { advance, act } from '../sim/live.js';
-import { usedOn, usedTerms, newQuote, levelNow, marketOf } from '../sim/aircraft-market.js';
+import { advance, act, airlineFares, planFor, startWeek } from '../sim/live.js';
+import { fillWeek } from '../sim/timetable.js';
+import { inOldPaint } from '../sim/fleet.js';
+import { historyOf, paintJob, paintNow } from '../sim/fleet-work.js';
+import { fitCabin } from '../sim/systems/seats.js';
+import { usedOn, usedTerms, leavingOf, newQuote, levelNow, marketOf } from '../sim/aircraft-market.js';
 import { find } from '../sim/cabin.js';
 import { YOU, bringBack, cantTake, closeOf, closesOn, levelOf, levelOfOffer, listed, listingOf, newRent, orderNew as orderFor, priceLike, rentAgain, settle, takeListed, waitFor } from '../sim/market.js';
-import { cantSell, keepIt, makeOffer, recordFrom, round, sellOne, takeNow, today } from '../sim/systems/market.js';
+import { cantSell, closingSoon, keepIt, leaveLater, makeOffer, recordFrom, round, sellOne, takeNow, today } from '../sim/systems/market.js';
 import { giveUp, orderNew } from '../sim/systems/orders.js';
 
 const DAY = 24 * 60 * 60 * 1000, START = Date.UTC(2027, 0, 4), after = { ...world, living: { ...world.living, on: true } }, rules = world.market;
@@ -88,4 +92,25 @@ test('a rent is set again after a year, and never goes up', () => {
   const x = begin().market.list[0]; let save = take(rich(begin()), at(0), { id: x.id, kind: 'lease' }).save; save = structuredClone(save); save.fleet[0].weekly = x.weekly * 3; const { until } = save.fleet[0].lease;
   const next = advance(save, until + 2 * DAY, world), [plane] = next.fleet; assert.ok(plane.weekly < x.weekly * 1.5); assert.ok(plane.lease.until > until); assert.ok(next.notes.some((m) => m.kind === 'rent-set'));
   assert.equal(rentAgain(world, next, recordFrom(world, next, plane, until), 100, until), 100);
+});
+test('an aircraft keeps its old paint until a new cabin, a medium or big check, or two days of its own', () => {
+  const save = take(begin(), at(0), { id: begin().market.list.find((y) => y.type === 'dash8-300').id, kind: 'lease' }).save, [plane] = save.fleet, was = structuredClone(save); assert.ok(inOldPaint(plane));
+  const done = act(save, at(1), world, 'market', (m, copy, out) => paintNow(world, copy, out, plane.id, at(1))), [after_] = done.save.fleet; assert.equal(done.problem, undefined); assert.ok(!inOldPaint(after_)); assert.equal(after_.readyAt, at(1) + rules.repaint.days * DAY); assert.equal(done.save.cash, advance(was, at(1), world).cash);
+  assert.equal(paintJob(world, done.save, after_, at(1)).why, 'same'); assert.equal(act(done.save, at(1), world, 'market', (m, copy, out) => paintNow(world, copy, out, plane.id, at(1))).problem.kind, 'same'); assert.ok(historyOf(world, done.save, after_).list.some((x) => x.kind === 'painted')); assert.ok(historyOf(world, done.save, after_).list.some((x) => x.kind === 'before'));
+  const other = world.cabin.starts.find((s) => s.aircraft === 'dash8-300' && s.id !== plane.came) ?? { ...world.cabin.starts.find((s) => s.aircraft === 'dash8-300') }, { id: _, ...design } = structuredClone(other), fitted = act(rich(save), at(1), world, 'seats', (m, copy, out) => fitCabin(world, copy, out, plane.id, design, at(1)));
+  if (!fitted.problem) assert.ok(!inOldPaint(fitted.save.fleet[0]));
+  assert.ok(isUsableSave(done.save, done.save.version, world));
+});
+test('a rent ties you for its first year only, and an aircraft in the air leaves at the first midnight after it lands', () => {
+  let save = structuredClone(take(begin(), at(0), { id: begin().market.list.find((y) => y.type === 'dash8-300').id, kind: 'lease' }).save); const [plane] = save.fleet, now = at(0);
+  assert.equal(leavingOf(world, save, plane, now).fee, world.orders.breakWeeks * plane.weekly); assert.equal(leavingOf(world, save, plane, now + 366 * DAY).fee, 0); assert.equal(leavingOf(world, save, plane, now + 366 * DAY).amount, plane.deposit);
+  plane.at = 'MEL'; const ends = ['HBA', 'MEL'], legs = fillWeek(planFor(world, plane, save), 'MEL', 'HBA', new Set(), now), week = startWeek(save, { aircraft: plane.id, legs, fares: { 'HBA-MEL': { ends, fares: airlineFares(world, save, ends, now) } } }, now, world); assert.equal(week.problem, undefined); save = week.save;
+  let t = now + 2 * DAY; while (!(save = advance(save, t, world)).flights.some((f) => f.left && !f.landed)) t += 10 * 60 * 1000;
+  assert.equal(act(save, t, world, 'orders', (m, copy, out) => giveUp(world, copy, out, plane.id, t)).problem.kind, 'flying');
+  const { save: going, problem, answer } = act(rich(save), t, world, 'market', (m, copy, out) => leaveLater(world, copy, out, plane.id, t)); assert.equal(problem, undefined); assert.ok(answer.landsAt > t); assert.ok(!going.flights.some((f) => f.seats && !f.known && !f.left)); assert.ok(going.cancelled.some((f) => f.why === rules.goesBack.why)); assert.equal(cantSell(world, going, { ...going.fleet[0], bought: { price: 1 } }), 'leaving');
+  const gone = advance(going, answer.landsAt + DAY, world); assert.equal(gone.fleet.length, 0); assert.ok(!gone.flights.some((f) => !f.landed)); assert.ok(gone.notes.some((n) => n.kind === 'left' && n.registration === plane.registration)); assert.ok(gone.market.list.some((x) => x.registration === plane.registration && x.because.id === 'gave-up'));
+});
+test('the Dashboard hears of your offers and your aircraft for sale that close soon', () => {
+  const later_ = structuredClone(rich(later(begin(), 9))), x = later_.market.list.find((y) => !y.free && !y.by && !y.held), h = hands(later_); assert.deepEqual(closingSoon(world, later_, later_.advancedTo), []);
+  assert.equal(makeOffer(world, later_, h, { id: x.id, kind: 'lease', amount: x.weekly }, later_.advancedTo).problem, undefined); const [soon] = closingSoon(world, later_, later_.advancedTo, rules.daysForSale); assert.equal(soon.listing.id, x.id); assert.equal(soon.offer.amount, x.weekly); assert.ok(soon.closes > later_.advancedTo); assert.deepEqual(closingSoon(world, begin('MEL', world), START), []);
 });
