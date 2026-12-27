@@ -34,10 +34,13 @@ export function createStamps(map) {
 export function createLogos(map, again) {
   const { corner } = map.logo, pictures = new Map(), kept = new Map();
   const picture = (url) => { if (!pictures.has(url)) { const img = new Image(); pictures.set(url, img); img.onload = again; img.src = url; } return pictures.get(url); };
+  const keyOf = (...parts) => parts.join();
   return {
+    // Whether it is drawn already at that size, or there is nothing to draw yet.
+    ready: (ratio, url, px, edge) => !url || kept.has(keyOf(url, ratio, px, edge)) || !picture(url).complete,
     // The logo at that size, or nothing until it is here.
     of(ratio, url, px, edge) {
-      if (!url) return null; const img = picture(url), key = [url, ratio, px, edge].join(); if (!img.complete || !img.naturalWidth) return null; if (kept.has(key)) return kept.get(key);
+      if (!url) return null; const img = picture(url), key = keyOf(url, ratio, px, edge); if (!img.complete || !img.naturalWidth) return null; if (kept.has(key)) return kept.get(key);
       const halo = map.haloPx / 2, side = Math.ceil((px + 2 * halo) * ratio), canvas = Object.assign(document.createElement('canvas'), { width: side, height: side }), pen = canvas.getContext('2d'), k = Math.min(px / img.naturalWidth, px / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k; pen.setTransform(ratio, 0, 0, ratio, side / 2, side / 2); pen.imageSmoothingQuality = 'high';
       pen.beginPath(); pen.roundRect(-w / 2, -h / 2, w, h, px * corner); pen.lineWidth = map.haloPx; pen.strokeStyle = edge; pen.stroke(); pen.clip(); pen.drawImage(img, -w / 2, -h / 2, w, h); kept.set(key, canvas); return canvas;
     },
@@ -51,6 +54,7 @@ export function writer(ctx, map, colours) {
   const size = (look) => map.placePx[look] ?? map.labelPx, font = (look) => `${colours.value({ pinned: 'heavy', airport: 'medium', code: 'bold', flight: 'bold' }[look] ?? 'regular')} ${size(look)}px ${colours.font}`; let set = '';
   const use = (look) => { if (set !== look) { ctx.font = font(look); set = look; } };
   return {
+    knows: (text, look) => widths.has(`${look}${text}`),
     width(text, look) { const key = `${look}${text}`; if (!widths.has(key)) { use(look); widths.set(key, ctx.measureText(text).width); } return widths.get(key); },
     write(text, x, y, { look, align = 'left', faint = false }) { use(look); ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = map.haloPx; ctx.strokeStyle = colours['map-halo']; ctx.strokeText(text, x, y); ctx.fillStyle = colours[faint ? 'map-label-out' : look in map.placePx ? 'map-place' : 'map-label']; ctx.fillText(text, x, y); },
   };

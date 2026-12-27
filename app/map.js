@@ -118,7 +118,7 @@ export function createMap(host, { settings, astro, airports, home, onSelect, onH
   // The same size as when it was drawn, it lies exactly on the screen's own dots, so it stays sharp.
   function lay(ctx) { const { ratio } = now, { by, x, y, w, h } = lies(), snap = (n) => (by === 1 ? Math.round(n * ratio) / ratio : n); ctx.drawImage(shown.canvas, snap(x), snap(y), w, h); }
   function paint(ctx, { colours, zoom, names, moving, recredited, now: at, width, height }) {
-    now.colours = colours; stale ||= recredited; few = fewDots(); const close = zoom >= map.namesFrom; if (flying.length) advance(at);
+    now.colours = colours; now.moving = moving; stale ||= recredited; few = fewDots(); const close = zoom >= map.namesFrom; if (flying.length) advance(at);
     // A sheet is begun while there are still few enough to draw straight on, so it is ready by the time it is needed.
     const count = inSight().length, full = count > sheet.from; if (full || (moving && count > sheet.from / 2)) prepare(colours, close, moving, at, full); else shown = making = null;
     if (full) lay(ctx); else for (const _ of overlay(ctx, colours, close, width, height, true));
@@ -192,11 +192,14 @@ export function createMap(host, { settings, astro, airports, home, onSelect, onH
     // The home's name, and any other that has to stay, comes first.
     const held = placed.filter((n) => n.look === 'pinned').map((n) => { const q = screen(n), w = pen.width(n.text, n.look); return { left: q.x + n.dx - (n.align === 'left' ? 0 : w), top: q.y - h / 2, w, h }; });
     const near = (b, o) => b.left - gap / 2 < o.left + o.w && o.left < b.left + b.w + gap / 2 && b.top < o.top + o.h && o.top < b.top + b.h;
+    // On the move, new ones are measured and cut out a few in each frame, and the rest wait for the next.
+    const until = NOW() + (now.moving ? map.sheet.sliceMs : Infinity); let waiting = false;
     for (const p of [...seen].reverse().sort((a, b) => (b.f.id === over) - (a.f.id === over) || (b.f.id === track?.id) - (a.f.id === track?.id))) {
-      const { f } = p, must = f.id === over || f.id === track?.id; if (!f.tag || f.dim || !(all || must)) continue; const lines = f.id === over && f.more ? [f.tag, ...f.more] : [f.tag], logo = logos.of(now.ratio, f.logo, h, now.colours['map-halo']), before = logo ? h + gap / 2 : 0, w = before + Math.max(...lines.map((s, i) => pen.width(s, i ? 'airport' : 'flight'))), off = looks.get(f.key).px + gap / 2;
+      const { f } = p, must = f.id === over || f.id === track?.id; if (!f.tag || f.dim || !(all || must)) continue; if (!must && NOW() > until && !(pen.knows(f.tag, 'flight') && logos.ready(now.ratio, f.logo, h, now.colours['map-halo']))) { waiting = true; continue; } const lines = f.id === over && f.more ? [f.tag, ...f.more] : [f.tag], logo = logos.of(now.ratio, f.logo, h, now.colours['map-halo']), before = f.logo ? h + gap / 2 : 0, w = before + Math.max(...lines.map((s, i) => pen.width(s, i ? 'airport' : 'flight'))), off = looks.get(f.key).px + gap / 2;
       const box = [1, -1].map((side) => ({ left: side > 0 ? p.x + off : p.x - off - w, top: p.y - h / 2, w, h: h * lines.length })).find((b) => b.left > 0 && b.left + w < width && b.top > 0 && b.top + b.h < height && !isCovered(b) && (must || ![...tags, ...held].some((o) => near(b, o)))); if (!box) continue;
       tags.push(box); if (logo) logos.put(ctx, logo, box.left + h / 2, p.y, now.ratio); lines.forEach((s, i) => pen.write(s, box.left + before, p.y + h * i, { look: i ? 'airport' : 'flight' }));
     }
+    if (waiting) view.draw();
   }
   // One flight's line: solid as far as it has come, and from there two thin edges with nothing between them.
   function drawTrack(ctx, colours, px) {
