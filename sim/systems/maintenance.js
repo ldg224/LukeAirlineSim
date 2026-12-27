@@ -7,6 +7,8 @@ import { chance } from '../chance.js';
 import { airportOf } from '../demand.js';
 import { checkCost, checkNamed, dueAt, faultOn, hoursFor, hourlyUpkeep, isInCheck, kindsOf, needsBay, newRecord, planCheck, recordOf, ruleOf, sharesOf, stayOf, workOf, EVERY, limitOf, shopsOf } from '../maintenance.js';
 import { firstBay, putStay, stayDue, toBook } from '../hangars.js';
+import { caredFor } from '../personnel.js';
+import { planAll } from '../planner.js';
 import { enginesOn, upkeepTimes } from '../engines.js';
 import { bookVisit, clearVisit, fillEngines, finishVisit, isUsableSet, keepSpare, lessWork } from '../engine-visits.js';
 import { stateOf } from '../aircraft-market.js';
@@ -31,7 +33,7 @@ export const maintenance = {
     && Object.values(mine.limits ?? {}).every((own) => Object.entries(own).every(([kind, most]) => world.maintenance.checks[kind] && Number.isFinite(most) && most > 0))
     && Object.values(mine.airports ?? {}).every((own) => (own.checks === undefined || world.maintenance.airportChecks.some((x) => x.id === own.checks)) && (own.who === undefined || world.maintenance.airportWho.some((x) => x.id === own.who))),
   daily(world, save, at, out) {
-    const mine = (save.maintenance ??= maintenance.fill(world, save));
+    const mine = (save.maintenance ??= maintenance.fill(world, save)), cared = new Set(caredFor(world, save));
     for (const plane of save.fleet) {
       if (!mine.planes[plane.id]) join(world, save, plane, at); const r = mine.planes[plane.id];
       if (r.job && r.job.until <= at) finish(world, save, plane, r, at, out);
@@ -39,8 +41,10 @@ export const maintenance = {
       if (r.stay && r.stay.startsAt < nextMidnight(world, save, at) && (!r.job || (r.job.kind !== 'repair' && r.job.startsAt > at))) { r.job = r.stay; delete r.stay; }
       if (r.visit && r.visit.until <= at) finishVisit(world, save, plane, at, out);
       // Nothing falls due on an aircraft without engines.
-      if (r.bare) continue; if (!stayOf(world, r)) bookStay(world, save, plane, at, out); if (!r.job) book(world, save, plane, at, out); bookVisit(world, save, plane, at);
+      if (r.bare) continue; if (!stayOf(world, r) && !cared.has(plane)) bookStay(world, save, plane, at, out); if (!r.job) book(world, save, plane, at, out); bookVisit(world, save, plane, at);
     }
+    // The maintenance planners do theirs together, so one booking can make room for another. What they find no bay for is left to the game.
+    if (cared.size) { planAll(world, save, at, out); for (const plane of cared) { const r = mine.planes[plane.id]; if (!r.bare && !stayOf(world, r)) bookStay(world, save, plane, at, out); } }
     // A spare that has been given a week isn't one any more, and one that ended up somewhere else flies back.
     mine.spares = mine.spares.filter((s) => save.fleet.some((a) => a.id === s.aircraft) && !save.timetables.some((t) => t.aircraft === s.aircraft && t.legs.length));
     for (const s of mine.spares) { const plane = save.fleet.find((a) => a.id === s.aircraft), { job } = mine.planes[s.aircraft]; if (plane.at !== s.iata && !job && !(plane.readyAt > at) && !save.flights.some((f) => f.aircraft === s.aircraft && !f.landed)) out.fly(s.aircraft, s.iata, at + world.flying.noticeMinutes * MINUTE); }
@@ -79,6 +83,11 @@ export const maintenance = {
   tells: {
     checked: (world, save, note, fmt) => ({ title: `${checkNamed(world, note.check).name} Done`, text: `${note.registration} is out of its ${checkNamed(world, note.check).name.toLowerCase()} by ${note.name}. It cost ${fmt.money(note.cost)}.`, page: 'maintenance' }),
     booked: (world, save, note, fmt) => ({ title: `${checkNamed(world, note.check).name} Booked`, text: `${note.registration} goes to ${note.name} on ${fmt.date(note.startsAt, airportOf(world, save.airline.home).zone)}, until ${fmt.date(note.until, airportOf(world, save.airline.home).zone)}. No flights are sold for those days.`, page: 'maintenance' }),
+    planned: (world, save, note, fmt) => {
+      const { zone } = airportOf(world, save.airline.home), on = (ms) => fmt.date(ms, zone), saves = note.saves > 0 ? `, which saves ${fmt.money(note.saves)}` : '', { swap, moved, out } = note;
+      const why = swap ? `It swaps weeks with ${swap.registration} on ${on(swap.at)} to be there${saves}.` : moved ? `${moved.registration} moves to ${on(moved.at)} to make room${saves}.` : out ? `That is the cheapest way, counting ${fmt.count(out, 'flight', 'flights')} left out. None were on sale yet.` : 'It fits between its flights.';
+      return { title: `${checkNamed(world, note.check).name} Planned`, text: `${note.registration} goes to ${note.name} in ${airportOf(world, note.iata).city} on ${on(note.startsAt)}, for ${fmt.money(note.cost)} in all. ${why}`, page: 'maintenance' };
+    },
     'engines-away': (world, save, note, fmt) => ({ title: 'Engines at the Workshop', text: `${note.registration}’s engines are there until ${fmt.date(note.until, airportOf(world, save.airline.home).zone)}. ${note.how === 'spare' ? 'It flies on your spare set until then.' : note.how === 'check' ? 'It is done in the same stay as its check.' : `It flies on a hired set until then.${note.cost ? ` With so many hired at once, this one cost ${fmt.money(note.cost)} more.` : ''}`}`, page: 'engine-storage' }),
     fault: (world, save, note, fmt) => ({ title: 'Aircraft Broke Down', text: `${note.registration} has a serious fault at ${airportOf(world, note.iata).city}. The repair costs ${fmt.money(note.cost)}, and it can fly again on ${fmt.date(note.until, airportOf(world, save.airline.home).zone)}.`, page: 'maintenance' }),
   },

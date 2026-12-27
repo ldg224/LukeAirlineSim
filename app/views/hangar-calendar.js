@@ -5,8 +5,9 @@ import { DAY, WEEK, localAt, mondayOf, momentOf } from '../../sim/clock.js';
 import { airportOf } from '../../sim/demand.js';
 import { craftOf } from '../../sim/fleet.js';
 import { bestOf, cantMoveStay, changeStay, sleepsAt, stayDue, swapsFor, takeSwap, toBook, waysFor } from '../../sim/hangars.js';
-import { busyBays, checkNamed, recordOf, shopsOf, stayOf } from '../../sim/maintenance.js';
+import { busyBays, checkNamed, needsBay, recordOf, shopsOf, stayOf } from '../../sim/maintenance.js';
 import { baysBetween } from '../../sim/maintenance-plans.js';
+import { caredFor } from '../../sim/personnel.js';
 import { pictureOfPlane } from '../aircraft-picture.js';
 
 const KIND = { own: 'Your Hangar', rented: 'Rented Bay', reserved: 'Reserved Bay', open: 'Workshop' };
@@ -31,13 +32,15 @@ export function hangarCalendar(box, ctx, asked = null, askedKind = null) {
 
   // Each bay as a row. The days a check could start sit in the first bay of a place that is clear for all of it, and a place without a bay of the player's own gets its row when it can take the aircraft.
   function rowsOf(a) {
-    const { save } = ctx, rows = baysBetween(world, save, at(start()), at(start() + span())).map((r) => ({ ...r, jobs: r.jobs.filter((x) => x.plane.id !== picked || a?.booked), ways: [] })), clear = (r, job) => r.jobs.every((x) => x.plane.id === picked || x.job.until <= job.startsAt || x.job.startsAt >= job.until);
+    const { save } = ctx, rows = baysNow(save).map((r) => ({ ...r, jobs: r.jobs.filter((x) => x.plane.id !== picked || a?.booked), ways: [] })), clear = (r, job) => r.jobs.every((x) => x.plane.id === picked || x.job.until <= job.startsAt || x.job.startsAt >= job.until);
     for (const w of a?.ways ?? []) { let row = rows.find((r) => r.place === w.job.place && r.iata === w.job.iata && clear(r, w.job)); if (!row) rows.push((row = { place: w.job.place, name: w.job.name, iata: w.job.iata, kind: 'open', bay: null, readyAt: 0, jobs: [], ways: [], again: rows.some((r) => r.place === w.job.place) })); row.ways.push(w); }
     const cost = (r) => bestOf(r.ways)?.total ?? Infinity, held = rows.filter((r) => r.bay || r.jobs.some((x) => !a || x.plane.id === picked)), rest = rows.filter((r) => !held.includes(r)), least = new Map(rest.map((r) => [r.place, Math.min(...rest.filter((x) => x.place === r.place).map(cost))])); return { held, open: rest.sort((x, y) => least.get(x.place) - least.get(y.place) || Boolean(x.again) - Boolean(y.again)) };
   }
   const taken = (r) => { const w = shopsOf(world).find((x) => x.id === r.place); return w && !w.airline && !r.bay ? `${fmt.whole(Math.max(0, w.bays - busyBays(world, ctx.save, w, ctx.now())))} of ${fmt.count(w.bays, 'bay', 'bays')} free` : ''; };
   const title = (r) => r.again ? `<b>Another Bay There</b><small>${esc(r.name)}</small>` : `<b>${esc(r.name)}${r.bay ? `, Bay ${fmt.whole(r.bay)}` : ''}</b><small>${city(r.iata)}. ${taken(r) || KIND[r.kind]}</small>`;
 
+  // The bays the player holds, and any other a medium or big check is in. A small one at a workshop is only there for a night.
+  const baysNow = (save) => baysBetween(world, save, at(start()), at(start() + span())).map((r) => (r.bay ? r : { ...r, jobs: r.jobs.filter((x) => needsBay(world, x.job.kind)) })).filter((r) => r.bay || r.jobs.length);
   const legend = (a) => { const used = new Set((a?.ways ?? []).map((w) => look(a, w))); return used.size ? `<ul class="hb-key">${[['is-best', 'Cheapest Days'], ['is-more', 'Dearer Days'], ['is-late', 'After It Is Due']].filter(([k]) => used.has(k)).map(([k, text]) => `<li><i class="hb-day ${k}"></i>${text}</li>`).join('')}</ul>` : ''; };
   function grid(a) {
     const { held, open } = rowsOf(a), first = start(), n = span(), shown = whole ? open : open.filter((r) => [...new Set(open.map((x) => x.place))].indexOf(r.place) < rules.rowsShown.bays && (r.ways.length || !a)), rows = [...held, ...shown], days = Array.from({ length: n }, (_, i) => first + i), inside = (d) => d >= first && d < first + n;
@@ -62,7 +65,7 @@ export function hangarCalendar(box, ctx, asked = null, askedKind = null) {
       ${legend(a)}<p class="hint hb-month-note">The code under each day is the airport it sleeps at.</p>`;
   }
   function byDay() {
-    const rows = baysBetween(world, ctx.save, at(start()), at(start() + span())), moves = rows.flatMap((r) => r.jobs.flatMap((x) => [{ ms: x.job.startsAt, goes: 'Goes In', x, r }, { ms: x.job.until, goes: 'Comes Out', x, r }])).filter((m) => m.ms >= at(start()) && m.ms < at(start() + span())).sort((a, b) => a.ms - b.ms), empty = rows.filter((r) => r.bay && !r.jobs.length);
+    const rows = baysNow(ctx.save), moves = rows.flatMap((r) => r.jobs.flatMap((x) => [{ ms: x.job.startsAt, goes: 'Goes In', x, r }, { ms: x.job.until, goes: 'Comes Out', x, r }])).filter((m) => m.ms >= at(start()) && m.ms < at(start() + span())).sort((a, b) => a.ms - b.ms), empty = rows.filter((r) => r.bay && !r.jobs.length);
     return `<ul class="hb-list">${[...Map.groupBy(allMoves ? moves : moves.slice(0, rules.rowsShown.bookings), (m) => day(m.ms))].map(([when, list]) => `<li><h3>${when}</h3>${list.map((m) => `<button type="button" data-bay="${m.x.plane.id}"><b>${esc(m.x.plane.registration)} ${m.goes}</b><small>${name(m.x.job.kind)}. ${esc(m.r.name)}${m.r.bay ? `, Bay ${fmt.whole(m.r.bay)}` : ''}, ${city(m.r.iata)}</small></button>`).join('')}</li>`).join('')}${empty.map((r) => `<li class="is-free"><b>${esc(r.name)}, Bay ${fmt.whole(r.bay)}</b><small>${city(r.iata)}. Free all ${fmt.whole(weeks())} weeks</small></li>`).join('')}</ul>${!allMoves && moves.length > rules.rowsShown.bookings ? `<p class="mt-more"><button type="button" class="button" data-moves>Show All ${fmt.whole(moves.length)} Bookings</button></p>` : ''}${moves.length || empty.length ? '' : '<p class="empty"><b>Nothing Booked</b>Hangars you build and bays you rent show here even when they are empty.</p>'}`;
   }
 
@@ -111,7 +114,7 @@ export function hangarCalendar(box, ctx, asked = null, askedKind = null) {
     else if (b.dataset.moves !== undefined) { allMoves = true; draw(); box.querySelectorAll('.hb-list [data-bay]')[rules.rowsShown.bookings]?.focus({ preventScroll: true }); }
     else if (b.dataset.whole !== undefined) { whole = true; draw(); focus('.hb-day[aria-pressed="true"]'); }
     else if (b.dataset.book !== undefined) { const a = answers(), done = changeStay(save, { aircraft: picked, kind: a.kind, place: spot.place, day: spot.day }, ctx.now(), world); keep(done, `${a.plane.registration} is booked in from ${done.problem ? '' : day(done.job.startsAt)}.`); draw(); focus('[data-drop]'); }
-    else if (b.dataset.drop !== undefined) { const { plane } = answers(), id = picked; keep(changeStay(save, { aircraft: id, drop: true }, ctx.now(), world), `${plane.registration}’s booking is cancelled.`); choose(id); draw(); focus('[data-need]'); }
+    else if (b.dataset.drop !== undefined) { const { plane } = answers(), id = picked; keep(changeStay(save, { aircraft: id, drop: true }, ctx.now(), world), `${plane.registration}’s booking is cancelled.${caredFor(world, save).some((p) => p.id === id) ? ' Your planner books it again at midnight.' : ''}`); choose(id); draw(); focus('[data-need]'); }
     else if (swap) { const a = answers(), other = planeOf(Number(swap)).registration; keep(takeSwap(save, { aircraft: picked, other: Number(swap), kind: a.kind }, ctx.now(), world), `${a.plane.registration} and ${other} swap weeks, and the check is booked.`); const said = problem; choose(picked); problem = said; draw(); focus('[data-drop]'); }
   }
   // The arrow keys walk through the days that can be booked, and up or down to another bay.

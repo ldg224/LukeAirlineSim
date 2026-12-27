@@ -6,6 +6,7 @@ import { craftOf, typeOf } from './fleet.js';
 import { act, nextMidnight, planFor, startWeek } from './live.js';
 import { barredBy, dueAt, hoursFor, mostAt, needsBay, placesFor, recordOf, sharesOf, stayOf, workOf } from './maintenance.js';
 import { outlook } from './network.js';
+import { noteOf, setNote } from './schedule.js';
 import { soldUntil, stopsOf, weekOf } from './systems/maintenance.js';
 import { flightsBetween } from './timetable.js';
 
@@ -25,10 +26,10 @@ export function worthOf(world, save, plane) { const list = save.flights.filter((
 // The airline as if nothing were booked for an aircraft yet. A small check on the way is done in the big one.
 const unbooked = (save, plane) => { const { stay: _, ...r } = recordOf(save, plane); return { ...save, maintenance: { ...save.maintenance, planes: { ...save.maintenance.planes, [plane.id]: { ...r, job: r.job?.kind === 'repair' ? r.job : null } } } }; };
 
-// Every day and place one check could start before a moment, at most one for each: { day, job, fits, out, lost, trip, late, barred, total }. out is how many flights it leaves out, all of them not on sale yet, and lost what those usually earn.
+// Every day and place one check could start before a moment, at most one for each: { day, job, fits, out, lost, trip, late, barred, total, early }. out is how many flights it leaves out, all of them not on sale yet, and lost what those usually earn. early is what the time still left on the last check is worth, as a check done sooner comes round sooner.
 // blocked are the player's own and rented bays that are taken: { day, place, by }, with the aircraft in the way.
 export function waysFor(world, save, plane, kind, now, { until = now + aheadMs(world), from = now, worth = worthOf(world, save, plane) } = {}) {
-  const seen = unbooked(save, plane), sold = soldUntil(world, save, now), due = dueAt(world, save, plane, kind, now, weekOf(world, save, plane, now)), last = until + 2 * hoursFor(world, save, plane, kind) * HOUR, stops = stopsOf(world, seen, plane, now, last), t = save.timetables.find((x) => x.aircraft === plane.id);
+  const seen = unbooked(save, plane), sold = soldUntil(world, save, now), need = stayDue(world, save, plane, now), due = need?.kind === kind ? need.due : dueAt(world, save, plane, kind, now, weekOf(world, save, plane, now)), unused = due > now ? Math.max(0, 1 - sharesOf(world, save, plane, now)[kind]) / (due - now) : 0, last = until + 2 * hoursFor(world, save, plane, kind) * HOUR, stops = stopsOf(world, seen, plane, now, last), t = save.timetables.find((x) => x.aircraft === plane.id);
   const flights = t?.legs.length ? flightsBetween(planFor(world, plane, save), t.legs, Math.max(now, t.since), last).map((f) => f.leavesAt) : [], ways = new Map(), blocked = [];
   for (const stop of stops) for (let start = Math.max(stop.from, from); start < Math.min(stop.until, until); start += DAY) {
     const day = dayOf(world, save, start);
@@ -36,7 +37,7 @@ export function waysFor(world, save, plane, kind, now, { until = now + aheadMs(w
       const end = start + p.ms, fits = end <= stop.until; if (!fits && start < sold) continue;
       if (!p.free) { if (p.own || p.contract) blocked.push({ day, place: p.id, by: inTheWay(seen, p.id, start, end) }); continue; }
       const resumesAt = fits ? end : stops.find((x) => x.at === stop.at && x.until >= end)?.until ?? end, out = fits ? 0 : flights.filter((at) => at >= start && at < resumesAt).length, lost = Math.round(out * Math.max(0, worth));
-      const way = { day, job: { kind, place: p.id, name: p.name, iata: p.iata, cost: p.cost, startsAt: start, until: end, resumesAt }, fits, out, lost, trip: p.trip, late: start > due, barred: barredBy(world, seen, plane, kind, stop.at, p), total: p.cost + lost }, key = `${day} ${p.id}`, was = ways.get(key); if (!was || way.total < was.total) ways.set(key, way);
+      const way = { day, job: { kind, place: p.id, name: p.name, iata: p.iata, cost: p.cost, startsAt: start, until: end, resumesAt }, fits, out, lost, trip: p.trip, late: start > due, barred: barredBy(world, seen, plane, kind, stop.at, p), total: p.cost + lost, early: Math.round((p.cost + lost) * unused * Math.max(0, due - start)) }, key = `${day} ${p.id}`, was = ways.get(key); if (!was || way.total < was.total) ways.set(key, way);
     }
   }
   return { due, blocked, ways: [...ways.values()].sort((a, b) => a.job.startsAt - b.job.startsAt || a.total - b.total) };
@@ -47,8 +48,8 @@ export function sleepsAt(world, save, plane, now, first, days) {
   return Array.from({ length: days }, (_, i) => { const night = momentOf(first + i + 1, 0, zone); return { day: first + i, at: night <= now ? null : stops.find((s) => s.from <= night && s.until > night)?.at ?? null }; });
 }
 const inTheWay = (save, place, from, until) => Object.entries(save.maintenance.planes).filter(([, r]) => workOf(r).some((job) => job.place === place && job.startsAt < until && job.until > from)).map(([id]) => Number(id));
-// The best of them: before it is due, not against a rule of the player's, and then the cheapest, counting the flights left out.
-const order = (a, b) => Boolean(a.barred) - Boolean(b.barred) || a.late - b.late || a.total - b.total || a.job.startsAt - b.job.startsAt;
+// The best of them: before it is due, not against a rule of the player's, and then the cheapest, counting the flights left out and the time left unused.
+export const order = (a, b) => Boolean(a.barred) - Boolean(b.barred) || a.late - b.late || a.total + a.early - b.total - b.early || a.job.startsAt - b.job.startsAt;
 export const bestOf = (ways) => ways.reduce((a, b) => (!a || order(b, a) < 0 ? b : a), null);
 
 // Puts a check into an aircraft's record. A small one it was due for by then is done with it.
@@ -85,9 +86,9 @@ const isBusy = (world, save, plane, now) => save.queued.some((q) => q.aircraft =
 export function meetingOf(world, save, a, b, now, from = now + DAY) {
   const last = soldUntil(world, save, now), [mine, theirs] = [a, b].map((plane) => stopsOf(world, save, plane, now, last)); for (const x of mine) for (const y of theirs) { const at = Math.max(x.from, y.from, from); if (x.at === y.at && at < Math.min(x.until, y.until, last)) return { at, iata: x.at }; } return null;
 }
-// From that moment each flies what the other would have. Every flight keeps its number, time, price and passengers.
+// From that moment each flies what the other would have. Every flight keeps its number, time, price and passengers, and a week's name and labels go with it.
 export function swapWeeks(world, save, a, b, at) {
-  const other = { [a.id]: b.id, [b.id]: a.id }; save.flights = save.flights.map((f) => (other[f.aircraft] && !f.left && f.plannedLeavesAt >= at ? { ...f, aircraft: other[f.aircraft] } : f)); save.timetables = save.timetables.map((t) => (other[t.aircraft] ? { ...t, aircraft: other[t.aircraft] } : t)).sort((x, y) => x.aircraft - y.aircraft);
+  const other = { [a.id]: b.id, [b.id]: a.id }, notes = [noteOf(save, a.id), noteOf(save, b.id)]; if (save.weekNotes) { setNote(save, a.id, notes[1]); setNote(save, b.id, notes[0]); } save.flights = save.flights.map((f) => (other[f.aircraft] && !f.left && f.plannedLeavesAt >= at ? { ...f, aircraft: other[f.aircraft] } : f)); save.timetables = save.timetables.map((t) => (other[t.aircraft] ? { ...t, aircraft: other[t.aircraft] } : t)).sort((x, y) => x.aircraft - y.aircraft);
   // Small checks and engine changes were planned for the nights of the old week, so they are planned again.
   for (const plane of [a, b]) { const r = recordOf(save, plane); if (r.job?.startsAt >= at) r.job = null; if (r.visit?.startsAt >= at) delete r.visit; }
 }

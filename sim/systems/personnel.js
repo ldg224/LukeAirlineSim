@@ -3,7 +3,7 @@ import { DAY, WEEK } from '../clock.js';
 import { chance } from '../chance.js';
 import { airportOf } from '../demand.js';
 import { daysSince, nextMidnight } from '../live.js';
-import { GROUPS, contractTurn, courseFor, flownWith, flyingPay, staffName, handledSeats, headcount, hotelsWeekly, inTraining, isBase, joiningCost, keptNeed, marketFor, moodOf, moodTarget, nameFor, needOf, pilotWeekly, pilotsFor, placesFree, ratingOf, roomIn, schoolOf, servingMood, shortOf, tallyOf, wagesWeekly, wantedBy, weeklyEach } from '../personnel.js';
+import { GROUPS, contractTurn, courseFor, flownWith, flyingPay, staffName, handledSeats, headcount, hotelsWeekly, inTraining, isBase, joiningCost, keptNeed, marketFor, moodOf, moodTarget, nameFor, needOf, pilotWeekly, pilotsFor, placesFree, ratingOf, roomIn, schoolOf, servingMood, shortOf, tallyOf, wagesWeekly, wantedBy, weeklyEach, plannersIn } from '../personnel.js';
 
 const MINUTE = 60 * 1000, whole = (n) => Number.isInteger(n) && n >= 0, counts = (x) => x && typeof x === 'object' && Object.values(x).every(whole), cityOf = (world, iata) => airportOf(world, iata).city, add = (list) => list.reduce((n, x) => n + x, 0);
 const isRating = (world, r) => world.aircraftTypes.types.some((t) => (world.personnel.sameRating[t.family] ?? t.family) === r), isPay = ({ personnel: { pay } }, x) => (typeof x === 'string' ? pay.was[x] !== undefined : Number.isFinite(x) && x > 0);
@@ -23,7 +23,7 @@ export const personnel = {
     // An airline from before this page existed already has everyone it needs.
     if (!made.need) { made.need = keptNeed(needOf(world, { ...save, personnel: made })); join(made.need.pilots); made.crew = made.need.crew; made.office = made.need.office; } return made;
   },
-  usable: (world, mine) => (mine.people === undefined ? counts(mine.pilots) && Object.keys(mine.pilots).every((r) => isRating(world, r)) : Array.isArray(mine.people) && mine.people.every((p) => isPilot(world, p))) && counts(mine.ground) && whole(mine.crew) && whole(mine.office) && Object.keys(mine.ground).every((i) => airportOf(world, i)) && Array.isArray(mine.bases) && Boolean(world.personnel.training.was[mine.school ?? 0] !== undefined)
+  usable: (world, mine) => (mine.people === undefined ? counts(mine.pilots) && Object.keys(mine.pilots).every((r) => isRating(world, r)) : Array.isArray(mine.people) && mine.people.every((p) => isPilot(world, p))) && counts(mine.ground) && whole(mine.crew) && whole(mine.office) && whole(mine.planners ?? 0) && Object.keys(mine.ground).every((i) => airportOf(world, i)) && Array.isArray(mine.bases) && Boolean(world.personnel.training.was[mine.school ?? 0] !== undefined)
     && (mine.courses ?? []).every((c) => whole(c.count) && Number.isFinite(c.readyAt) && isRating(world, c.rating) && (c.people ?? []).every((p) => isPilot(world, p))) && (mine.campuses ?? []).every((c) => airportOf(world, c.iata) && whole(c.rooms) && Array.isArray(c.simulators) && c.simulators.every((r) => isRating(world, r))) && (mine.standing ?? []).every((o) => isRating(world, o.rating) && whole(o.count) && ['spare', 'weekly'].includes(o.kind))
     && GROUPS.every((g) => mine.pay?.[g] === undefined || isPay(world, mine.pay[g])) && GROUPS.every((g) => mine.mood?.[g] === undefined || Number.isFinite(mine.mood[g])),
   daily(world, save, at, out) {
@@ -133,6 +133,11 @@ export function letPilotsGo(world, save, out, ids) {
 export function hireStaff(world, save, out, group, n, iata = null) {
   const mine = save.personnel; if (!whole(n) || (group === 'ground' && mine.ground[iata] === undefined)) return { problem: { kind: 'none' } };
   const no = pays(save, out, 'hiring', n * world.personnel.groups[group].joining); if (no) return no; if (group === 'ground') mine.ground[iata] += n; else mine[group] += n; return {};
+}
+// Maintenance planners cost what anyone in the office does to hire, and the same notice when they go.
+export const plannerLeaving = (world, n) => n * world.personnel.noticeWeeks * world.personnel.planners.weekly;
+export function setPlanners(world, save, out, n) {
+  const mine = save.personnel, more = n - plannersIn(mine); if (!whole(n) || !more) return { problem: { kind: 'none' } }; const no = more > 0 ? pays(save, out, 'hiring', more * world.personnel.groups.office.joining) : pays(save, out, 'wages', plannerLeaving(world, -more)); if (no) return no; mine.planners = n; return {};
 }
 // key is an airport for ground staff.
 export const leavingCost = (world, mine, group, n) => n * world.personnel.noticeWeeks * weeklyEach(world, mine, group);
