@@ -63,11 +63,21 @@ export function loungeFor(world, save, { at, role, kind, ends }) {
   }).filter((p) => p.best);
   return parts.length ? { quality: add(parts, (p) => p.share * p.best.quality), perGuest: add(parts, (p) => p.share * p.best.facts.perGuest), lounges: parts.flatMap((p) => p.best.lounges ?? []) } : null;
 }
-// What lounges at both ends add for a cabin, for an average passenger flying either way.
-export function loungeLift(world, save, kind, a, b) {
-  const { lounges: rules } = world, ends = [a, b], hours = routeHours(world, a, b); let pay = 0, score = 0;
-  for (const role of rules.roles) { const comes = comesFor(world, role, hours); for (const at of ends) { const q = (loungeFor(world, save, { at, role: role.id, kind, ends })?.quality ?? 0) / 100; pay += (rules.worth[kind] * role.worthTimes * comes * q) / 2; score += ((role.worthTimes * comes) / rules.comesShare) * q * (rules.scoreLift / 2); } }
-  return { pay, score };
+// What lounges at both ends add for each cabin of an aircraft, for an average passenger flying either way: what more they would pay, and how far their comfort goes from where it is to perfect, 0 to 1.
+// The more of the aircraft that shares a lounge, the less comfort each of them gets from it.
+export function loungeLift(world, save, craft, a, b) {
+  const { lounges: rules } = world, ends = [a, b], hours = routeHours(world, a, b), lifts = craft.cabins.map(() => ({ pay: 0, comfort: 0 })), together = (x, y) => (x.lounges.length ? y.lounges.some((id) => x.lounges.includes(id)) : !y.lounges.length);
+  for (const role of rules.roles) {
+    const comes = comesFor(world, role, hours);
+    for (const at of ends) {
+      const by = new Map(craft.cabins.map((c) => c.class).map((kind) => [kind, loungeFor(world, save, { at, role: role.id, kind, ends })])), rooms = craft.cabins.map((c) => by.get(c.class));
+      rooms.forEach((room, i) => {
+        if (!room) return; const q = room.quality / 100, inside = add(craft.cabins.filter((_, n) => rooms[n] && together(room, rooms[n])), (c) => c.seats) / craft.seats;
+        lifts[i].pay += (rules.worth[craft.cabins[i].class] * role.worthTimes * comes * q) / 2; lifts[i].comfort += (((role.worthTimes * comes) / rules.comesShare) * q ** rules.comfort.power * curve(rules.comfort.spread, inside)) / 2;
+      });
+    }
+  }
+  return lifts.map((x) => ({ ...x, comfort: Math.min(1, x.comfort) }));
 }
 export const hasLounge = (world, save, a, b) => Boolean(save?.lounges?.list.some((x) => x.open && (x.at === a || x.at === b))) || Boolean(save?.partnerships?.deals.some((d) => d.kind === 'lounge' && (d.at === a || d.at === b))) || alliedTo(world, save).some((id) => roomsOf(world, id).some((x) => x.airport === a || x.airport === b));
 

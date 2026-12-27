@@ -1,11 +1,11 @@
 {
- "about": "What passengers think of a flight once they have flown on it, in marks out of `marks`. Each list turns a fact about the flight into a mark, with everything between two rows in a straight line. fare is the fare against the usual one for that cabin. time is how much the leaving and landing times suit people, 1 being ordinary. seat is comfort points above or below a usual seat. late is minutes. weight is how much each thing counts in the whole rating. reasonScale is the smallest percent a full bar stands for",
+ "about": "What passengers think of a flight once they have flown on it, in marks out of `marks`. Each list turns a fact about the flight into a mark, with everything between two rows in a straight line. fare is the fare against the usual one for that cabin. time is how much the leaving and landing times suit people, 1 being ordinary. seat is comfort points above or below a usual seat, and a lounge then lifts that mark for anyone who may use it. late is minutes. weight is how much each thing counts in the whole rating. reasonScale is the smallest percent a full bar stands for",
  "marks": 5,
  "things": [
   {"id": "fare", "name": "Fares", "line": "Against the usual fare", "weight": 0.3, "marks": [[0.5, 5], [0.8, 4.4], [1, 3.6], [1.2, 2.6], [1.5, 1.5], [2, 0.5]]},
   {"id": "time", "name": "Flight Times", "line": "When you leave and land", "weight": 0.15, "marks": [[0.4, 1], [0.6, 1.8], [1, 3.6], [1.15, 4.6]]},
   {"id": "service", "name": "Service", "line": "Food, bags and extras", "weight": 0.2},
-  {"id": "seat", "name": "Seats", "line": "Comfort for the cabin", "weight": 0.15, "marks": [[-3, 1], [0, 3.6], [2, 4.6], [3, 5]]},
+  {"id": "seat", "name": "Comfort", "line": "The seat, and any lounge", "weight": 0.15, "marks": [[-3, 1], [0, 3.6], [2, 4.6], [3, 5]]},
   {"id": "late", "name": "Being on Time", "line": "Delays and cancellations", "weight": 0.2, "marks": [[0, 4.8], [15, 4], [60, 2.2], [180, 0.5]]}
  ],
  "weeksKept": 4,
