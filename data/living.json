@@ -25,7 +25,7 @@
  "keep": { "about": "How many weekly tables and how many days of moves are kept", "tables": 8, "movesDays": 28 },
  "people": {
   "about": "How the passengers come back, little by little. On the first day a route has as many as startPeople a week would be to the power of startPower, and never more than today. Each week somebody flies there, wakeAWeek of those still at home come back, in full from fullFlights a week. Without flights it is driftAWeek. Shares are kept as whole numbers out of outOf. triesOthers is how many of the people who find one airline full try another. The player's flights go back on sale when the others there change by more than noticePercent",
-  "startPeople": 600, "startPower": 0.5, "wakeAWeek": 0.012, "driftAWeek": 0.01, "fullFlights": 14, "outOf": 10000, "triesOthers": 0.6, "noticePercent": 10
+  "startPeople": 600, "startPower": 0.5, "wakeAWeek": 0.2, "driftAWeek": 0.01, "fullFlights": 14, "outOf": 10000, "triesOthers": 0.6, "noticePercent": 10
  },
  "day": {
   "about": "How long an aircraft can be kept busy in a day, by its size. One trip there and back may be longer than that, up to longestHours. The first flight leaves from from, up to spreadMinutes later",
@@ -41,7 +41,7 @@
  },
  "work": {
   "about": "An airline sits down to work on sittings days of the week, the last of them only with the luck of thirdShare. An aircraft has done badly after patientWeeks poor weeks, and one more for every boldPerWeek points its airline is less than bold. A week is poor when it leaves less than poorShare of the rent. One settled for settledDays is looked at again with the luck of againShare, and moved if somewhere else makes betterTimes as much. No more than mostMoved are moved at one sitting. Flight numbers start at firstNumber, and each route has numbersApart to itself",
-  "sittings": 3, "thirdShare": 0.5, "patientWeeks": 2, "boldPerWeek": 40, "poorShare": 0.25, "settledDays": 56, "againShare": 0.12, "betterTimes": 1.25, "mostMoved": 3, "firstNumber": 100, "numbersApart": 40
+  "sittings": 6, "thirdShare": 0.5, "patientWeeks": 2, "boldPerWeek": 40, "poorShare": 0.25, "settledDays": 56, "againShare": 0.12, "betterTimes": 1.25, "mostMoved": 3, "firstNumber": 100, "numbersApart": 40
  },
  "slots": {
   "about": "At airports that need slots, the airlines fill up to fillsShare of a day, because nobody wants the middle of the night. When one plans, it spreads the price of a slot over overWeeks",
@@ -55,7 +55,7 @@
  },
  "orders": {
   "about": "An airline orders no new aircraft until it has leastFlying that fly and made money last week. Then at a sitting it thinks about ordering some, with a luck of leastShare and up to boldShare more for a bold one. It compares typesLooked types of the sizes it flies, and one it likes comes up sooner by likedFirst. It orders the best when that leaves it as much as an offer has to: up to atOnce for the boldest, each one more bringing in nextTimes as much as the one before. It never waits more than longestWait days",
-  "leastFlying": 3, "leastShare": 0.9, "boldShare": 0.4, "longestWait": 126, "typesLooked": 5, "likedFirst": 0.5, "atOnce": 5, "nextTimes": 0.93
+  "leastFlying": 1, "leastShare": 0.9, "boldShare": 0.4, "longestWait": 126, "typesLooked": 5, "likedFirst": 0.5, "atOnce": 8, "nextTimes": 0.93
  },
  "trouble": {
   "about": "How an airline can fail. Now and then one gets a bad boss for bossDays, with the luck of bossShare each time, and never in its first safeDays. That boss sees every route rosyTimes as good as it is, offers paysTimes as much for aircraft, spends all there is and takes cutPercent off every fare each week, down to cutTo percent of the usual one. Every ownersEveryWeeks the owners of every airline take out what is beyond ownersLeave times the deposits on its aircraft and the money it began with. An airline that owes money gives its worst aircraft back, givesBack of them a week, and closes after brokeWeeks of it. One without any aircraft closes after emptyWeeks. With the luck of returnsShare new owners start it again, with the money every new airline gets, between returnsFrom and returnsUntil days later",
