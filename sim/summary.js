@@ -15,8 +15,6 @@ export function dayOf(ms, zone) {
 }
 const dayBefore = (day, n) => new Date(Date.parse(day) - n * DAY).toISOString().split('T')[0];
 
-export const balanceAt = (save, ms) => add(save.ledger.filter((x) => x.at <= ms), (x) => x.amount);
-
 // How cash has moved lately. The line is empty while nothing has changed, because a flat line says nothing.
 export function cashLately(save, now, days, points) {
   const from = Math.max(save.foundedAt, now - days * DAY), step = (now - from) / (points - 1), line = Array(points).fill(0);

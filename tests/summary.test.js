@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { json, world } from './load.js';
 import { foundAirline, bringForward } from '../sim/airline.js';
 import { leaseAircraft } from './first-four.js';
-import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, whileAway, stepsDone, balanceAt, problemsToFix, firstLanded, bookedAhead } from '../sim/summary.js';
+import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, whileAway, stepsDone, problemsToFix, firstLanded, bookedAhead } from '../sim/summary.js';
 const H = 60 * 60 * 1000, zone = 'Australia/Brisbane', noon = Date.UTC(2026, 11, 26, 2), economy = json('data/economy.json'), leases = json('data/leases.json');
 const start = (at = noon - 48 * H) => foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'BNE', colour: '#07402f' }, at, { economy, version: 1 });
 const flight = (leave, hours, more = {}) => ({ number: 1, aircraft: 1, from: 'BNE', to: 'SYD', km: 750, leavesAt: noon + leave * H, landsAt: noon + (leave + hours) * H, lateMinutes: 0, seats: 100, sold: 80, profit: 1000, ...more });
-
+// What the airline's payments up to a moment add up to.
+const balanceAt = (save, ms) => save.ledger.filter((x) => x.at <= ms).reduce((total, x) => total + x.amount, 0);
 test('a new airline shows no figures it has not earned', () => {
   const s = start(); assert.deepEqual(today(s, noon, zone, 15), { profit: 0, landed: 0, empty: 0, left: 0, late: 0, onTime: null, load: null });
   assert.deepEqual(cashLately(s, noon, 7, 9), { change: 0, line: [] }); assert.deepEqual(profitByDay(s, noon, zone, 7), []); assert.deepEqual(billsAhead(s, noon, 7, () => 0), []); assert.equal(whileAway(s, 0, noon, 15), null);
