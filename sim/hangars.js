@@ -1,6 +1,6 @@
 // Medium and big checks in a hangar bay: which one an aircraft needs next, every day and place it could be done, what is in the way, and aircraft of the same kind that swap weeks so one of them is where the bay is.
 // A stay is a booked check, in the shape sim/maintenance.js plans it: { kind, place, name, iata, cost, startsAt, until, resumesAt }, with by, who booked it: you, game or planner. The figures are under stays in data/maintenance.json.
-import { DAY, HOUR, WEEK, localAt } from './clock.js';
+import { DAY, HOUR, WEEK, localAt, momentOf } from './clock.js';
 import { airportOf } from './demand.js';
 import { craftOf, typeOf } from './fleet.js';
 import { act, nextMidnight, planFor, startWeek } from './live.js';
@@ -40,6 +40,11 @@ export function waysFor(world, save, plane, kind, now, { until = now + aheadMs(w
     }
   }
   return { due, blocked, ways: [...ways.values()].sort((a, b) => a.job.startsAt - b.job.startsAt || a.total - b.total) };
+}
+// Where an aircraft is at the end of each day, from its week, or null while it is in the air or before today: [{ day, at }].
+export function sleepsAt(world, save, plane, now, first, days) {
+  const zone = airportOf(world, save.airline.home).zone, stops = stopsOf(world, unbooked(save, plane), plane, now, momentOf(first + days + 1, 0, zone), null);
+  return Array.from({ length: days }, (_, i) => { const night = momentOf(first + i + 1, 0, zone); return { day: first + i, at: night <= now ? null : stops.find((s) => s.from <= night && s.until > night)?.at ?? null }; });
 }
 const inTheWay = (save, place, from, until) => Object.entries(save.maintenance.planes).filter(([, r]) => workOf(r).some((job) => job.place === place && job.startsAt < until && job.until > from)).map(([id]) => Number(id));
 // The best of them: before it is due, not against a rule of the player's, and then the cheapest, counting the flights left out.

@@ -1,0 +1,4 @@
+/* Sizes for the hangar calendar on Maintenance. */
+:root { --hb-card-w: 13.5rem; --hb-card-h: 4.875rem; --hb-card-photo: 5.5rem; --hb-name: 16.5rem; --hb-row: 3.25rem; --hb-cell: 1.625rem; --hb-bar: 2.125rem; --hb-sleep: 1.75rem; --hb-week-h: 3rem; --hb-out: 1.5px; --hb-plan: 2px; --hb-stripes: 135deg; --hb-stripe: 5px; --hb-months: 7; --hb-square: 3rem; --hb-key: 1rem; --hb-measure: 78ch; --hb-soft: 14%; --hb-hover: 45%; }
+:root[data-layout="laptop"] { --hb-name: 13.5rem; }
+:root[data-size="tablet"] { --hb-name: 10rem; }

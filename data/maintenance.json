@@ -39,7 +39,7 @@
   "nightsShown": 14, "flightsNamed": 3,
   "monthDays": 30, "monthsAYear": 12,
   "compare": { "about": "How many years keeping, restoring and replacing an aircraft are compared over", "years": 3 },
-  "planDays": 14, "rowsShown": { "planes": 10, "engines": 5, "airports": 5, "hangars": 5, "workshops": 5 },
+  "planDays": 14, "rowsShown": { "planes": 10, "bays": 3, "needs": 4, "bookings": 4, "engines": 5, "airports": 5, "hangars": 5, "workshops": 5 },
   "faults": {
     "about": "The chance that a flight has a fault, by the condition of the aircraft, on top of the small faults already counted in lateness.json. Then how bad it is: share of faults, and minutes of delay. The last kind grounds the aircraft for a repair",
     "chance": [[0.3, 0.012], [0.5, 0.006], [0.6, 0.0035], [0.7, 0.002], [0.8, 0.0005], [1, 0]],
@@ -48,7 +48,7 @@
   },
   "inCheck": "In Maintenance",
   "callOut": { "name": "Call-Out Mechanics", "about": "Mechanics who come to wherever the aircraft is, for small checks and repairs. A check without a price here needs a hangar bay", "price": { "small": 1.6 }, "takes": { "small": 1 } },
-  "stays": { "about": "Checks that need a hangar bay for all their days, the biggest first. The player books them on a calendar of so many weeks, or half as many at a time where there is less room, and can look so many pages ahead. One not booked warnDays before it is due is a problem to fix, and bookDays before, the game books the first bay that is free. Only aircraft with more than nearShare of a check's time used are looked at. An empty flight further than an aircraft can go lands for fuel on the way", "checks": ["big", "medium"], "weeks": 8, "pages": 2, "warnDays": 28, "bookDays": 14, "nearShare": 0.75 },
+  "stays": { "about": "Checks that need a hangar bay for all their days, the biggest first. The player books them on a calendar of so many weeks, or half as many at a time where there is less room, and can look so many pages ahead. One not booked warnDays before it is due is a problem to fix, and bookDays before, the game books the first bay that is free. Only aircraft with more than nearShare of a check's time used are looked at. A day that costs up to nearBest times the cheapest counts as one of the best. An empty flight further than an aircraft can go lands for fuel on the way", "checks": ["big", "medium"], "weeks": 8, "pages": 2, "warnDays": 28, "bookDays": 14, "nearShare": 0.75, "nearBest": 1.05 },
   "contract": { "about": "A reserved place at a workshop. It is always free for you and costs less for each check", "priceTimes": 0.88, "weekly": { "turboprop": 2500, "regional": 4000, "narrow": 6000, "wide": 14000 }, "mostBays": 4 },
   "busy": { "about": "How many of a workshop's bays other airlines use, from the first share to the second. It changes every so many days. After The Great Reset it grows with the aircraft they fly, up to usualAircraft", "share": [0.2, 1.05], "days": 7, "usualAircraft": 400 },
   "ferry": { "about": "Flying an empty aircraft to a workshop and back: times the fuel it burns, and hours lost each way on top of the flight", "costTimes": 1.6, "extraHours": 1, "farthestKm": 6500 },
