@@ -21,3 +21,11 @@ test('a page names its own sizes, but never its own colours', () => {
 test('no file brings in the same name twice, which would stop its page from opening', () => {
   for (const f of [...files('app/', '.js'), ...files('app/views/', '.js')]) { const names = [...text(f).matchAll(/^import \{([^}]*)\} from/gm)].flatMap(([, list]) => list.split(',').map((x) => x.trim().split(' as ').at(-1)).filter(Boolean)); assert.equal(names.find((x, i) => names.indexOf(x) !== i), undefined, f); }
 });
+test('a page brings in every rule it uses, because one that is missing stops it from opening', () => {
+  const rules = new Set(files('sim/', '.js').flatMap((f) => [...text(f).matchAll(/^export (?:const|function\*?) (\w+)/gm)].map(([, name]) => name)));
+  for (const f of [...files('app/', '.js'), ...files('app/views/', '.js')]) {
+    // A page may have a function of its own by the same name, written name(x) { ... }.
+    const code = text(f).replace(/^\s*\/\/.*$/gm, '');
+    for (const name of rules) if (new RegExp(`(?<![.\\w$'"-])${name}\\((?![^()]*\\) \\{)`).test(code)) assert.match(code, new RegExp(`import[^;]*\\b${name}\\b[^;]*from|(?:const|let|function\\*?) ${name}\\b|[,{([] ?${name}(?: = | ?[,}:)\\]])|\\b${name} = `), `${f} uses ${name}`);
+  }
+});

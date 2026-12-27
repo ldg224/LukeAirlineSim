@@ -5,15 +5,15 @@ import { airportWeekly } from './costs.js';
 import { airportOf } from './demand.js';
 import { enginesHour, kindOf, reaches, routesOf, weeklyFor } from './living-costs.js';
 import { newAt, newRent, onOrder, orderNew, putUp, rentAgain, startOfDay, waitFor } from './market.js';
-import { aboutAirline, backOn, costOf, fareOf, flightsFor, flyingOf, isThere, luck, mayFly, momentOn, othersOn, place, routeOfTrip, skiesOf, tripHours, weekOn, yearsOld } from './living-skies.js';
+import { aboutAirline, backOn, badBoss, costOf, fareOf, flightsFor, flyingOf, isThere, luck, mayFly, momentOn, othersOn, place, routeOfTrip, skiesOf, tripHours, weekOn, yearsOld } from './living-skies.js';
 
 const add = (list, value) => { let sum = 0; for (const x of list) sum += value(x); return sum; }, clamp = (n, from, until) => Math.min(until, Math.max(from, n));
 // How wrong an airline is about a route for now: 1 is right, 1.25 thinks it a quarter better than it is.
-const eyeFor = (world, save, id, r, day) => { const { misjudgePercent, misjudgeDays } = world.living.look; return 1 + (misjudgePercent / 100) * (2 * luck(world, save, `${id}:${r.id}:${Math.floor(day / misjudgeDays)}`) - 1); };
+const eyeFor = (world, save, id, r, day) => { const { misjudgePercent, misjudgeDays } = world.living.look; return (badBoss(world, save, id, day) ? world.living.trouble.rosyTimes : 1) * (1 + (misjudgePercent / 100) * (2 * luck(world, save, `${id}:${r.id}:${Math.floor(day / misjudgeDays)}`) - 1)); };
 
-// What an airline asks on a route it doesn't fly yet, in percent of the usual fare. A cheap one goes under the lowest fare there.
+// What an airline asks on a route it doesn't fly yet, in percent of the usual fare. Where everyone there asks more than that, it starts a little under the lowest of them. Otherwise a cheap one goes under the lowest fare there.
 export function firstFare(world, me, others) {
-  const { fares } = world.living, usual = 100 + (me.premium - me.cheap) * fares.dialPercent; if (!(others.lowest < usual) || me.cheap < fares.undercutsFrom) return Math.round(usual);
+  const { fares } = world.living, usual = 100 + (me.premium - me.cheap) * fares.dialPercent; if (others.lowest > usual && others.lowest < Infinity) return Math.round(Math.min(fares.most, Math.max(usual, others.lowest * (1 - fares.followsPercent / 100)))); if (!(others.lowest < usual) || me.cheap < fares.undercutsFrom) return Math.round(usual);
   return Math.round(Math.max(fares.leastFirst, others.lowest * (1 - (fares.undercutPercent * me.cheap) / 100 / 100)));
 }
 const routesFrom = new WeakMap();
@@ -71,10 +71,11 @@ const move = (save, day, more) => save.living.moves.push({ day, ...more });
 
 // Fares, once a week, from how full the flights were and what the others ask. A cheap or bold airline goes under a lower fare when its seats are empty.
 function setFares(world, save, id, day) {
-  const me = aboutAirline(world, id), { fares: f } = world.living, step = 1 + (f.stepPercent + (f.boldPercent * me.bold) / 100) / 100, { on } = skiesOf(world, save);
+  const me = aboutAirline(world, id), { fares: f } = world.living, step = 1 + (f.stepPercent + (f.boldPercent * me.bold) / 100) / 100, { on } = skiesOf(world, save), bad = badBoss(world, save, id, day), { cutPercent, cutTo } = world.living.trouble;
   for (const [name, own] of Object.entries(save.living.airlines[id].routes)) {
     const r = routesOf(world).byId.get(name); if (own.filled === undefined || own.seen || !on.get(r.n)?.has(id)) continue; const others = othersOn(world, save, r, id, day), was = own.fare; let because = null, next = was;
-    if (own.filled > f.fullPercent) { next = was * step; because = { id: 'full-flights', facts: { route: name, filled: own.filled / 100 } }; }
+    if (bad) { next = Math.max(Math.min(was, cutTo), was * (1 - cutPercent / 100)); because = { id: 'price-war', facts: { route: name, filled: own.filled / 100 } }; }
+    else if (own.filled > f.fullPercent) { next = was * step; because = { id: 'full-flights', facts: { route: name, filled: own.filled / 100 } }; }
     else if (others.lowest < was * f.lowerTimes && own.filled < f.worriedPercent && me.cheap + me.bold > f.matchesFrom) { next = Math.max(others.lowest * (1 - (f.undercutPercent * me.cheap) / 100 / 100), f.leastMatched); because = { id: 'undercut', facts: { route: name, by: others.who, theirs: Math.round(others.lowest), filled: own.filled / 100 } }; }
     else if (own.filled < f.emptyPercent) { next = was / step; because = { id: 'empty-flights', facts: { route: name, filled: own.filled / 100 } }; }
     own.fare = Math.round(clamp(next, f.least, f.most)); own.seen = true; if (own.fare !== was) skiesOf(world, save).changes += 1;
@@ -95,7 +96,7 @@ function nextNumber(world, mine) { const { firstNumber, numbersApart } = world.l
 // Would keeping an aircraft that does badly cost more than giving it back? Before its year is over that costs weeks of rent, as it does the player.
 const breakFee = (world, plane, day) => Math.min(Math.max(0, Math.ceil((plane.until - day) / WEEK.length)), world.orders.breakWeeks) * plane.weekly;
 function givesUp(world, save, id, plane, day) {
-  const skies = skiesOf(world, save); if (plane.trips.length) place(world, skies, id, plane, -1); const best = worthOf(world, save, id, { ...plane, trips: [] }, day); if (plane.trips.length) place(world, skies, id, plane, 1);
+  if (badBoss(world, save, id, day)) return false; const skies = skiesOf(world, save); if (plane.trips.length) place(world, skies, id, plane, -1); const best = worthOf(world, save, id, { ...plane, trips: [] }, day); if (plane.trips.length) place(world, skies, id, plane, 1);
   return (plane.weekly - (best?.worth ?? 0)) * Math.max(1, (plane.until - day) / WEEK.length) > breakFee(world, plane, day);
 }
 export function letGo(world, save, id, plane, day, because) {
@@ -108,12 +109,23 @@ function yearIsUp(world, save, id, plane, day) {
   if (years > l.oldestYears - (l.premiumYears * me.premium) / 100) return letGo(world, save, id, plane, day, { id: 'old-aircraft', facts: {} }); if (plane.poor) return letGo(world, save, id, plane, day, { id: 'losing-money', facts: {} });
   plane.weekly = rentAgain(world, save, plane, plane.weekly, startOfDay(world, save, day)); plane.until += Math.round(world.orders.yearDays);
 }
-// A new aircraft from the makers: one type it likes is thought about at a time, and ordered when it would leave enough after its rent, and the wait isn't too long.
-function orderOne(world, save, id, day) {
-  const me = aboutAirline(world, id), mine = save.living.airlines[id], { orders: o } = world.living, at = startOfDay(world, save, day); if (hasIdle(mine, day) || luck(world, save, `${id}:${day}:orders`) > o.leastShare + (o.boldShare * me.bold) / 100) return;
-  const types = world.aircraftTypes.types.filter((t) => me.types.has(t.id) && !t.noLongerMade && !t.left), type = types[Math.floor(types.length * luck(world, save, `${id}:${day}:type`))]; if (!type || waitFor(world, save, type.id, day) > o.longestWait || onOrder(save, id) >= world.market.makers.mostOnOrder) return;
-  const weekly = newRent(world, save, type.id), waiting = add(save.market.makers.filter((m) => m.airline === id), (m) => m.weekly), spare = canSpend(world, me, mine) - waiting; if (spare < weekly) return;
-  const plane = { type: type.id, trips: [], built: at, checkedAt: at, came: world.cabin.starts.find((s) => s.aircraft === type.id).id, engines: { make: world.aircraftMarket.types.find((t) => t.id === type.id).engines[0], built: at } }, worth = worthOf(world, save, id, plane, day)?.worth ?? 0; if (isEnough(world, me, type.id, worth - weekly)) orderNew(world, save, { airline: id, type: type.id, day });
+// The types an airline may order new: the ones it likes that are still made, and today's others of the same sizes.
+const made = new WeakMap();
+function madeFor(world, me) {
+  if (!made.has(world.airlines)) made.set(world.airlines, new Map()); const known = made.get(world.airlines), { types } = world.aircraftTypes;
+  if (!known.has(me.id)) { const bodies = new Set(types.filter((t) => me.types.has(t.id)).map((t) => t.body)); known.set(me.id, types.filter((t) => !t.noLongerMade && !t.left && bodies.has(t.body) && world.cabin.starts.some((s) => s.aircraft === t.id) && world.aircraftMarket.types.some((x) => x.id === t.id)).map((t) => ({ type: t.id, liked: me.types.has(t.id) }))); }
+  return known.get(me.id);
+}
+// New aircraft from the makers. An airline compares a few of the types it likes and orders the best, as long as it would leave enough after its rent and the wait isn't too long. A bold one orders several at once, and each more of the same is worth a little less to it.
+function orderSome(world, save, id, day) {
+  const me = aboutAirline(world, id), mine = save.living.airlines[id], { orders: o } = world.living, { mostOnOrder } = world.market.makers, at = startOfDay(world, save, day), have = onOrder(save, id); if (have >= mostOnOrder || hasIdle(mine, day) || luck(world, save, `${id}:${day}:orders`) > o.leastShare + (o.boldShare * me.bold) / 100) return;
+  const bad = badBoss(world, save, id, day), spare = canSpend(world, me, mine, bad) - add(save.market.makers.filter((m) => m.airline === id), (m) => m.weekly), types = madeFor(world, me).map(({ type, liked }) => ({ type, turn: luck(world, save, `${id}:${day}:${type}`) * (liked ? o.likedFirst : 1) })).sort((a, b) => a.turn - b.turn).slice(0, o.typesLooked); let best = null;
+  for (const { type } of types) {
+    const weekly = newRent(world, save, type); if (weekly > spare) continue;
+    const plane = { type, trips: [], built: at, checkedAt: at, came: world.cabin.starts.find((s) => s.aircraft === type).id, engines: { make: world.aircraftMarket.types.find((t) => t.id === type).engines[0], built: at } }, worth = worthOf(world, save, id, plane, day)?.worth ?? 0; if (worth - weekly > (best ? best.worth - best.weekly : 0)) best = { type, weekly, worth };
+  }
+  if (!best) return; const count = Math.min(mostOnOrder - have, Math.floor(1 + ((o.atOnce - 1) * me.bold) / 100 + luck(world, save, `${id}:${day}:count`)), Math.floor(spare / best.weekly));
+  for (let n = 0; n < count && waitFor(world, save, best.type, day) <= o.longestWait; n++) { const left = best.worth * o.nextTimes ** n - best.weekly; if (bad ? left > 0 : isEnough(world, me, best.type, left)) orderNew(world, save, { airline: id, type: best.type, day }); else return; }
 }
 
 // One sitting: fares first, then each aircraft that has nothing to do or has done badly for too long. Now and then a good one is looked at again too, and moved if somewhere else is a lot better.
@@ -129,14 +141,14 @@ export function sitDown(world, save, id, day, first) {
     if (look && best.made < work.betterTimes * Math.max(0, plane.made + plane.weekly)) continue; if (kept.length && best.base === plane.base && JSON.stringify(best.trips) === JSON.stringify(kept)) { plane.poor = 0; continue; }
     giveWeek(world, save, id, plane, best, day, idle ? 'new-aircraft' : tired ? 'losing-money' : 'better-elsewhere'); moved += 1;
   }
-  orderOne(world, save, id, day);
+  orderSome(world, save, id, day);
 }
 
 // ---- Another aircraft ----
 // The money an airline is ready to spend on one: what it has beyond some weeks of rent, more of them for a careful airline.
 const spareCash = (world, me, mine) => { const { offers } = world.living; return mine.cash - world.leases.depositWeeks * mine.planes.reduce((sum, p) => sum + p.weekly, 0) * (offers.keepsTimes - me.bold / 100); };
 // The most rent it could pay the deposit for, and how much of what an aircraft brings in it is ready to give for it.
-const canSpend = (world, me, mine) => (spareCash(world, me, mine) * world.living.offers.spendShare) / world.leases.depositWeeks, appetite = (world, me) => world.living.offers.firstShare + (world.living.offers.boldShare * me.bold) / 100;
+const canSpend = (world, me, mine, bad = false) => (bad ? mine.cash : spareCash(world, me, mine) * (world.living.offers.spendShare + (world.living.offers.boldSpends * me.bold) / 100)) / world.leases.depositWeeks, appetite = (world, me, bad = false) => (world.living.offers.firstShare + (world.living.offers.boldShare * me.bold) / 100) * (bad ? world.living.trouble.paysTimes : 1);
 // Is what an aircraft would leave after its rent worth the trouble? The more a new one of its type costs, the more it has to be, and a bold airline is happy with less.
 const isEnough = (world, me, type, left) => left >= world.living.offers.leavesTimes * (1 + (world.living.offers.boldLeaves * (1 / 2 - me.bold / 100))) * newAt(world, type, marketOf(world, type).newPrice, 1).weekly;
 const hasIdle = (mine, day) => mine.planes.some((p) => !p.trips.length && p.readyAt <= day);
@@ -147,9 +159,9 @@ function wantsIt(world, save, id, listing, day) {
   if (!round.seen.has(key)) { const x = worthOf(world, save, id, { trips: [], ...listing }, day); round.seen.set(key, x && x.worth > 0 ? x.worth : null); } return round.seen.get(key);
 }
 export function offerFor(world, save, id, listing, day) {
-  const me = aboutAirline(world, id), mine = save.living.airlines[id], { offers: o } = world.living; if (hasIdle(mine, day) || luck(world, save, `${id}:${day}:${listing.type}:looks`) > (me.types.has(listing.type) ? o.looksLiked : o.looksOther)) return null; const spare = canSpend(world, me, mine); if (spare < listing.weekly) return null;
-  const worth = wantsIt(world, save, id, listing, day); if (!worth) return null; const weekly = Math.round(Math.min(spare, worth * appetite(world, me) * (1 + o.eitherWay * (2 * luck(world, save, `${id}:${day}:${listing.type}:offer`) - 1))));
-  return weekly >= listing.weekly && isEnough(world, me, listing.type, worth - weekly) ? weekly : null;
+  const me = aboutAirline(world, id), mine = save.living.airlines[id], { offers: o } = world.living; if (hasIdle(mine, day) || luck(world, save, `${id}:${day}:${listing.type}:looks`) > (me.types.has(listing.type) ? o.looksLiked : o.looksOther + (o.boldLooks * me.bold) / 100)) return null; const bad = badBoss(world, save, id, day), spare = canSpend(world, me, mine, bad); if (spare < listing.weekly) return null;
+  const worth = wantsIt(world, save, id, listing, day); if (!worth) return null; const weekly = Math.round(Math.min(spare, worth * appetite(world, me, bad) * (1 + o.eitherWay * (2 * luck(world, save, `${id}:${day}:${listing.type}:offer`) - 1))));
+  return weekly >= listing.weekly && (bad || isEnough(world, me, listing.type, worth - weekly)) ? weekly : null;
 }
 // The aircraft on a list that is worth most to an airline at the rent it is listed for, or null.
 export function pickFrom(world, save, id, list, day) {

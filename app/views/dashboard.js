@@ -6,7 +6,7 @@ import { airportWeekly } from '../../sim/costs.js';
 import { billsDue, carries } from '../../sim/live.js';
 import { noticesFrom } from '../../sim/systems.js';
 import { DAY } from '../../sim/clock.js';
-import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, problemsToFix, stepsDone, dayOf, firstLanded, bookedAhead } from '../../sim/summary.js';
+import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, problemsToFix, lastRoute, stepsDone, dayOf, firstLanded, bookedAhead } from '../../sim/summary.js';
 import { startTour } from '../tour.js';
 
 export const styles = ['dashboard.tokens', 'dashboard', 'tour.tokens', 'tour'];
@@ -77,10 +77,10 @@ export function show(root, ctx) {
 
   const wrong = { length: (p) => `Its rows are ${fmt.whole(p.byM * world.cabin.cmPerM)} cm too long for the cabin`, seats: (p) => `It has ${fmt.count(p.by, 'seat', 'seats')} more than the aircraft may carry`, width: () => 'Its seats leave no room for the aisle', empty: () => 'It has no seats' };
   function drawProblems(now) {
-    // Straight to the route the aircraft flew last.
-    const list = problemsToFix(save, ctx.planOf, noticesFrom(world, save, now)), lastRoute = (plane) => (save.routes.find((r) => r.id === save.flights.findLast((f) => f.aircraft === plane.id && f.route)?.route) ?? save.routes[0]).ends.join('-');
+    // Straight to the route the aircraft flew last, or to Routes while there is none.
+    const list = problemsToFix(save, ctx.planOf, noticesFrom(world, save, now)), whereTo = (plane) => ['routes', lastRoute(save, plane)?.ends.join('-')].filter(Boolean).join('/');
     $('[data-to-fix]').hidden = !list.length;
-    setHtml($('[data-problems]'), list.length ? `<ul class="problems">${list.map(({ kind, plane, cabin, problem, notice }) => kind === 'notice' ? `<li><div><b>${esc(notice.title)}</b><small>${esc(notice.text)}</small></div><a class="button" href="#${esc(notice.page)}">Take a Look</a></li>` : kind === 'idle' ? `<li><div><b>${esc(plane.registration)} Has No Flights</b><small>It is in ${esc(city(plane.at))}, and its rent is still due.</small></div><a class="button" href="#routes/${lastRoute(plane)}">Plan Flights</a></li>` : `<li><div><b>${esc(cabin.name)} Does Not Fit</b><small>${wrong[problem.kind](problem)}</small></div><a class="button" href="#cabins/${cabin.id}">Edit Cabin</a></li>`).join('')}</ul>` : '');
+    setHtml($('[data-problems]'), list.length ? `<ul class="problems">${list.map(({ kind, plane, cabin, problem, notice }) => kind === 'notice' ? `<li><div><b>${esc(notice.title)}</b><small>${esc(notice.text)}</small></div><a class="button" href="#${esc(notice.page)}">Take a Look</a></li>` : kind === 'idle' ? `<li><div><b>${esc(plane.registration)} Has No Flights</b><small>It is in ${esc(city(plane.at))}, and its rent is still due.</small></div><a class="button" href="#${whereTo(plane)}">Plan Flights</a></li>` : `<li><div><b>${esc(cabin.name)} Does Not Fit</b><small>${wrong[problem.kind](problem)}</small></div><a class="button" href="#cabins/${cabin.id}">Edit Cabin</a></li>`).join('')}</ul>` : '');
   }
 
   function drawProfit(now) {
