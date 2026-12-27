@@ -1,11 +1,11 @@
 // The cabin of one of your aircraft: how clean it is and how worn its seats are, your designs that fit it, and everything a change would take before you pay for it.
 import { esc, icon, pill } from '../dom.js';
 import { hasNoSeats, wearName, yearsLeft } from '../../sim/cabin-care.js';
-import { cameOf, craftOf, typeOf } from '../../sim/fleet.js';
+import { craftOf, typeOf } from '../../sim/fleet.js';
 import { find } from '../../sim/cabin.js';
 import { sameCabin } from '../../sim/fitting.js';
 import { weekOf } from '../../sim/systems/maintenance.js';
-import { fittingFor, fitCabin, takeSeats, takingFor } from '../../sim/systems/seats.js';
+import { fittingFor, fitCabin, freshCabin, takeSeats, takingFor } from '../../sim/systems/seats.js';
 import { act, startDates } from '../../sim/live.js';
 import { droppedLine } from '../week.js';
 
@@ -46,8 +46,6 @@ export function showCabin(box, ctx, plane) {
       <p class="actions"><button type="button" class="button is-main" data-do ${q.why || gone?.problem || short ? 'disabled' : ''}>${button(fmt.money(all))}</button>${work ? '<button type="button" class="button" data-keep>Leave It As It Is</button>' : ''}</p><p class="hint">Prices and days are estimates.</p>`;
   }
   const fit = (design, fresh = false) => (_, copy, hand) => fitCabin(world, copy, hand, plane.id, design, at, fresh), take = (_, copy, hand) => takeSeats(world, copy, hand, plane.id, kind, at), sums = (q) => `<table class="facts ac-sums"><tbody>${q.lines.filter((l) => l.amount).map((l) => line(l.name, fmt.money(l.amount))).join('')}${line('Total', fmt.money(q.total), 'is-total')}</tbody></table>`;
-  // New seats in the cabin it has: its own design, or the layout it was leased with.
-  const same = () => own ?? { ...cameOf(world, plane), aircraft: type.id };
   function nowSide() {
     const facts = `<table class="facts"><tbody>${line('Seats', fmt.whole(craft.seats))}${line('Screens', esc(find(cat.screens, craft.screens).name))}${line('Wi-Fi', esc(find(cat.wifi, craft.wifi).name))}${line('Meals It Can Carry', fmt.whole(craft.meals))}</tbody></table>`, busy = plane.readyAt > now;
     if (out) return `<h3>${world.cabinCare.noSeats}</h3><p>It can’t carry passengers until you fit a cabin. It is worth less without its seats, and can still be flown empty.</p><p class="hint">Seats in Seat Inventory are used first, so you only pay to put them back.</p>`;
@@ -55,8 +53,8 @@ export function showCabin(box, ctx, plane) {
       ${own ? '' : '<p class="hint">Its seats belong to the company you lease it from, so they can’t go into your storage.</p>'}${designs.length ? '<p class="hint">Pick one of your designs to see what it would take.</p>' : `<p class="hint">You have no other designs for the ${esc(type.short)}. <a href="#cabins/new/${type.id}">Make one</a>, then come back to fit it.</p>`}`;
   }
   function freshSide() {
-    const q = fittingFor(world, save, plane, same(), now, true), many = q.out.reduce((n, s) => n + s.count, 0);
-    return `<h3>New Seats</h3><p class="dim">The same cabin with every seat new. ${own ? `The ${fmt.whole(many)} old ones go to Seat Inventory.` : 'The old ones go back to the company you lease it from.'}</p>${sums(q)}${ending(q, fit(same(), true), (price) => `Fit New Seats for ${price}`)}`;
+    const q = fittingFor(world, save, plane, freshCabin(world, plane), now, true), many = q.out.reduce((n, s) => n + s.count, 0);
+    return `<h3>New Seats</h3><p class="dim">The same cabin with every seat new. ${own ? `The ${fmt.whole(many)} old ones go to Seat Inventory.` : 'The old ones go back to the company you lease it from.'}</p>${sums(q)}${ending(q, fit(freshCabin(world, plane), true), (price) => `Fit New Seats for ${price}`)}`;
   }
   function outSide() {
     const q = takingFor(world, save, plane, kind, now), kinds = craft.cabins.length > 1 ? `<div class="ac-kinds" role="radiogroup" aria-label="Seats to take out">${[{ class: null, seats: craft.seats }, ...craft.cabins].map((c) => `<label class="ac-kind"><input type="radio" name="ac-kind" value="${c.class ?? ''}" ${c.class === kind ? 'checked' : ''}><span>${c.class ? esc(className(c.class)) : 'Every Seat'}</span><b>${fmt.whole(c.seats)}</b></label>`).join('')}</div>` : '';
@@ -78,7 +76,7 @@ export function showCabin(box, ctx, plane) {
   box.onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.work) { ({ work } = b.dataset); kind = null; chosen = null; draw(); focus('[data-keep]'); return; } if ('keep' in b.dataset) { const was = work; work = null; draw(); focus(`[data-work="${was}"]`); return; } if (!('do' in b.dataset)) return;
-    at = ctx.now(); const design = chosen, done = ctx.act('seats', work === 'out' ? take : work === 'fresh' ? fit(same(), true) : fit(design)); if (done.problem) { ctx.notice('That could not be done. Nothing was paid.'); ctx.redraw(); return; }
+    at = ctx.now(); const design = chosen, done = ctx.act('seats', work === 'out' ? take : work === 'fresh' ? fit(freshCabin(world, plane), true) : fit(design)); if (done.problem) { ctx.notice('That could not be done. Nothing was paid.'); ctx.redraw(); return; }
     const back = when(done.answer.job.readyAt); ctx.notice(work === 'out' ? `The seats are coming out of ${plane.registration}. The work ends ${back}.` : `${work === 'fresh' ? 'New seats are' : `${design.name} is`} being fitted to ${plane.registration}. It is back ${back}.`); ctx.redraw();
   };
   draw();
