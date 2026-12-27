@@ -6,7 +6,7 @@ import { cameOf, craftOf, typeOf } from './fleet.js';
 import { conditionOf, leavingOf, marketOf, newQuote, stateOf, valueOf, yearMs } from './aircraft-market.js';
 import { bookedBy, planFor } from './live.js';
 import { flightsBetween } from './timetable.js';
-import { barredBy, hangarOf, shopsOf, bodyOf, checkCost, dueAt, familyOfType, faultChance, healthOf, placesFor, recordOf, ruleOf } from './maintenance.js';
+import { barredBy, hangarOf, shopsOf, bodyOf, checkCost, dueAt, familyOfType, faultChance, healthOf, hoursFor, placesFor, recordOf, ruleOf } from './maintenance.js';
 import { soldUntil, stopsOf, weekOf } from './systems/maintenance.js';
 
 const without = (save, plane) => ({ ...save, maintenance: { ...save.maintenance, planes: { ...save.maintenance.planes, [plane.id]: { ...recordOf(save, plane), job: null } } } });
@@ -21,7 +21,7 @@ export function flightsOut(world, save, plane, job) {
 // Every night one check could be done, soonest first: the best place that night, the flights it takes out, and whether it is after the check is due. only keeps to one place.
 export function nightsFor(world, save, plane, kind, now, only = null) {
   const seen = without(save, plane), rules = world.maintenance, zone = airportOf(world, save.airline.home).zone, sold = soldUntil(world, save, now), due = dueAt(world, save, plane, kind, now, weekOf(world, save, plane, now)), quick = ruleOf(world, save, 'prefer', plane).id === 'quick';
-  const long = rules.limits[bodyOf(world, plane)][kind].takesHours * rules.callOut.takes[kind] * HOUR, stops = stopsOf(world, seen, plane, now, sold + rules.planDays * DAY + 2 * long), nights = new Map();
+  const long = hoursFor(world, save, plane, kind) * (rules.callOut.takes[kind] ?? 1) * HOUR, stops = stopsOf(world, seen, plane, now, sold + rules.planDays * DAY + 2 * long), nights = new Map();
   for (const s of stops) {
     for (const p of placesFor(world, seen, plane, kind, s.at, s.from)) {
       const fits = s.from + p.ms <= s.until; if (!p.free || (only && p.id !== only) || (!fits && s.from < sold)) continue;
@@ -69,7 +69,7 @@ export function coverFor(world, save, flight, at) {
   for (const { aircraft } of save.maintenance.spares) {
     const spare = save.fleet.find((a) => a.id === aircraft); if (!spare || !mayCover(world, save, spare, plane)) continue;
     const last = save.flights.filter((f) => f.aircraft === aircraft && !f.landed).sort((a, b) => a.plannedLeavesAt - b.plannedLeavesAt).at(-1), craft = craftOf(world, spare), job = recordOf(save, spare)?.job, ready = Math.max(at, last ? last.landsAt + world.flying.boardingMinutes * MINUTE : 0, spare.readyAt ?? 0);
-    if ((last?.to ?? spare.at) !== flight.from || ready > latest || craft.freight || craft.seats < sold || craft.rangeKm < flight.km || (job && job.startsAt < flight.plannedLandsAt && job.until > flight.plannedLeavesAt)) continue;
+    if ((last?.to ?? spare.at) !== flight.from || ready > latest || craft.freight || craft.seats < sold || craft.rangeKm < flight.km || [job, recordOf(save, spare)?.visit].some((j) => j && j.startsAt < flight.plannedLandsAt && j.until > flight.plannedLeavesAt)) continue;
     if ([flight.from, flight.to].every((iata) => airportOf(world, iata).runways.some((r) => r.lengthM >= craft.runwayM))) return spare;
   }
   return null;

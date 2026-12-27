@@ -6,17 +6,17 @@ import { leaseEnd, rentOf, stateOf, usedTerms, valueOf, yearMs } from './aircraf
 import { typeOf } from './fleet.js';
 import { equipmentFor, equipmentOf, equipmentPrice, isUsableEquipment } from './equipment.js';
 import { checkRegistration } from './systems/orders.js';
-import { swapEngines } from './systems/maintenance.js';
-import { enginePrice, familyOfType, makesFor } from './maintenance.js';
+import { storedMake, swapEngines } from './engine-visits.js';
+import { enginePrice, makesFor } from './maintenance.js';
 
 const flownBy = (save, plane) => save.flights.filter((f) => f.aircraft === plane.id && !f.landed);
 const note = (world, plane, entry) => { plane.log = [entry, ...(plane.log ?? [])].slice(0, world.fleetWork.keepLog); };
 
 // Where an aircraft stands: working if it has a week to fly, or else free now, soon or later, with the time and place.
 export function availabilityOf(world, save, plane, now) {
-  const left = flownBy(save, plane).sort((a, b) => a.leavesAt - b.leavesAt), last = left.at(-1), job = save.maintenance?.planes[plane.id]?.job, at = last?.to ?? plane.at;
+  const left = flownBy(save, plane).sort((a, b) => a.leavesAt - b.leavesAt), last = left.at(-1), care = save.maintenance?.planes[plane.id], work = [care?.job, care?.visit], at = last?.to ?? plane.at;
   if (save.timetables.some((t) => t.aircraft === plane.id && t.legs.some((x) => x.days.length))) return { state: 'working', at, freeAt: null };
-  const freeAt = Math.max(now, last?.landsAt ?? 0, plane.readyAt ?? 0, job && job.startsAt <= now ? job.until : 0);
+  const freeAt = Math.max(now, last?.landsAt ?? 0, plane.readyAt ?? 0, ...work.map((job) => (job && job.startsAt <= now ? job.until : 0)));
   return { state: freeAt <= now ? 'now' : freeAt <= now + world.fleetWork.soonDays * DAY ? 'soon' : 'later', at, freeAt };
 }
 
@@ -35,14 +35,14 @@ export function extendLease(world, save, out, planeId, years, now) {
 
 // Flies an aircraft with no week to another airport, empty.
 export function ferry(world, save, out, planeId, to, now) {
-  const plane = save.fleet.find((a) => a.id === planeId); if (availabilityOf(world, save, plane, now).state === 'working') return { problem: { kind: 'week' } };
+  const plane = save.fleet.find((a) => a.id === planeId); if (save.maintenance.planes[planeId]?.bare) return { problem: { kind: 'bare' } }; if (availabilityOf(world, save, plane, now).state === 'working') return { problem: { kind: 'week' } };
   const flight = out.fly(plane.id, to, Math.max(now + world.flying.noticeMinutes * 60 * 1000, plane.readyAt ?? 0)); if (!flight) return { problem: { kind: 'reach' } };
   const cost = Math.round(flight.cost); if (!out.canPay(cost)) return { problem: { kind: 'cash', short: cost - save.cash } }; return { flight, cost };
 }
 
 // Engines, winglets and tanks in one visit. ask is { engines, winglets, tanks }. The longest job decides how long it takes.
 export function refitQuote(world, save, plane, ask, now) {
-  const type = typeOf(world, plane), was = equipmentOf(plane), more = equipmentPrice(world, type, was, ask), swap = ask.engines !== plane.engines && ask.engines !== undefined, stored = swap && save.maintenance.engines.some((e) => e.family === familyOfType(world, type) && e.make === ask.engines);
+  const type = typeOf(world, plane), was = equipmentOf(plane), more = equipmentPrice(world, type, was, ask), swap = ask.engines !== plane.engines && ask.engines !== undefined, stored = swap && Boolean(storedMake(world, save, plane, ask.engines, now));
   const engines = swap && !stored ? enginePrice(world, type) : 0, days = Math.max(more.days, swap ? world.maintenance.engines.swapDays : 0), known = save.flights.find((f) => f.aircraft === plane.id && f.known && !f.landed), startsAt = known?.landsAt ?? now, cost = more.cost + engines;
   const why = !days ? 'same' : swap && !plane.bought ? 'leased' : plane.readyAt > now ? 'busy' : cost && cost > save.cash ? 'cash' : null;
   return { swap, stored, engines, equipment: more.cost, cost, days, readyAt: startsAt + days * DAY, why };

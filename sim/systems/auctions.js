@@ -12,7 +12,7 @@ const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0), whole = (...l
 export const promised = (save, but) => add(save.auctions.bids.filter((b) => b.id !== but), (b) => b.most);
 
 function handOver(world, save, lot, price, at) {
-  const { id: _, ...cabin } = structuredClone(find(world.cabin.starts, lot.came)), plane = { id: save.nextAircraftId++, ...planeFrom(lot), cabin, registration: world.registrations.prefixes[airportOf(world, save.airline.home).country] + nextLetters(world, save), leasedAt: at, at: lot.at, weekly: 0, deposit: 0, bought: { price } };
+  const { id: _, ...cabin } = structuredClone(find(world.cabin.starts, lot.came)), plane = { id: save.nextAircraftId++, ...planeFrom(lot), cabin, registration: world.registrations.prefixes[airportOf(world, save.airline.home).country] + nextLetters(world, save), leasedAt: at, at: lot.at, weekly: 0, deposit: 0, bought: { price, engines: lot.engineAdds ?? 0 } };
   save.fleet = [...save.fleet, plane]; return plane;
 }
 function closeBid(world, save, bid, at, out) {
