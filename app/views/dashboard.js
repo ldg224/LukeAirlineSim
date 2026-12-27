@@ -22,7 +22,7 @@ export function show(root, ctx) {
 
   const block = (title, side, body, note = '') => `<section class="card"><header class="card-head"><div><h2>${title}</h2>${note && `<p>${note}</p>`}</div>${side}</header>${body}</section>`;
   const problems = `<section class="card to-fix" data-to-fix hidden><header class="card-head"><h2>Problems to Fix</h2></header><div data-problems></div></section>`, profit = block(`Flight Profit, Last ${fmt.whole(ui.lookBackDays)} Days`, '<span data-week></span>', '<div data-profit></div>', 'Before Rent and Airport Bills');
-  const flights = block('Flights', '<span class="booked" data-booked></span>', '<div class="board"></div><dl class="day-facts" data-day></dl>'), live = block('Live Map', '', '<div class="live-map"></div>'), bills = block(`Bills, Next ${fmt.whole(ui.lookAheadDays)} Days`, '<span data-owed></span>', '<div data-bills></div>');
+  const flights = block('Flights', '<span class="booked" data-booked></span>', '<div class="board"></div><dl class="day-facts" data-day></dl>'), live = block('<a class="to-map" href="#flight-map" aria-label="Live Map, Opens the Flight Map">Live Map</a>', `<span class="map-go" aria-hidden="true">Open${icon('chevron-right')}</span>`, '<div class="live-map"></div>'), bills = block(`Bills, Next ${fmt.whole(ui.lookAheadDays)} Days`, '<span data-owed></span>', '<div data-bills></div>');
   // Bands swept back like a tail fin, one behind another.
   const bands = `<svg class="bands" viewBox="0 0 900 240" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path class="is-1" d="M250 240 338 150Q352 135 373 135H508Q529 135 542 119L640 0H900V240Z"/><path class="is-2" d="M420 240 620 0H900V240Z"/><path class="is-3" d="M590 240 790 0H900V240Z"/><path class="is-4" d="M735 240 900 42V240Z"/></svg>`;
   root.innerHTML = `<div class="page home"><h1 class="only-read">Dashboard</h1><section class="hello">${bands}<p class="hello-name">${save.fleet.length ? 'Welcome Back,' : 'Welcome,'}<b>${esc(save.airline.name)}.</b></p><p data-now></p></section>${checklist}<dl class="figures"></dl>${problems}
@@ -109,7 +109,7 @@ export function show(root, ctx) {
   function drawMap(now) {
     const pairs = new Map(save.flights.map((f) => [[f.from, f.to].sort().join(), [f.from, f.to].sort().map(airport)])), up = flyingNow(save, now);
     const places = [...new Set([home, ...save.fleet.map((a) => airport(a.at)), ...[...pairs.values()].flat()])];
-    map.draw({ places, routes: [...pairs.values()], flying: up.map((f) => ({ from: airport(f.from), to: airport(f.to), share: (now - f.leavesAt) / (f.landsAt - f.leavesAt) })), label: `Map with ${fmt.count(places.length, 'airport', 'airports')} and ${fmt.count(up.length, 'flight', 'flights')} in the air` });
+    map.draw({ places, routes: [...pairs.values()], flying: up.map((f) => ({ from: airport(f.from), to: airport(f.to), share: (now - f.leavesAt) / (f.landsAt - f.leavesAt), href: `#flight-map/${f.id}`, name: carries(f) ? `${save.airline.iata} ${f.number}, ${city(f.from)} to ${city(f.to)}` : `Empty Flight, ${city(f.from)} to ${city(f.to)}` })), label: `Map with ${fmt.count(places.length, 'airport', 'airports')} and ${fmt.count(up.length, 'flight', 'flights')} in the air` });
   }
 
   const sameDay = (a, b) => dayOf(a, home.zone) === dayOf(b, home.zone), dueOn = (b, now) => `${sameDay(b.at, b.last) ? '' : 'First '}Due ${sameDay(b.at, now) ? 'Today' : fmt.dayName(b.at, home.zone)}`;
