@@ -1,6 +1,6 @@
 // Every aircraft in the air at one moment: the player's and everyone else's.
 import { DAY, HOUR, MINUTE, momentOf, offsetAt, weekday } from './clock.js';
-import { flightsOn, weekOf } from './airlines.js';
+import { flightsOn, typeOf, weekOf } from './airlines.js';
 import { howItGoes } from './boards.js';
 import { airportOf } from './demand.js';
 import { planFor } from './live.js';
@@ -18,10 +18,15 @@ export function inTheAir(world, save, now) {
       const about = day * DAY + f.leaves * MINUTE - offset(f.from); if (about - HOUR > now || about + (f.minutes + late.until) * MINUTE + HOUR < now) continue;
       const lateMinutes = howItGoes(world, save, f, day); if (lateMinutes === null) continue;
       const leavesAt = momentOf(day, f.leaves, zoneOf(f.from)) + lateMinutes * MINUTE, landsAt = leavesAt + f.minutes * MINUTE;
-      if (leavesAt <= now && landsAt > now) list.push({ id: `${f.number}-${day}`, airline: f.airline, number: f.number, from: f.from, to: f.to, leavesAt, landsAt, lateMinutes, type: f.type, seats: f.seats });
+      if (leavesAt <= now && landsAt > now) list.push({ id: `${f.number}-${day}`, airline: f.airline, number: f.number, from: f.from, to: f.to, leavesAt, landsAt, lateMinutes, type: f.type, seats: f.seats, ...(f.registration && { registration: f.registration }) });
     }
   }
   const mine = flyingNow(save, now).map((f) => { const plane = save.fleet.find((a) => a.id === f.aircraft), { craft } = planFor(world, plane, save); return { id: f.id, airline: null, number: `${save.airline.iata}${f.number}`, from: f.from, to: f.to, leavesAt: f.leavesAt, landsAt: f.landsAt, lateMinutes: f.lateMinutes, type: craft.type, seats: f.seats, ...(f.freight && { freight: true }), registration: plane.registration }; });
   return [...mine, ...list.sort((a, b) => a.landsAt - b.landsAt || (a.id < b.id ? -1 : 1))];
 }
 export const shareFlown = (f, now) => Math.min(1, Math.max(0, (now - f.leavesAt) / (f.landsAt - f.leavesAt)));
+// How high and how fast an aircraft is by now, our estimate from how long ago it left and how soon it lands: usual climbs, heights and descents (heights in data/flight-map.json) and its type's usual speed. way is 1 going up, -1 coming down and 0 between.
+export function heightNow(world, f, now) {
+  const { heights } = world.flightMap, { body, cruiseKmh } = typeOf(world, f.type), usual = heights[heights.unpressurised.includes(f.type) ? 'low' : body], up = (usual.climb * (now - f.leavesAt)) / MINUTE, down = (usual.sink * (f.landsAt - now)) / MINUTE, feet = Math.max(0, Math.min(up, down, usual.cruise));
+  return { feet: Math.round(feet / 100) * 100, kmh: cruiseKmh * (heights.slowest + (1 - heights.slowest) * (feet / usual.cruise)), way: feet === usual.cruise ? 0 : up < down ? 1 : -1 };
+}
