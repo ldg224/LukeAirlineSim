@@ -1,0 +1,3 @@
+/* Sizes for a page that is a map. Colours are always in tokens.css. --covered is how much of the map's right a panel lies over. */
+:root { --covered: 0rem; --map-least: 26rem; --map-find: 22rem; --map-fold-w: 21rem; --map-fold-h: clamp(6rem, 100dvh - 25.5rem, 24rem); --map-panel-w: 22rem; --map-sheet: 62%; }
+:root[data-layout="phone"] { --map-fold-h: 26dvh; }

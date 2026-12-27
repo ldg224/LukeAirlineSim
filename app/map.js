@@ -21,10 +21,14 @@ export function projection(map) {
     x: (lon) => (lon - map.west) * perDeg,
     // Close to a pole this runs off to infinity, so it stops one picture height outside the picture.
     y: (lat) => clamp(((top - stretch(lat)) / (top - bottom)) * map.heightPx, -map.heightPx, 2 * map.heightPx),
+    // And back again, from a point on the picture to a place.
+    lon: (x) => { const lon = x / perDeg + map.west; return lon > 180 ? lon - 360 : lon; },
+    lat: (y) => (2 * Math.atan(Math.exp(top - (y / map.heightPx) * (top - bottom))) - Math.PI / 2) * (180 / Math.PI),
   };
 }
 
-export function createMap(host, { settings, outline, astro, airports, home, onSelect, onPlane, planeSize, onHover, onView }) {
+// covered says how much of the map's right and bottom something lies over, so what is chosen is never moved underneath it. over is what floats on the map, so no name is written half under it. whole starts with as much of the map as fits, and from starts where place() said it was: { lat, lon, span }.
+export function createMap(host, { settings, outline, astro, airports, home, onSelect, onHome = () => onSelect(home), onPlane, planeSize, onHover, onView, covered = () => ({ right: 0, bottom: 0 }), over = () => [], whole = false, from = null }) {
   const map = settings.map, to = projection(map);
   const spots = airports.map((airport) => ({ airport, x: to.x(to.unwrap(airport.lon)), y: to.y(airport.lat), name: shortName(airport), inReach: true, hidden: false }));
   // Labels go to the biggest airports first, and to those in reach before those that are not.
@@ -52,14 +56,17 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
   function settle() {
     view.k = clamp(view.k, smallest(), largest());
     const halfW = width / view.k / 2, halfH = height / view.k / 2;
-    view.x = clamp(view.x, halfW, map.widthPx - halfW);
-    view.y = clamp(view.y, halfH, map.heightPx - halfH);
+    // What is covered can move past the map's edge, so the last of the map can still be seen beside it.
+    const { right, bottom } = covered();
+    view.x = clamp(view.x, halfW, map.widthPx - halfW + right / view.k);
+    view.y = clamp(view.y, halfH, map.heightPx - halfH + bottom / view.k);
   }
   const screen = (s) => ({ x: width / 2 + (s.x - view.x) * view.k, y: height / 2 + (s.y - view.y) * view.k });
 
   function drawLabels() {
     const phone = document.documentElement.dataset.layout === 'phone';
-    const buttons = host.querySelector('.map-buttons'), underButtons = (b, w) => b.left + w > buttons.offsetLeft && b.top < buttons.offsetTop + buttons.offsetHeight;
+    const at = host.getBoundingClientRect(), floats = [host.querySelector('.map-buttons'), ...over()].map((el) => el.getBoundingClientRect()).filter((r) => r.width).map((r) => ({ left: r.left - at.left, right: r.right - at.left, top: r.top - at.top, bottom: r.bottom - at.top }));
+    const underneath = (b, w) => floats.some((f) => b.left < f.right && b.left + w > f.left && b.top < f.bottom && b.top + map.labelPx > f.top);
     const most = phone ? map.phoneLabels : map.maxLabels, taken = [], names = new Set(), out = [];
     for (const s of new Set([homeSpot, selected, hovered, ...spots])) {
       if (!s) continue;
@@ -73,7 +80,7 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
       // The home and chosen markers are bigger, so their labels stand further off.
       const gap = map.labelPaddingPx * (s === homeSpot || s === selected ? 1 + 1 / 2 : 1);
       const box = [s.side ?? 1, -(s.side ?? 1)].map((side) => ({ side, left: side > 0 ? p.x + gap : p.x - gap - w, top: p.y - h / 2 }))
-        .find((b) => b.left >= 0 && b.left + w <= width && !underButtons(b, w) && !taken.some((t) => b.left < t.left + t.w && t.left < b.left + w && b.top < t.top + h && t.top < b.top + h));
+        .find((b) => b.left >= 0 && b.left + w <= width && b.top >= 0 && !underneath(b, w) && !taken.some((t) => b.left < t.left + t.w && t.left < b.left + w && b.top < t.top + h && t.top < b.top + h));
       if (!box) continue;
       taken.push({ ...box, w });
       names.add(s.name);
@@ -153,8 +160,8 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
   function select(iata, { move = false } = {}) {
     selected = spotOf(iata) ?? homeSpot;
     put('.map-pick', selected === homeSpot ? '' : dot(selected));
-    const p = screen(selected), edge = map.labelPaddingPx;
-    if (move && (p.x < edge || p.y < edge || p.x > width - edge || p.y > height - edge)) glideTo(selected); else redraw();
+    const p = screen(selected), edge = map.labelPaddingPx, { right, bottom } = covered();
+    if (move && (p.x < edge || p.y < edge || p.x > width - right - edge || p.y > height - bottom - edge)) glideTo({ x: selected.x + right / view.k / 2, y: selected.y + bottom / view.k / 2 }); else redraw();
   }
 
   // Mouse, pen and touch: one pointer drags, two pinch, and a press that does not move picks an airport.
@@ -205,7 +212,7 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
     const at = local(e);
     zoomAt(factor, at.x, at.y);
   }
-  const goHome = () => { onSelect(home); glideTo(homeSpot); };
+  const goHome = () => { onHome(); glideTo(homeSpot); };
   function key(e) {
     svg.classList.remove('by-pointer');
     const pan = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
@@ -233,7 +240,7 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
     const first = !width;
     width = host.clientWidth; height = host.clientHeight;
     if (!width) return;
-    if (first) view.k = width / (map.startSpanDeg * to.perDeg);
+    if (first) { view.k = whole ? smallest() : width / (map.startSpanDeg * to.perDeg); view.y += covered().bottom / view.k / 2; if (from) Object.assign(view, { x: to.x(to.unwrap(from.lon)), y: to.y(from.lat), k: width / (from.span * to.perDeg) }); }
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     if (first && fitTo) fit(...fitTo);
     draw();
@@ -280,8 +287,10 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
     },
     // Shows only the airports a test lets through. The home and the chosen one always stay.
     setShown(test) { for (const s of spots) s.hidden = !test(s.airport); drawDots(); },
+    // Where the map is: its middle, and how many degrees across it shows.
+    place: () => ({ lat: to.lat(view.y), lon: to.lon(view.x), span: width / (view.k * to.perDeg) }),
     // The airports on screen now, leaving out hidden ones.
-    inView: () => spots.filter((s) => { if (s.hidden) return false; const p = screen(s); return p.x >= 0 && p.y >= 0 && p.x <= width && p.y <= height; }).map((s) => s.airport),
+    inView: () => { const { right, bottom } = covered(); return spots.filter((s) => { if (s.hidden) return false; const p = screen(s); return p.x >= 0 && p.y >= 0 && p.x <= width - right && p.y <= height - bottom; }).map((s) => s.airport); },
     // Draws the airports without a line for how far an aircraft reaches.
     showAirports: () => drawDots(() => true),
     // Lines between airports: { from, to, v, cls }. v is how thick, from 0 to 1.
