@@ -2,7 +2,7 @@
 // and the date, so nothing about them is kept in the save. Between them they fly as many flights as the real airlines do.
 import { distanceKm, flightHours } from './geo.js';
 import { DAY, MINUTE, WEEK, minutesOf, mondayOf, offsetAt } from './clock.js';
-import { airportOf, isAbroad, leavingAppeal, marketFor, routeId, yearlyPassengers } from './demand.js';
+import { airportOf, isAbroad, leavingAppeal, marketFor, rivalFlights, routeId, yearlyPassengers } from './demand.js';
 import { chance } from './chance.js';
 
 const add = (list, value) => list.reduce((total, x) => total + value(x), 0);
@@ -45,7 +45,7 @@ function couldFly(world, id) {
 function workOut(world, id) {
   const { rules } = world.airlines, ends = id.split('-').map((x) => airportOf(world, x));
   if (!ends.every(Boolean) || !yearlyPassengers(world, ...ends).flown) return null;
-  const market = marketFor(world, ...ends), km = distanceKm(...ends, world.astronomy), flights = Math.round(market.rivalFlightsAWeek / 2), runwayM = Math.min(...ends.map(runwayAt));
+  const market = marketFor(world, ...ends), km = distanceKm(...ends, world.astronomy), flights = rivalFlights(market) / 2, runwayM = Math.min(...ends.map(runwayAt));
   const seats = market.peopleAWeek / market.rivalFlightsAWeek / (market.seatsFilled ?? world.rightsEstimates.loadFactor), places = rules.airlinesOnRoute.find((x) => market.rivalFlightsAWeek <= x.upToFlightsAWeek).airlines;
   // Less than one flight a week is nobody.
   if (!flights) return null;

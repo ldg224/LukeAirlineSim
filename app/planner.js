@@ -35,7 +35,7 @@ export function flightBox(ctx, { at, put, redraw, extra = () => '' }) {
   // Who would change to or from this flight that day, before the week is even started.
   function meets(f, day) {
     const { draft } = at(), { before, after } = meetings(world, save, f.n, ctx.now(), { planned: draft, day }), shown = world.settings.network.meetsShownPlanning; if (!before.length && !after.length) return '';
-    return `<h4>Connections on ${esc(fullDay(ctx, day))}</h4>${before.length ? meetRows(ctx, before, 'before', shown, true) : ''}${after.length ? meetRows(ctx, after, 'after', shown, true) : ''}<p class="hint">People who would change planes, estimate.</p>`;
+    return `<h4>Connections on ${esc(fullDay(ctx, day))}</h4>${before.length ? meetRows(ctx, before, 'before', shown, true) : ''}${after.length ? meetRows(ctx, after, 'after', shown, true) : ''}<p class="hint">Passengers who would change planes, estimate.</p>`;
   }
 
   function flight(f, open) {
@@ -112,7 +112,7 @@ export function startDate(ctx, { draft, redraw }) {
         <p class="verdict ${told.bad ? 'is-bad' : ''}">${icon(told.bad ? 'circle-alert' : 'check')}<span>${told.text}</span></p>${later(upset())}</div>`;
     },
     holds() { if (!upset().cost || asked === key()) return false; asked = key(); redraw(); return true; },
-    askIn(bar) { const { left, cost } = asked && asked === key() ? upset() : {}; bar.classList.toggle('is-asking', Boolean(cost)); if (cost) bar.innerHTML = `<p class="hint bad">${fmt.count(left, 'person', 'people')} would lose their seat.</p><div class="actions"><button type="button" class="button is-bad" data-start>Pay ${fmt.money(cost)}</button>${later(upset())}<button type="button" class="button" data-back-out>Go Back</button></div>`; },
+    askIn(bar) { const { left, cost } = asked && asked === key() ? upset() : {}; bar.classList.toggle('is-asking', Boolean(cost)); if (cost) bar.innerHTML = `<p class="hint bad">${fmt.count(left, 'passenger', 'passengers')} would lose their seat.</p><div class="actions"><button type="button" class="button is-bad" data-start>Pay ${fmt.money(cost)}</button>${later(upset())}<button type="button" class="button" data-back-out>Go Back</button></div>`; },
     press(d) { if (d.backOut !== undefined) return move(from); return d.safe ? move(Number(d.safe)) : false; }, changed(t) { return t.matches('[data-starts]') ? move(Number(t.value)) : false; },
   };
 }

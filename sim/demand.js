@@ -87,6 +87,8 @@ export function yearlyPassengers(world, a, b) {
   return { people: people * (flown ? 1 : rules.notFlownTodayTimes), source: domestic ? 'estimate' : 'overseas', flown };
 }
 
+// The other airlines' flights in a week, both ways. They fly there and back, so this is always even and is what sim/airlines.js shares out. Every page shows this one.
+export const rivalFlights = (market) => 2 * Math.round(market.rivalFlightsAWeek / 2);
 // Everything about the route that doesn't depend on the player: people, other airlines and the usual fare each way.
 export function marketFor(world, a, b) {
   const { people, source, flown, flights, seats, aircraftSeats } = yearlyPassengers(world, a, b), rules = world.demand, km = distanceKm(a, b, world.astronomy), abroad = isAbroad(world, a, b);

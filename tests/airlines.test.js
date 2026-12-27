@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { world } from './load.js';
 import { airlinesIn, airlinesOn, airlinesAt, networkOf, fleetOf, flightsOn, changesIn, weekOf, typeOf, whoHasCode } from '../sim/airlines.js';
 import { rivals } from '../sim/systems/rivals.js';
-import { airportOf, marketFor } from '../sim/demand.js';
+import { airportOf, marketFor, rivalFlights } from '../sim/demand.js';
 import { distanceKm } from '../sim/geo.js';
 import { mondayOf } from '../sim/clock.js';
 
@@ -49,6 +49,10 @@ test('timetables hold every flight, on real days, with a number of its own', () 
     const all = flightsOn(world, save, id, day); assert.equal(add(all, (f) => f.days.length), 2 * add(airlinesOn(world, save, id, day), (x) => x.flights), id);
     for (const f of all) { assert.ok(!seen.has(f.number), f.number); seen.add(f.number); assert.match(f.number, /^[A-Z0-9]{2}\d{1,4}$/); assert.ok(f.leaves >= 0 && f.leaves < 1440 && f.minutes > 0, f.number); }
   }
+});
+test('the rival flights shown for a route are the ones its airlines fly, there and back', () => {
+  let odd = 0; for (const id of weekOf(world, save, day).routes.keys()) { const market = marketFor(world, ...reach(id)); assert.equal(rivalFlights(market), 2 * add(airlinesOn(world, save, id, day), (x) => x.flights), id); if (Math.round(market.rivalFlightsAWeek) !== rivalFlights(market)) odd++; }
+  assert.ok(odd, 'rounding the total on its own would differ from the list of airlines');
 });
 test('a sale takes some passengers for a week, and over time sales take nothing away', () => {
   const pays = []; for (let w = 0; w < 400; w++) pays.push(rivals.sway(world, save, { from: 'MEL', to: 'HBA', day: day + 7 * w, at: day * 864e5 })?.pay ?? 0);

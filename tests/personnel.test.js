@@ -9,7 +9,7 @@ import { act, advance, startWeek, planFor, marketOf } from '../sim/live.js';
 import { fillWeek } from '../sim/timetable.js';
 import { airportOf } from '../sim/demand.js';
 import { courseFor, joiningCost, marketFor, moodOf, needOf, pilotsFor, placesFree, ratingOf, tallyOf, wagesWeekly } from '../sim/personnel.js';
-import { buildCampus, closeCampus, growCampus, hirePilots, hireStaff, letGo, letPilotsGo, setBase, setHandling, setPay, setPilotPay, setStanding, trainPilots } from '../sim/systems/personnel.js';
+import { personnel, buildCampus, closeCampus, growCampus, hirePilots, hireStaff, letGo, letPilotsGo, setBase, setHandling, setPay, setPilotPay, setStanding, trainPilots } from '../sim/systems/personnel.js';
 const DAY = 24 * 60 * 60 * 1000, now = Date.UTC(2026, 11, 28, 2), rules = world.personnel, add = (list) => list.reduce((n, x) => n + x, 0);
 const blank = () => fillAll(world, bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, now, { economy: { ...world.economy, startingCash: 5e8 }, version: 1 }), world));
 const lease = (save, id = 'a220-asp', letters = 'VH-TSA') => { const next = leaseAircraft(save, world.leases.offers.find((o) => o.id === id), letters, now, world.leases); next.fleet.at(-1).at = 'MEL'; return next; };
@@ -78,4 +78,10 @@ test('two aircraft of one family share pilots, better pay helps, and own staff a
   one = advance(one, now + 2 * DAY, world); const happy = advance(ok(go(one, (s, out, mine) => { setPay(world, mine, 'crew', 1.25); })), now + 30 * DAY, world); assert.ok(happy.personnel.mood.crew > rules.mood.start); assert.ok(wagesWeekly(world, happy.personnel) > wagesWeekly(world, one.personnel));
   const own = ok(go(one, (s, out) => setHandling(world, s, out, 'MEL', true))); assert.ok(own.personnel.ground.MEL > 0); const later = advance(own, now + 12 * DAY, world), f = (s, from) => s.flights.filter((x) => x.landed && x.from === from).at(-1).money.ground ?? 0; assert.ok(f(later, 'MEL') > f(advance(one, now + 12 * DAY, world), 'MEL'), 'no contractor to pay'); assert.equal(ok(go(own, (s, out) => setHandling(world, s, out, 'MEL', false))).personnel.ground.MEL, undefined);
   assert.equal(go(one, (s, out) => setBase(world, s, out, 'PER', true)).problem.kind, 'none'); assert.deepEqual(ok(go(one, (s, out) => setBase(world, s, out, 'HBA', true))).personnel.bases, ['HBA']);
+});
+test('the message about new staff stays one short line, however many joined and wherever they work', () => {
+  const { hired } = personnel.tells, fmt = { count: (n, one, many) => `${n} ${n === 1 ? one : many}`, whole: String, money: (n) => `$${n}` }, save = fly(lease(blank())), rating = ratingOf(world, save.fleet[0]), others = Array.from({ length: 20 }, (_, i) => `Licence ${i}`);
+  const crowd = [...others.map((family) => ({ rating: family, count: 4 })), { group: 'crew', count: 357 }, ...world.airports.slice(0, 20).map((a) => ({ group: 'ground', count: 3, iata: a.iata }))], { text } = hired(world, save, { who: crowd, cost: 9 }, fmt);
+  assert.ok(text.length < 160, text); assert.ok(text.startsWith(`${4 * others.length} pilots for ${others.length} kinds of aircraft, 357 `) && text.includes('60 ground staff at 20 airports joined, costing $9.'), text);
+  assert.match(hired(world, save, { who: [{ rating, count: 1 }, { group: 'ground', count: 3, iata: 'MEL' }], cost: 0 }, fmt).text, /^1 pilot for the .+ and 3 ground staff in Melbourne joined\.$/);
 });
