@@ -1,5 +1,6 @@
 // Fares for every cabin, route and date. Cabins and routes are one draft with one button to save it, and a special fare for some dates is added by itself.
-import { esc, icon, pill, placeName, pageHead } from '../dom.js';
+import { esc, icon, pill, placeName, pageHead, profitChange } from '../dom.js';
+import { weekProfit } from '../../sim/routes.js';
 import { airportOf } from '../../sim/demand.js';
 import { DAY, WEEK } from '../../sim/clock.js';
 import { cabinFare, cabinPercent } from '../../sim/seating.js';
@@ -85,12 +86,12 @@ export function show(root, ctx) {
     const d = special(), wrong = checked(), { lowest, highest } = rules.special; $('[data-percent]').textContent = d.percent ? `${Math.abs(d.percent)}% ${d.percent > 0 ? 'More' : 'Less'}` : 'No Change'; $('#pr-percent').style.setProperty('--v', (d.percent - lowest) / (highest - lowest)); $('[type="submit"]').disabled = Boolean(wrong) || !d.percent;
     const box = $('.pr-effect'); box.classList.toggle('bad', Boolean(wrong)); clearTimeout(wait); if (wrong || !d.percent) { box.textContent = wrong || 'Move the slider to see what a change would do.'; return; }
     // Trying out many weeks takes a moment, so it waits until the slider rests.
-    wait = setTimeout(() => { const by = Math.round(tryDate(world, save(), asDate(d), now()) / 100) * 100; box.innerHTML = `${by < 0 ? 'Loses' : 'Adds'} about <b class="${by < 0 ? 'bad' : 'good'}">${fmt.money(Math.abs(by))}</b> over these dates.`; }, world.settings.ui.settleMs);
+    wait = setTimeout(() => { const by = Math.round(tryDate(world, save(), asDate(d), now()) / 100) * 100; box.innerHTML = `About <b class="${by < 0 ? 'bad' : 'good'}">${fmt.money(Math.abs(by))} ${by < 0 ? 'less' : 'more'}</b> profit than now over these dates.`; }, world.settings.ui.settleMs);
   }
 
   function drawBar() {
-    const bar = $('.pr-bar'), changed = !same(); bar.hidden = !changed; if (!changed) return; const by = Math.round(tryDraft(world, save(), kept.draft, now()) / 100) * 100;
-    bar.innerHTML = `<div class="likely"><small>Change in a Normal Week</small><div class="range ${by < 0 ? 'is-loss' : ''}">${fig(fmt.change(by))}</div></div><p class="hint">Flights already on sale change too. Anyone who has booked keeps their price.</p><div class="begin"><div class="actions"><button type="button" class="button" data-undo>Undo</button><button type="button" class="button is-main" data-save><span>Save Fares</span></button></div><p class="answer"><small>Change in a Normal Week</small><b class="${by < 0 ? 'bad' : ''}">${fmt.change(by)}</b></p></div>`;
+    const bar = $('.pr-bar'), changed = !same(); bar.hidden = !changed; if (!changed) return; const by = Math.round(tryDraft(world, save(), kept.draft, now()) / 100) * 100, said = profitChange(fmt, by, weekProfit(world, save(), now()), 100);
+    bar.innerHTML = `<div class="likely"><small>${said.label}</small><div class="range ${by < 0 ? 'is-loss' : ''}">${fig(said.figure)}</div><p class="hint">${said.both}</p></div><p class="hint">Flights already on sale change too. Anyone who has booked keeps their price.</p><div class="begin"><div class="actions"><button type="button" class="button" data-undo>Undo</button><button type="button" class="button is-main" data-save><span>Save Fares</span></button></div><p class="answer"><small>${said.label}</small><b class="${by < 0 ? 'bad' : ''}">${said.figure}</b><small>${said.both}</small></p></div>`;
   }
   const count = () => { after = same() ? before : routeRows(world, withFares(save(), kept.draft, world, now()), now()); }, redraw = () => { count(); drawCabins(); drawRoutes(); drawBar(); };
   function drawAll() { before = routeRows(world, save(), now()); redraw(); drawYear(); drawDates(); drawForm(); }
