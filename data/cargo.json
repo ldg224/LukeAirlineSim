@@ -26,7 +26,7 @@
  "closesHours": 4,
  "aboutFlights": "flightLuck is how far a flight's freight can be from normal, either way. behind and ahead are where booked freight against the usual counts as slow or quick, once at least readFrom of it is usually booked. othersFull is how full of passengers other airlines' flights are taken to be. connect is hours between two flights for freight",
  "flightLuck": 0.2, "behind": 0.9, "ahead": 1.1, "readFrom": 0.1, "othersFull": 0.8, "connect": {"least": 2, "most": 12},
- "quickRates": [90, 95, 100, 105, 110, 120], "rowStep": 5, "rowsShown": 10, "connectionsShown": 6,
+ "quickRates": [90, 95, 100, 105, 110, 120], "rowStep": 5, "rowsShown": 10, "rowsMore": 40, "connectionsShown": 6,
  "distances": [[0, "Under 1,000 km"], [1000, "1,000 to 3,000 km"], [3000, "Over 3,000 km"]],
  "competition": [[0, "Nobody"], [1, "1 or 2 Airlines"], [3, "3 or More"]],
  "nearlyFull": 0.9,

@@ -16,6 +16,7 @@
 [data-layout="phone"] .mk-running li > div:nth-child(2) { grid-row: 2; grid-column: 1 / -1; } [data-layout="phone"] .mk-plan .is-main { width: 100%; }
 
 .mk-also { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s6); padding: var(--s3) var(--card-x) 0; font-size: var(--text-note); } .mk-also div { display: flex; gap: var(--s2); } .mk-also dt { color: var(--ink-dim); } .mk-also dd { font-weight: var(--bold); }
+.mk-chart:not(.is-many) { grid-auto-columns: minmax(0, var(--mk-bar-w)); }
 .mk-chart.is-many :is(b, span) { display: none; }
 .mk-places summary { width: fit-content; color: var(--accent-text); font-size: var(--text-note); cursor: pointer; } .mk-places p { max-height: var(--mk-places); overflow-y: auto; padding-top: var(--s2); color: var(--ink-dim); font-size: var(--text-s); }
 .mk-ask { justify-items: stretch; } .mk-past li { display: flex; justify-content: space-between; gap: var(--s4); padding: var(--s3) var(--card-x); border-top: var(--line-w) solid var(--line); font-size: var(--text-note); } .mk-past li > :last-child { text-align: right; } .mk-past { margin-top: var(--s3); }

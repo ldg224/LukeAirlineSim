@@ -1,5 +1,5 @@
 // How each part of the game works, one topic at a time. The words are in data/guide.json. #guide/<topic> opens one.
-import { esc, icon, pageHead } from '../dom.js';
+import { backTo, esc, icon, pageHead } from '../dom.js';
 
 export const styles = ['guide.tokens', 'guide'];
 export const needs = ['guide', 'loans', 'orders', 'ratings', 'accounts', 'slots'];
@@ -13,7 +13,7 @@ export function trail(menu, page, above = []) { for (const x of menu) { if (x.pa
 export function show(root, ctx, id) {
   const { world, fmt, isPhone } = ctx, { groups } = world.guide, all = groups.flatMap((g) => g.topics), chosen = all.find((t) => t.id === id), topic = chosen ?? all[0], words = (s) => esc(fill(world, fmt, s)), where = topic.pages.map((p) => trail(world.menu.items ?? world.menu, p)).filter(Boolean), next = all[all.indexOf(topic) + 1], head = isPhone() ? 'h1' : 'h2';
   const list = `<nav class="card guide-list" aria-label="Topics"><div class="picker search">${icon('search')}<input type="search" id="guide-find" autocomplete="off" spellcheck="false" placeholder="Find a Topic" aria-label="Find a topic"></div><div data-topics></div></nav>`;
-  const page = `<article class="card guide-topic">${isPhone() ? `<p class="crumb"><a href="#guide">${icon('arrow-left')}All Topics</a></p>` : ''}<${head}>${esc(topic.name)}</${head}>${topic.text.map((p) => `<p>${words(p)}</p>`).join('')}${topic.tips.map((t) => `<p class="guide-tip"><b>Tip</b>${words(t)}</p>`).join('')}${topic.table ? `<h3>${esc(topic.table.name)}</h3><table><tbody>${topic.table.rows.map(([name, value]) => `<tr><th scope="row">${words(name)}</th><td class="num">${words(value)}</td></tr>`).join('')}</tbody></table>` : ''}${where.length ? `<h3>Where to Find It</h3><ul>${where.map((t) => `<li>${t.map(esc).join(`<span aria-hidden="true">${icon('chevron-right')}</span>`)}</li>`).join('')}</ul>` : ''}${next ? `<p class="guide-next"><a class="button" href="#guide/${next.id}">Next: ${esc(next.name)}</a></p>` : ''}</article>`;
+  const page = `<article class="card guide-topic">${isPhone() ? backTo('#guide', 'Guide') : ''}<${head}>${esc(topic.name)}</${head}>${topic.text.map((p) => `<p>${words(p)}</p>`).join('')}${topic.tips.map((t) => `<p class="guide-tip"><b>Tip</b>${words(t)}</p>`).join('')}${topic.table ? `<h3>${esc(topic.table.name)}</h3><table><tbody>${topic.table.rows.map(([name, value]) => `<tr><th scope="row">${words(name)}</th><td class="num">${words(value)}</td></tr>`).join('')}</tbody></table>` : ''}${where.length ? `<h3>Where to Find It</h3><ul>${where.map((t) => `<li>${t.map(esc).join(`<span aria-hidden="true">${icon('chevron-right')}</span>`)}</li>`).join('')}</ul>` : ''}${next ? `<p class="guide-next"><a class="button" href="#guide/${next.id}">Next: ${esc(next.name)}</a></p>` : ''}</article>`;
   root.innerHTML = `<div class="page">${isPhone() && chosen ? '' : pageHead('Guide', 'How each part of the game works.')}<div class="guide">${isPhone() ? (chosen ? page : list) : list + page}</div></div>`;
   const find = root.querySelector('#guide-find'); if (!find) return;
   // The first sentence with the words looked for, with them marked.

@@ -1,6 +1,6 @@
 // Every aircraft's week, one line each. #schedules/<aircraft id> is one of them: its whole week, and tools that change all of it at once.
 // One flight opens the same box as on its route's page. Its fares are on that page only.
-import { esc, icon, pageHead, pill, placeName } from '../dom.js';
+import { backTo, esc, icon, nothingYet, pageHead, pill, placeName } from '../dom.js';
 import { chooseButton, pickAllRow, pickRow } from '../choosing.js';
 import { bindPicker, searchAirports } from '../picker.js';
 import { droppedLine, allDay, axis, beginWeek, busyTimes, emptyFirst, isChanged, layOutWeek, pieces, place, problemText, refused, share, staffLine } from '../week.js';
@@ -44,7 +44,7 @@ function showList(root, ctx) {
     <section class="card"><div class="net-tools sc-tools"><div class="segment net-kinds" role="group" aria-label="Aircraft to show"></div><div class="field is-find"><div class="picker search">${icon('search')}<input type="search" data-find placeholder="Aircraft or City" aria-label="Find an aircraft or city" autocomplete="off" spellcheck="false"></div></div>
       ${[['group', GROUPS, 'Groups'], ['sort', SORTS, 'Order']].map(([key, names, label]) => `<span class="choose"><select data-set="${key}" aria-label="${label}">${Object.entries(names).map(([value, name]) => `<option value="${value}" ${view[key] === value ? 'selected' : ''}>${name}</option>`).join('')}</select>${icon('chevron-right')}</span>`).join('')}<button type="button" class="button" data-panel></button>${chooseButton}</div><div class="sc-panel" hidden></div><div class="sc-views"></div><div class="sc-panel" data-many hidden></div><div data-weeks></div></section>
     <section class="card"><details class="sc-rules"><summary>Scheduling Rules</summary><ul>${rulesList()}</ul></details></section>`
-    : '<section class="card"><p class="empty net-first"><b>No Aircraft Yet</b>Lease your first one, plan its week on a route, and the week will show here.</p></section>'}</div>`;
+    : nothingYet('No Aircraft Yet', 'Lease your first one, plan its week on a route, and the week will show here.')}</div>`;
   if (!rows.length) return; const $ = (s) => root.querySelector(s); $('[data-find]').value = view.text;
 
   function rulesList() {
@@ -115,7 +115,7 @@ function showWeek(root, ctx, id) {
   const box = flightBox(ctx, { at: () => ({ plane: planeNow(), plan: plan(), draft, week }), put: change, redraw: () => draw(), extra: (f) => { const list = tripOf(f); return `<p class="hint">${list.length > 2 ? `Part of the trip ${esc([list[0].from, ...list.map((x) => x.to)].map(city).join(', '))}. <button type="button" class="as-link" data-remove-trip>Remove the Whole Trip</button>` : `Fares are on the <a href="#routes/${f.from}-${f.to}">Route's Page</a>.`}</p>`; } });
   const fixes = fixButtons(ctx, { draft: () => draft, put: change }), starts = startDate(ctx, { draft: () => draft, redraw: () => draw() }), waits = waitingWeek(ctx, { plane: planeNow, redraw: () => { draft = take(); starts.reset(); draw(); } }); starts.reset();
 
-  root.innerHTML = `<div class="page"><header class="sc-top"><p class="crumb"><a href="#schedules">${icon('arrow-left')}Schedules</a></p><div class="net-title"><h1></h1><span data-state></span><p class="dim" data-type></p></div><div class="sc-note"></div></header>
+  root.innerHTML = `<div class="page"><header class="sc-top">${backTo('#schedules', 'Schedules')}<div class="net-title"><h1></h1><span data-state></span><p class="dim" data-type></p></div><div class="sc-note"></div></header>
     <dl class="card strip sc-strip" data-facts></dl>
     <section class="card"><header class="card-head week-head"><div><h2>The Whole Week</h2><ul class="key"></ul></div></header><div data-none></div><div class="segment day-tabs" role="group" aria-label="Day">${WEEK.map((d) => `<button type="button" data-tab="${d}">${d[0]}<span class="only-read">${fullDay(d).slice(1)}</span></button>`).join('')}</div><ul class="hop-list"></ul><div class="week sc-board"></div><p class="hint sc-hint"></p><div data-clash></div></section>
     <div class="pair sc-pair"><section class="card side-card sc-trip"><h2>Add a Trip</h2><p class="lead" data-from></p><div class="sc-stops"></div><div class="field sc-next"><label for="stop">Next Stop</label><div class="picker search">${icon('search')}<input id="stop" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="stop-list"><ul id="stop-list" role="listbox" aria-label="Matching airports" hidden></ul></div></div><div><span class="label">Flies On</span><div class="days" data-trip-days></div></div><div data-trip aria-live="polite"></div></section>

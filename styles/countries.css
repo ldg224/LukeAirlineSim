@@ -1,2 +1,4 @@
-/* The way back up, and a country's three parts */
+/* The way back sits above the flag and the name */
+.port-top header > .crumb { flex: 0 0 100%; } .port-top header > .crumb + div { display: flex; align-items: center; gap: var(--s5); min-width: 0; }
+/* A country's states, regions and cities */
 .land-rows li { grid-template-columns: minmax(0, 1fr) auto; }

@@ -1,5 +1,5 @@
 // Every message the game has sent, newest first. Opening one marks it read, and the player can mark any of them read or unread. #inbox/12 opens message 12.
-import { esc, icon, pageHead } from '../dom.js';
+import { esc, icon, listMore, pageHead } from '../dom.js';
 import { segment } from '../money.js';
 import { pagesIn } from '../pages.js';
 import { mark, markAllRead, messages, turn, unread } from '../../sim/story.js';
@@ -16,7 +16,7 @@ export function show(root, ctx, id) {
 
   function showOne(m) {
     if (m.fresh) change(m.id, true); const page = m.page && pagesIn(world.menu).find((p) => p.page === m.page.split('/')[0]);
-    root.innerHTML = `<div class="page"><p class="crumb"><a href="#inbox">${icon('arrow-left')}Inbox</a></p>${pageHead(esc(m.title), `${esc(nameOf(m.topic))}, ${fmt.day(m.at, home.zone)}, ${fmt.time(m.at, home.zone)}`)}
+    root.innerHTML = `<div class="page">${pageHead(esc(m.title), `${esc(nameOf(m.topic))}, ${fmt.day(m.at, home.zone)}, ${fmt.time(m.at, home.zone)}`, '', ['#inbox', 'Inbox'])}
       <section class="card story-one"><p>${esc(m.text)}</p><p class="actions">${page ? `<a class="button is-main" href="#${esc(m.page)}">Open ${esc(page.title ?? page.name)}</a>` : ''}<button type="button" class="button" data-unread>Mark as Unread</button></p></section></div>`;
     root.querySelector('[data-unread]').onclick = () => { change(m.id, false); ctx.go('#inbox'); };
   }
@@ -32,7 +32,7 @@ export function show(root, ctx, id) {
     const list = all.filter((m) => (!topic || m.topic === topic) && (only === 'all' || m.fresh));
     box.innerHTML = !all.length ? `<p class="empty"><b>No Messages Yet</b>You'll hear here when an aircraft arrives, a lease is about to end, or another airline joins one of your routes.</p>`
       : !list.length ? `<p class="empty"><b>Nothing Unread</b>You have read every message${topic ? ' of this kind' : ''}.</p>`
-      : `<ul class="story-list">${list.slice(0, most).map((m) => `<li class="${m.fresh ? 'is-fresh' : ''}"><time>${fmt.shortDay(m.at, home.zone)}<small>${fmt.time(m.at, home.zone)}</small></time><div><a class="row-button" href="#inbox/${m.id}">${esc(m.title)}</a>${m.fresh ? '<em>Unread</em>' : ''}<p>${esc(m.text)}</p></div><button type="button" class="text-button" data-mark="${m.id}" aria-label="Mark ${esc(m.title)} as ${m.fresh ? 'read' : 'unread'}">Mark as ${m.fresh ? 'Read' : 'Unread'}</button></li>`).join('')}</ul>${list.length > most ? `<p class="story-more"><button type="button" class="button" data-more>Show More</button><span>${fmt.whole(most)} of ${fmt.whole(list.length)}</span></p>` : ''}`;
+      : `<ul class="story-list">${list.slice(0, most).map((m) => `<li class="${m.fresh ? 'is-fresh' : ''}"><time>${fmt.shortDay(m.at, home.zone)}<small>${fmt.time(m.at, home.zone)}</small></time><div><a class="row-button" href="#inbox/${m.id}">${esc(m.title)}</a>${m.fresh ? '<em>Unread</em>' : ''}<p>${esc(m.text)}</p></div><button type="button" class="text-button" data-mark="${m.id}" aria-label="Mark ${esc(m.title)} as ${m.fresh ? 'read' : 'unread'}">Mark as ${m.fresh ? 'Read' : 'Unread'}</button></li>`).join('')}</ul>${listMore(fmt, most, list.length)}`;
   }
   pick.onchange = (e) => { topic = e.target.value; most = rows; draw(); };
   $('.story-kinds').ontoggle = (e) => { wants = e.target.open; };

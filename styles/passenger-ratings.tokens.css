@@ -1,4 +1,4 @@
 /* Sizes for Passenger Ratings. Colours are always in tokens.css. */
-:root { --ra-name: 13rem; --ra-chart-bar: 84%; --ra-row: 3.6rem; --ra-bar-h: .8rem; --ra-reason: 7rem minmax(0, 1fr) 9.5rem; --ra-others: minmax(0, 1fr) 7rem 6.5rem 3.4rem; --ra-route: minmax(0, 1fr) 6rem 11rem; --ra-chart: 15rem; --ra-list: 28rem; }
+:root { --ra-name: 13rem; --ra-chart-bar: 84%; --ra-row: 3.6rem; --ra-bar-h: .8rem; --ra-reason: 7rem minmax(0, 1fr) 9.5rem; --ra-others: minmax(0, 1fr) 7rem 6.5rem 3.4rem; --ra-route: minmax(0, 1fr) 6rem 11rem; --ra-chart: 15rem; }
 :root[data-size="small"] { --ra-name: 12rem; --ra-route: minmax(0, 1fr) 5rem 9.5rem; }
-:root[data-layout="phone"] { --ra-name: 7.5rem; --ra-reason: 1fr auto; --ra-others: minmax(0, 1fr) 4.2rem 4.4rem 3rem; --ra-route: minmax(0, 1fr) 6rem; --ra-chart: 13rem; --ra-list: none; }
+:root[data-layout="phone"] { --ra-reason: 1fr auto; --ra-others: minmax(0, 1fr) 4.2rem 4.4rem 3rem; --ra-route: minmax(0, 1fr) 6rem; --ra-chart: 13rem; }

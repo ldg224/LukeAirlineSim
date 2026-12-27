@@ -41,4 +41,13 @@ export function formats(locale, currency, shortMoney) {
 // A photo never appears without its photographer and licence.
 export const photo = (p, cls = '', over = '') => `<figure class="photo ${cls}" style="--focus:${esc(p.focus ?? 'center')}"><img src="${esc(p.file)}" alt="${esc(p.alt)}">${over}
   <figcaption>${p.shows ? `${esc(p.shows)}. ` : ''}Photo: <a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.by)}</a>, <a href="${esc(p.licenceUrl)}" target="_blank" rel="noopener">${esc(p.licence)}</a>, ${esc(p.changes)}</figcaption></figure>`;
-export const pageHead = (title, text = '', actions = '') => `<header class="page-head"><div><h1>${title}</h1>${text ? `<p>${text}</p>` : ''}</div><div class="actions">${actions}</div></header>`;
+// The way back: a small link above the title, with the name of the page it goes to.
+export const backTo = (href, name) => `<p class="crumb"><a href="${href}">${icon('arrow-left')}${name}</a></p>`;
+// back: [href, name], for a page opened from another.
+export const pageHead = (title, text = '', actions = '', back = null) => `<header class="page-head"><div>${back ? backTo(...back) : ''}<h1>${title}</h1>${text ? `<p>${text}</p>` : ''}</div><div class="actions">${actions}</div></header>`;
+// A whole page with nothing in it yet: what will be here, and how to start.
+export const nothingYet = (title, text) => `<section class="card"><header class="card-head"><h2>${title}</h2></header><p class="empty">${text}</p></section>`;
+// Under a long list: Show More, and how many are showing. Nothing once they all are.
+export const listMore = (fmt, shown, all, value = '') => (all > shown ? `<p class="list-more"><button type="button" class="button" data-more="${value}">Show More</button><span class="dim">${fmt.whole(shown)} of ${fmt.whole(all)}</span></p>` : '');
+// A flight number as people write it: two letters for the airline, a space, then the figures.
+export const flightNumber = (number) => esc(number).replace(/(^|, )(..)(?=\d)/g, '$1$2 ');
