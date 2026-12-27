@@ -8,8 +8,8 @@
   { "id": "big", "from": 15, "kinds": ["codeshare", "regional", "host", "flying", "lease"] }
  ],
  "reasons": {
-  "about": "What has to be true before an airline asks. Shares are in percent of its seats sold last week. looks is how many of the busiest routes from an airport it thinks about for an idle aircraft, and leastProfit what one of them must leave the player in a week. A gate is wanted for quietShare of its day at most in use, from leasesFrom flights a week",
-  "emptyUntil": 75, "fullFrom": 92, "onwardFrom": 7, "onwardMost": 100, "guestsFrom": 14, "guestsMost": 140, "looks": 8, "leastProfit": 5000, "gateMostHours": 5, "leasesFrom": 40, "quietShare": 0.3, "leasePays": 0.6
+  "about": "What has to be true before an airline asks. Shares are in percent of its seats sold last week. looks is how many of the busiest routes from an airport it thinks about for an idle aircraft, and leastProfit what one of them must leave the player in a week. A codeshare is only asked for when it brings the player leastWorth a week, looking at the tries most likely airlines. A gate is wanted for quietShare of its day at most in use, from leasesFrom flights a week",
+  "emptyUntil": 75, "fullFrom": 92, "onwardFrom": 7, "onwardMost": 100, "guestsFrom": 14, "guestsMost": 140, "looks": 8, "leastProfit": 5000, "leastWorth": 500, "tries": 4, "gateMostHours": 5, "leasesFrom": 40, "quietShare": 0.3, "leasePays": 0.6
  },
  "more": {
   "about": "Ask for More: how likely a better offer and a goodbye are, before how badly they want it and how they feel are counted, and how much better the offer gets",
@@ -25,7 +25,7 @@
  },
  "rivals": { "about": "After a no, an airline may take the same offer to somebody else who flies from the same airport. While that lasts it is less keen on the player by points", "share": 0.4, "days": 84, "points": 20, "kept": 20 },
  "kinds": {
-  "codeshare": { "title": "Wants a Codeshare", "asks": "Shall we sell each other’s seats?" },
+  "codeshare": { "title": "Wants a Codeshare", "asks": "Shall we sell each other’s seats?", "free": "We would pay the fee for running it." },
   "gate": { "title": "Wants to Use Your Gate", "asks": "Could we use it every day from {from} to {until}? We would pay {weekly} a week." },
   "host": { "title": "Wants to Use Your Lounge", "asks": "Could they use {lounge}? We would pay {fee} for each guest." },
   "regional": { "title": "Has an Aircraft for You", "asks": "It could fly {route} for you, {flights} times a week each way. You sell the seats, and we fly them." },
@@ -35,9 +35,9 @@
  "leads": {
   "onward": ["We land in {airport} {flights} times a week, and people keep asking us how to get to {onward}. You fly there and we don’t.", "{flights} of our flights a week land in {airport}. Some of the people on them want to go on to {onward}, and we have nothing to sell them."],
   "empty": ["Our flights from {airport} to {onward} were only {filled} full last week. Your passengers could fill some of those seats.", "Last week {empty} of the seats on our {airport} to {onward} flights went out empty. We need help selling them."],
-  "stands": ["Our flight from {origin} is on the ground in {airport} from {lands} to {leaves}, and we have no gate of our own there. {gate} is yours, and it’s empty at that time.", "In {airport} we park {type} away from the terminal from {lands} to {leaves}. You have {gate}, and nobody uses it then."],
+  "stands": ["Our flight from {origin} is on the ground in {airport} from {lands} to {leaves}, and we have no gate of our own there. {gate} is yours, and it’s empty at that time.", "In {airport} our {type} parks away from the terminal from {lands} to {leaves}, as we have no gate there. You have {gate}, and nobody uses it then."],
   "guests": ["We have {flights} flights a week from {airport} and no lounge there. About {guests} of our passengers a week would use one.", "Our best customers wait at the gate in {airport}, because we have no lounge. That’s about {guests} people a week."],
-  "idle": ["{registration}, our {type}, is standing in {airport} with nothing to do.", "We have a {type} and its crew ready in {airport}, and no route for them. It’s {registration}."],
+  "idle": ["{registration}, our {type}, is standing in {airport} with nothing to do.", "Our {type} and its crew are ready in {airport}, with nowhere to fly. It’s {registration}."],
   "full": ["Our flights from {airport} to {onward} were {filled} full last week, and we have no more aircraft to put on them.", "We’re turning people away between {airport} and {onward}. Last week those flights were {filled} full."],
   "noGate": ["We now have {flights} flights a week from {airport}, and not enough gates for them. {gate} looks quiet.", "With {flights} flights a week from {airport}, we need another gate. You don’t use {gate} much."]
  }

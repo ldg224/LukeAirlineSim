@@ -2,7 +2,7 @@
 // A wish is one of save.partnerships.offers, with because: { id, facts }, urgency from 0 to 1, and more once the player has asked for more. Every fact is true on the day it is asked.
 // save.partnerships also keeps feelings: airline > { points, day, why: [{ id, day }] }, wished: airline > the day it last asked, and rivals: [{ airline, with, kind, day, until }]. Days here are whole local days, not days since the founding.
 import { WEEK, localAt } from './clock.js';
-import { typeOf } from './airlines.js';
+import { airlineOf, typeOf } from './airlines.js';
 import { airportOf } from './demand.js';
 import { craftOf } from './fleet.js';
 import { gatePlan, gateTimes, gateUse, gatesAt } from './gates.js';
@@ -10,6 +10,7 @@ import { airlinesNow, isLiving } from './living.js';
 import { aboutAirline, luck } from './living-skies.js';
 import { kindOf, reaches, routesOf } from './living-costs.js';
 import { timesAt } from './living-views.js';
+import { weekByRoute } from './routes.js';
 import { chanceOf, commissionFrom, commissionTo, flightsAt, gatePrice, regionalWeek, routesToFly } from './partnerships.js';
 import { askProblem, guestsOf, mostTheyPay } from './systems/partnerships.js';
 
@@ -38,10 +39,10 @@ const IDEAS = {
     for (const [id, { filled }] of Object.entries(own)) { const pair = id.split('-'), at = pair.find((x) => ends.has(x)); if (at && filled <= rules.emptyUntil && !save.routes.some((r) => r.id === id)) out.push({ ...base, because: { id: 'empty', facts: { airport: at, onward: pair.find((x) => x !== at), filled } }, urgency: 1 - filled / 100 }); }
     return out;
   },
-  // One of its aircraft stands at an airport while the player's gate there is empty.
+  // One of its aircraft stands at an airport while the player's gate there is empty. Airlines rent gates of their own at home only.
   gate(world, save, airline, { day, at, rules }) {
     const { marginMinutes, stepMinutes } = world.partnerships.gates, all = [];
-    for (const x of (save.gates?.list ?? []).filter((g) => !sharedOut(save, g))) {
+    for (const x of (save.gates?.list ?? []).filter((g) => !sharedOut(save, g) && g.at !== aboutAirline(world, airline).home)) {
       const plan = gatePlan(world, save, x.at, at).filter((t) => t.gate?.id === x.gate), zone = airportOf(world, x.at).zone, busy = plan.flatMap((t) => gateTimes(world, t)).map((pair) => pair.map((ms) => localAt(ms, zone).minutes));
       for (const t of timesAt(world, save, x.at, day)) {
         if (t.airline !== airline || !t.arrives || !t.leaves) continue; const from = Math.floor((t.arrives.at - marginMinutes) / stepMinutes) * stepMinutes, until = Math.ceil((t.leaves.at + marginMinutes) / stepMinutes) * stepMinutes, hours = (until - from) / 60;
@@ -51,8 +52,8 @@ const IDEAS = {
     }
     return all;
   },
-  // Its passengers wait at an airport where the player has a lounge.
-  host: (world, save, airline, { day, rules }) => (save.lounges?.list ?? []).filter((l) => l.open).flatMap((l) => {
+  // Its passengers wait at an airport where the player has a lounge and it has none.
+  host: (world, save, airline, { day, rules }) => (save.lounges?.list ?? []).filter((l) => l.open && !airlineOf(world, airline).lounges?.some((x) => x.airport === l.at)).flatMap((l) => {
     const flights = flightsAt(world, save, airline, l.at, day), guests = guestsOf(world, save, airline, l.at, day); return flights < rules.guestsFrom ? [] : [{ kind: 'host', airline, lounge: l.id, fee: world.partnerships.lounges.hostPays, guests, because: { id: 'guests', facts: { airport: l.at, flights, guests } }, urgency: limit(flights / rules.guestsMost, 0, 1) }];
   }),
   // An aircraft of its own has nothing to do, and a route from one of the player's airports would pay for it.
@@ -62,9 +63,9 @@ const IDEAS = {
     const best = near.flatMap(({ x, r }) => world.partnerships.regional.flights.map((flights) => { const d = { kind: 'regional', airline, type: plane.type, from: x, to: r.ends.find((y) => y !== x), flights, pay: world.partnerships.pay.standard }; return { d, profit: regionalWeek(world, save, d, day).profit }; })).reduce((a, b) => (b.profit > (a?.profit ?? rules.leastProfit) ? b : a), null);
     return best ? [{ ...best.d, because: { id: 'idle', facts: { airport: plane.at, registration: plane.registration, type: plane.type } }, urgency: 1 / 2 }] : [];
   },
-  // Its flights are full, and the player has an aircraft with nothing to do.
+  // Its flights are full and so is every aircraft it has, and the player has one with nothing to do.
   flying(world, save, airline, { day, rules }) {
-    const plane = save.fleet.find((a) => !save.timetables.some((t) => t.aircraft === a.id) && !a.freighter); if (!plane) return []; const own = save.living.airlines[airline].routes;
+    const plane = save.fleet.find((a) => !save.timetables.some((t) => t.aircraft === a.id) && !a.freighter); if (!plane || save.living.airlines[airline].planes.some((p) => !p.trips.length)) return []; const own = save.living.airlines[airline].routes;
     return routesToFly(world, save, airline, craftOf(world, plane), day).filter((r) => own[r.route]?.filled >= rules.fullFrom).map((r) => { const [from, to] = r.route.split('-'), { filled } = own[r.route]; return { kind: 'flying', airline, aircraft: plane.id, from, to, flights: world.partnerships.regional.flights[0], pay: world.partnerships.pay.standard, because: { id: 'full', facts: { airport: from, onward: to, filled, registration: plane.registration } }, urgency: limit((filled - rules.fullFrom) / (100 - rules.fullFrom), 0, 1) }; });
   },
   // It has outgrown its gates at an airport where one of the player's stands quiet. A lease changes hands as half of a swap.
@@ -78,6 +79,13 @@ export function ideasOf(world, save, airline, day, at, kinds = sizeOf(world, sav
   const about = { day, at, rules: world.wishes.reasons, ends: new Set(endsOf(save)) };
   return kinds.flatMap((kind) => IDEAS[kind](world, save, airline, about)).filter((x) => rivalOf(save, airline, day)?.kind !== x.kind && !askProblem(world, save, { ...x, theirs: true }) && (x.kind === 'swap' || chanceOf(world, save, { ...x, day }).percent >= world.wishes.least));
 }
+// What a codeshare would bring the player in a week: { people, kept, paid, fee, total }. people is what their passengers add to the profit of the player's own flights, which is nothing while those are full.
+export function codeshareWorth(world, save, d, day, at) {
+  const { partnerships } = save, now = partnerships.deals.filter((x) => !(x.airline === d.airline && world.partnerships.kinds[x.kind])), profit = (deals) => weekByRoute(world, { ...save, partnerships: { ...partnerships, deals } }, at).reduce((n, r) => n + r.week.profit, 0);
+  const people = profit([...now, { ...d, since: 0 }]) - profit(now), kept = commissionFrom(world, save, d.airline, day, d), paid = commissionTo(world, save, d, day), fee = d.free ? 0 : world.partnerships.kinds[d.kind].weekly; return { people, kept, paid, fee, total: people + kept - paid - fee };
+}
+// Nobody asks for something that would only cost the player money. Where the fee is all that stands in the way, the airline pays it.
+function worthAsking(world, save, wish, day, at) { if (wish.kind !== 'codeshare') return wish; const { total, fee } = codeshareWorth(world, save, wish, day, at), { leastWorth } = world.wishes.reasons; return total >= leastWorth ? wish : total + fee >= leastWorth ? { ...wish, free: true } : null; }
 // Today's wish, or null. Which kind comes first by luck, then the airline that wants it most.
 export function wishFor(world, save, day, at) {
   const { aWeek, most, restDays, sizes } = world.wishes, mine = save.partnerships, roll = (what) => luck(world, save, `wish:${what}:${day}`);
@@ -85,15 +93,15 @@ export function wishFor(world, save, day, at) {
   const who = airlinesNow(world, save).filter((id) => day - (mine.wished?.[id] ?? -Infinity) >= restDays && !mine.offers.some((o) => o.airline === id)), kinds = [...new Set(sizes.flatMap((x) => x.kinds))].sort((a, b) => roll(a) - roll(b));
   for (const kind of kinds) {
     const all = who.filter((id) => sizeOf(world, save, id).kinds.includes(kind)).flatMap((id) => ideasOf(world, save, id, day, at, [kind])), score = (x) => x.urgency + feelingOf(world, save, x.airline, day) / 100 + roll(`${x.airline} ${x.kind}`);
-    if (all.length) return all.reduce((a, b) => (score(b) > score(a) ? b : a));
+    for (const x of all.map((y) => [score(y), y]).sort((a, b) => b[0] - a[0]).slice(0, world.wishes.reasons.tries)) { const wish = worthAsking(world, save, x[1], day, at); if (wish) return wish; }
   }
   return null;
 }
 
 // ---- One round of bargaining ----
 const better = {
-  // Whoever sells more of the other's seats gains from a bigger commission.
-  codeshare(world, save, d, day) { const { least, most } = world.partnerships.commission, up = commissionFrom(world, save, d.airline, day, d) >= commissionTo(world, save, d, day) ? 1 : -1; return { commission: limit(d.commission + up * world.wishes.more.commission, least, most) }; },
+  // They pay the fee, or give the player a better commission if they do already. Whoever sells more of the other's seats gains from a bigger one.
+  codeshare(world, save, d, day) { if (!d.free) return { free: true }; const { least, most } = world.partnerships.commission, up = commissionFrom(world, save, d.airline, day, d) >= commissionTo(world, save, d, day) ? 1 : -1; return { commission: limit(d.commission + up * world.wishes.more.commission, least, most) }; },
   gate: (world, save, d) => ({ weekly: Math.round(d.weekly * world.wishes.more.gateTimes) }), host: (world, save, d) => ({ fee: d.fee + world.wishes.more.fee }), regional: (world, save, d) => ({ pay: d.pay - world.wishes.more.pay }), flying: (world, save, d) => ({ pay: d.pay + world.wishes.more.pay }),
   swap: (world, save, d) => ({ money: Math.max(-mostTheyPay(world, d), Math.round(d.money * world.wishes.more.leaseTimes)) }),
 };
@@ -119,5 +127,5 @@ export function leadOf(world, save, { airline, because: { id, facts: f } }, n, f
 // What it asks for, with the terms as they stand now.
 export function askOf(world, save, d, fmt) {
   const [window] = d.windows ?? [], words = { gate: () => ({ from: window.from, until: window.until, weekly: fmt.money(d.weekly) }), host: () => ({ lounge: save.lounges?.list.find((x) => x.id === d.lounge)?.name ?? 'your lounge', fee: fmt.money(d.fee) }), regional: () => ({ route: `${placeOf(world, d.from)} to ${placeOf(world, d.to)}`, flights: fmt.whole(d.flights) }), flying: () => ({ registration: save.fleet.find((a) => a.id === d.aircraft)?.registration ?? 'one of your aircraft', flights: fmt.whole(d.flights) }), swap: () => ({ money: fmt.money(-d.money), gate: gateNamed(world, d.airport, d.gives) }) }[d.kind];
-  return fillIn(world.wishes.kinds[wishKind(d.kind)].asks, words?.() ?? {});
+  const { asks, free } = world.wishes.kinds[wishKind(d.kind)]; return `${fillIn(asks, words?.() ?? {})}${d.free ? ` ${free}` : ''}`;
 }
