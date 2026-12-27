@@ -10,7 +10,8 @@ import { craftOf, typeOf } from '../sim/fleet.js';
 import { deliveriesOf, leaseEnd, leavingOf, newQuote, stateOf, stillHere, stillMade, typesNow, usedOn, usedTerms, valueOf, rentOf, yearMs } from '../sim/aircraft-market.js';
 import { distanceKm } from '../sim/geo.js';
 import { leaseAircraft } from './first-four.js';
-import { orderNew, takeUsed, takeSeveral, giveUp, nextLetters } from '../sim/systems/orders.js';
+import { orderNew, refitUsed, takeUsed, takeSeveral, giveUp, nextLetters } from '../sim/systems/orders.js';
+import { fitCabin } from '../sim/systems/seats.js';
 const DAY = 24 * 60 * 60 * 1000, now = Date.UTC(2026, 11, 28, 2), types = world.aircraftTypes.types;
 const start = (cash = 5e8) => fillAll(world, bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, now, { economy: { ...world.economy, startingCash: cash }, version: 1 }), world));
 const design = (type) => world.cabin.starts.find((s) => s.aircraft === type), made = [...new Set(world.cabin.starts.map((s) => s.aircraft))].filter((id) => stillMade(types.find((t) => t.id === id)));
@@ -65,6 +66,17 @@ test('a used aircraft can be leased or bought, then it is off the market', () =>
     const before = start(1e10), { save, answer, problem } = act(before, now, world, 'orders', (_, copy, out) => takeUsed(world, copy, out, { id: x.id, finance, years: 5, letters: 'TSA' }, now)); assert.equal(problem, undefined);
     const plane = save.fleet[0]; assert.equal(plane.at, x.at); assert.equal(answer.plane.registration, 'VH-TSA'); assert.equal(save.cash, before.cash - (finance === 'buy' ? x.value : usedTerms(world, x).at(-1).deposit)); assert.ok(!usedOn(world, save, now).some((u) => u.id === x.id));
     assert.ok(craftOf(world, plane).seats > 0); assert.ok(isUsableSave(JSON.parse(JSON.stringify(save)), 1, world)); assert.ok(Math.abs(stateOf(world, plane, now).years - x.years) < 0.01);
+  }
+});
+test('another cabin fitted to a used aircraft as it is taken costs and takes what a refit the moment after would', () => {
+  for (const finance of ['lease', 'buy']) {
+    const before = start(1e10), x = usedOn(world, before, now).find((u) => world.cabin.starts.some((s) => s.aircraft === u.type && s.id !== u.came)), design = { ...world.cabin.starts.find((s) => s.aircraft === x.type && s.id !== x.came), id: 1 }, ask = { id: x.id, finance, years: 5, letters: 'TSA' };
+    const take = (save, more) => act(save, now, world, 'orders', (_, copy, out) => takeUsed(world, copy, out, { ...ask, ...more }, now)), one = take(before, { design }), plain = take(before, {}).save, two = act(plain, now, world, 'seats', (_, copy, out) => fitCabin(world, copy, out, copy.fleet[0].id, design, now));
+    assert.equal(one.problem, undefined); assert.equal(two.problem, undefined); assert.deepEqual(one.save.fleet[0], two.save.fleet[0]); assert.deepEqual(one.save.seats, two.save.seats); assert.equal(one.save.cash, two.save.cash);
+    const told = refitUsed(world, before, x, finance, design, now); assert.equal(plain.cash - one.save.cash, told.total); assert.equal(one.save.fleet[0].readyAt, told.readyAt); assert.equal(finance === 'buy', one.save.seats.store.length > 0, 'only the seats of a bought one are the player’s to keep');
+    // With money for the aircraft and not for the cabin, nothing is taken and nothing is paid.
+    const poor = { ...before, cash: before.cash - plain.cash + told.total - 1 }, none = take(poor, { design }); assert.deepEqual(none.problem, { kind: 'cash', short: 1 }); assert.equal(none.save, poor);
+    const wrong = { ...world.cabin.starts.find((s) => s.aircraft !== x.type), id: 1 }; assert.deepEqual(take(before, { design: wrong }).problem, { kind: 'cabin' });
   }
 });
 test('giving one up: a bought one is sold for less than it cost, a leased one costs a fee until its lease is over', () => {
