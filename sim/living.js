@@ -12,6 +12,11 @@ import { YOU, aboutAirline, backOn, flyingOf, isMonday, luck, momentOn, othersOn
 export const isLiving = (save) => Boolean(save?.living);
 // The world as it is on the day everything starts again. day is a whole day at the player's home.
 export const newWorld = (day) => ({ day, began: day, airlines: {}, gone: [], awake: {}, moves: [], table: [], sold: {} });
+// The world with only the airlines that are in it after The Great Reset (who in data/living.json), so nothing else needs to know that there are others. An alliance keeps the members that are left, if there are still two, and the hangars of the others are shut. everyone is who flies today, for what follows from that: which gates there are to rent.
+export function onlyThoseIn(world) {
+  const { on, who } = world.living; if (!on || !who) return world; const here = new Set(who);
+  return { ...world, airlines: { ...world.airlines, airlines: world.airlines.airlines.filter((x) => here.has(x.id)), everyone: world.airlines.airlines }, maintenance: { ...world.maintenance, airlineHangars: world.maintenance.airlineHangars.filter((x) => here.has(x.airline)) }, alliances: { ...world.alliances, alliances: world.alliances.alliances.map((a) => ({ ...a, members: a.members.filter((id) => here.has(id)) })).filter((a) => a.members.length > 1) } };
+}
 const today = (world, save, at) => localAt(at, airportOf(world, save.airline.home).zone).day;
 
 // A save is copied before anything in it changes. What the airlines have is large, so the copy waits until something in it really does.
@@ -51,19 +56,20 @@ function join(world, save, id, day, why = 'first-day', facts = {}) {
 function arrive(world, save, id, day, why, facts) {
   join(world, save, id, day, why, facts); const held = bringBack(world, save, { airline: id, home: aboutAirline(world, id).home, day }), best = pickFrom(world, save, id, held, day) ?? held[0]; if (best) takeListed(world, save, { id: best.id, airline: id, day });
 }
-const notYet = (world, { airlines, gone }) => airlinesIn(world).map((x) => x.id).filter((id) => !airlines[id] && !gone.some((x) => x.id === id));
+// One that was let in later stays away when the player took its code.
+const notYet = (world, { airline, living: { airlines, gone } }) => airlinesIn(world).filter((x) => x.iata !== airline.iata && x.icao !== airline.icao).map((x) => x.id).filter((id) => !airlines[id] && !gone.some((x) => x.id === id));
 // The first day: every airline near the player is there, with money and nothing else.
 // Another airline of the same player starts in the same world, as it is that day, without what is only the first one's. Aircraft that suit its home are held for it, as for everyone who starts.
 export function sameWorld(world, from, save) {
   if (!isLiving(from)) return {}; const { living, market, gates } = structuredClone({ living: from.living, market: from.market, gates: from.gates }), others = (list, who) => list.filter((x) => who(x) !== YOU);
   const mine = { living: { ...living, table: living.table.map((week) => ({ ...week, places: others(week.places, (x) => x.airline) })), sold: {} }, gates: { moved: Object.fromEntries(others(Object.entries(gates?.moved ?? {}), ([, who]) => who)) },
-    market: { ...market, list: others(market.list, (x) => x.by).map((x) => (x.held?.airline === YOU ? { ...x, held: null } : x)), offers: [], results: others(market.results, (x) => x.winner.airline).map((x) => ({ ...x, yours: null })) } };
+    market: { ...market, had: Object.fromEntries(others(Object.entries(market.had ?? {}), ([who]) => who)), list: others(market.list, (x) => x.by).map((x) => (x.held?.airline === YOU ? { ...x, held: null } : x)), offers: [], results: others(market.results, (x) => x.winner.airline).map((x) => ({ ...x, yours: null })) } };
   bringBack(world, { ...save, ...mine }, { airline: YOU, home: save.airline.home, day: living.day }); return mine;
 }
-export function firstDay(world, save) { const { living } = save; if (!Object.keys(living.airlines).length && !living.gone.length) for (const id of notYet(world, living)) if (!isFar(world, id)) join(world, save, id, living.began); return save.living; }
+export function firstDay(world, save) { const { living } = save; if (!Object.keys(living.airlines).length && !living.gone.length) for (const id of notYet(world, save)) if (!isFar(world, id)) join(world, save, id, living.began); return save.living; }
 function newcomers(world, save, day) {
-  const { living } = save, { joinEveryDays } = world.living.start, waiting = notYet(world, living), age = day - living.began;
-  if (!age || age % joinEveryDays) return; const next = waiting.filter((id) => isFar(world, id)).map((id) => ({ id, turn: luck(world, save, `${id}:joins`) })).sort((a, b) => a.turn - b.turn)[0]; if (!next) return;
+  const { living } = save, { joinEveryDays } = world.living.start, waiting = notYet(world, save), age = day - living.began;
+  if (!age || age % joinEveryDays) return; const next = waiting.map((id) => ({ id, turn: luck(world, save, `${id}:joins`) })).sort((a, b) => a.turn - b.turn)[0]; if (!next) return;
   arrive(world, save, next.id, day);
 }
 // ---- When it goes wrong ----

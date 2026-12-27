@@ -35,10 +35,10 @@ export const fits = (world, gate, size) => sizes(world).indexOf(gate.size) >= si
 // Whether an airport rents any gates out: it is big enough, and has some for flights at home.
 export const rentsGates = (world, iata) => (gateAirport(world, iata)?.gates.length ?? 0) >= world.gates.rentsFrom && gatesAt(world, iata).some((g) => !g.abroad);
 const settled = new WeakMap();
-// Which gates at an airport are for rent, and which other airlines rent, as gate id => 'offered' or an airline. Worked out for each size in each terminal, so every one of them keeps some shared gates.
+// Which gates at an airport are for rent, and which other airlines rent, as gate id => 'offered' or an airline. Worked out for each size in each terminal, so every one of them keeps some shared gates. After The Great Reset the world holds only some of the airlines, so `everyone` lists them all: a city keeps the gates it always rented, whoever is still around.
 function rentedOut(world, iata) {
   let kept = settled.get(world.gates); if (kept?.airlines !== world.airlines) settled.set(world.gates, kept = { airlines: world.airlines, by: new Map() }); if (kept.by.has(iata)) return kept.by.get(iata);
-  const { who, mostly = {} } = gateAirport(world, iata) ?? {}, { offered, taken } = world.gates, here = world.airlines.airlines.filter((x) => x.bases?.[iata]).map((x) => x.id), out = new Map(Object.entries(who ?? {}));
+  const { who, mostly = {} } = gateAirport(world, iata) ?? {}, { offered, taken } = world.gates, here = (world.airlines.everyone ?? world.airlines.airlines).filter((x) => x.bases?.[iata]).map((x) => x.id), out = new Map(Object.entries(who ?? {}));
   if (!who && rentsGates(world, iata)) for (const list of Map.groupBy(gatesAt(world, iata).filter((g) => !g.abroad), (g) => `${g.terminal} ${g.size}`).values()) {
     const one = mostly[list[0].terminal], rent = one ? 0 : Math.floor(list.length * offered), luck = new Map(list.map((g) => [g, chance(`gate:${iata}:${g.id}`, world.chance)])), sorted = [...list].sort((a, b) => luck.get(a) - luck.get(b)).slice(0, Math.floor(list.length * (offered + taken)));
     sorted.forEach((g, i) => { const holder = i < rent ? 'offered' : one ?? here[Math.floor(chance(`holder:${iata}:${g.id}`, world.chance) * here.length)]; if (holder) out.set(g.id, holder); });

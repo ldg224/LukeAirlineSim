@@ -59,14 +59,14 @@ test('results by flight number add up to every flight', () => {
 test('a flight that is late, losing or nearly empty is pointed out', () => {
   const f = { ...running.flights.find((x) => x.landed && x.seats), lateMinutes: 45, profit: -10, sold: 1 }; assert.deepEqual(flagsOf(world, running, f, now), ['late', 'loss', 'quiet']); assert.equal(stateOf(world, f, now), 'landed');
 });
-test('a new number moves the pair, keeps what was sold, and the airline carries on', () => {
+test('a new number is only for that flight, keeps its way back and what was sold, and the airline carries on', () => {
   const [leg] = running.timetables[0].legs, other = partnerOf(running.timetables[0].legs, leg), booked = running.flights.filter((f) => !f.landed && [leg.n, other.n].includes(f.number));
   assert.equal(numberProblem(world, running, leg.n, 0), 'range'); assert.equal(numberProblem(world, running, leg.n, running.timetables[1].legs[0].n), 'used'); assert.equal(numberProblem(world, running, leg.n, world.flying.emptyNumber), 'empty'); assert.equal(renumber(running, leg.n, 10000, now, world).problem, 'range');
-  const was = JSON.stringify(running), { save: next, names } = renumber(running, other.n, 742, now, world); assert.equal(JSON.stringify(running), was); assert.deepEqual([names.get(leg.n), names.get(other.n)], [741, 742]);
-  for (const f of booked) { const id = f.id.replace(String(f.number), String(names.get(f.number))), g = flightById(next, id); assert.equal(g.number, names.get(f.number)); assert.deepEqual(bookedBy(world, g, now), bookedBy(world, f, now)); }
+  const was = JSON.stringify(running), { save: next, names } = renumber(running, leg.n, 742, now, world); assert.equal(JSON.stringify(running), was); assert.deepEqual([...names], [[leg.n, 742]]); const { legs } = next.timetables[0], moved = legs.find((x) => x.n === 742); assert.equal(partnerOf(legs, moved).n, other.n); assert.equal(partnerOf(legs, partnerOf(legs, moved)), moved); const back = renumber(next, other.n, 35, now, world).save.timetables[0].legs; assert.equal(partnerOf(back, back.find((x) => x.n === 742)).n, 35);
+  for (const f of booked) { const to = names.get(f.number) ?? f.number, id = f.id.replace(String(f.number), String(to)), g = flightById(next, id); assert.equal(g.number, to); assert.deepEqual(bookedBy(world, g, now), bookedBy(world, f, now)); }
   assert.ok(isUsableSave(JSON.parse(JSON.stringify(next)), 1, world)); assert.equal(next.flights.filter((f) => f.landed && f.number === leg.n).length, running.flights.filter((f) => f.landed && f.number === leg.n).length);
-  const later = advance(next, now + 14 * DAY, world), once = new Set(later.flights.map((f) => f.id)); assert.equal(once.size, later.flights.length); assert.ok(later.flights.some((f) => f.number === 741 && f.landed)); assert.ok(!later.flights.some((f) => f.number === leg.n && f.plannedLeavesAt > now));
-  for (const f of later.flights.filter((x) => x.number === 741)) assert.ok(leg.days.includes(weekday(f.day)));
+  const later = advance(next, now + 14 * DAY, world), once = new Set(later.flights.map((f) => f.id)); assert.equal(once.size, later.flights.length); assert.ok(later.flights.some((f) => f.number === 742 && f.landed)); assert.ok(!later.flights.some((f) => f.number === leg.n && f.plannedLeavesAt > now));
+  for (const f of later.flights.filter((x) => x.number === 742)) assert.ok(leg.days.includes(weekday(f.day)));
 });
 test('a route\'s weeks hold every flight that landed, also after old flights are packed away', () => {
   const later = advance(running, now + 40 * DAY, world), id = routeId('MEL', 'HBA'), weeks = routeWeeks(later, id, later.advancedTo, 12), all = routeTotals(weeks, 600), kept = later.flights.filter((f) => f.landed && f.route === id), old = later.days.filter((d) => d.route === id);
@@ -78,7 +78,7 @@ test('several flights can be numbered again at once, also over numbers they alre
   assert.equal(new Set(after).size, list.length); assert.equal(Math.min(...after), low + 200); assert.ok(isUsableSave(JSON.parse(JSON.stringify(done.save)), 1, world)); assert.equal(new Set(done.save.flights.map((f) => f.id)).size, done.save.flights.length);
   const sold = (s) => add(s.flights.filter((f) => !f.landed), (f) => bookedBy(world, f, now).sold); assert.equal(sold(done.save), sold(running));
   assert.equal(numbersFrom(world, running, list, low + 2).problem, 'flown'); const fresh = { ...running, flights: running.flights.filter((f) => !f.landed) }, over = renumberAll(fresh, list, low + 2, now, world); assert.equal(over.problem, undefined); assert.equal(new Set(over.save.flights.map((f) => f.id)).size, over.save.flights.length);
-  assert.equal(numbersFrom(world, running, [low], list.find((n) => n > low + 1)).problem, 'used'); assert.equal(numbersFrom(world, running, list, world.flying.numbers.highest).problem, 'range');
+  assert.equal(numbersFrom(world, running, [low], list.find((n) => n > low)).problem, 'used'); assert.equal(numbersFrom(world, running, list, world.flying.numbers.highest).problem, 'range');
 });
 test('what a route cost stays true after its flights are packed away, and everyone on it adds up to all its seats and passengers', () => {
   const later = advance(running, now + 40 * DAY, world), id = routeId('MEL', 'HBA'), weeks = routeWeeks(later, id, later.advancedTo, 12); assert.ok(weeks.every((w) => w.spent >= 0 && w.spent + w.profit >= w.sales - 12 * w.flights)); assert.ok(add(weeks, (w) => w.spent) > 0);

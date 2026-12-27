@@ -67,7 +67,7 @@ test('stripping an aircraft fills storage, stops its checks, and never makes mon
     assert.equal(record(bare).set, null); assert.equal(whole - leavingOf(world, bare, bare.fleet[0], now).value, setWorth(world, type, ageOfSet(world, set, now))); assert.ok(leavingOf(world, bare, bare.fleet[0], now).amount + setPays(world, set, now) < paid, 'both parts bring less than it cost');
     assert.ok(weekProblems(world, bare, { aircraft: 1, legs: fillWeek(planFor(world, bare.fleet[0], bare), 'MEL', 'HBA', new Set(), now) }, now).some((x) => x.title === 'No Engines') || bare.fleet[0].at !== 'MEL'); assert.equal(go(bare, (s, out) => ferry(world, s, out, 1, 'SYD', now)).problem.kind, 'bare');
     const later = advance(bare, now + 150 * DAY, world); assert.equal(later.maintenance.log.length, 0, 'nothing falls due'); assert.ok(isUsableSave(later, 1, world)); const shares = sharesOf(world, bare, bare.fleet[0], now), on = go(later, (s, out) => fitSet(world, s, out, 1, set.id, now + 150 * DAY), now + 150 * DAY); assert.equal(on.problem, undefined);
-    assert.equal(on.save.maintenance.engines.length, 0); assert.ok(Math.abs(sharesOf(world, on.save, on.save.fleet[0], now + 150 * DAY).small - shares.small) < 0.02, 'the time it stood does not count'); assert.equal(on.save.fleet[0].readyAt, now + 152 * DAY);
+    assert.equal(on.save.maintenance.engines.length, 0); assert.ok(Math.abs(sharesOf(world, on.save, on.save.fleet[0], now + 150 * DAY).small - shares.small) < 0.02, 'the time it stood does not count'); assert.equal(on.save.fleet[0].readyAt, now + 150 * DAY + world.maintenance.engines.swapHours * DAY / 24);
   }
 });
 test('an aircraft with a week, or with its engines away, can’t be stripped', () => {

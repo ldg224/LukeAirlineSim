@@ -1,5 +1,5 @@
 // Running the aircraft you have: which are free and when, longer leases, empty flights, new engines, winglets and tanks, and what each one is called.
-import { DAY } from './clock.js';
+import { DAY, HOUR, MINUTE } from './clock.js';
 import { airportOf } from './demand.js';
 import { fuelFor } from './ground.js';
 import { forSale, leaseEnd, rentOf, stateOf, usedTerms, valueOf, yearMs } from './aircraft-market.js';
@@ -35,13 +35,20 @@ export function extendLease(world, save, out, planeId, years, now) {
 
 // Painting an aircraft that still wears its old colours, with nothing else being done to it. It starts once the aircraft is down.
 export function paintJob(world, save, plane, now) {
-  const last = save.flights.find((f) => f.aircraft === plane.id && f.known && !f.landed), startsAt = last?.landsAt ?? now, readyAt = startsAt + world.market.repaint.days * DAY, care = save.maintenance?.planes[plane.id];
+  const last = save.flights.find((f) => f.aircraft === plane.id && f.known && !f.landed), startsAt = last?.landsAt ?? now, readyAt = startsAt + world.market.repaint.minutes * MINUTE, care = save.maintenance?.planes[plane.id];
   const why = !inOldPaint(plane) ? 'same' : forSale(save, plane.id) || plane.goesBack ? 'leaving' : plane.readyAt > now || [...workOf(care), care?.visit].some((job) => job && job.startsAt < readyAt && job.until > startsAt) ? 'busy' : null;
-  return { startsAt, readyAt, why, lost: save.flights.filter((f) => f.aircraft === plane.id && f.seats && !f.known && f.leavesAt < readyAt).length };
+  return { startsAt, readyAt, why, lost: save.flights.filter((f) => f.aircraft === plane.id && f.seats && !f.known && f.plannedLeavesAt >= startsAt && readyAt > f.plannedLeavesAt + world.flying.cancelled.afterMinutes * MINUTE) };
 }
 export function paintNow(world, save, out, planeId, now) {
   const plane = save.fleet.find((a) => a.id === planeId), job = paintJob(world, save, plane, now); if (job.why) return { problem: { kind: job.why } };
-  paint(plane); plane.readyAt = plane.painting = job.readyAt; note(world, plane, { at: now, kind: 'painted' }); out.chosen(); return { job };
+  plane.toPaint = { startsAt: job.startsAt, wears: plane.wears, ...(plane.wearsDesign !== undefined && { wearsDesign: plane.wearsDesign }) }; paint(plane); plane.readyAt = plane.painting = job.readyAt; note(world, plane, { at: now, kind: 'painted' }); out.chosen(); return { job };
+}
+
+// Until the painting starts it can be called off, and the aircraft keeps the paint it came in.
+export const paintWaits = (plane, now) => plane.toPaint?.startsAt > now && plane.painting === plane.readyAt;
+export function stopPainting(save, out, planeId, now) {
+  const plane = save.fleet.find((a) => a.id === planeId); if (!paintWaits(plane, now)) return { problem: { kind: 'started' } };
+  const { startsAt: _, ...was } = plane.toPaint; Object.assign(plane, was); delete plane.toPaint; delete plane.painting; plane.readyAt = now; plane.log = plane.log?.filter((x, i, all) => i !== all.findIndex((y) => y.kind === 'painted')); out.chosen(); return {};
 }
 
 // Flies an aircraft with no week to another airport, empty.
@@ -54,9 +61,9 @@ export function ferry(world, save, out, planeId, to, now) {
 // Engines, winglets and tanks in one visit. ask is { engines, winglets, tanks }. The longest job decides how long it takes.
 export function refitQuote(world, save, plane, ask, now) {
   const type = typeOf(world, plane), was = equipmentOf(plane), more = equipmentPrice(world, type, was, ask), swap = ask.engines !== plane.engines && ask.engines !== undefined, stored = swap && Boolean(storedMake(world, save, plane, ask.engines, now));
-  const engines = swap && !stored ? enginePrice(world, type) : 0, days = Math.max(more.days, swap ? world.maintenance.engines.swapDays : 0), known = save.flights.find((f) => f.aircraft === plane.id && f.known && !f.landed), startsAt = known?.landsAt ?? now, cost = more.cost + engines;
-  const stop = swap ? cantTouch(world, save, plane, now) : plane.readyAt > now ? 'busy' : null, why = !days ? 'same' : stop ?? (cost && cost > save.cash ? 'cash' : null);
-  return { swap, stored, engines, equipment: more.cost, cost, days, readyAt: startsAt + days * DAY, why };
+  const engines = swap && !stored ? enginePrice(world, type) : 0, hours = Math.max(more.hours, swap ? world.maintenance.engines.swapHours : 0), known = save.flights.find((f) => f.aircraft === plane.id && f.known && !f.landed), startsAt = known?.landsAt ?? now, cost = more.cost + engines;
+  const stop = swap ? cantTouch(world, save, plane, now) : plane.readyAt > now ? 'busy' : null, why = !hours ? 'same' : stop ?? (cost && cost > save.cash ? 'cash' : null);
+  return { swap, stored, engines, equipment: more.cost, cost, hours, readyAt: startsAt + hours * HOUR, why };
 }
 export function refit(world, save, out, planeId, ask, now) {
   const plane = save.fleet.find((a) => a.id === planeId), type = typeOf(world, plane); if (!isUsableEquipment(world, type, ask) || (ask.winglets === false && plane.winglets)) return { problem: { kind: 'type' } };

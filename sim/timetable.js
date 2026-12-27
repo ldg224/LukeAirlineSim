@@ -148,12 +148,18 @@ export function check(plan, legs, now) {
 
 // Every flight number in use, planned or waiting for its date.
 export const numbersTaken = (save, ...more) => new Set([...save.timetables, ...save.drafts, ...(save.queued ?? []), ...more].flatMap((t) => t.legs.map((x) => x.n)));
-// Two new flight numbers nobody has used: odd going out, even coming back.
-export function nextNumbers(world, used) { let n = world.flying.firstNumber; while (used.has(n) || used.has(n + 1)) n += 2; return [n, n + 1]; }
+// The next flight number nobody has used. It looks from one number up, and starts again from the first after the highest.
+export function nextNumber(world, used, from = world.flying.firstNumber) { let n = from; while (used.has(n)) n = n >= world.flying.numbers.highest ? world.flying.firstNumber : n + 1; return n; }
+// One for the way out and one for the way back, each looked for on its own. from is where each starts looking.
+export function twoNumbers(world, used, from = []) { const out = nextNumber(world, used, from[0]); return [out, nextNumber(world, new Set([...used, out]), from[1])]; }
 export const newLeg = (n, from, to, more = {}) => ({ n, from, to, at: 0, days: [...WEEK], follows: null, shift: 0, extra: 0, ...more });
 
-// The flight the other way that belongs with this one: added with it, on the same days.
-export const partnerOf = (legs, leg) => legs.find((x) => x !== leg && Math.floor((x.n - 1) / 2) === Math.floor((leg.n - 1) / 2) && x.from === leg.to && x.to === leg.from) ?? null;
+// The flight the other way that belongs with this one: added with it, on the same days. Each keeps the other's number in with.
+// Weeks from before that was kept have no with. Their numbers came in pairs, odd and then even.
+const pairOf = (n) => Math.floor((n - 1) / 2), goTogether = (a, b) => (a.with === undefined && b.with === undefined ? pairOf(a.n) === pairOf(b.n) : a.with === b.n && b.with === a.n);
+export const partnerOf = (legs, leg) => legs.find((x) => x !== leg && goTogether(x, leg) && x.from === leg.to && x.to === leg.from) ?? null;
+// The same flights under other numbers. name gives a flight's new number from its old one.
+export const numbered = (legs, name) => legs.map((x) => ({ ...x, n: name(x.n), follows: x.follows === null ? null : name(x.follows), with: name(partnerOf(legs, x)?.n ?? null) }));
 
 // Hours in the air on each day of the week, Monday first.
 export const hoursByDay = (plan, legs) => WEEK.map((d) => legs.filter((x) => x.days.includes(d)).reduce((sum, x) => sum + plan.trip(x.from, x.to).hours, 0));
@@ -169,9 +175,9 @@ export function homeBy(plan, legs, day) {
   return lands.day === localAt(left.leavesAt, zone).day && lands.minutes <= minutesOf(world.flying.fill.until);
 }
 // A full week of return trips between two airports: each one leaves as soon as the aircraft is ready, until the last would land too late.
-export function fillWeek(plan, from, to, used, now) {
+export function fillWeek(plan, from, to, used, now, first) {
   const { world } = plan, day = refMonday(now), { from: start, until, extraMinutes: spare } = world.flying.fill, taken = new Set(used), works = (legs) => !check(plan, legs, now).length;
-  const pair = (more, extra = spare) => { const [out, back] = nextNumbers(world, taken); return [newLeg(out, from, to, { extra, ...more }), newLeg(back, to, from, { extra: spare, follows: out, days: more.days ?? [...WEEK] })]; };
+  const pair = (more, extra = spare) => { const [out, back] = twoNumbers(world, taken, first); return [newLeg(out, from, to, { extra, with: back, ...more }), newLeg(back, to, from, { extra: spare, with: out, follows: out, days: more.days ?? [...WEEK] })]; };
   const build = (legs, more, extra) => settle(plan, [...legs, ...pair(more, extra)], day);
   let legs = build([], { at: minutesOf(start) });
   if (!works(legs)) {

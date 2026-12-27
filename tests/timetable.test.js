@@ -6,7 +6,7 @@ import { foundAirline } from '../sim/airline.js';
 import { leaseAircraft } from './first-four.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { planFor, marketOf } from '../sim/live.js';
-import { fillWeek, check, settle, newLeg, flightsBetween, refMonday, canFollow, nextNumbers } from '../sim/timetable.js';
+import { fillWeek, check, settle, newLeg, flightsBetween, refMonday, canFollow, twoNumbers } from '../sim/timetable.js';
 import { weekProblems, forecast, routeChecks, isFull, placesFrom, dailySeats } from '../sim/routes.js';
 const now = Date.UTC(2026, 11, 26, 3), day = (y, m, d) => Date.UTC(y, m - 1, d) / DAY, offerId = (word) => world.leases.offers.find((o) => o.id.startsWith(word)).id;
 const airline = (home, ...words) => words.reduce((s, w, i) => leaseAircraft(s, world.leases.offers.find((o) => o.id === offerId(w)), `VH-TS${'ABC'[i]}`, now, world.leases), foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home, colour: '#07402f' }, now, { economy: world.economy, version: 1 }));
@@ -26,7 +26,7 @@ test('a filled week works all year, starts and ends in the same place, and leave
 });
 test('two airlines\' weeks never share a flight number', () => {
   const p = plan('a220'), first = fillWeek(p, 'MEL', 'HBA', new Set(), now), used = new Set(first.map((x) => x.n)), second = fillWeek(p, 'MEL', 'SYD', used, now);
-  assert.ok(second.every((x) => !used.has(x.n))); assert.deepEqual(nextNumbers(world, new Set([101])), [103, 104]);
+  assert.ok(second.every((x) => !used.has(x.n))); assert.deepEqual(twoNumbers(world, new Set([101])), [102, 103]); assert.deepEqual(twoNumbers(world, new Set([35]), [35, 7]), [36, 7]); assert.deepEqual(twoNumbers(world, new Set([9999, 101]), [9999, 9999]), [102, 103]);
 });
 test('a leg that waits moves when the one before it moves, over midnight too', () => {
   const p = plan('a220'), d = refMonday(now), legs = settle(p, [newLeg(101, 'MEL', 'HBA', { at: 600 }), newLeg(102, 'HBA', 'MEL', { follows: 101 })], d), was = legs[1].at, later = settle(p, legs.map((x) => (x.n === 101 ? { ...x, at: 690 } : x)), d);
@@ -47,7 +47,7 @@ test('a week that breaks only when the clocks change is caught beforehand', () =
   const legs = [newLeg(101, 'SYD', 'BNE', { at: 600 }), newLeg(102, 'BNE', 'SYD', { at })], [bad] = check(p, legs, now); assert.equal(bad?.kind, 'soon'); assert.ok(bad.date > now, 'says when'); assert.deepEqual(check(p, settle(p, [legs[0], { ...legs[1], follows: 101 }], refMonday(now)), now), [], 'waiting for the aircraft never breaks');
 });
 test('a week that could never catch up after a long delay is refused', () => {
-  const p = plan('a220'), d = refMonday(now), full = (a, b, more) => { let legs = fillWeek(p, a, b, new Set(), now); for (let i = 0; i < more; i++) { const [out, back] = nextNumbers(world, new Set(legs.map((x) => x.n))); legs = settle(p, [...legs, newLeg(out, a, b, { follows: legs.at(-1).n, extra: 20 }), newLeg(back, b, a, { follows: out, extra: 20 })], d); } return check(p, legs, now).map((x) => x.kind); };
+  const p = plan('a220'), d = refMonday(now), full = (a, b, more) => { let legs = fillWeek(p, a, b, new Set(), now); for (let i = 0; i < more; i++) { const [out, back] = twoNumbers(world, new Set(legs.map((x) => x.n))); legs = settle(p, [...legs, newLeg(out, a, b, { follows: legs.at(-1).n, extra: 20 }), newLeg(back, b, a, { follows: out, extra: 20 })], d); } return check(p, legs, now).map((x) => x.kind); };
   assert.deepEqual(full('SYD', 'ADL', 0), []); assert.deepEqual(full('SYD', 'ADL', 1), ['full']);
 });
 test('a flight over the date line still makes a week', () => {

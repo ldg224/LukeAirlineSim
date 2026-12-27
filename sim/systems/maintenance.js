@@ -82,7 +82,7 @@ export const maintenance = {
   },
   tells: {
     checked: (world, save, note, fmt) => ({ title: `${checkNamed(world, note.check).name} Done`, text: `${note.registration} is out of its ${checkNamed(world, note.check).name.toLowerCase()} by ${note.name}. It cost ${fmt.money(note.cost)}.`, page: 'maintenance' }),
-    booked: (world, save, note, fmt) => ({ title: `${checkNamed(world, note.check).name} Booked`, text: `${note.registration} goes to ${note.name} on ${fmt.date(note.startsAt, airportOf(world, save.airline.home).zone)}, until ${fmt.date(note.until, airportOf(world, save.airline.home).zone)}. No flights are sold for those days.`, page: 'maintenance' }),
+    booked: (world, save, note, fmt) => ({ title: `${checkNamed(world, note.check).name} Booked`, text: `${note.registration} goes to ${note.name} on ${fmt.date(note.startsAt, airportOf(world, save.airline.home).zone)}, until ${fmt.date(note.until, airportOf(world, save.airline.home).zone)}. No flights are sold in that time.`, page: 'maintenance' }),
     planned: (world, save, note, fmt) => {
       const { zone } = airportOf(world, save.airline.home), on = (ms) => fmt.date(ms, zone), saves = note.saves > 0 ? `, which saves ${fmt.money(note.saves)}` : '', { swap, moved, out } = note;
       const why = swap ? `It swaps weeks with ${swap.registration} on ${on(swap.at)} to be there${saves}.` : moved ? `${moved.registration} moves to ${on(moved.at)} to make room${saves}.` : out ? `That is the cheapest way, counting ${fmt.count(out, 'flight', 'flights')} left out. None were on sale yet.` : 'It fits between its flights.';

@@ -6,7 +6,7 @@ import { missingWorth } from './cabin-care.js';
 import { quoteFitting, storeAfter, wearAfter } from './fitting.js';
 import { typeFacts, typeOf } from './fleet.js';
 import { isLiving } from './living.js';
-import { levelOf, newAt, slotsFrom, startOfDay } from './market.js';
+import { gapOf, levelOf, newAt } from './market.js';
 import { localAt } from './clock.js';
 import { airportOf } from './demand.js';
 const DAY = 24 * 60 * 60 * 1000;
@@ -92,8 +92,7 @@ export function newQuote(world, { type, count, finance, years, design, winglets 
 }
 // When the next aircraft of a type would be handed over. A few are ready at once, then the maker sends one every so many days. line is when the maker catches up with what was ordered.
 export function deliveriesOf(world, save, type, count, at) {
-  if (isLiving(save)) { const { days, slot } = slotsFrom(world, save, localAt(at, airportOf(world, save.airline.home).zone).day, count); return { days: days.map((day) => startOfDay(world, save, day)), slot }; }
-  const { readyAtOnce, thenEveryDays } = world.orders, gap = thenEveryDays[find(world.aircraftTypes.types, type).body] * DAY; let line = Math.max(at, save.orders.line[type] ?? 0);
+  const { readyAtOnce } = world.orders, gap = gapOf(world, type) * DAY; let line = Math.max(at, save.orders.line[type] ?? 0);
   const days = Array.from({ length: count }, () => { const due = Math.max(at, line - (readyAtOnce - 1) * gap); line += gap; return due; });
   return { days, line, gapDays: gap / DAY };
 }

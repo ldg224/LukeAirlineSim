@@ -7,10 +7,10 @@
     "big": { "name": "Big Check", "real": "D Check", "text": "The aircraft is taken apart, inspected for rust and cracks, and put back together. It takes weeks." }
   },
   "limits": {
-    "turboprop": { "small": { "hours": 750, "cycles": 750, "days": 120, "takesHours": 8 }, "medium": { "hours": 8000, "cycles": 8000, "days": 730, "takesHours": 120 }, "big": { "takesHours": 336 } },
-    "regional": { "small": { "hours": 750, "cycles": 600, "days": 120, "takesHours": 8 }, "medium": { "hours": 7500, "cycles": 5000, "days": 730, "takesHours": 120 }, "big": { "takesHours": 432 } },
-    "narrow": { "small": { "hours": 750, "cycles": 750, "days": 120, "takesHours": 8 }, "medium": { "hours": 7500, "cycles": 5000, "days": 730, "takesHours": 120 }, "big": { "takesHours": 504 } },
-    "wide": { "small": { "hours": 900, "cycles": 350, "days": 90, "takesHours": 10 }, "medium": { "hours": 9000, "cycles": 3500, "days": 910, "takesHours": 144 }, "big": { "takesHours": 672 } }
+    "turboprop": { "small": { "hours": 600, "cycles": 400, "days": 90, "takesHours": 6 }, "medium": { "hours": 6400, "cycles": 6400, "days": 730, "takesHours": 84 }, "big": { "takesHours": 336 } },
+    "regional": { "small": { "hours": 600, "cycles": 320, "days": 90, "takesHours": 6 }, "medium": { "hours": 6000, "cycles": 4000, "days": 730, "takesHours": 84 }, "big": { "takesHours": 432 } },
+    "narrow": { "small": { "hours": 600, "cycles": 400, "days": 90, "takesHours": 6 }, "medium": { "hours": 6000, "cycles": 4000, "days": 730, "takesHours": 84 }, "big": { "takesHours": 504 } },
+    "wide": { "small": { "hours": 720, "cycles": 187, "days": 68, "takesHours": 7.5 }, "medium": { "hours": 7200, "cycles": 2800, "days": 910, "takesHours": 101 }, "big": { "takesHours": 672 } }
   },
   "ageing": { "about": "Checks cost this much more for each year from one age to another", "eachYear": 0.035, "from": 6, "until": 12 },
   "startsUsed": { "about": "The most of a check's time a used aircraft, or one from before this page existed, has already used", "share": 0.6 },
@@ -43,7 +43,7 @@
   "faults": {
     "about": "The chance that a flight has a fault, by the condition of the aircraft, on top of the small faults already counted in lateness.json. Then how bad it is: share of faults, and minutes of delay. The last kind grounds the aircraft for a repair",
     "chance": [[0.3, 0.012], [0.5, 0.006], [0.6, 0.0035], [0.7, 0.002], [0.8, 0.0005], [1, 0]],
-    "kinds": [ { "share": 0.75, "minutes": [20, 90] }, { "share": 0.2, "minutes": [120, 240] }, { "share": 0.05, "minutes": [720, 2880], "grounds": true } ],
+    "kinds": [ { "share": 0.75, "minutes": [20, 90] }, { "share": 0.2, "minutes": [120, 240] }, { "share": 0.05, "minutes": [120, 240], "grounds": true } ],
     "why": "Technical Fault", "repairShare": 1
   },
   "inCheck": "In Maintenance",
@@ -109,11 +109,11 @@
   },
   "engines": {
     "about": "An engine set is every engine an aircraft needs, as a share of the price of a new aircraft. fuel and upkeep compare a make with the first one the type is offered with, which is what the figures for the type were made for",
-    "smallest": 0.002, "setShare": 0.08, "sellShare": 0.5, "swapDays": 2, "arrivesDays": 7,
+    "smallest": 0.002, "setShare": 0.08, "sellShare": 0.5, "swapHours": 1, "arrivesDays": 7,
     "aboutLife": "A set goes to a workshop after so many hours of flying, for engines of usualYears. Each year younger or older is eachYear more or less, up to oldestYears. upkeepShare is the part of an hour's upkeep that pays for the workshop and the hire, and hireShare is how much of that is the hire. It is paid with each flight, inside everyday",
     "life": { "turboprop": 2000, "regional": 1500, "narrow": 1500, "wide": 2250 }, "usualYears": 10, "eachYear": 0.01, "oldestYears": 30, "upkeepShare": 0.3, "hireShare": 0.25,
     "aboutVisit": "days in the workshop, hours to change a set overnight, how many days ahead a visit is planned, and lookFrom: the share of its life after which the date is worked out. The first cheapHires sets of a make hired at once cost the usual, and any more cost dearTimes as much",
-    "visit": { "name": "Engine Workshop", "job": "Engine Change", "real": "Shop Visit", "text": "After so many hours of flying, a set of engines goes to a workshop for weeks. It is changed overnight, and the aircraft flies on your spare set or a hired one until it is back.", "days": 21, "changeHours": 8, "aheadDays": 28, "lookFrom": 0.75, "cheapHires": 2, "dearTimes": 2 },
+    "visit": { "name": "Engine Workshop", "job": "Engine Change", "real": "Shop Visit", "text": "After so many hours of flying, a set of engines goes to a workshop for weeks. It is changed overnight, and the aircraft flies on your spare set or a hired one until it is back.", "days": 21, "changeHours": 1, "aheadDays": 28, "lookFrom": 0.75, "cheapHires": 2, "dearTimes": 2 },
     "aboutInspection": "Engines are inspected as often as a small check. Together it is part of the check. Apart, the check and the inspection each take their share of the time, and split the price",
     "inspection": { "id": "inspect", "name": "Engine Inspection", "real": "Borescope", "text": "A small camera goes inside the engines to look for wear.", "checkTakes": 0.75, "takes": 0.375, "share": 0.3 },
     "aboutWorth": "A set is worth what an aircraft of its age is worth beside a new one, with a big check so many years ago. startsUsed is the most of its life a set has already used on an aircraft that was already flying",

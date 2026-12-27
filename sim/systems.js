@@ -11,6 +11,7 @@
 //   changed   (world, save, what, out): what.kind is aircraft-joined, aircraft-left, week-started, week-stopped, route-opened, route-closed or cancelled.
 //   sway      (world, save, { from, to, day, at, craft }) => { pay, times }: dollars more a passenger would pay, and how many times likelier they are to choose us.
 //   market    (world, save, market, { from, to, at, day, normal }) => the route's market, changed. When normal is true, leave out anything that only happens on some dates. Asked for often, so remember what is slow to work out.
+//             A part that brings people of its own gives feeds, such as 1.02 for two in a hundred more. They are added once every part has had its say.
 //   fare      (world, save, route, from, day, fare) => the fare for one day.
 //   earns     (world, save, flight, sold) => { freight: 900 }, and costs (the same) => { crew: 700 }: money for one flight, both above zero.
 //   replaces  names of money the shared rules only estimate, and this part really works out: ['freight'].
@@ -80,7 +81,7 @@ export function swayOf(world, save, flight) {
 }
 // The same, one part at a time: [{ id, pay, times }], for showing why people choose a flight.
 export const swaysOf = (world, save, flight) => having('sway').map(([id, s]) => ({ id, pay: 0, times: 1, ...s.sway(world, save, flight) }));
-export const marketWith = (world, save, market, flight) => having('market').reduce((m, [, s]) => s.market(world, save, m, flight) ?? m, market);
+export function marketWith(world, save, market, flight) { const { feeds, ...all } = having('market').reduce((m, [, s]) => s.market(world, save, m, flight) ?? m, market); return feeds === undefined ? all : { ...all, peopleAWeek: all.peopleAWeek * feeds }; }
 export const fareWith = (world, save, route, from, day, fare) => having('fare').reduce((f, [, s]) => s.fare(world, save, route, from, day, f) ?? f, fare);
 export const isGrounded = (world, save, plane, flight) => having('grounded').some(([, s]) => s.grounded(world, save, plane, flight));
 // The first reason to cancel, or the latest time the aircraft is free.
