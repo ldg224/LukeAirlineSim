@@ -20,7 +20,7 @@ export function show(root, ctx) {
   const $ = (s) => root.querySelector(s), side = $('.net-places');
   // The home base is always on the map, even before its first route.
   const codes = [...new Set([home.iata, ...net.airports.map((a) => a.iata)])], others = save.sisters.others.flatMap((s) => Object.entries(s.routes).map(([id, x]) => ({ ends: id.split('-'), flights: x.flights }))), every = [...new Set([...codes, ...others.flatMap((x) => x.ends)])], most = Math.max(1, ...net.routes.map((r) => r.flights));
-  const map = createMap($('.map-host'), { settings, outline: world.outline, astro: world.astronomy, airports: every.map((c) => airportOf(world, c)), home, onSelect: (a) => choose(a.iata), planeSize: { ...rules.size, ...settings.network.mapPlane }, onPlane: (id) => { followed = id === followed ? null : id; draw(); inAir(); } });
+  const map = createMap($('.map-host'), { settings, astro: world.astronomy, airports: every.map((c) => airportOf(world, c)), home, onSelect: (a) => choose(a.iata), planeSize: { ...rules.size, ...settings.network.mapPlane }, onPlane: (id) => { followed = id === followed ? null : id; draw(); inAir(); } });
   // followed is the flight whose line is drawn: solid as far as it has come, hollow from there.
   let chosen = null, followed = null, showOthers = false;
   const shapeOf = (aircraft) => { const type = typeOf(world, save.fleet.find((a) => a.id === aircraft)); return rules.shapes[rules.fourEngines.includes(type) ? 'four' : rules.rearEngines.includes(type) ? 'rear' : world.aircraftTypes.types.find((t) => t.id === type).body]; };
@@ -30,7 +30,7 @@ export function show(root, ctx) {
 
   function draw() {
     const line = flyingHere().find((f) => f.id === followed);
-    map.setRoutes(net.routes.filter(({ route }) => !line || !(route.ends.includes(line.from) && route.ends.includes(line.to))).map(({ route, flights }) => ({ from: route.ends[0], to: route.ends[1], v: flights / most, cls: !chosen ? '' : route.ends.includes(chosen) ? 'is-chosen' : 'is-dim' })).concat(showOthers ? others.map(({ ends, flights }) => ({ from: ends[0], to: ends[1], v: Math.min(1, flights / most), cls: 'is-dim' })) : []));
+    map.setRoutes(net.routes.filter(({ route }) => !line || !(route.ends.includes(line.from) && route.ends.includes(line.to))).map(({ route, flights }) => ({ from: route.ends[0], to: route.ends[1], v: flights / most, look: !chosen ? '' : route.ends.includes(chosen) ? 'chosen' : 'dim' })).concat(showOthers ? others.map(({ ends, flights }) => ({ from: ends[0], to: ends[1], v: Math.min(1, flights / most), look: 'dim' })) : []));
     if (!net.routes.length) { side.innerHTML = '<p class="empty net-first"><b>No Routes Yet</b>Open one under Routes, plan its flights, and it will be drawn here.</p>'; return; }
     const now = ctx.now(), here = net.airports.find((a) => a.iata === chosen);
     side.innerHTML = here

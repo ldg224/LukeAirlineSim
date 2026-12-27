@@ -4,7 +4,7 @@
 import { DAY, HOUR } from './clock.js';
 import { craftOf, typeOf } from './fleet.js';
 import { ageOfSet, bodyOfType, engineMake, familyOf, firstSet, fitsOn, isReady, lifeOf, usedOf } from './engines.js';
-import { marketOf, setWorth, stateOf, yearMs } from './aircraft-market.js';
+import { forSale, marketOf, setWorth, stateOf, yearMs } from './aircraft-market.js';
 import { ENGINES, enginePrice, hourlyUpkeep, recordOf } from './maintenance.js';
 import { soldUntil, stopsOf, weekOf } from './systems/maintenance.js';
 
@@ -61,7 +61,7 @@ export function keepSpare(world, save, r, registration, at) { if (r?.out?.spare)
 
 // What the player does. Why nothing can be done to an aircraft's engines now, or null.
 export function cantTouch(world, save, plane, now) {
-  const r = recordOf(save, plane); return !plane.bought ? 'leased' : save.auctions?.selling.some((s) => s.aircraft === plane.id) ? 'auction' : r.out ? 'away' : plane.readyAt > now || [r.job, r.visit].some((j) => j && j.startsAt <= now && j.until > now) ? 'busy' : null;
+  const r = recordOf(save, plane); return !plane.bought ? 'leased' : forSale(save, plane.id) ? 'auction' : r.out ? 'away' : plane.readyAt > now || [r.job, r.visit].some((j) => j && j.startsAt <= now && j.until > now) ? 'busy' : null;
 }
 export const hasWeek = (save, plane) => [...save.timetables, ...save.queued].some((t) => t.aircraft === plane.id && t.legs.length);
 // Takes the engines off an aircraft the player owns and has no week for. Flights already sold still go first. It stays where it is, with nothing falling due, until engines go back on.

@@ -1,0 +1,15 @@
+{
+  "about": "Airlines that closed for good in The Great Reset. Their aircraft still wear their colours. Invented",
+  "airlines": [
+    {"id": "aus-main", "name": "Intercolonial Airways", "country": "AU"},
+    {"id": "aus-low-cost", "name": "Everyday Airlines", "country": "AU"},
+    {"id": "aus-east-regional", "name": "Stock & Station Airways", "country": "AU"},
+    {"id": "aus-west-regional", "name": "Drover Airlines", "country": "AU"},
+    {"id": "nz-main", "name": "Flying Boat Airways", "country": "NZ"},
+    {"id": "nz-regional", "name": "Rangitikei Topdressing", "country": "NZ"},
+    {"id": "fiji", "name": "Sugar Coast Airways", "country": "FJ"},
+    {"id": "french-pacific", "name": "Compagnie Delcourt", "country": "PF"},
+    {"id": "png", "name": "Coffee & Gold Airlines", "country": "PG"},
+    {"id": "micronesia", "name": "Palmerline", "country": "GU"}
+  ]
+}

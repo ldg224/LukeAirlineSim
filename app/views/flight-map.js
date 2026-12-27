@@ -27,7 +27,7 @@ export function show(root, ctx, focus = null, at = '') {
   // The list lies over the left of the map and the panel over the right. On a phone either one lies over the bottom.
   let foot = 0; const covered = () => (isPhone() ? { right: 0, bottom: panel.hidden ? (foot = $('.map-foot').offsetHeight || foot) : panel.offsetHeight } : { ...(fold.open ? { left: fold.offsetLeft + fold.offsetWidth, top: fold.offsetTop } : {}), right: panel.hidden ? 0 : panel.parentElement.clientWidth - panel.offsetLeft, bottom: 0 });
   const keep = placeKeeper('flight-map', from), keepAddress = () => keep(map, chosen);
-  const map = createMap($('.map-host'), { settings, outline: world.outline, astro: world.astronomy, airports: world.airports, home, onSelect: (a) => { $('#sky-find').value = placeName(a); search(a.iata); }, onHome: () => {}, onPlane: (id) => choose(id), planeSize: rules.size, covered, over: () => root.querySelectorAll('.map-foot > *, .map-row > *, .map-panel'), whole: true, from, onView: () => { waiting ||= setTimeout(() => { waiting = 0; keepAddress(); }, world.airportPages.topWaitMs); } });
+  const map = createMap($('.map-host'), { settings, astro: world.astronomy, airports: world.airports, home, onSelect: (a) => { $('#sky-find').value = placeName(a); search(a.iata); }, onHome: () => {}, onPlane: (id) => choose(id), planeSize: rules.size, covered, over: () => root.querySelectorAll('.map-foot > *, .map-row > *, .map-panel'), whole: true, from, fewDots: isPhone, onView: () => { waiting ||= setTimeout(() => { waiting = 0; keepAddress(); }, world.airportPages.topWaitMs); } });
   const shapeOf = (type) => { return rules.shapes[rules.fourEngines.includes(type) ? 'four' : rules.rearEngines.includes(type) ? 'rear' : typeOf(world, type).body]; };
   map.showAirports();
   // Which aircraft is flying each of the other airlines' flights. Worked out only when somebody looks, and again each time the list is.
@@ -44,8 +44,8 @@ export function show(root, ctx, focus = null, at = '') {
   function sift() { shown = new Set(list.filter(fits).map((f) => f.id)); draw(); }
   function move() {
     const now = ctx.now(), f = flight();
-    map.setTrack(f ? { from: f.from, to: f.to, share: shareFlown(f, now), cls: f.airline ? 'is-other' : '', ...rules.track } : null);
-    map.setFlying(list.filter((x) => x.id === chosen || ((!own || !x.airline) && (!hide || !find.trim() || shown.has(x.id)))).reverse().sort((p, q) => (p.id === chosen) - (q.id === chosen)).map((x) => ({ id: x.id, from: x.from, to: x.to, share: shareFlown(x, now), shape: shapeOf(x.type), big: !x.airline || x.id === chosen ? rules.size.standOut : 1, cls: `${x.airline ? 'is-other' : ''} ${x.id === chosen ? 'is-chosen' : shown.has(x.id) && !chosen ? '' : 'is-dim'}` })));
+    map.setTrack(f ? { from: f.from, to: f.to, share: shareFlown(f, now), other: Boolean(f.airline), ...rules.track } : null);
+    map.setFlying(list.filter((x) => x.id === chosen || ((!own || !x.airline) && (!hide || !find.trim() || shown.has(x.id)))).reverse().sort((p, q) => (p.id === chosen) - (q.id === chosen)).map((x) => ({ id: x.id, from: x.from, to: x.to, share: shareFlown(x, now), shape: shapeOf(x.type), big: !x.airline || x.id === chosen ? rules.size.standOut : 1, other: Boolean(x.airline), dim: x.id !== chosen && (Boolean(chosen) || !shown.has(x.id)) })));
     if (!f) return;
     const share = shareFlown(f, now), km = distanceKm(airportOf(world, f.from), airportOf(world, f.to), world.astronomy);
     if (following) map.follow({ from: f.from, to: f.to, share });
@@ -73,7 +73,7 @@ export function show(root, ctx, focus = null, at = '') {
   }
   // Choosing a flight opens its panel, and choosing none closes it.
   function choose(id) { chosen = id; following = false; draw(); const f = flight(); if (f) map.follow({ from: f.from, to: f.to, share: shareFlown(f, ctx.now()) }); keepAddress(); }
-  const close = () => { const id = chosen; choose(null); ((fold.open && fold.querySelector(`[data-flight="${CSS.escape(id)}"]`)) || $('.map-svg')).focus({ preventScroll: true }); };
+  const close = () => { const id = chosen; choose(null); ((fold.open && fold.querySelector(`[data-flight="${CSS.escape(id)}"]`)) || map).focus({ preventScroll: true }); };
   // Looking for something opens the list of what was found, and clearing it closes the list again if that is what opened it.
   let opened = false;
   function search(text) { find = text; chosen = null; following = false; most = rules.rows; const on = Boolean(find.trim()); $('[data-hiding]').hidden = !on; if (on && !fold.open) { fold.open = true; opened = true; } else if (!on && opened) { fold.open = false; opened = false; } sift(); keepAddress(); }

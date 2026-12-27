@@ -4,6 +4,10 @@ import { curve, find } from './cabin.js';
 import { chance } from './chance.js';
 import { quoteFitting, storeAfter } from './fitting.js';
 import { typeFacts, typeOf } from './fleet.js';
+import { isLiving } from './living.js';
+import { levelOf, newAt, slotsFrom, startOfDay } from './market.js';
+import { localAt } from './clock.js';
+import { airportOf } from './demand.js';
 const DAY = 24 * 60 * 60 * 1000;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n)), hundreds = (n) => Math.round(n / 100) * 100;
 export const yearMs = (world) => world.orders.yearDays * DAY;
@@ -54,8 +58,9 @@ function listed(world, seed, day) {
   }
   kept = { world, seed, day, list }; return list;
 }
-// Every used aircraft for sale or lease now, with its price and what it is like.
+// Every used aircraft for sale or lease now, with its price and what it is like. After The Great Reset that is the short list in the save (sim/market.js).
 export function usedOn(world, save, at) {
+  if (isLiving(save)) return save.market.list.map((x) => pricesNow(world, x, at));
   const day = Math.floor(at / DAY), taken = new Set(save.orders.taken);
   return listed(world, save.seed, day).filter((x) => !taken.has(x.id)).map((x) => priced(world, x, at));
 }
@@ -64,29 +69,38 @@ function priced(world, x, at) {
   // Younger engines come with an aircraft you buy. On a lease they belong to its owner, so the rent is the same.
   return { ...x, checkedAt, facts, years, condition, engineYears, engineAdds, value: plain + engineAdds, weekly: rentOf(world, x.type, plain, years), checkDue: checkedAt + cycle * yearMs(world) };
 }
-// The three ways to lease a used aircraft: short and dear, or long and cheap with a bigger deposit.
-export const usedTerms = (world, x) => world.orders.leaseUsed.terms.map((t) => { const weekly = hundreds(x.weekly * t.times); return { ...t, weekly, deposit: weekly * t.depositWeeks }; });
+// The same for one from the short list. Its rent and price are the ones it was listed with, and its engines come as { make, built, hours, first }.
+export function pricesNow(world, x, at) {
+  const { engines, weekly, value } = x, { years, depositWeeks } = world.market.rent; return { ...priced(world, { ...x, engines: engines.make, ...(engines.first ? {} : { engineBuilt: engines.built }) }, at), weekly, value, terms: [{ years, times: 1, depositWeeks, weekly, deposit: weekly * depositWeeks }] };
+}
+// The three ways to lease a used aircraft: short and dear, or long and cheap with a bigger deposit. After The Great Reset there is one: a year, and then the rent is set again.
+export const usedTerms = (world, x) => x.terms ?? world.orders.leaseUsed.terms.map((t) => { const weekly = hundreds(x.weekly * t.times); return { ...t, weekly, deposit: weekly * t.depositWeeks }; });
 
 // What a rent comes to over some years.
 export const rentOver = (world, weekly, years) => Math.round((weekly * years * yearMs(world)) / weekMs(world));
 // Every cent of one order for new aircraft. finance is 'lease' or 'buy', and years only counts for a lease.
 // store is the airline's stored seats: each aircraft uses what the ones before it left. cabins has the fitting of each aircraft, and leaves is the storage afterwards.
+// level is how dear aircraft are after The Great Reset (levelNow), when a new one's rent is set for a year like any other.
 // winglets and tanks are fitted by the maker, so they cost the same as in a workshop but take no extra days.
-export function newQuote(world, { type, count, finance, years, design, winglets = false, tanks = 0 }, store = []) {
-  const rules = world.orders, [, off = 0] = rules.discounts.filter(([from]) => count >= from).at(-1) ?? [], price = marketOf(world, type).newPrice, each = hundreds(price * (1 - off));
-  const weekly = finance === 'lease' ? rentOf(world, type, each, 0, curve(rules.leaseNew.byYears, years)) : 0, deposit = weekly * rules.leaseNew.depositWeeks, cabins = []; let leaves = store;
+export function newQuote(world, { type, count, finance, years, design, winglets = false, tanks = 0, level = null }, store = []) {
+  const rules = world.orders, [, off = 0] = rules.discounts.filter(([from]) => count >= from).at(-1) ?? [], listPrice = marketOf(world, type).newPrice, usual = hundreds(listPrice * (1 - off)), now = level === null ? null : newAt(world, type, usual, level), price = level === null ? listPrice : newAt(world, type, listPrice, level).price, each = now?.price ?? usual;
+  const weekly = finance === 'lease' ? now?.weekly ?? rentOf(world, type, each, 0, curve(rules.leaseNew.byYears, years)) : 0, deposit = weekly * (now ? world.market.rent : rules.leaseNew).depositWeeks, cabins = []; let leaves = store;
   for (let i = 0; design && i < count; i++) { const job = quoteFitting(world, leaves, null, design, {}); cabins.push(job); leaves = storeAfter(leaves, job); }
   const add = (value) => cabins.reduce((n, job) => n + value(job), 0), fitting = add((job) => job.total), equipment = equipmentPrice(world, type, equipmentOf({}), { winglets, tanks }).cost;
   return { price, off, each, weekly, deposit, cabins, leaves, fitting, equipment, saved: add((job) => job.saved), stored: add((job) => job.seats.reduce((n, s) => n + s.stored, 0)), dueNow: ((weekly ? deposit : each) + equipment) * count + fitting, whole: weekly ? rentOver(world, weekly, years) : 0 };
 }
 // When the next aircraft of a type would be handed over. A few are ready at once, then the maker sends one every so many days. line is when the maker catches up with what was ordered.
 export function deliveriesOf(world, save, type, count, at) {
+  if (isLiving(save)) { const { days, slot } = slotsFrom(world, save, localAt(at, airportOf(world, save.airline.home).zone).day, count); return { days: days.map((day) => startOfDay(world, save, day)), slot }; }
   const { readyAtOnce, thenEveryDays } = world.orders, gap = thenEveryDays[find(world.aircraftTypes.types, type).body] * DAY; let line = Math.max(at, save.orders.line[type] ?? 0);
   const days = Array.from({ length: count }, () => { const due = Math.max(at, line - (readyAtOnce - 1) * gap); line += gap; return due; });
   return { days, line, gapDays: gap / DAY };
 }
 // How many could be handed over straight away.
 export const readyNow = (world, save, type, at) => deliveriesOf(world, save, type, world.orders.readyAtOnce, at).days.filter((due) => due <= at).length;
+
+// How dear new aircraft are for an airline now, for newQuote.
+export const levelNow = (world, save) => (isLiving(save) ? levelOf(world, save) : null);
 
 // What giving up one of your aircraft would mean: sell one you own, or hand back one you lease.
 export function leavingOf(world, save, plane, at) {
@@ -106,3 +120,5 @@ export function stateOf(world, plane, at) {
   const checkedAt = plane.checkedAt ?? plane.leasedAt - (ageOf(world, built, plane.leasedAt) % cycle) * yearMs(world), condition = conditionOf(world, facts.body, years, ageOf(world, checkedAt, at));
   return { built, years, condition, checkedAt, checkDue: checkedAt + cycle * yearMs(world) };
 }
+// Is one of the player's aircraft up for sale, on the Used Market or in an auction from before The Great Reset?
+export const forSale = (save, aircraft) => Boolean(save.market?.list.some((x) => x.aircraft === aircraft) || save.auctions?.selling.some((s) => s.aircraft === aircraft));
