@@ -10,9 +10,9 @@ import { craftCard, fixButtons, flightBox, placeBox, startDate, waitingWeek, wee
 import { slotsFor } from '../../sim/slots.js';
 import { MINUTE, DAY, WEEK, weekday, localAt, minutesOf } from '../../sim/clock.js';
 import { airportOf, rivalFlights, routeId } from '../../sim/demand.js';
-import { nextNumbers, settle, refMonday, hoursByDay } from '../../sim/timetable.js';
+import { twoNumbers, settle, refMonday, hoursByDay } from '../../sim/timetable.js';
 import { tripAt, roomFor, fillAround } from '../../sim/placing.js';
-import { numbersFor, outNumber, pairProblem } from '../../sim/network.js';
+import { newNumberProblem, numbersFor } from '../../sim/network.js';
 import { airlineFares, planFor, marketOf, startOf, fareOn, hoursLeftAt, homeZone } from '../../sim/live.js';
 import { workShare, profileOn } from '../../sim/service.js';
 import { limitFor, wayForward } from '../../sim/rights.js';
@@ -36,8 +36,10 @@ export function showRoute(root, ctx, id) {
   // Something the player changed and has not started yet.
   const changed = () => isChanged(save, draft, { [key]: { ends, fares: usual } });
   function keepDraft() { save.drafts = [...save.drafts.filter((d) => d.aircraft !== plane.id), ...(changed() ? [{ aircraft: plane.id, legs: draft.legs, fares: draft.fares }] : [])]; ctx.keep(); }
-  // The flight numbers are chosen before the time: the next free pair, unless the player picks one. asked is the number out they want, and after is where the next free one is looked for.
-  let asked = null, after; const numbers = () => numbersFor(world, save, draft, key), usedNumbers = () => numbers().taken, outNow = () => asked ?? nextNumbers(world, usedNumbers(), after)[0], wrongNumber = () => (asked === null ? null : pairProblem(world, save, draft, numbers(), asked));
+  // The flight numbers are chosen before the time, out and back each on its own: the next free ones, unless the player picks others. asked is what they want, and after is where the next free ones are looked for.
+  let asked = [null, null], after = []; const numbers = () => numbersFor(world, save, draft, key), usedNumbers = () => numbers().taken;
+  function numbersNow() { const taken = usedNumbers(); for (const n of asked) if (n !== null) taken.add(n); const free = twoNumbers(world, taken, after); return asked.map((n, i) => n ?? free[i]); }
+  const wrongNumber = () => { const all = numbers(), [out, back] = asked; return asked.map((n) => (n === null ? null : newNumberProblem(world, save, draft, all, n))).find(Boolean) ?? (out !== null && out === back ? { why: 'same' } : null); };
 
   const none = !fleet.length, places = (a) => (a === home ? 'Your Home Base' : save.stations.some((s) => s.iata === a.iata) ? 'You Fly Here' : 'New Airport');
   root.innerHTML = `<div class="page">
@@ -142,15 +144,15 @@ export function showRoute(root, ctx, id) {
   // A flight there and back, shown in outline before it is added. With the pointer on the week it follows the pointer; otherwise it waits in the next gap.
   let spot = null, ghost = null, landing = new Set(), drag = null; const tried = new Map(), money = (v) => fmt.money(Math.round(v / 1000) * 1000);
   function drawNumbers() {
-    const bad = wrongNumber(), out = asked === null || bad?.why !== 'range' ? outNumber(outNow()) : null, { again } = numbers(), box = $('.week-numbers'), says = $('#number-says'); box.hidden = !draft.legs.length && Boolean(cannot(plane));
-    for (const input of all('[data-number]')) { if (input !== document.activeElement) input.value = out === null ? '' : out + Number(input.dataset.number); input.setAttribute('aria-invalid', String(Boolean(bad))); }
-    $('.again').innerHTML = again.filter((n) => n !== out).map((n) => `<button type="button" class="button" data-again="${n}">Use ${esc(code)} ${n} and ${n + 1} Again</button>`).join('');
-    says.classList.toggle('bad', Boolean(bad)); says.textContent = bad ? numberWrong(bad) : `${code} ${out} goes to ${city(B.iata)} and ${code} ${out + 1} comes back. Now choose a time below.`; const fill = $('[data-fill]'); if (fill) fill.disabled = Boolean(bad);
+    const bad = wrongNumber(), now = numbersNow(), all = numbers(), box = $('.week-numbers'), says = $('#number-says'); box.hidden = !draft.legs.length && Boolean(cannot(plane));
+    for (const input of root.querySelectorAll('[data-number]')) { const n = now[input.dataset.number]; if (input !== document.activeElement || asked[input.dataset.number] === null) input.value = Number.isNaN(n) ? '' : n; input.setAttribute('aria-invalid', String(Boolean(bad?.why === 'same' || (asked[input.dataset.number] !== null && newNumberProblem(world, save, draft, all, n))))); }
+    $('.again').innerHTML = all.again.filter((x) => !now.includes(x.n)).map((x) => `<button type="button" class="button" data-again="${x.n}" data-way="${x.from === A.iata ? 0 : 1}">Use ${esc(code)} ${x.n} Again ${x.from === A.iata ? 'Out' : 'Back'}</button>`).join('');
+    says.classList.toggle('bad', Boolean(bad)); says.textContent = bad ? numberWrong(bad) : `${code} ${now[0]} goes to ${city(B.iata)} and ${code} ${now[1]} comes back. Now choose a time below.`; const fill = $('[data-fill]'); if (fill) fill.disabled = Boolean(bad);
   }
-  const numberWrong = ({ why, n, leg }) => (why === 'used' ? `${code} ${n} is taken. It flies from ${city(leg.from)} to ${city(leg.to)}.` : why === 'empty' ? 'That number is kept for flights without passengers.' : `Choose a number from ${rules.numbers.lowest} to ${rules.numbers.highest}.`);
-  // What the numbers change: the outline of the next flight, and what waits under a phone's day.
-  function choose(n) { asked = n; tried.clear(); drawNumbers(); drawGhost(); drawNext(); }
-  function tryAt(at) { if (wrongNumber()) return { why: 'number' }; const k = `${at.row}:${at.minutes}:${at.lead}`; if (!tried.has(k)) tried.set(k, tripAt(world, save, draft, ends, key, usedNumbers(), at, now, outNow())); return tried.get(k); }
+  const numberWrong = ({ why, n, leg }) => (why === 'used' ? `${code} ${n} is taken. It flies from ${city(leg.from)} to ${city(leg.to)}.` : why === 'same' ? 'Each flight needs a number of its own.' : why === 'empty' ? 'That number is kept for flights without passengers.' : `Choose a number from ${rules.numbers.lowest} to ${rules.numbers.highest}.`);
+  // What the numbers change: the outline of the next flight, and what waits under a phone's day. The other number stays as it is.
+  function choose(way, n) { asked = numbersNow(); asked[way] = n; tried.clear(); drawNumbers(); drawGhost(); drawNext(); }
+  function tryAt(at) { if (wrongNumber()) return { why: 'number' }; const k = `${at.row}:${at.minutes}:${at.lead}`; if (!tried.has(k)) tried.set(k, tripAt(world, save, draft, ends, key, usedNumbers(), at, now, numbersNow())); return tried.get(k); }
   // The first gap of a day, straight after its last flight, if both ways still fit before the night.
   function waiting(row) {
     const last = week.filter((f) => f.row === row).at(-1), minutes = last ? last.start + (last.landsAt - last.leavesAt) / MINUTE + last.long : minutesOf(rules.fill.from); if (minutes >= allDay) return null;
@@ -185,7 +187,7 @@ export function showRoute(root, ctx, id) {
     if (out && back) box.innerHTML = `<button type="button" data-add><i></i><span><b>${fmt.time(out.leavesAt, out.zones[0])} to ${esc(city(out.to))}, Back at ${fmt.time(back.landsAt, back.zones[1])}</b><small>${effect(trip)}, ${daysOf(trip)}</small></span>${icon('add')}</button>`;
   }
   function addGhost() {
-    if (!ghost) return; const { trip } = ghost; after = outNumber(trip.first); asked = null; landing = new Set([trip.first, trip.second]); spot = null; draft.legs = trip.legs; wiped.delete(plane.id); keepDraft(); steady(draw); landing = new Set();
+    if (!ghost) return; const { trip } = ghost; after = numbersNow(); asked = [null, null]; landing = new Set([trip.first, trip.second]); spot = null; draft.legs = trip.legs; wiped.delete(plane.id); keepDraft(); steady(draw); landing = new Set();
   }
   // Which day and time the pointer is at. The flight out goes with its middle there if it fits.
   function spotOf(e) {
@@ -287,7 +289,7 @@ export function showRoute(root, ctx, id) {
   function start() { if (starts.holds()) { $('.begin [data-back-out]').focus({ preventScroll: true }); return; } if (beginWeek(ctx, plane, draft, starts.from)) ctx.redraw(); else draw(); }
   const close = () => { open = null; };
   function fill() {
-    const { legs, short } = fillAround(world, save, plane.id, ends, usedNumbers(), now, outNow()); asked = null; steady(() => change(legs));
+    const { legs, short } = fillAround(world, save, plane.id, ends, usedNumbers(), now, numbersNow()); asked = [null, null]; steady(() => change(legs));
     if (short.length) ctx.notice(`Some flights were left out, because no slot was free at ${short.map((x) => airportOf(world, x).city).join(' or ')}.`);
   }
   function onClick(e) {
@@ -295,7 +297,7 @@ export function showRoute(root, ctx, id) {
     const b = e.target.closest('button'), d = b?.dataset ?? {}, at = b || open || ctx.isPhone() ? null : spotOf(e);
     // A click adds what is shown there. A finger can't point first, so a tap elsewhere moves the outline and a tap on it adds it.
     if (at) { if (finger ? ghost?.row === at.row && at.minutes >= ghost.from && at.minutes < ghost.until : spot) addGhost(); else { spot = at; drawGhost(); } }
-    else if (d.again) choose(Number(d.again)); else if (d.craft) { asked = null; plane = save.fleet.find((a) => String(a.id) === d.craft); close(); spot = null; shown = null; take(); starts.reset(); draw(); } else if (d.crafts !== undefined) { everyCraft = !everyCraft; drawCrafts(); }
+    else if (d.again) choose(Number(d.way), Number(d.again)); else if (d.craft) { asked = [null, null]; plane = save.fleet.find((a) => String(a.id) === d.craft); close(); spot = null; shown = null; take(); starts.reset(); draw(); } else if (d.crafts !== undefined) { everyCraft = !everyCraft; drawCrafts(); }
     else if (d.hop) { open = { kind: 'flight', n: Number(d.hop), day: d.on }; draw(); } else if (d.turn) { open = { kind: 'turn', n: Number(d.turn), day: d.on }; draw(); }
     else if (d.fareDay) { open = open?.kind === 'fare' && open.day === d.fareDay ? null : { kind: 'fare', day: d.fareDay }; draw(); } else if (d.sameDay !== undefined) { setDay(open.day, base()); keepDraft(); draw(); $('[data-one]').focus({ preventScroll: true }); }
     else if (d.shut !== undefined) { close(); draw(); } else if (fixes.press(d) || starts.press(d) || waits.press(d) || (open && box.press(d, open, close))) return;
@@ -306,13 +308,13 @@ export function showRoute(root, ctx, id) {
     else if (open && !e.target.closest('.pop, .forecast, .fares')) { close(); draw(); }
   }
   function onChange(e) {
-    const t = e.target; if (t.matches('[data-number]')) { const out = outNumber(outNow()); if (wrongNumber()?.why !== 'range') t.value = out + Number(t.dataset.number); return; } if (starts.changed(t) || (open && box.changed(t, open))) return;
+    const t = e.target; if (t.matches('[data-number]')) return; if (starts.changed(t) || (open && box.changed(t, open))) return;
     if (t.matches('[data-fare]')) { keepDraft(); drawMoney(); } else if (t.matches('[data-one]')) { keepDraft(); draw(); }
   }
   const same = $('[data-same]'); if (same) same.checked = Math.abs(fares().fares[0] / usual[0] - fares().fares[1] / usual[1]) * 100 < 1;
   // The other direction keeps the same distance from its own usual fare, because the two can differ overseas.
   const match = (i) => { const v = fares().fares, other = 1 - i; v[other] = Math.round((v[i] / usual[i]) * usual[other]); };
-  function onInput(e) { if (e.target.matches('[data-number]')) { const text = e.target.value.trim(); choose(/^\d+$/.test(text) ? Number(text) : NaN); return; } const i = e.target.dataset.fare; if (i !== undefined) { fares().fares[i] = Number(e.target.value); if (same.checked) match(Number(i)); holdDays(); drawMoney(); } else if (e.target.matches('[data-one]')) { const t = e.target, d = open.day, v = Number(t.value), pop = $('.pop'), back = pop.querySelector('[data-back-fare]'); setDay(d, v); drawMoney(); t.style.setProperty('--v', (v - lowest) / (highest - lowest)); pop.querySelector('.price').textContent = fmt.money(v); pop.querySelector('label small').textContent = dayNote(d); pop.querySelector('.hint').textContent = dayHint(d); if (back) back.textContent = fmt.money(fareOn(fares(), B.iata, d)); } else if (e.target === same && same.checked) { match(0); holdDays(); keepDraft(); draw(); } }
+  function onInput(e) { if (e.target.matches('[data-number]')) { const text = e.target.value.trim(); choose(Number(e.target.dataset.number), /^\d+$/.test(text) ? Number(text) : NaN); return; } const i = e.target.dataset.fare; if (i !== undefined) { fares().fares[i] = Number(e.target.value); if (same.checked) match(Number(i)); holdDays(); drawMoney(); } else if (e.target.matches('[data-one]')) { const t = e.target, d = open.day, v = Number(t.value), pop = $('.pop'), back = pop.querySelector('[data-back-fare]'); setDay(d, v); drawMoney(); t.style.setProperty('--v', (v - lowest) / (highest - lowest)); pop.querySelector('.price').textContent = fmt.money(v); pop.querySelector('label small').textContent = dayNote(d); pop.querySelector('.hint').textContent = dayHint(d); if (back) back.textContent = fmt.money(fareOn(fares(), B.iata, d)); } else if (e.target === same && same.checked) { match(0); holdDays(); keepDraft(); draw(); } }
   const onKey = (e) => { if (e.key === 'Escape' && open) { const was = open; close(); draw(); $(`${ctx.isPhone() && was.kind === 'fare' ? '.phone-fare ' : ''}${opener(was)}`)?.focus({ preventScroll: true }); } };
   // Dragging a flight sideways moves it and everything that waits for it. It stops where the week would no longer work.
   let dropped = false, finger = false;
