@@ -52,7 +52,7 @@ export function boardAt(world, save, iata, now, arriving, hours, others = []) {
     if (!f.airline || (arriving ? f.to : f.from) !== iata || !f.days.includes(weekday(day))) continue;
     const leavesAt = momentOf(day, f.leaves, airportOf(world, f.from).zone), late = howItGoes(world, save, f, day); list.push({ ...f, leavesAt, landsAt: leavesAt + f.minutes * MINUTE, late });
   }
-  const own = (s, airline, f, late) => { const plane = planeOf(s, f.aircraft); return { airline, number: `${s.airline.iata}${f.number}`, from: f.from, to: f.to, leavesAt: f.plannedLeavesAt, landsAt: f.plannedLandsAt, late, name: plane ? planFor(world, plane, s).craft.name : null }; };
+  const own = (s, airline, f, late) => { const plane = planeOf(s, f.aircraft); return { airline, id: f.id, number: `${s.airline.iata}${f.number}`, from: f.from, to: f.to, leavesAt: f.plannedLeavesAt, landsAt: f.plannedLandsAt, late, name: plane ? planFor(world, plane, s).craft.name : null }; };
   for (const [s, airline] of everyOne(save, others)) for (const [flights, late] of [[s.flights, (f) => f.lateMinutes], [s.cancelled ?? [], () => null]]) for (const f of flights) if ((arriving ? f.to : f.from) === iata) list.push(own(s, airline, f, late(f)));
   return list.map((f) => {
     const at = arriving ? f.landsAt : f.leavesAt, really = at + (f.late ?? 0) * MINUTE;
