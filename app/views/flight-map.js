@@ -53,8 +53,9 @@ export function show(root, ctx, focus = null, at = '') {
   }
   // Draws a box again without losing the keyboard's place in it.
   function redo(box, html) { const all = () => [...box.querySelectorAll('a, button')], was = all().indexOf(document.activeElement), id = document.activeElement?.dataset.flight; box.innerHTML = html; if (was >= 0) (box.querySelector(`[data-flight="${CSS.escape(id ?? '')}"]`) ?? all()[was])?.focus({ preventScroll: true }); }
+  // Yours come first in list, so the map draws them on top. Here the soonest to land does.
   function draw() {
-    const f = flight(), now = ctx.now(), all = list.filter((x) => shown.has(x.id));
+    const f = flight(), now = ctx.now(), all = list.filter((x) => shown.has(x.id)).sort((p, q) => p.landsAt - q.landsAt);
     $('[data-count]').textContent = `${fmt.count(list.length, 'Aircraft', 'Aircraft')}, ${fmt.count(new Set(list.map((x) => x.airline)).size, 'Airline', 'Airlines')}`;
     panel.hidden = !f;
     if (f) {
