@@ -12,9 +12,11 @@ export function showEditor(root, ctx, design) {
   const unfolded = new Set(), fold = (name, title, inside, note = '') => `<details class="cb-fold" data-fold="${name}" ${unfolded.has(name) ? 'open' : ''}><summary><b>${title}</b>${note ? `<small>${note}</small>` : ''}</summary>${inside}</details>`;
   const decks = decksOf(aircraft), deckNow = (c) => c.deck ?? 0, craftOn = (c) => deckOf(aircraft, deckNow(c)), onDeck = (deck) => design.cabins.flatMap((c, i) => (deckNow(c) === deck ? [i] : []));
   if (decks.length > 1 && !design.upper) design.upper = { front: spacesFor(cat.front, deckOf(aircraft, 1))[0].id, rear: spacesFor(cat.rear, deckOf(aircraft, 1))[0].id };
+  // Doors stay clear in every design from here on, except one saved with something at a door: that one is left as it is until a change clears it.
+  const keepClear = () => { if (!planCabin(design, aircraft, cat).decks.some((d) => d.blocked)) design.doorsClear = true; }; keepClear();
   const past = [], snapshot = () => JSON.stringify(design);
   let last = snapshot();
-  const remember = () => { const next = snapshot(); if (next === last) return; past.push(last); if (past.length > world.settings.drawing.undoSteps) past.shift(); last = next; keep(); };
+  const remember = () => { keepClear(); const next = snapshot(); if (next === last) return; past.push(last); if (past.length > world.settings.drawing.undoSteps) past.shift(); last = next; keep(); };
   const cm = (m) => Math.round(m * cat.cmPerM), inches = (m) => fmt.whole((m * cat.cmPerM) / cat.cmPerInch);
   const options = (list, chosen, name = (x) => x.name) => list.map((x) => `<option value="${esc(x.id)}" ${x.id === chosen ? 'selected' : ''}>${esc(name(x))}</option>`).join('');
   const priced = (each) => (x) => (x.price ? `${x.name}, ${fmt.money(x.price)}${each}` : x.name);
