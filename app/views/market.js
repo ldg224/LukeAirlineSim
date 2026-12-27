@@ -15,7 +15,7 @@ import { emptyKm } from '../../sim/payload.js';
 import { dropOffer, dueNow, keepIt, makeOffer, offerOn, takeNow, today } from '../../sim/systems/market.js';
 import { planeFrom, refitUsed } from '../../sim/systems/orders.js';
 
-const HOURS = 24, asked = { body: '', sort: 'new' }, wants = new Map(); let showing = null;
+const asked = { body: '', sort: 'new' }, wants = new Map(); let showing = null;
 const SORTS = { new: ['New Here', (a, b) => b.day - a.day || a.weekly - b.weekly], rent: ['Lowest Rent', (a, b) => a.weekly - b.weekly], soon: ['Soonest to Fly', null], young: ['Youngest', (a, b) => a.years - b.years], type: ['Type', (a, b) => a.facts.name.localeCompare(b.facts.name) || a.weekly - b.weekly] };
 
 export function showMarket(root, ctx, id) {
@@ -80,7 +80,7 @@ export function showMarket(root, ctx, id) {
     const make = marketOf(world, x.type), empty = emptyKm(world, { ...facts, type: x.type }), check = checkCost(world, save, planeFrom(x), 'big', now), left = ({ airline, until }, i) => `<li><b>${esc(nameOf(world, save, airline))}</b><span>${i ? '' : 'From new, '}until ${fmt.date(until, home.zone)}</span></li>`;
     root.innerHTML = `<div class="page am um"><header class="page-head"><div>${backTo('#used-market', 'Used Market')}<h1>${esc(x.registration)}</h1><p>${esc(facts.name)}, ${years(x.years).toLowerCase()} old. ${esc(reasonOf(world, save, x))}.</p></div></header>
       <div class="um-one"><div class="um-top"><section class="card um-show">${pictureOfListing(world, save, x, 'um-big', { small: false })}</section>
-        ${soon ? `<p class="problem-box">${icon('circle-alert')}<span><b>Big Check Due ${x.checkDue <= now ? 'Now' : 'Soon'}.</b> It will cost about ${fmt.short(check)} and keep it on the ground for about ${fmt.count(Math.round(takesHours / HOURS), 'day', 'days')}.</span></p>` : ''}</div>
+        ${soon ? `<p class="problem-box">${icon('circle-alert')}<span><b>Big Check Due ${x.checkDue <= now ? 'Now' : 'Soon'}.</b> It will cost about ${fmt.short(check)} and keep it on the ground for about ${fmt.count(takesHours, 'hour', 'hours')}.</span></p>` : ''}</div>
         <section class="card um-like"><header class="card-head"><h2>What It Is Like</h2></header><table class="facts um-facts"><tbody>${fact('Seats', `${fmt.whole(ctx.planOf(cabin).seats)}<small>${esc(layoutName(world, cabin))}</small>`)}${fact('Condition', fmt.percent(x.condition))}${fact('Flown', `${fmt.whole(x.hours)} hours<small>${fmt.whole(x.cycles)} landings</small>`)}${fact('Engines', `${esc(x.engines)}<small>${x.engineBuilt ? `${years(x.engineYears)} old, newer than the aircraft` : 'Its first ones'}</small>`)}${fact('Next Big Check', fmt.date(x.checkDue, home.zone))}${fact('Range', `${fmt.km(facts.rangeKm)}<small>With a full cabin${empty > facts.rangeKm ? `. About ${fmt.km(empty)} empty` : ''}</small>`)}${fact('Runway Needed', fmt.m(facts.runwayM))}${facts.noLongerMade ? '' : fact('Price of a New One', `${fmt.short(newAt(world, x.type, make.newPrice, levelOf(world, save)).price)}<small>From its maker today</small>`)}</tbody></table><p class="um-foot"><a href="#manufacturers/${esc(x.type)}">Everything About This Type</a></p></section>
         <aside class="card am-sum um-deal"></aside>
         <div class="um-side"><section class="card"><header class="card-head"><h2>Its Past</h2></header><ol class="um-past"><li><b>Built</b><span>${fmt.date(x.built, 'UTC').split(' ').at(-1)}</span></li>${x.past.length ? x.past.map(left).join('') : '<li><b>Overseas</b><span>Until it came back here</span></li>'}</ol></section>

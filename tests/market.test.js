@@ -6,7 +6,7 @@ import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { advance, act, airlineFares, planFor, startWeek } from '../sim/live.js';
 import { fillWeek } from '../sim/timetable.js';
 import { inOldPaint } from '../sim/fleet.js';
-import { historyOf, paintJob, paintNow } from '../sim/fleet-work.js';
+import { historyOf, paintJob, paintNow, paintWaits, stopPainting } from '../sim/fleet-work.js';
 import { fitCabin } from '../sim/systems/seats.js';
 import { usedOn, usedTerms, leavingOf, newQuote, levelNow, marketOf } from '../sim/aircraft-market.js';
 import { find } from '../sim/cabin.js';
@@ -100,9 +100,9 @@ test('a rent is set again after a year, and never goes up', () => {
   const next = advance(save, until + 2 * DAY, world), [plane] = next.fleet; assert.ok(plane.weekly < x.weekly * 1.5); assert.ok(plane.lease.until > until); assert.ok(next.notes.some((m) => m.kind === 'rent-set'));
   assert.equal(rentAgain(world, next, recordFrom(world, next, plane, until), 100, until), 100);
 });
-test('an aircraft keeps its old paint until a new cabin, a medium or big check, or two days of its own', () => {
+test('an aircraft keeps its old paint until a new cabin, a medium or big check, or a few minutes of its own', () => {
   const save = take(begin(), at(0), { id: begin().market.list.find((y) => y.type === 'dash8-300').id, kind: 'lease' }).save, [plane] = save.fleet, was = structuredClone(save); assert.ok(inOldPaint(plane));
-  const done = act(save, at(1), world, 'market', (m, copy, out) => paintNow(world, copy, out, plane.id, at(1))), [after_] = done.save.fleet; assert.equal(done.problem, undefined); assert.ok(!inOldPaint(after_)); assert.equal(after_.readyAt, at(1) + rules.repaint.days * DAY); assert.equal(done.save.cash, advance(was, at(1), world).cash);
+  const done = act(save, at(1), world, 'market', (m, copy, out) => paintNow(world, copy, out, plane.id, at(1))), [after_] = done.save.fleet; assert.equal(done.problem, undefined); assert.ok(!inOldPaint(after_)); assert.equal(after_.readyAt, at(1) + rules.repaint.minutes * 60 * 1000); assert.equal(done.save.cash, advance(was, at(1), world).cash);
   assert.equal(paintJob(world, done.save, after_, at(1)).why, 'same'); assert.equal(act(done.save, at(1), world, 'market', (m, copy, out) => paintNow(world, copy, out, plane.id, at(1))).problem.kind, 'same'); assert.ok(historyOf(world, done.save, after_).list.some((x) => x.kind === 'painted')); assert.ok(historyOf(world, done.save, after_).list.some((x) => x.kind === 'before'));
   const other = world.cabin.starts.find((s) => s.aircraft === 'dash8-300' && s.id !== plane.came) ?? { ...world.cabin.starts.find((s) => s.aircraft === 'dash8-300') }, { id: _, ...design } = structuredClone(other), fitted = act(rich(save), at(1), world, 'seats', (m, copy, out) => fitCabin(world, copy, out, plane.id, design, at(1)));
   if (!fitted.problem) assert.ok(!inOldPaint(fitted.save.fleet[0]));
@@ -150,4 +150,11 @@ test('the player can offer again as soon as the offers close after the wait, and
   const { restDays } = world.market.rounds, save = rich(structuredClone(later(begin(), 8))), now = at(8), day = today(after, save, now), [x, z] = save.market.list.filter((w) => !w.held && !w.free); z.free = true; const closes = closeOf(after, save, x, day);
   save.market.had = { [YOU]: closes - restDays }; assert.equal(cantTake(after, save, x, YOU, day), 'offers'); save.market.had = { [YOU]: closes - restDays + 1 }; assert.equal(cantTake(after, save, x, YOU, day), 'waits'); assert.equal(settle(after, save, closes, () => true, () => []).some((r) => r.winner), false); delete save.market.had;
   const offered = act(save, now, after, 'market', (mine, copy, out) => makeOffer(after, copy, out, { id: x.id, kind: 'lease', amount: x.weekly }, now)).save; assert.equal(offered.market.offers.length, 1); assert.deepEqual(take(offered, now, { id: z.id, kind: 'lease' }).save.market.offers, []);
+});
+test('a painting can be called off until it starts, and long work in an older save is cut short', () => {
+  const save = take(begin(), at(0), { id: begin().market.list.find((y) => y.type === 'dash8-300').id, kind: 'lease' }).save, [plane] = save.fleet, { wears } = plane, now = at(1), painted = act(save, now, world, 'market', (m, copy, out) => paintNow(world, copy, out, plane.id, now)).save;
+  const [mine] = painted.fleet; assert.ok(!paintWaits(mine, now)); assert.equal(act(painted, now, world, 'market', (m, copy, out) => stopPainting(copy, out, plane.id, now)).problem.kind, 'started');
+  const waits = structuredClone(painted); waits.fleet[0].toPaint.startsAt = now + 60 * 60 * 1000; waits.fleet[0].readyAt = waits.fleet[0].painting = now + 65 * 60 * 1000; const back = act(waits, now, world, 'market', (m, copy, out) => stopPainting(copy, out, plane.id, now)).save.fleet[0]; assert.equal(back.wears, wears); assert.ok(inOldPaint(back) && back.readyAt === now && !back.painting);
+  const old = structuredClone(painted); old.fleet[0].readyAt = old.fleet[0].painting = now + 2 * DAY; delete old.fleet[0].toPaint; const r = old.maintenance.planes[plane.id]; r.job = { kind: 'medium', place: 'call-out', name: 'x', iata: plane.at, cost: 1, startsAt: now - DAY, until: now + 6 * DAY, resumesAt: now + 6 * DAY };
+  assert.ok(isUsableSave(old, old.version, world)); const next = advance(old, now + 60 * 60 * 1000, world); assert.ok(next.fleet[0].readyAt <= now + 60 * 60 * 1000); assert.ok(next.maintenance.planes[plane.id].job.until <= now); assert.deepEqual(advance(next, now + DAY, world), advance(old, now + DAY, world));
 });
