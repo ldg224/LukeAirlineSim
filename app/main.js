@@ -162,8 +162,9 @@ async function visit() {
   if (address()[0].page === page) glide(() => draw(true));
 }
 // Changes the page with a short, soft move, where the browser can and the player hasn't asked for less motion.
+// Never in Safari or on an iPhone: the move crashes their engine, WebKit (tested 27 Dec 2026). Only WebKit has GestureEvent.
 function glide(change) {
-  if (!document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { change(); return; }
+  if (!document.startViewTransition || 'GestureEvent' in window || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { change(); return; }
   root.dataset.moving = ''; const move = document.startViewTransition(change), over = () => { if (glide.last === move) delete root.dataset.moving; }; glide.last = move; move.ready.catch(() => {}); move.finished.then(over, over);
 }
 
