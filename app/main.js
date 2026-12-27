@@ -39,8 +39,8 @@ function notice(message) {
 }
 
 const setTheme = (theme) => { root.dataset.theme = theme; writeText(world.settings.game.themeKey, theme); };
-// Remembers when the game was last open, so it can tell you what happened while it was closed.
-const markSeen = () => { if (save && !following) writeText(world.settings.game.seenKey, String(now())); };
+// Remembers when the game was last open, so it can tell you what happened while it was closed. Not once the player has signed out: what the next one missed starts from their own last visit.
+const markSeen = () => { if (save && !following && !online?.over()) writeText(world.settings.game.seenKey, String(now())); };
 const planOf = (design) => planCabin(design, find(world.aircraft, design.aircraft), world.cabin);
 
 // flown is true when only the clock has moved the airline on, not the player. A big airline goes in a moment later, but nothing has to wait for it.
@@ -49,7 +49,7 @@ function keep(flown) {
   if (flying && flown !== true) { turn += 1; flying = following = false; }
   if (following) return;
   const { packFromLetters, squashFromLetters } = world.settings.game; save.lastOpenedAt = now();
-  put(sisters.key(), pack(save, packFromLetters), squashFromLetters, (kept) => { if (kept) online?.changed(flown === true); else notice('This browser refused to save. Download a backup in Settings before closing.'); });
+  put(sisters.key(), pack(save, packFromLetters), squashFromLetters, (kept) => { if (kept) online?.changed(flown === true); else if (kept === false) notice('This browser refused to save. Download a backup in Settings before closing.'); });
 }
 
 // Flies everything that was due since last time. Saved only when something happened, because it can always be worked out again. later is true when whoever asks saves it afterwards.
@@ -119,7 +119,7 @@ async function showOpen(show = goToDashboard) {
   const tell = await catchUpFrom(save?.lastOpenedAt); if (save) { catchUp(); keep(true); markSeen(); await settle(); } await show(); tell();
 }
 async function openAirline(at, show) {
-  catchUp(); if (!(await sisters.write(save))) { notice('This browser refused to save, so the other airline can’t be opened now.'); return; }
+  catchUp(); if (await sisters.write(save) === false) { notice('This browser refused to save, so the other airline can’t be opened now.'); return; }
   following = true; sisters.choose(at); await showOpen(show);
 }
 const goToDashboard = () => { history.replaceState(null, '', '#dashboard'); draw(true); };
@@ -199,7 +199,7 @@ try {
   root.dataset.theme = readText(world.settings.game.themeKey) === 'dark' ? 'dark' : 'light';
   watchSize();
   // Signs in first, when accounts are on, and gets the player's airlines from their account.
-  sisters = makeSisters({ world, now, current: () => save, swap: (next) => Object.assign(save, next), changed: (flown) => online?.changed(flown), unread: () => notice(`Your saved airline could not be read. ${online ? 'Reload the page to try again.' : 'A copy has been kept in this browser.'}`) });
+  sisters = makeSisters({ world, now, opening: () => following, current: () => save, swap: (next) => Object.assign(save, next), changed: (flown) => online?.changed(flown), unread: () => notice(`Your saved airline could not be read. ${online ? 'Reload the page to try again.' : 'A copy has been kept in this browser.'}`) });
   online = await openOnline(app, { world, fmt, now, notice, newer: follow });
   sisters.again(true); save = await readSave();
   addEventListener('hashchange', visit); app.addEventListener('pointerover', getReady);
