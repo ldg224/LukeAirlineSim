@@ -4,10 +4,10 @@
  "tours": [
   { "id": "leased", "stops": [
    { "go": "used-market", "text": "Used Market has aircraft you can fly today." },
-   { "on": "used-market", "find": "[data-first] a", "around": "[data-first]", "text": "These would suit a new airline. Choose one, or look through every type further down." },
+   { "on": "used-market", "find": "[data-first] a", "around": "[data-first]", "text": "These would suit a new airline. Choose one, or look further down for more." },
    { "on": "used-market", "find": "[data-list] summary", "around": "[data-list]", "text": "Choose a type. Each one shows its seats, how far it flies and the lowest rent." },
    { "on": "used-market", "find": "[data-list] details[open] a[href^='#used-market/']:not(.button)", "around": "details", "text": "Choose one of these. Each says when it could first fly from your home. A better condition costs more." },
-   { "on": "used-market/*", "find": "[data-go]", "beside": ".am-sum", "text": "Check the rent and the deposit, then lease it. Rent starts with its first flight." }
+   { "on": "used-market/*", "find": "[data-go]", "beside": ".am-sum, .um-deal", "text": "Check the rent and the deposit, then lease it. Rent starts with its first flight." }
   ] },
   { "id": "route", "after": "leased", "stops": [
    { "go": "routes", "text": "Routes is where you choose the places you fly between." },

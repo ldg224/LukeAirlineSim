@@ -3,13 +3,14 @@
 import { forSale, leaseEnd, leavingOf, pricesNow, stateOf, yearMs } from '../aircraft-market.js';
 import { airlineOf } from '../airlines.js';
 import { find } from '../cabin.js';
-import { localAt } from '../clock.js';
+import { WEEK, localAt } from '../clock.js';
 import { airportOf } from '../demand.js';
 import { enginesOn } from '../engines.js';
 import { typeFacts, typeOf } from '../fleet.js';
 import { firstPicks, airlinesNow, giveTo, isLiving } from '../living.js';
 import { YOU, add, brandNew, bringBack, cantTake, closeOf, closesOn, comeBack, depositOf, handOver, isFirstWeek, listingOf, priceLike, putUp, recordOf, rentAgain, settle, startOfDay, takeListed, takeOff } from '../market.js';
 import { liveryOf } from './brand.js';
+import { giveUp } from './orders.js';
 import { fitCabin } from './seats.js';
 
 export const today = (world, save, now) => localAt(now, airportOf(world, save.airline.home).zone).day;
@@ -61,8 +62,11 @@ export const market = {
   data: ['market', 'reset', 'old-airlines'],
   fill: (world, save, mine) => (isLiving(save) ? mine ?? begin(world, save) : undefined),
   usable: (world, mine) => [mine.list, mine.offers, mine.results, mine.makers].every(Array.isArray) && whole(mine.next, mine.slot, mine.short) && mine.list.every((x) => typeof x.id === 'string' && whole(x.day, x.weekly, x.value, x.built, x.checkedAt, x.hours, x.cycles) && typeof x.registration === 'string' && world.aircraftTypes.types.some((t) => t.id === x.type) && world.cabin.starts.some((s) => s.id === x.came) && world.airports.some((a) => a.iata === x.at) && Number.isFinite(x.engines?.built) && Array.isArray(x.past) && typeof x.because?.id === 'string') && mine.offers.every((o) => typeof o.listing === 'string' && whole(o.amount)),
+  // One that is going back flies nothing more once it is down.
+  grounded: (world, save, plane) => Boolean(plane.goesBack),
+  holds: (world, save, plane, flight) => (plane.goesBack ? { until: flight.leavesAt + yearMs(world), why: world.market.goesBack.why } : null),
   daily(world, save, at, out) {
-    if (!isLiving(save)) return; const mine = save.market, day = today(world, save, at), gone = (x) => day >= x.day + world.market.daysForSale;
+    if (!isLiving(save)) return; leaveNow(world, save, at, out); const mine = save.market, day = today(world, save, at), gone = (x) => day >= x.day + world.market.daysForSale;
     // The player's stay held until their first aircraft. A hold for anybody else runs out.
     for (const x of mine.list) if (x.held && x.held.airline !== YOU && x.held.until <= day) x.held = null;
     if (isFirstWeek(world, save, day)) for (const { airline, listing } of firstPicks(world, save, day)) takeListed(world, save, { id: listing, airline, day });
@@ -77,18 +81,26 @@ export const market = {
       const was = plane.weekly; plane.weekly = rentAgain(world, save, recordFrom(world, save, plane, at), was, at); plane.lease = { ...plane.lease, until: Math.round(plane.lease.until + world.market.rent.years * yearMs(world)) }; if (plane.weekly < was) out.tell('rent-set', { aircraft: plane.id, registration: plane.registration, was, weekly: plane.weekly });
     }
   },
-  problems: (world, save, { aircraft, legs }) => (legs.length && forSale(save, aircraft) ? [{ title: 'For Sale', text: 'This aircraft can\'t fly while it is on the Used Market.' }] : []),
+  problems: (world, save, { aircraft, legs }) => (!legs.length ? [] : forSale(save, aircraft) ? [{ title: 'For Sale', text: 'This aircraft can\'t fly while it is on the Used Market.' }] : save.fleet.find((a) => a.id === aircraft)?.goesBack ? [{ title: 'Leaving', text: 'This aircraft leaves your airline at midnight.' }] : []),
   tells: {
     won: (world, save, note, fmt) => ({ title: `${note.registration} Is Yours`, text: `Yours was the best offer for the ${typeFacts(world, note.type).name}: ${fmt.money(note.amount)}${note.deal === 'buy' ? '' : ' a week'}. It is waiting at ${airportOf(world, note.place).city}.${note.unfitted ? ' There wasn\'t enough cash left for its new cabin.' : ''}`, page: `aircraft/${note.aircraft}` }),
     lost: (world, save, note, fmt) => ({ title: `${note.registration} Went to ${named(world, note.winner)}`, text: `They offered ${fmt.money(note.theirs)} a week for the ${typeFacts(world, note.type).name}. You offered ${fmt.money(note.amount)}${note.deal === 'buy' ? ' to buy it' : ' a week'}.`, page: 'used-market' }),
     'no-money': (world, save, note, fmt) => ({ title: 'You Couldn\'t Pay', text: `Yours was the best offer for ${note.registration}, ${fmt.money(note.amount)}${note.deal === 'buy' ? '' : ' a week'}, but there wasn't enough cash that night.`, page: 'used-market' }),
     sold: (world, save, note, fmt) => ({ title: `${note.registration} Is Sold`, text: `${named(world, note.winner)} has it now. It sold for ${fmt.money(note.price)}, and you got ${fmt.money(note.gets)} after the fee.`, page: 'aircraft' }),
     unsold: (world, save, note) => ({ title: `${note.registration} Didn't Sell`, text: 'No airline made an offer. It is still yours, and can fly again.', page: `aircraft/${note.aircraft}` }),
+    left: (world, save, note, fmt) => ({ title: `${note.registration} Has Left`, text: `${note.sold ? 'It is sold.' : 'It has gone back.'} ${note.amount < 0 ? `You paid ${fmt.money(-note.amount)}` : `You received ${fmt.money(note.amount)}`}.`, page: 'aircraft' }),
+    'not-left': (world, save, note, fmt) => ({ title: `${note.registration} Is Still Yours`, text: `Handing it back costs ${fmt.money(note.cost)}, and there wasn't enough cash at midnight. It can fly again.`, page: `aircraft/${note.aircraft}` }),
     'rent-set': (world, save, note, fmt) => ({ title: `Lower Rent for ${note.registration}`, text: `Its rent was set again after a year: ${fmt.money(note.weekly)} a week, down from ${fmt.money(note.was)}.`, page: `aircraft/${note.aircraft}` }),
   },
 };
 
 export const offerOn = (save, id) => save.market.offers.find((o) => o.listing === id) ?? null;
+
+// For the Dashboard: the player's own offers, and the player's own aircraft for sale, that close within so many days (the days between two rounds, unless told otherwise). Soonest first: [{ listing, closes, offer }], where offer is null for one the player is selling.
+export function closingSoon(world, save, now, days = WEEK.length / world.market.rounds.closes.length) {
+  if (!isLiving(save)) return []; const day = today(world, save, now);
+  return save.market.list.flatMap((x) => { const offer = offerOn(save, x.id), last = closeOf(world, save, x, day); return (offer || x.by === YOU) && last <= day + days ? [{ listing: x, closes: startOfDay(world, save, last), offer }] : []; }).sort((a, b) => a.closes - b.closes);
+}
 
 // For ctx.act('market', ...). Takes an aircraft as listed. ask is { id, kind, design }: kind is 'lease' or 'buy', and design another cabin to fit straight away.
 export function takeNow(world, save, out, { id, kind, design }, now) {
@@ -108,7 +120,7 @@ export function dropOffer(save, id) { save.market.offers = save.market.offers.fi
 
 // Why one of the player's aircraft can't go on the list, or null.
 export function cantSell(world, save, plane) {
-  if (!plane.bought) return 'leased'; if (forSale(save, plane.id)) return 'selling'; if (save.maintenance?.planes[plane.id]?.bare) return 'bare';
+  if (!plane.bought) return 'leased'; if (forSale(save, plane.id)) return 'selling'; if (plane.goesBack) return 'leaving'; if (save.maintenance?.planes[plane.id]?.bare) return 'bare';
   return save.timetables.some((t) => t.aircraft === plane.id && t.legs.length) || save.flights.some((f) => f.aircraft === plane.id && !f.landed) ? 'busy' : null;
 }
 export function sellOne(world, save, planeId, now) {
@@ -118,3 +130,15 @@ export function sellOne(world, save, planeId, now) {
 export function keepIt(save, planeId) { const x = save.market.list.find((y) => y.aircraft === planeId); if (!x) return { problem: { kind: 'gone' } }; takeOff(save, x.id); return {}; }
 // An aircraft the player sells to a leasing company, or hands back, goes on the list for everybody.
 export function letGo(world, save, plane, now) { if (isLiving(save)) putUp(world, save, { aircraft: recordFrom(world, save, plane, now), airline: YOU, day: today(world, save, now), because: { id: 'gave-up' }, at: plane.at }); }
+// Selling or handing back an aircraft that is in the air: its other flights are cancelled now, and it leaves at the first midnight it is on the ground.
+export function leaveLater(world, save, out, planeId, now) {
+  const plane = save.fleet.find((a) => a.id === planeId), trip = save.flights.find((f) => f.aircraft === planeId && f.left && !f.landed), { amount } = leavingOf(world, save, plane, now);
+  if (!trip) return { problem: { kind: 'landed' } }; if (amount < 0 && !out.canPay(-amount)) return { problem: { kind: 'cash', short: -amount - save.cash } };
+  plane.goesBack = true; plane.readyAt = trip.landsAt; out.chosen(); return { landsAt: trip.landsAt };
+}
+function leaveNow(world, save, at, out) {
+  for (const plane of save.fleet.filter((a) => a.goesBack)) {
+    const { registration, id } = plane, { problem, leaving } = giveUp(world, save, out, id, at); if (problem?.kind === 'flying') continue;
+    if (problem) { delete plane.goesBack; out.tell('not-left', { registration, aircraft: id, cost: -leavingOf(world, save, plane, at).amount }); } else out.tell('left', { registration, sold: leaving.kind === 'sell', amount: leaving.amount });
+  }
+}

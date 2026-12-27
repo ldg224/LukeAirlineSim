@@ -27,11 +27,17 @@ export const listingOf = (save, id) => save.market.list.find((x) => x.id === id)
 export const isFirstWeek = (world, save, day) => day < save.living.began + world.market.firstWeek.days;
 
 // --- What an aircraft costs ---
-// How dear aircraft are now: the middle of the last winning offers beside what was listed.
-export function levelOf(world, save) {
-  const { levelFrom, leastLevel } = world.market.rent, last = save.market.results.filter((r) => r.level).slice(0, levelFrom).map((r) => r.level).sort((a, b) => a - b), middle = last.length >> 1;
-  return last.length ? Math.max(leastLevel, last.length % 2 ? last[middle] : (last[middle - 1] + last[middle]) / 2) : leastLevel;
+// What a new one of a type rents for when nobody is fighting over it. Old aircraft are listed for so little that an offer beside their own rent says nothing about the next one.
+const asNew = (world, type) => rentOf(world, type, marketOf(world, type).newPrice, 0);
+// How dear aircraft are now: the middle of the last winning offers, each beside a new one of its type. 0 when nothing has been won yet.
+function goingRate(world, save) {
+  const last = save.market.results.slice(0, world.market.rent.levelFrom).map((r) => (r.level * r.listed) / asNew(world, r.type)).sort((a, b) => a - b), middle = last.length >> 1;
+  return !last.length ? 0 : last.length % 2 ? last[middle] : (last[middle - 1] + last[middle]) / 2;
 }
+// The same for new aircraft, whose makers never ask less than their usual price.
+export const levelOf = (world, save) => Math.max(world.market.rent.leastLevel, goingRate(world, save));
+// What an aircraft goes for now in a week's rent, going by the last winners. Never less than what it would be listed for.
+export const goesFor = (world, save, x) => Math.max(x.weekly, hundreds(asNew(world, x.type) * goingRate(world, save)));
 const conditionAt = (world, x, at) => conditionOf(world, typeOfId(world, x.type).body, ageOf(world, x.built, at), ageOf(world, x.checkedAt, at));
 // A week's rent for an aircraft nobody is fighting over, and what it would sell for. Younger engines come with an aircraft you buy. On a lease they belong to its owner.
 export function pricesOf(world, x, at) {
@@ -39,7 +45,7 @@ export function pricesOf(world, x, at) {
   return { weekly: rentOf(world, x.type, plain, years), value: plain + enginesAdd(world, x.type, years, ageOf(world, x.engines.built, at)) };
 }
 // What a rent becomes after its year. It never goes up.
-export const rentAgain = (world, save, x, weekly, at) => Math.min(weekly, hundreds(pricesOf(world, x, at).weekly * levelOf(world, save)));
+export const rentAgain = (world, save, x, weekly, at) => Math.min(weekly, goesFor(world, save, { type: x.type, weekly: pricesOf(world, x, at).weekly }));
 // A higher rent lasts a year, so a price that much higher counts for the same: the extra on the price is a year of the extra on the rent.
 const extraYear = (world, weekly) => rentOver(world, weekly, world.market.rent.years);
 export const priceLike = (world, x, weekly) => x.value + extraYear(world, weekly - x.weekly);
@@ -73,7 +79,8 @@ export function putUp(world, save, { aircraft, airline, day, because, at = aircr
 }
 
 // --- Aircraft coming back from overseas ---
-const cabinsOf = (world, type) => world.cabin.starts.filter((s) => s.aircraft === type);
+// None that one airline had made for itself.
+const cabinsOf = (world, type) => world.cabin.starts.filter((s) => s.aircraft === type && !s.like);
 function comesBack(world, save, { type, at, day, name, because, held = null }) {
   const facts = typeOfId(world, type), { back } = world.market, { used, heavyCheck } = world.orders, now = startOfDay(world, save, day), roll = (what) => luck(world, save, `${name}:${what}`), year = (y) => ageOf(world, Date.UTC(y, world.orders.builtMonth), now);
   const [least, most] = back.years, oldest = Math.min(most, year(facts.inService)), youngest = Math.max(least, facts.noLongerMade ? year(facts.noLongerMade) : 0), years = between([Math.min(youngest, oldest), Math.max(youngest, oldest)], roll('age')), hours = Math.round(years * used.hoursAYear[facts.body] * between(used.hoursTimes, roll('hours')));
@@ -106,7 +113,7 @@ export function comeBack(world, save, day) {
 // --- A new airline's first aircraft ---
 // The promise to every new airline, the player's too: aircraft that suit its home are held for it. Those for sale come first, except any the player has made an offer for, and the rest are brought back from overseas to its home.
 export function bringBack(world, save, { airline, home, day }) {
-  const { count, days } = world.market.held, held = { airline, until: day + days }, at = startOfDay(world, save, day), made = [], as = airline === YOU ? save : { ...save, airline: { ...save.airline, home }, cash: world.economy.startingCash, fleet: [] };
+  const { count, days } = world.market.held, held = { airline, until: day + days }, at = startOfDay(world, save, day), made = [], as = airline === YOU ? save : { ...save, airline: { ...save.airline, home }, cash: world.economy.startingCash, fleet: [], timetables: [], queued: [], drafts: [], routes: [], flights: [] };
   const suits = (list, most) => { const known = new Map(list.map((x) => [x.id, x])); return goodFirst(world, as, Math.max(at, save.foundedAt), list.map((x) => pricesNow(world, x, at)), most).map((y) => known.get(y.x.id)); };
   for (const x of suits(save.market.list.filter((y) => !y.held && !y.by && !save.market.offers.some((o) => o.listing === y.id)), count)) { x.held = held; made.push(x); }
   // One of each other type is thought of, and only the ones that suit are really brought. Where fewer types suit, more of the same come.
