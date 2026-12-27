@@ -17,7 +17,7 @@ import { newSister } from '../sim/systems/sisters.js';
 import { pack, unpack } from '../app/pack.js';
 
 const START = Date.UTC(2027, 0, 4, 1), after = { ...world, living: { ...world.living, on: true } }, sent = (x) => JSON.parse(JSON.stringify(x)), on = (weeks) => START + weeks * WEEK.length * DAY;
-const fmt = { whole: String, money: (n) => `$${n}`, percent: (n) => `${n * 100}%`, cents: String, count: (n, one, many) => `${n} ${n === 1 ? one : many}` };
+const fmt = { whole: String, money: (n) => `$${n}`, percent: (n) => `${n * 100}%`, cents: String, date: () => '1 March', count: (n, one, many) => `${n} ${n === 1 ? one : many}` };
 const begin = (w, home = 'MEL') => bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home, colour: '#07402f' }, START, { ...w, version: 1 }), w), words = world.greatReset, whole = [...words.first.text, ...words.message.text].join(' ');
 const first = begin(after), later = advance(first, on(6), after), seen = worldFor(after, later), told = Object.fromEntries(later.greatReset.told.map((x) => [x.kind, x]));
 
