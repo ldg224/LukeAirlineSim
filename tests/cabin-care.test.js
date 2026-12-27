@@ -5,10 +5,10 @@ import { world } from './load.js';
 import { airline, week } from './made-up.js';
 import { bringForward, isUsableSave } from '../sim/airline.js';
 import { act, advance, changeService, planFor, startWeek } from '../sim/live.js';
-import { careOf, cleaned, cleaningChoices, cleaningCost, cleaningOf, feelAgain, feelOf, flown, isWornOut, startRecord, wearOf } from '../sim/cabin-care.js';
+import { averageFeel, careOf, cleaned, cleaningChoices, cleaningCost, cleaningOf, feelAgain, feelOf, flown, isWornOut, seatsPerHour, startRecord, wearOf } from '../sim/cabin-care.js';
 import { leavingOf } from '../sim/aircraft-market.js';
-import { find, planCabin } from '../sim/cabin.js';
-import { craftOf, typeFacts } from '../sim/fleet.js';
+import { curve, find, planCabin } from '../sim/cabin.js';
+import { craftOf, typeFacts, typeOf } from '../sim/fleet.js';
 import { resaleOf } from '../sim/fitting.js';
 import { groundJobs } from '../sim/ground.js';
 import { comfortMark } from '../sim/ratings.js';
@@ -46,6 +46,17 @@ test('each way of cleaning takes, costs and settles as it says, and shows on the
   const shown = cleaningChoices(world, craft, 1); assert.deepEqual(shown.map((x) => x.id), rules.cleaning.map((x) => x.id)); assert.ok(shown[0].points < 0 && shown[1].points === 0 && shown[2].points > 0); assert.ok(shown[0].minutes < shown[1].minutes && shown[1].minutes < shown[2].minutes);
   // About 40 flights take a cabin nearly all of the way to where it settles, from either side.
   for (const level of rules.cleaning) { const s = start(level.id), r = s.seats.planes[1], flight = { from: 'SYD', to: 'HBA', leavesAt: now, landsAt: now + 2 * HOUR }; for (const from of [0.3, 1]) { r.clean = from; for (let i = 0; i < 60; i++) flown(world, s, s.fleet[0], flight); assert.ok(Math.abs(r.clean - level.settles) < 0.02, level.id); } }
+});
+test('what people feel ends where the choice says it settles, and does not go back and forth', () => {
+  for (const level of rules.cleaning) { const s = start(level.id), r = s.seats.planes[1], flight = { from: 'SYD', to: 'HBA', leavesAt: now, landsAt: now + HOUR }; r.wear = rules.start.stored; let moves = 0; for (let i = 0; i < 120; i++) { flown(world, s, s.fleet[0], flight); r.wear = rules.start.stored; if (feelAgain(world, r)) moves++; } assert.ok(Math.abs(r.felt - curve(rules.cleanComfort, level.settles)) < 0.001, `${level.id} ${r.felt}`); assert.ok(moves <= 4); }
+});
+test('the average for airlines without cabins of their own is what a player pays and feels over the life of a set of seats', () => {
+  for (const level of rules.cleaning) {
+    const save = start(level.id), plane = save.fleet[0], r = save.seats.planes[1], hours = 2, flight = { from: 'SYD', to: 'HBA', leavesAt: now, landsAt: now + hours * HOUR }, type = typeOf(world, plane), came = world.cabin.starts.find((s) => s.aircraft === type); let flights = 0, feel = 0; r.wear = 0; r.clean = level.settles;
+    while (r.wear < rules.wearWarns) { flown(world, save, plane, flight); feel += curve(rules.cleanComfort, r.clean) + curve(rules.wearComfort, r.wear); flights++; }
+    plane.cabin = copy(came); const quote = fittingFor(world, save, plane, came, now, true), sold = quote.out.reduce((sum, s) => sum + resaleOf(world, s.seat, s.count, r.wear), 0), each = seatsPerHour(world, type, came, level), near = (a, b) => assert.ok(Math.abs(a / b - 1) < 0.01, `${level.id} ${a} ${b}`);
+    near(each.cost, (quote.total - sold) / (flights * hours)); near(each.ground, quote.ms / HOUR / (flights * hours)); assert.ok(Math.abs(averageFeel(world, level) - feel / flights) < 0.01);
+  }
 });
 test('seats last as long as the cleaning says, and longer with a thorough one', () => {
   const years = (id) => { const s = start(id), r = s.seats.planes[1], { body } = typeFacts(world, s.fleet[0].type ?? craftOf(world, s.fleet[0]).type), hours = world.orders.used.hoursAYear[body], flight = { from: 'SYD', to: 'HBA', leavesAt: now, landsAt: now + 2 * HOUR }; r.wear = 0; let n = 0; while (!isWornOut(r) && n < 1e5) { flown(world, s, s.fleet[0], flight); n++; } return (n * 2) / hours; };

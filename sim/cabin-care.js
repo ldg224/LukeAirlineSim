@@ -3,7 +3,7 @@
 import { curve, find } from './cabin.js';
 import { chance } from './chance.js';
 import { DAY, HOUR } from './clock.js';
-import { resaleOf } from './fitting.js';
+import { quoteFitting, resaleOf } from './fitting.js';
 import { typeFacts, typeOf } from './fleet.js';
 import { cleanTimesAfter } from './ground.js';
 import { profileOn } from './service.js';
@@ -49,7 +49,7 @@ export function flown(world, save, plane, { from, to, leavesAt, landsAt }) {
 // A check, or a new cabin: spotless again. wear is given when seats were changed.
 export function cleaned(save, id, wear) { const r = save.seats?.planes?.[id]; if (r) Object.assign(r, { clean: 1, ...(wear === undefined ? {} : { wear }) }); return r; }
 // Brings what people feel up to date. Says if it moved, so that flights on sale can be worked out again.
-export function feelAgain(world, r) { const points = pointsOf(world, r), step = world.cabinCare.comfortStep; if (Math.abs(points - r.felt) < step) return false; r.felt = inSteps(world, points); return true; }
+export function feelAgain(world, r) { const points = pointsOf(world, r); if (Math.abs(points - r.felt) < world.cabinCare.comfortMoves) return false; r.felt = inSteps(world, points); return true; }
 // How many times as fast an aircraft wears between its checks, by how clean it is kept.
 export const wearTimes = (world, save, plane) => { const r = save.seats?.planes?.[plane.id]; return r ? curve(world.cabinCare.faultTimes, r.clean) : 1; };
 export const isWornOut = (r) => r?.wear >= 1 && !r.bare;
@@ -58,4 +58,15 @@ export const wearName = (world, wear) => world.cabinCare.wearNames.find(([upTo])
 export const hasNoSeats = (save, id) => Boolean(save.seats?.planes?.[id]?.bare);
 // What the seats taken out of an aircraft would sell for. It is worth that much less without them.
 export const missingWorth = (world, save, id) => (save.seats?.planes?.[id]?.missing ?? []).reduce((sum, s) => sum + resaleOf(world, s.seat, s.count, s.wear), 0);
+// The same, averaged, for airlines whose cabins aren't followed one by one. They change their seats when a player is warned about theirs.
+// What seats cost for each hour in the air, once the worn ones are sold: dollars, and the hours on the ground while new ones go in.
+export function seatsPerHour(world, type, came, level) {
+  const { wearWarns } = world.cabinCare, quote = quoteFitting(world, [], came, came, came, { fresh: true }), sold = quote.out.reduce((sum, s) => sum + resaleOf(world, s.seat, s.count, wearWarns), 0), flying = wearWarns * lifeHours(world, typeFacts(world, type).body, level);
+  return { cost: (quote.total - sold) / flying, ground: quote.ms / HOUR / flying };
+}
+// The comfort points people feel: how clean this way of cleaning keeps a cabin, and the middle of a set of seats' life with them.
+export function averageFeel({ cabinCare: rules }, level) {
+  const { wearWarns, wearComfort } = rules, at = [0, ...wearComfort.map(([x]) => x).filter((x) => x > 0 && x < wearWarns), wearWarns], worth = at.map((x) => curve(wearComfort, x));
+  return curve(rules.cleanComfort, level.settles) + at.slice(1).reduce((sum, x, i) => sum + (x - at[i]) * (worth[i] + worth[i + 1]) / 2, 0) / wearWarns;
+}
 export const isUsableCare = (r) => [r?.clean, r?.wear, r?.felt].every(Number.isFinite) && [r.clean, r.wear].every((x) => x >= 0 && x <= 1) && (r.bare === undefined || Number.isFinite(r.bare)) && (r.missing === undefined || (Array.isArray(r.missing) && r.missing.every((s) => typeof s.seat === 'string' && Number.isInteger(s.count) && s.count > 0)));
