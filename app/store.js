@@ -10,8 +10,7 @@ export async function loadWorld() {
   const names = [...new Set(['menu', 'airports', 'region', 'aircraft', 'cabin', 'economy', 'founding', 'flying', 'astronomy', 'photos', 'credits', 'leases', 'registrations', 'checklist', 'bills', 'story', 'intro',
     'routes', 'routes-overseas', 'overseas-flown-today', 'flown-today', 'airport-traffic', 'airport-traffic-world', 'demand', 'appeal', 'bookings', 'fares', 'service', 'travellers', 'flight-costs', 'charges', 'curfews', 'lateness', 'aircraft-running', 'turnaround', 'chance', 'rights', 'connections', 'rights-estimates', 'international-airports', ...dataNames()])];
   const [settings, ...parts] = await Promise.all([read('config/settings.json'), ...names.map((n) => read(`data/${n}.json`))]);
-  const [outline, figures] = await Promise.all([read(settings.map.outline), read(settings.figures)]);
-  return { settings, outline, figures, ...Object.fromEntries(names.map((n, i) => [camel(n), parts[i]])) };
+  return { settings, figures: await read(settings.figures), ...Object.fromEntries(names.map((n, i) => [camel(n), parts[i]])) };
 }
 
 // takeOver gives some of the names the browser keeps things under to another store, so what they hold is never written in the browser.
