@@ -44,3 +44,8 @@ test('the code never names an airport, aircraft, country, seat or class', () => 
   for (const f of code) { const s = noComments(text(f)); for (const n of names) assert.ok(!new RegExp(`(?<![\\w])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w])`).test(s), `${f} names ${n}`); // store.js lists data file names, and one file shares its name with a class.
     for (const i of ids) if (!(f === 'app/store.js' && dataFiles.includes(i))) assert.ok(!new RegExp(`['"\`]${i}['"\`]`).test(s), `${f} names ${i}`); }
 });
+// A page's style files stay loaded after you leave it, so a size set in two of them would change whichever page came first.
+test('each size name is set in one style file', () => {
+  const where = {}; for (const f of new Set([...files('styles/', '.tokens.css'), 'styles/tokens.css'])) for (const [, name] of text(f).matchAll(/(--[a-z0-9-]+)\s*:/g)) (where[name] ??= new Set()).add(f);
+  assert.deepEqual(Object.entries(where).filter(([, at]) => at.size > 1).map(([name, at]) => `${name}: ${[...at].join(', ')}`), []);
+});
