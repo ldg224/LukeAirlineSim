@@ -1,3 +1,2 @@
 /* The way back up, and a country's three parts */
-.land-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); color: var(--ink-dim); font-size: var(--text-s); } .land-crumbs .icon { width: var(--icon-s); height: var(--icon-s); }
-[data-layout="phone"] .land-crumbs a { display: inline-flex; align-items: center; min-height: var(--touch); } .land-rows li { grid-template-columns: minmax(0, 1fr) auto; }
+.land-rows li { grid-template-columns: minmax(0, 1fr) auto; }
