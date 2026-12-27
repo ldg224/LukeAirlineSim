@@ -3,6 +3,6 @@
 :root { --cb-cols: var(--cb-pic) minmax(0, 1fr) auto; --cb-end: 3; --cb-side: end; --cb-flow: column; --cb-field: 150px; }
 /* On a phone, what a seat would change goes under its name, on one line. */
 @media (max-width: 720px) { :root { --cb-pic: 64px; --cb-cols: var(--cb-pic) minmax(0, 1fr); --cb-end: 2; --cb-side: start; --cb-flow: row wrap; --cb-effect-w: 0; --cb-field: 110px; --cb-space-w: 130px; } }
-:root { --cb-design: 21rem; --cb-type: 13rem; --cb-small: 2.25rem; --cb-small-w: 5.5rem; --cb-pick: 5.5rem; --cb-row: 3.75rem; --cb-menu: 9rem; --cb-code: 2rem; --cb-figure: 4.5rem; --cb-fields: repeat(4, minmax(0, 1fr)); --cb-bar: 5.5rem; --cb-score: 2.25rem; --cb-wifi: 13rem; }
+:root { --cb-design: 21rem; --cb-type: 13rem; --cb-small: 2.25rem; --cb-small-w: 5.5rem; --cb-pick: 5.5rem; --cb-row: 3.75rem; --cb-menu: 9rem; --cb-code: 2rem; --cb-figure: 4.5rem; --cb-fields: repeat(4, minmax(0, 1fr)); --cb-bar: 5.5rem; --cb-score: 2.25rem; --cb-wifi: 13rem; --cb-place-w: 6rem; --cb-place-h: 4.5rem; }
 :root[data-layout="laptop"] { --cb-design: 18rem; --cb-type: 11.5rem; }
-:root[data-layout="phone"] { --cb-pick: 4.5rem; --cb-fields: 1fr 1fr; --cb-figure: 3rem; }
+:root[data-layout="phone"] { --cb-place-w: 4rem; --cb-place-h: 3.5rem; --cb-pick: 4.5rem; --cb-fields: 1fr 1fr; --cb-figure: 3rem; }
