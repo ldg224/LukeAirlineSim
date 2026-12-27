@@ -1,4 +1,4 @@
-// The user's rule: no hardcoded values. Fails on stray numbers, colours, sizes, times or names in the code.
+// No hardcoded values. Fails on stray numbers, colours, sizes, times or names in the code.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { json, text, files } from './load.js';
