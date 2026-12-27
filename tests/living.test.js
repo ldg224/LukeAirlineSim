@@ -1,7 +1,7 @@
 // The airlines that run themselves after The Great Reset.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { world } from './load.js';
+import { json, world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { airlinesAt, airlinesIn, airlinesOn, fleetOf, flightsOn, networkOf, weekOf } from '../sim/airlines.js';
 import { DAY, WEEK } from '../sim/clock.js';
@@ -33,6 +33,7 @@ const begin = (w) => bringForward(foundAirline({ name: 'Test Air', iata: 'T7', i
 // Nine weeks of the new world, with the player only watching. Every test looks at the same ones.
 const first = begin(after), later = advance(first, on(9), after), ids = airlinesNow(after, later), { living } = later;
 
+test('a new airline starts after The Great Reset', () => { assert.equal(json('data/living.json').on, true); });
 test('one setting decides the world a new airline starts in, and an airline stays in the world it started in', () => {
   const now = begin(world); assert.ok(!isLiving(now)); assert.ok(isLiving(first)); assert.ok(isUsableSave(first, first.version, world)); assert.ok(isUsableSave(sent(later), later.version, world));
   assert.ok(!isLiving(bringForward(now, after))); assert.ok(isLiving(bringForward(first, world)));
