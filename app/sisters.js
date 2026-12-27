@@ -4,6 +4,7 @@ import { pack, unpack } from './pack.js';
 import { openText, put, putRaw } from './shelf.js';
 import { readText } from './store.js';
 import { isUsableSave, bringForward } from '../sim/airline.js';
+import { worldFor } from '../sim/faces.js';
 import { inTurns } from './catch-up.js';
 import { HOUR } from '../sim/clock.js';
 import { act, inSteps } from '../sim/live.js';
@@ -50,7 +51,7 @@ export function makeSisters({ world, now, current, swap, changed, unread }) {
   async function flown(at) {
     for (;;) {
       const text = readText(keyOf(at)); if (!text) return null; const had = looked.get(at);
-      const fly = async () => { const from = had?.text === text ? await had.save : await read(at); return from && inTurns(inSteps(from, Math.max(now(), from.advancedTo), world, ui.catchUpHours * HOUR), { ui }); }, job = { text, save: fly() }; looked.set(at, job);
+      const fly = async () => { const from = had?.text === text ? await had.save : await read(at); return from && inTurns(inSteps(from, Math.max(now(), from.advancedTo), worldFor(world, from), ui.catchUpHours * HOUR), { ui }); }, job = { text, save: fly() }; looked.set(at, job);
       try { const save = await job.save; if (readText(keyOf(at)) === text) return save; } catch (error) { looked.delete(at); throw error; }
     }
   }

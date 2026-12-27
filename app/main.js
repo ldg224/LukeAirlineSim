@@ -11,6 +11,7 @@ import { drawMenu } from './menu.js';
 import { drawPlan } from './plan.js';
 import { planCabin, find } from '../sim/cabin.js';
 import { bringForward } from '../sim/airline.js';
+import { airlinesFor } from '../sim/faces.js';
 import { countriesIn } from '../sim/geo.js';
 import { catchingUp, inTurns } from './catch-up.js';
 import { problemsToFix, forward } from '../sim/summary.js';
@@ -59,8 +60,10 @@ function catchUp(later = false) {
   if (mark() !== was && !later) { keep(true); showCount(); }
 }
 
+// The other airlines are called what they are called in the airline that is opening.
+const opening = (next) => { world.airlines = airlinesFor(world, next); return next; };
 // The open airline. One that can't be read is kept beside it (app/sisters.js).
-const readSave = () => sisters.read();
+const readSave = async () => opening(await sisters.read());
 
 // The saved airline was changed by another tab or another device: show that one. Until it is open, the old one must not be saved over it.
 async function follow() { const at = scrollY; turn += 1; flying = false; following = true; try { sisters.again(); save = await readSave(); } finally { following = false; } if (save && isLong(save.advancedTo)) await wake(); draw(); scrollTo(0, at); }
@@ -89,7 +92,7 @@ function showMenu() { drawMenu(app.querySelector('.menu nav'), { menu: world.men
 const homeLine = (at) => `${save.airline.iata} · ${placeName(at)} (${at.iata})`;
 // Swaps in another airline, or none at all.
 function take(next) {
-  save = next && bringForward(next, world);
+  save = opening(next && bringForward(next, world));
   if (save) { keep(); markSeen(); } else { sisters.clear(); for (const key of ['seenKey', 'foldKey']) putRaw(world.settings.game[key], null); online?.changed(); }
 }
 // Flies the airline a long way on, a stretch at a time, with a window that says how far it has come if it takes a while. Gives nothing if the airline was changed before it was done, here, in another tab or on another device.
@@ -129,7 +132,7 @@ function context() {
     // Swaps in every airline of a backup, or none at all. If they can't be shown, the old ones come back, untouched.
     replaceSave: async (next) => {
       if (!next) { take(null); goToDashboard(); return; } const before = save, list = [next].flat(); following = true;
-      try { await sisters.replace(list); following = false; save = null; take(list[0]); const tell = await catchUpFrom(list[0].lastOpenedAt); keep(); goToDashboard(); tell(); } catch (error) { following = false; save = before; draw(true); throw error; } await settle();
+      try { await sisters.replace(list); following = false; save = null; take(list[0]); const tell = await catchUpFrom(list[0].lastOpenedAt); keep(); goToDashboard(); tell(); } catch (error) { following = false; save = opening(before); draw(true); throw error; } await settle();
     },
     // The player's other airlines: see app/sisters.js. open shows another one, leave removes the open one and shows the next, and start founds one and shows it.
     sisters: { count: sisters.count, all: sisters.all, move: sisters.move, close: sisters.close, open: openAirline, leave: () => { following = true; sisters.drop(); return showOpen(); },

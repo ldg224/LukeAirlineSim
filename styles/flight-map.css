@@ -1,6 +1,5 @@
-/* The aircraft on the map, and the line of the chosen one. Route Map draws its lines with these too. The page's layout is in map-page.css */
-.sky .map-planes path { paint-order: stroke; stroke-linejoin: round; stroke-width: var(--sky-halo); } .sky .map-planes .is-other { fill: var(--map-dot); } .sky .map-planes .is-dim { fill: color-mix(in srgb, var(--live) var(--sky-dim), var(--land)); } .sky .map-planes .is-dim.is-other { fill: color-mix(in srgb, var(--map-dot) var(--sky-dim), var(--land)); } .map-track { pointer-events: none; } .map-track path { fill: none; stroke: var(--live); stroke-linejoin: round; } .map-track path.is-other { stroke: var(--map-dot); } .map-track .is-flown { stroke-width: var(--w); stroke-linecap: round; } .map-track .is-ahead { stroke-width: var(--sky-edge); }
-.sky-key .is-others::before { width: var(--s3); height: var(--s3); background: var(--map-dot); } [data-layout="phone"] .sky .map-dot.small { display: none; } .sky-key { margin-left: auto; padding: var(--s3) var(--s4); } .sky-fold summary { white-space: nowrap; } [data-layout="phone"] :is(.sky-fold, .sky-key) { flex: 1 0 auto; }
+/* The flights beside the map. The map draws its own aircraft and lines (app/map.js), and the page's layout is in map-page.css */
+.sky-key .is-others::before { width: var(--s3); height: var(--s3); background: var(--map-dot); } .sky-key { margin-left: auto; padding: var(--s3) var(--s4); } .sky-fold summary { white-space: nowrap; } [data-layout="phone"] :is(.sky-fold, .sky-key) { flex: 1 0 auto; }
 
 /* The flights in the air, soonest to land first */
 .sky-list button { grid-template-columns: minmax(0, 1fr) auto; } .sky-list [aria-current] { background: var(--go-soft); } .sky-list .airline-name .tail { width: var(--s4); height: var(--s4); }
