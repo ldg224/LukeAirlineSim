@@ -2,3 +2,5 @@
 :root { --hello-h: 13.5rem; --hello-text: clamp(2rem, 3.4vw, 3.125rem); --hello-most: 34rem; --hello-line: 1.06; --band-w: 72%; --under: .13; --figure-card: 8.25rem; --home-live: 25rem; --bars-h: 9rem; --bar-word: 1.5rem; }
 :root[data-theme="dark"] { --under: .2; }
 :root[data-layout="phone"] { --hello-h: 0; --hello-under: 5.5rem; --hello-text: 1.875rem; --band-w: 100%; --figure-card: 0; }
+:root { --race-row: 1.75rem 2.75rem minmax(0, 1fr) 6rem 9rem; }
+:root[data-layout="phone"] { --race-row: 1.75rem minmax(0, 1fr) auto; --race-in: 3rem; }
