@@ -22,7 +22,7 @@ function airportsLike({ airports, region }, text) {
 export const searchAirports = (world, text) => airportsLike(world, text).slice(0, world.settings.ui.searchResults);
 
 // Every page in the menu, with the folders it sits in. The folder's icon stands for the page.
-const pagesWithin = (items, inside = [], mark = null) => items.flatMap((x) => (x.holds ? pagesWithin(x.holds, [...inside, x.name], x.icon ?? mark) : [{ mark: x.icon ?? mark, title: x.title ?? x.name, note: inside.length ? `Page in ${inside.join(', ')}` : 'Page', words: [x.name, ...inside].join(' '), go: `#${x.page}` }]));
+const pagesWithin = (items, inside = [], mark = null) => items.flatMap((x) => (x.holds || x.tabs ? pagesWithin(x.holds ?? x.tabs.filter((t) => !t.hidden), [...inside, x.name], x.icon ?? mark) : [{ mark: x.icon ?? mark, title: x.title ?? x.name, note: inside.length ? `Page in ${inside.join(', ')}` : 'Page', words: [x.name, ...inside].join(' '), go: `#${x.page}` }]));
 
 // Everything in the game that matches, in groups. The group holding the best match comes first, and each says how many there are.
 export function searchAll(world, save, text) {

@@ -1,6 +1,6 @@
 // The menu: the pages always in view, the player's favourites, then every other page in folders that open and close, all from data/menu.json. On a phone the folders are tabs along the bottom, and each opens a sheet.
 import { esc, icon } from './dom.js';
-import { pagesIn } from './pages.js';
+import { linesIn, isOn } from './pages.js';
 import { readText, writeText } from './store.js';
 
 let scrolled = 0, choosing = false, press = null;
@@ -22,17 +22,18 @@ addEventListener('pointerup', (e) => {
 export function drawMenu(nav, options, kept = null) {
   const { menu, key, favouritesKey, page, isPhone, drawn } = options, stored = (name, none) => { try { return JSON.parse(readText(name)) ?? none; } catch { return none; } };
   // Only pages inside folders can be favourites: the others are always in view.
-  const within = pagesIn(menu.filter((x) => x.holds)), liked = stored(favouritesKey, []).map((name) => within.find((x) => x.page === name)).filter(Boolean), likes = (name) => liked.some((x) => x.page === name);
+  // A favourite saved as a page that is now a tab counts as its line.
+  const within = linesIn(menu.filter((x) => x.holds)), liked = [...new Set(stored(favouritesKey, []).map((name) => within.find((x) => isOn(x, name))).filter(Boolean))], likes = (name) => liked.some((x) => isOn(x, name));
   // What the player opened or closed. A folder nobody has touched starts closed, and the folders inside it start open.
-  const chosen = stored(key, {}), holds = (x) => pagesIn([x]).some((p) => p.page === page), id = (x) => `menu-${esc(x.folder)}`;
+  const chosen = stored(key, {}), holds = (x) => linesIn([x]).some((line) => isOn(line, page)), id = (x) => `menu-${esc(x.folder)}`;
   const heart = (x) => `<button type="button" class="like" data-like="${esc(x.page)}" aria-pressed="${likes(x.page)}" aria-label="Favourite ${esc(x.title ?? x.name)}">${icon(likes(x.page) ? 'heart-full' : 'heart')}</button>`;
   // A favourite is marked as the page you are on in one place only: among the favourites.
-  const link = (x, name = x.name, current = x.page === page && !likes(page)) => `<a href="#${esc(x.page)}" ${current ? 'aria-current="page"' : ''}>${x.icon ? icon(x.icon) : ''}<span>${esc(name)}</span>${x.count ? `<em class="count" data-count="${esc(x.count)}" hidden></em>` : ''}</a>`;
+  const link = (x, name = x.name, current = isOn(x, page) && !likes(page)) => `<a href="#${esc(x.page)}" ${current ? 'aria-current="page"' : ''}>${x.icon ? icon(x.icon) : ''}<span>${esc(name)}</span>${x.count ? `<em class="count" data-count="${esc(x.count)}" hidden></em>` : ''}</a>`;
   const button = (x, open, mark) => `<button type="button" data-folder="${esc(x.folder)}" class="${holds(x) ? 'has-page' : ''}" aria-expanded="${open}" aria-controls="${id(x)}">${x.icon ? icon(x.icon) : ''}<span>${esc(x.name)}</span>${mark}</button>`;
-  const list = (items, inside) => `<ul>${items.map((x) => `<li>${x.holds ? `${button(x, kept ? kept.open.has(x.folder) : (holds(x) && !likes(page)) || (inside ? chosen[x.folder] ?? true : !within.some((p) => p.page === page) && Boolean(chosen[x.folder])), icon('chevron-right'))}<div class="folder" id="${id(x)}">${list(x.holds, true)}</div>` : `${link(x)}${choosing && inside ? heart(x) : ''}`}</li>`).join('')}</ul>`;
+  const list = (items, inside) => `<ul>${items.map((x) => `<li>${x.holds ? `${button(x, kept ? kept.open.has(x.folder) : (holds(x) && !likes(page)) || (inside ? chosen[x.folder] ?? true : !within.some((line) => isOn(line, page)) && Boolean(chosen[x.folder])), icon('chevron-right'))}<div class="folder" id="${id(x)}">${list(x.holds, true)}</div>` : `${link(x)}${choosing && inside ? heart(x) : ''}`}</li>`).join('')}</ul>`;
   const mover = (x, step, word, off) => `<button type="button" class="like is-${step < 0 ? 'up' : 'down'}" data-move="${step}" data-of="${esc(x.page)}" aria-label="Move ${esc(x.title ?? x.name)} ${word}" ${off ? 'disabled' : ''}>${icon('chevron-right')}</button>`;
   const favourites = `<section class="likes" aria-label="Favourites"><header><b>Favourites</b><button type="button" data-choose aria-pressed="${choosing}">${choosing ? 'Done' : 'Choose'}</button></header>
-    ${liked.length ? `<ul class="liked">${liked.map((x, i) => `<li>${link(x, x.title ?? x.name, x.page === page)}${choosing ? `${mover(x, -1, 'up', !i)}${mover(x, 1, 'down', i === liked.length - 1)}${heart(x)}` : ''}</li>`).join('')}</ul>` : ''}${choosing && !liked.length ? '<p>Open a folder and press the heart beside a page to keep it here.</p>' : ''}</section>`;
+    ${liked.length ? `<ul class="liked">${liked.map((x, i) => `<li>${link(x, x.title ?? x.name, isOn(x, page))}${choosing ? `${mover(x, -1, 'up', !i)}${mover(x, 1, 'down', i === liked.length - 1)}${heart(x)}` : ''}</li>`).join('')}</ul>` : ''}${choosing && !liked.length ? '<p>Open a folder and press the heart beside a page to keep it here.</p>' : ''}</section>`;
   // The favourites come after the single pages and before the first folder.
   const withFavourites = (items) => { const at = items.findIndex((x) => x.holds); return `${list(items.slice(0, at), false)}${favourites}${list(items.slice(at), false)}`; };
   const sheet = (x) => `${button(x, kept?.open.has(x.folder) ?? false, '')}<div class="sheet" id="${id(x)}">${x.tab ? list(x.holds, true) : withFavourites(x.holds)}</div>`;

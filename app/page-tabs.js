@@ -1,0 +1,10 @@
+// The tabs of one menu line, under a page's heading. Each is a link to a page of its own, so every tab has its own address.
+import { esc } from './dom.js';
+import { isOn, linesIn } from './pages.js';
+
+// The line this page is a tab of, or null.
+export const lineOf = (menu, page) => linesIn(menu).find((x) => x.tabs && isOn(x, page)) ?? null;
+export function pageTabs({ world, page }) {
+  const line = lineOf(world.menu, page.page);
+  return line ? `<nav class="segment page-tabs" aria-label="${esc(line.name)}">${line.tabs.filter((x) => !x.hidden).map((x) => `<a href="#${esc(x.page)}" ${x.page === page.page ? 'aria-current="page"' : ''}>${esc(x.name)}</a>`).join('')}</nav>` : '';
+}
