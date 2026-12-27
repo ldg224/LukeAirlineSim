@@ -13,13 +13,24 @@ import { fillWeek, newLeg } from '../sim/timetable.js';
 import { forecast, placesFrom } from '../sim/routes.js';
 import { hiringFor, personnel } from '../sim/systems/personnel.js';
 import { typeFacts } from '../sim/fleet.js';
-import { nextLetters, takeUsed } from '../sim/systems/orders.js';
+import { nextLetters, refitUsed, takeUsed } from '../sim/systems/orders.js';
 import { wagesWeekly } from '../sim/personnel.js';
 
 const now = Date.UTC(2026, 11, 27, 3), start = (home, at = now) => fillAll(world, bringForward(foundAirline({ name: 'First Air', iata: 'BZ', icao: 'BZZ', home, colour: world.founding.colour }, at, { economy: world.economy, version: 1 }), world));
-const take = (save, x) => act(save, now, world, 'orders', (_, mine, out) => takeUsed(world, mine, out, { id: x.id, finance: 'lease', years: world.orders.leaseUsed.usual, letters: nextLetters(world, mine) }, now)).save;
+const take = (save, x, design = null) => act(save, now, world, 'orders', (_, mine, out) => takeUsed(world, mine, out, { id: x.id, finance: 'lease', years: world.orders.leaseUsed.usual, letters: nextLetters(world, mine), design }, now)).save;
 const planned = (save, to) => { const [plane] = save.fleet, home = save.airline.home, ends = [home, to]; return { plane, week: { aircraft: plane.id, legs: fillWeek(planFor(world, plane, save), home, to, [], now), fares: { [routeId(...ends)]: { ends, fares: airlineFares(world, save, ends, now) } } } }; };
 
+test('with another cabin, it can first fly from home once the cabin is in and it has flown there', () => {
+  const home = 'MEL', save = { ...start(home), cash: 1e10 }, zone = airportOf(world, home).zone, step = world.flying.stepMinutes; let seen = 0;
+  for (const x of usedOn(world, save, now)) {
+    const design = world.cabin.starts.find((s) => s.aircraft === x.type && s.id !== x.came), refit = design && refitUsed(world, save, x, 'lease', design, now), ready = refit && !refit.why && readyFrom(world, save, x, home, now, { design, readyAt: refit.readyAt }); if (!ready || ready.way?.stops.length) continue;
+    // Somewhere to fly that takes as long to get ready for as going back would, and isn't where it is parked, so it has to come home first.
+    const mine = take(save, x, design), [plane] = mine.fleet, plan = planFor(world, plane, mine), last = ready.way?.legs.at(-1), turn = (to) => last && plan.ground(last, { from: home, to }).minutes, to = last ? world.airports.find((a) => ![home, x.at, last.from].includes(a.iata) && plan.trip(home, a.iata).km < plan.craft.rangeKm && turn(a.iata) === turn(last.from)).iata : 'SYD';
+    const at = localAt(ready.at, zone).minutes, legs = (m) => [newLeg(101, home, to, { at: m }), newLeg(102, to, home, { follows: 101 })]; assert.equal(startOf(world, mine, plane, legs(at), now).at, ready.at, `${x.id} from ${x.at}`); if (last) assert.ok(ready.way.legs[0].leavesAt >= refit.readyAt);
+    assert.ok(readyFrom(world, save, x, home, now).at < ready.at); if (at >= step) assert.ok(startOf(world, mine, plane, legs(at - step), now).at > ready.at); if (++seen === 12) break;
+  }
+  assert.equal(seen, 12);
+});
 test('an aircraft can first fly from home exactly when the Used Market says', () => {
   const home = 'MEL', save = start(home), zone = airportOf(world, home).zone, list = usedOn(world, save, now), step = world.flying.stepMinutes;
   // Some that are home already, some close by and some far enough away to need fuel on the way.
