@@ -17,6 +17,7 @@ import { rentGate } from '../sim/systems/gates.js';
 import { answerOffer, askForMore, endEarly, incomeFor, propose } from '../sim/systems/partnerships.js';
 import { askOf, codeshareWorth, fairPay, feelingOf, feelingWord, fliesFor, ideasOf, idleOf, leadOf, moreFor, reasonsOf, rivalFor, wishFor } from '../sim/wishes.js';
 import { messages } from '../sim/story.js';
+import { feelingsCard } from '../app/wish.js';
 
 const on = { ...world, living: { ...world.living, on: true } }, START = Date.UTC(2027, 0, 4), { wishes: rules, partnerships: { pay } } = on, sent = (x) => JSON.parse(JSON.stringify(x));
 const fmt = { whole: String, money: (n) => `$${n}`, percent: (n) => `${Math.round(n * 100)}%`, count: (n, a, b) => `${n} ${n === 1 ? a : b}` };
@@ -85,4 +86,11 @@ test('an airline that closes takes its deals, questions and feelings with it', (
 });
 test('the player can still ask first, and a lent gate pays what the message said', () => {
   const s = answer(withOffer(gate), true); assert.equal(incomeFor(on, s, s.partnerships.deals[0], day), gate.weekly); const r = change(save, (mine, copy, out) => propose(on, copy, mine, out, { kind: 'interline', airline: codeshare.airline }, day)); assert.equal(r.problem, undefined); assert.equal(r.save.partnerships.asks.length, 1);
+});
+
+test("an airline's page says how it feels about you, and says nothing about an airline without feelings", () => {
+  const ctx = (s) => ({ world: on, save: s, fmt: { ...fmt, shortDay: (ms) => new Date(ms).toISOString().slice(0, 10) }, now: () => now, home: { zone: 'Australia/Melbourne' } }), [airline] = ids;
+  assert.match(feelingsCard(ctx(save), airline), /How It Feels About You.*haven’t dealt with each other/);
+  const said = answer(withOffer(codeshare), true), card = feelingsCard(ctx(said), codeshare.airline); assert.match(card, /You Said Yes/); assert.match(card, /\+18/);
+  assert.equal(feelingsCard(ctx(save), 'no-such-airline'), ''); const old = { ...save }; delete old.living; assert.equal(feelingsCard(ctx(old), airline), '');
 });
