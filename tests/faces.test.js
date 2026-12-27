@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { world } from './load.js';
 import { foundAirline, bringForward } from '../sim/airline.js';
-import { airlineOf, airlinesIn, airlinesOn } from '../sim/airlines.js';
+import { airlineOf, airlinesIn, airlinesOn, whoHasCode } from '../sim/airlines.js';
 import { airlinesFor, worldFor } from '../sim/faces.js';
+import { onlyThoseIn } from '../sim/living.js';
 import { named, tail } from '../app/tail.js';
 import { isPainted, paintedFor, wearsNow } from '../app/plane.js';
 
@@ -13,12 +14,17 @@ const START = Date.UTC(2027, 0, 4), on = { ...world, living: { ...world.living, 
 
 test('an airline from before keeps the names it knows, and one started afterwards has the new ones, whatever the setting says later', () => {
   assert.equal(worldFor(world, before), world); assert.equal(worldFor(on, before).airlines, world.airlines);
-  for (const from of [world, on]) for (const x of airlinesIn(worldFor(from, after))) { const was = airlineOf(world, x.id); assert.equal(x.name, was.after.name); assert.equal(x.square, x.id); assert.deepEqual([x.iata, x.home, x.kind, x.bases, x.dials], [was.iata, was.home, was.kind, was.bases, was.dials]); assert.ok(!('after' in x) && !('symbol' in x)); }
+  for (const from of [world, on]) for (const x of airlinesIn(worldFor(from, after))) { const was = airlineOf(world, x.id); assert.equal(x.name, was.after.name); assert.equal(x.square, x.id); assert.deepEqual([x.iata, x.icao, x.home, x.kind, x.bases, x.dials], [was.after.iata ?? was.iata, was.after.icao ?? was.icao, was.after.home ?? was.home, was.kind, was.after.bases ?? was.bases, was.dials]); assert.ok(!('after' in x) && !('symbol' in x)); }
   const there = worldFor(world, after); assert.equal(worldFor(world, after), there, 'it is made once'); assert.equal(airlinesFor(there, before), world.airlines, 'and leads back');
   assert.equal(airlinesFor(on, null), there.airlines, 'a new airline is checked against the names it will meet'); assert.equal(airlinesFor(world, null), world.airlines);
 });
 
-test('new names change no flight, fare or share', () => { const day = Math.floor(START / 864e5); for (const id of ['MEL-SYD', 'AKL-SYD', 'DPS-SIN']) assert.deepEqual(airlinesOn(worldFor(world, after), before, id, day), airlinesOn(world, before, id, day)); });
+test('no airline in the new world keeps the code it had, and no two share one', () => {
+  const { founding } = world, all = airlinesIn(world), taken = new Set(all.flatMap((x) => [x.iata, x.icao])), list = airlinesIn(worldFor(onlyThoseIn(on), after)), codes = list.flatMap((x) => [x.iata, x.icao]); assert.equal(list.length, world.living.who.length); assert.equal(new Set(codes).size, codes.length);
+  for (const x of list) { assert.ok(!taken.has(x.iata) && !taken.has(x.icao), x.name); assert.match(x.iata, new RegExp(founding.iataPattern)); assert.match(x.icao, new RegExp(founding.icaoPattern)); assert.equal(whoHasCode(worldFor(onlyThoseIn(on), after), x.iata).id, x.id); }
+});
+
+test('new names change no flight, fare or share', () => { const day = Math.floor(START / 864e5); for (const id of ['MEL-SYD', 'BNE-SYD', 'DPS-SIN']) assert.deepEqual(airlinesOn(worldFor(world, after), before, id, day), airlinesOn(world, before, id, day)); });
 
 test('every airline has a name, a reason, a colour and a logo of its own, in two small files', () => {
   const list = airlinesIn(worldFor(world, after)), differ = (value) => assert.equal(new Set(list.map(value)).size, list.length);
