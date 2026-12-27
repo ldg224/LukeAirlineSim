@@ -5,7 +5,8 @@ import { airportWeekly } from './costs.js';
 import { airportOf } from './demand.js';
 import { enginesHour, kindOf, reaches, routesOf, weeklyFor } from './living-costs.js';
 import { newAt, newRent, onOrder, orderNew, putUp, rentAgain, startOfDay, waitFor } from './market.js';
-import { aboutAirline, backOn, badBoss, costOf, fareOf, flightsFor, flyingOf, isThere, luck, mayFly, momentOn, othersOn, place, routeOfTrip, skiesOf, tripHours, weekOn, yearsOld } from './living-skies.js';
+import { aboutAirline, backOn, badBoss, costOf, fareOf, flightsFor, flyingOf, isThere, luck, mayFly, momentOn, othersOn, place, routeOfTrip, skiesOf, tripHours, weekOn, yearsOld, takesOf } from './living-skies.js';
+import { limitRoom, limitedOn } from './living-limits.js';
 
 const add = (list, value) => { let sum = 0; for (const x of list) sum += value(x); return sum; }, clamp = (n, from, until) => Math.min(until, Math.max(from, n));
 // How wrong an airline is about a route for now: 1 is right, 1.25 thinks it a quarter better than it is.
@@ -20,7 +21,7 @@ const routesFrom = new WeakMap();
 // The routes an airline thinks about from one of its airports with one kind of aircraft, busiest first.
 function choicesFor(world, me, kind, base) {
   if (!routesFrom.has(world.airlines)) routesFrom.set(world.airlines, new Map()); const known = routesFrom.get(world.airlines), key = `${me.id} ${base} ${kind.key}`;
-  if (!known.has(key)) known.set(key, routesOf(world).from.get(base).filter((r) => mayFly(world, me, r) && reaches(world, kind, r)).slice(0, world.living.look.routes).map((r) => ({ r, to: r.ends[0] === base ? r.ends[1] : r.ends[0], hours: tripHours(world, kind, r) })));
+  if (!known.has(key)) known.set(key, routesOf(world).from.get(base).filter((r) => mayFly(world, me, r) && reaches(world, kind, r)).slice(0, world.living.look.routes).map((r) => ({ r, to: r.ends[0] === base ? r.ends[1] : r.ends[0], hours: tripHours(world, kind, r), limit: limitedOn(world, me, r) })));
   return known.get(key);
 }
 
@@ -47,9 +48,11 @@ export function bestDay(world, save, id, plane, day) {
       const view = (c.view ??= viewOf(world, save, id, c.r, day)), flights = flightsFor(c.n + 1); c.cost ||= costOf(world, kind, c.r, plane.engines.built, at, engines);
       const all = weekOn(world, { ...view, kinds: [...view.kinds, { kind, flights }] }).made - view.now - flights * c.cost; return { all, more: (all - c.had) * view.eye - (c.n || places.has(c.to) ? 0 : airportWeekly(world, airportOf(world, c.to))) };
     };
+    // What this week would take of each limit between countries so far.
+    const taken = new Map(), fits = ({ limit }) => !limit || (taken.get(limit.group) ?? 0) + takesOf(limit, kind, 1) <= limitRoom(world, save, limit);
     while (left > 0) {
-      let top = null; for (const c of seen) { if (c.hours > left && !(left === room && c.hours <= longestHours)) continue; c.next ??= worth(c); if (c.next.more > 0 && (!top || c.next.more / c.hours > top.next.more / top.hours)) top = c; }
-      if (!top) break; made += top.next.more; top.had = top.next.all; top.n += 1; top.next = null; left -= top.hours;
+      let top = null; for (const c of seen) { if ((c.hours > left && !(left === room && c.hours <= longestHours)) || !fits(c)) continue; c.next ??= worth(c); if (c.next.more > 0 && (!top || c.next.more / c.hours > top.next.more / top.hours)) top = c; }
+      if (!top) break; made += top.next.more; top.had = top.next.all; top.n += 1; top.next = null; left -= top.hours; if (top.limit) taken.set(top.limit.group, (taken.get(top.limit.group) ?? 0) + takesOf(top.limit, kind, 1));
     }
     if (made > (best?.made ?? 0)) best = { made, base, trips: seen.filter((c) => c.n).map(({ to, n }) => ({ to, perDay: n })) };
   }

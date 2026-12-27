@@ -12,9 +12,11 @@ import { fillWeek } from '../sim/timetable.js';
 import { airlinesNow, isLiving, planesOf } from '../sim/living.js';
 import { firstFare, letGo, sitDown } from '../sim/living-mind.js';
 import { YOU, listed, startOfDay } from '../sim/market.js';
-import { kindOf, reaches, routeCalled } from '../sim/living-costs.js';
+import { kindOf, reaches, routeCalled, routesOf } from '../sim/living-costs.js';
 import { aboutAirline, backOn, badBoss, mayFly, othersOn, routeOfTrip, skiesOf, tripHours } from '../sim/living-skies.js';
 import { movesOn, planesAt, tableOf, timesAt } from '../sim/living-views.js';
+import { limitNow, limitRoom, limitedOn } from '../sim/living-limits.js';
+import { limitFor, usedBy } from '../sim/rights.js';
 import { pack, unpack } from '../app/pack.js';
 
 const START = Date.UTC(2027, 0, 4), after = { ...world, living: { ...world.living, on: true } }, sent = (x) => JSON.parse(JSON.stringify(x));
@@ -112,5 +114,12 @@ test('an airline that owes money gives its worst aircraft back, and one that goe
 test('a bad boss comes now and then, never to a new airline, and leaves again', () => {
   const { bossDays, bossShare, safeDays } = after.living.trouble, turns = 40, days = ids.flatMap((id) => Array.from({ length: turns }, (_, n) => ({ id, day: living.began + safeDays + n * bossDays }))), share = days.filter(({ id, day }) => badBoss(after, later, id, day)).length / days.length; assert.ok(share > bossShare / 2 && share < bossShare * 2, String(share));
   assert.ok(ids.every((id) => !badBoss(after, later, id, later.living.airlines[id].since + safeDays - 1)));
+});
+test('everyone from one country shares its limits to another, and nobody flies over them', () => {
+  const skies = skiesOf(after, later), limits = new Map(); for (const [n, here] of skies.on) for (const row of here.values()) { const r = routesOf(after).routes[n], limit = limitedOn(after, aboutAirline(after, row.id), r); if (limit) limits.set(limit.group, { limit, used: (limits.get(limit.group)?.used ?? 0) + [...row.kinds.values()].reduce((sum, k) => sum + usedBy(limit, k.kind.craft, k.flights / 2), 0) }); }
+  for (const [group, { limit, used }] of limits) { assert.ok(used <= limit.left + limit.over, group); assert.ok(Math.abs(used - skies.used.get(group)) < 1e-6, group); }
+  // All of a limit is free on the first day. What others take, the player can't have, and what the player takes, they can't.
+  const [a, b] = ['MEL', 'NAN'].map((x) => airportOf(world, x)), limit = limitFor(world, 'AU', a, b), whole = limit.left + world.livingRoutes.flown[limit.group]; assert.equal(limitNow(after, first, limit).left, whole); assert.equal(limitNow(world, { timetables: [] }, limit), limit);
+  const busy = sent(later); skiesOf(after, busy).used.set(limit.group, 1000); assert.equal(limitNow(after, busy, limit).left, whole - 1000); assert.equal(limitRoom(after, busy, limitedOn(after, { nations: new Set(['AU']) }, routeCalled(after, 'MEL-NAN'))), whole + limit.over - 1000);
 });
 test('the airlines are saved in far fewer letters, and come back the same', () => { assert.deepEqual(unpack(pack(later, 1)).living, sent(living)); assert.ok(pack({ living }, 1).length < JSON.stringify({ living }).length * 0.6); });
