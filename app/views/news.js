@@ -5,6 +5,7 @@ import { createLiveMap } from '../livemap.js';
 import { airlineOf } from '../../sim/airlines.js';
 import { airportOf } from '../../sim/demand.js';
 import { DAY, WEEK } from '../../sim/clock.js';
+import { isLiving } from '../../sim/living.js';
 import { storiesIn, weeksOfNews } from '../../sim/newsroom.js';
 import { news } from '../../sim/story.js';
 import { photoOf, postProblem, postsLeft, publish, takeDown } from '../../sim/systems/news.js';
@@ -26,7 +27,8 @@ const posted = (world, save) => save.news.posts.map((p) => ({ id: `post:${p.id}`
 
 function feed(box, ctx, yours) {
   const { world, save, fmt, home } = ctx, rules = world.news, now = ctx.now(), last = weeksOfNews(world, save, now), seen = save.news.seen, open = new Set(), city = (c) => esc(placeName(airportOf(world, c))), found = []; let back = 0, maps = [];
-  const older = (n) => { for (const until = Math.min(last, back + n); back < until; back++) found.push(...storiesIn(world, save, now, back, fmt)); };
+  // Weeks with nothing in them are passed over, so asking for older news always brings some while there is any.
+  const older = (n) => { const before = found.length; for (let until = Math.min(last, back + n); back < until || (back < last && found.length === before); back++) found.push(...storiesIn(world, save, now, back, fmt)); };
   if (!yours) older(rules.weeksFirst);
   const picture = (s) => {
     const p = s.picture; if (!p) return '';
@@ -35,7 +37,7 @@ function feed(box, ctx, yours) {
     const x = airlineOf(world, s.airline); return `<div class="news-pic is-sale" style="--c:${esc(x.colour)}">${tail(x)}<b>${fmt.percent(p.off / 100)} Off</b></div>`;
   };
   const card = (s, lead) => {
-    const who = s.own ? save.airline : s.airline && airlineOf(world, s.airline), long = s.text.join('').length > rules.post.foldAt, name = who ? (s.own ? named(who) : `<a href="#airlines/${who.id}">${named(who)}</a>`) : `<span class="airline-name">${icon('gauge')}<span>${esc(rules.fuelDesk)}</span></span>`, shown = s.routes.slice(0, rules.linksShown);
+    const who = s.own ? save.airline : s.airline && airlineOf(world, s.airline), long = s.text.join('').length > rules.post.foldAt, name = who ? (s.own ? named(who) : `<a href="#airlines/${who.id}">${named(who)}</a>`) : `<span class="airline-name">${s.desk ? '' : icon('gauge')}<span>${esc(s.desk ?? rules.fuelDesk)}</span></span>`, shown = s.routes.slice(0, rules.linksShown);
     return `<article class="card news-story ${lead ? 'is-lead' : ''} ${s.picture ? '' : 'is-plain'}">${picture(s)}<div class="news-text"><p class="news-who">${name}<time>${fmt.shortDay(s.at, home.zone)}${s.post?.edited ? ', Edited' : ''}</time>${s.near ? '<em>Your Route</em>' : ''}${!s.own && s.at > seen ? '<em class="is-new">New</em>' : ''}</p>
       <h2>${esc(s.headline)}</h2><div class="${long && !open.has(s.id) ? 'is-folded' : ''}">${s.text.map((t) => `<p>${esc(t).replaceAll('\n', '<br>')}</p>`).join('')}</div>${long ? `<button type="button" class="text-button" data-fold="${esc(s.id)}">${open.has(s.id) ? 'Show Less' : 'Read More'}</button>` : ''}
       ${shown.length ? `<p class="news-links">${shown.map((r) => `<a class="row-button" href="#market-overview/${r}">${r.split('-').map(city).join(' to ')}</a>`).join('')}${s.routes.length > shown.length ? '<a href="#news/changes">All of Them</a>' : ''}</p>` : ''}${s.post ? `<p class="news-links"><a href="#news/write/${s.post.id}">Edit</a><button type="button" class="text-button" data-drop="${s.post.id}">Take Down</button></p>` : ''}</div></article>`;
@@ -76,10 +78,12 @@ const SHOW = [['', 'Everything'], ['near', 'Your Routes'], ['sale', 'Sales']];
 let only = '';
 
 function changes(root, ctx) {
-  const { world, save, fmt, home } = ctx, { newsPerWeek } = world.story, weeks = news(world, save, ctx.now()), open = new Set(), city = (c) => esc(placeName(airportOf(world, c)));
+  // Airlines after The Great Reset change their fares one route at a time, so there are no sales to show.
+  const { world, save, fmt, home } = ctx, shown = SHOW.filter(([key]) => key !== 'sale' || !isLiving(save)); if (!shown.some(([key]) => key === only)) only = '';
+  const { newsPerWeek } = world.story, weeks = news(world, save, ctx.now()), open = new Set(), city = (c) => esc(placeName(airportOf(world, c)));
   const mine = new Set(save.routes.map((r) => r.id)), between = (id) => `<a href="#market-overview/${id}">${id.split('-').map(city).join(' to ')}</a>`, list = (ids) => { const names = [...ids].sort((a, b) => mine.has(b) - mine.has(a)).map(between); return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]; };
   const words = { opened: (x) => `Started flying ${list(x.routes)}.`, closed: (x) => `Stopped flying ${list(x.routes)}.`, sale: (x) => `Took ${fmt.percent(x.percentOff / 100)} off every fare until Sunday.` }, titles = { opened: (x) => (x.routes.length > 1 ? `${fmt.whole(x.routes.length)} New Routes` : 'New Route'), closed: (x) => (x.routes.length > 1 ? `${fmt.whole(x.routes.length)} Routes Dropped` : 'Route Dropped'), sale: () => 'Sale' };
-  root.innerHTML = `<div class="story-tools"><p class="dim">New timetables start each Monday.</p><span class="segment" role="group" aria-label="Show">${SHOW.map(([key, name]) => `<button type="button" data-only="${key}">${name}</button>`).join('')}</span></div><div data-weeks class="story-weeks"></div>`;
+  root.innerHTML = `<div class="story-tools"><p class="dim">${isLiving(save) ? 'Airlines can change their routes on any day.' : 'New timetables start each Monday.'}</p><span class="segment" role="group" aria-label="Show">${shown.map(([key, name]) => `<button type="button" data-only="${key}">${name}</button>`).join('')}</span></div><div data-weeks class="story-weeks"></div>`;
   function draw() {
     for (const b of root.querySelectorAll('[data-only]')) b.setAttribute('aria-pressed', b.dataset.only === only);
     root.querySelector('[data-weeks]').innerHTML = weeks.map((w, i) => {

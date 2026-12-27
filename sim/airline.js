@@ -8,6 +8,7 @@ import { giveLetters, isUsableAircraft } from './fleet.js';
 import { allUsable, fillAll } from './systems.js';
 import { airlinesIn, whoHasCode } from './airlines.js';
 import { newWorld } from './living.js';
+import { firstMessage } from './great-reset.js';
 
 export function checkFounding(input, rules, airports) {
   const problems = {};
@@ -43,7 +44,7 @@ export function foundAirline(input, now, { economy, version, living, airports })
     flights: [],
     ledger: [{ at: now, kind: 'founding', amount: economy.startingCash }],
     ...freshPlans(now, input.iata),
-    ...(living?.on ? { living: newWorld(localAt(now, airports.find((a) => a.iata === input.home).zone).day) } : {}),
+    ...(living?.on ? { living: newWorld(localAt(now, airports.find((a) => a.iata === input.home).zone).day), ...firstMessage(now) } : {}),
   };
 }
 
