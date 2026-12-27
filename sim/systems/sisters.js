@@ -3,6 +3,7 @@
 // Money and aircraft are moved in three steps, each kept before the next: the giver lets go and writes it in sent, the other takes it and writes its number in got, and the giver crosses it off.
 // If the game closes in between, the next opening carries on from there (app/sisters.js), so nothing is lost and nothing arrives twice. Both are brought up to the same moment first.
 // What this can plug into is listed at the top of sim/systems.js.
+import { forSale } from '../aircraft-market.js';
 import { airportOf, routeId } from '../demand.js';
 import { availabilityOf } from '../fleet-work.js';
 import { craftOf } from '../fleet.js';
@@ -77,7 +78,7 @@ export function crossOff(save, note) { save.sisters.sent = save.sisters.sent.fil
 
 // Why an aircraft can't move to another airline now, or null.
 export function cantMove(world, save, id, now) {
-  const plane = save.fleet.find((a) => a.id === id); if (!plane) return { kind: 'gone' }; if (save.auctions.selling.some((s) => s.aircraft === id)) return { kind: 'selling' }; const care = save.maintenance.planes[id]; if (care?.job || care?.visit || care?.out) return { kind: 'check' };
+  const plane = save.fleet.find((a) => a.id === id); if (!plane) return { kind: 'gone' }; if (forSale(save, id)) return { kind: 'selling' }; const care = save.maintenance.planes[id]; if (care?.job || care?.visit || care?.out) return { kind: 'check' };
   return save.timetables.some((t) => t.aircraft === id && t.legs.length) || save.queued.some((t) => t.aircraft === id && t.legs.length) || save.flights.some((f) => f.aircraft === id && !f.landed) || !['now', 'bare'].includes(availabilityOf(world, save, plane, now).state) ? { kind: 'busy' } : null;
 }
 // Takes an aircraft out of one airline, with everything about it that isn't in the fleet: { plane, care, log }.

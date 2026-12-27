@@ -1,0 +1,26 @@
+{
+  "about": "The Used Market after The Great Reset: one short list of aircraft for every airline, the player's and the others. Days are whole days at the player's home",
+  "estimate": ["firstWeek", "rounds", "daysForSale", "held", "back", "makers", "rent", "sellerFee", "repaint"],
+  "firstWeek": { "about": "In the first days every airline may take this many aircraft, at the listed rent or price", "days": 7, "most": 1 },
+  "rounds": { "about": "Offers close as these days begin. An aircraft waits for a round at least noticeDays after the day it went up for sale, and an airline can win this many a round. Offers for one nobody else wants aren't needed: once a round has passed without any, it can be taken as listed", "closes": ["Mon", "Thu"], "noticeDays": 2, "wins": 1 },
+  "daysForSale": 28,
+  "held": { "about": "A new airline finds this many aircraft that suit its home, held for it for so many days. The player's are held until their first aircraft", "count": 3, "days": 3 },
+  "back": { "about": "Aircraft coming back from the United States and Europe. They stop while there are stopAt for sale. bodies is how likely each size is beside how common its types are, and sinceCheck how much of the time to the next big check has gone", "aWeek": 8, "stopAt": 20, "years": [2, 18], "sinceCheck": [0, 0.6], "bodies": { "turboprop": 1, "regional": 1, "narrow": 1, "wide": 0.6 } },
+  "makers": { "about": "New aircraft for every airline together, handed over in the order they were asked for. Nothing is ready in the first days", "aWeek": 12, "afterDays": 21, "leastDays": 3, "mostOnOrder": 5 },
+  "rent": { "about": "A rent is set for some years, and then again at that day's price. It never goes up. The level is the middle of the last winning offers beside their listed rents", "years": 1, "depositWeeks": 12, "levelFrom": 12, "leastLevel": 1 },
+  "sellerFee": 0.05,
+  "repaint": { "about": "Days it takes to paint an aircraft in the airline's own colours when nothing else is being done to it", "days": 2 },
+  "keepResults": 40,
+  "reasons": {
+    "reset": "Left behind when {airline} closed",
+    "back": "Back from overseas, repainted for the trip",
+    "new-aircraft": "Retired after new aircraft arrived",
+    "old-aircraft": "Retired before a big check",
+    "losing-money": "Given up to save money",
+    "cannot-pay": "Given back when the rent couldn't be paid",
+    "closed": "For sale because {airline} closed",
+    "not-collected": "New, and never collected by {airline}",
+    "yours": "For sale by you",
+    "gave-up": "You gave it up"
+  }
+}
