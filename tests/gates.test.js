@@ -10,6 +10,7 @@ import { airportOf, routeId } from '../sim/demand.js';
 import { DAY, MINUTE, localAt } from '../sim/clock.js';
 import { boardAt } from '../sim/boards.js';
 import { allGatesAt, boardGates, gatesAt, holderOf, gatePlan, gateUse, rentOf, turnsToPay, othersGates, fits, turnsAt, ownShare, everyoneAt, gatesFor, minimumUse } from '../sim/gates.js';
+import { gatesNow } from '../app/views/airport-gates.js';
 import { rentGate, leaveGate, setGates, openStation, closeStation, inUseAt } from '../sim/systems/gates.js';
 
 const start = Date.parse('2026-12-07T00:00:00Z'), monday = refMonday(start) * DAY;
@@ -29,6 +30,13 @@ test('every stop has a gate that fits, and no gate has two aircraft at once', ()
 test('only some airports rent out gates, and other airlines have some of them', () => {
   assert.ok(offered.length > 2); assert.ok(othersGates(world, 'MEL').length > 2); for (const g of othersGates(world, 'MEL')) { assert.ok(world.airlines.airlines.some((a) => a.id === g.airline)); assert.ok(g.freeHoursADay >= 0 && g.weekly > 0); }
   assert.ok(gatesAt(world, 'SYD').every((g) => holderOf(world, 'SYD', g) === null)); assert.equal(hand(save, (c, m, out) => rentGate(world, c, m, out, { at: 'SYD', gate: gatesAt(world, 'SYD')[0].id })).problem.kind, 'gone');
+});
+test('every airport lists its gates, with a station there or not, and says who has each one', () => {
+  for (const { iata } of world.airports) {
+    const list = gatesNow(world, save, iata), a = world.gates.airports.find((x) => x.iata === iata); assert.ok(list.length > 0, iata); assert.equal(new Set(list.map((g) => g.id)).size, list.length, iata);
+    for (const g of list) { assert.ok(world.airportPages.gateFits[g.size] && world.airportPages.gateFitsShort[g.size], `${iata} ${g.id}`); assert.ok(['offered', 'theirs', 'shared'].includes(g.kind)); if (!a) assert.ok(g.guessed); if (g.kind === 'theirs') assert.ok(world.airlines.airlines.some((x) => x.id === g.holder)); if (!a?.rents) assert.notEqual(g.kind, 'offered', iata); }
+  }
+  const { save: mine } = rent(save, offered[0].id); assert.equal(gatesNow(world, mine, 'MEL').find((g) => g.id === offered[0].id).kind, 'you');
 });
 test('a rented gate is used first, brings people in, and is paid every week until it is given up', () => {
   const gate = offered[0], done = rent(save, gate.id), next = done.save; assert.equal(save.cash - next.cash, rentOf(world, gate)); assert.ok(next.gates.share.MEL > 0.3); assert.equal(rent(next, gate.id).problem.kind, 'gone');

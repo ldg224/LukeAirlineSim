@@ -3,21 +3,20 @@ import { esc, icon, pill, placeName, pageHead } from '../dom.js';
 import { DAY, HOUR, WEEK, minutesOf, momentOf } from '../../sim/clock.js';
 import { airportOf, routeId } from '../../sim/demand.js';
 import { refMonday } from '../../sim/timetable.js';
-import { carries, homeZone, planFor } from '../../sim/live.js';
+import { carries, homeZone } from '../../sim/live.js';
 import { routeResults } from '../../sim/routes.js';
 import { sortedTable } from '../sorted.js';
 import { named } from '../tail.js';
-import { createGateMap } from '../gatemap.js';
 import { airlineOf } from '../../sim/airlines.js';
 import { airportWeekly } from '../../sim/costs.js';
-import { allGatesAt, gateAirport, gatesAt, holderOf, gatePlan, gateUse, rentOf, turnsToPay, fits, sizeFor, everyoneAt, gatesFor, minimumUse, pickKey, refundable, useOf } from '../../sim/gates.js';
-import { rentGate, leaveGate, setGates, openStation, closeStation, inUseAt } from '../../sim/systems/gates.js';
+import { everyoneAt, gateAirport, gatesAt, holderOf, gatePlan, sizeFor, gatesFor, pickKey } from '../../sim/gates.js';
+import { setGates, openStation, closeStation, inUseAt } from '../../sim/systems/gates.js';
 import { slotAirport } from '../../sim/slots.js';
-import { strip, block, segment, routeName } from '../money.js';
+import { strip, block, segment } from '../money.js';
 import { dayName } from '../ground.js';
 
 export const styles = ['network.tokens', 'network', 'finance.tokens', 'finance', 'routes', 'market-overview.tokens', 'market-overview', 'cargo.tokens', 'cargo', 'stations.tokens', 'stations'];
-const fresh = (at) => ({ at, day: 0, ask: null, all: false, gate: null, terminal: null, only: 'all', find: null, closing: false, sort: ['flights', true], routes: 'all', text: '', country: '', has: '', adding: false, add: '' });
+const fresh = (at) => ({ at, day: 0, all: false, terminal: null, find: null, closing: false, sort: ['flights', true], routes: 'all', text: '', country: '', has: '', adding: false, add: '' });
 let view = fresh(null);
 const boards = { bridge: 'By Bridge', bus: 'By Bus', walk: 'Walk Out', '': '' };
 
@@ -66,39 +65,7 @@ export function show(root, ctx, id, tab, gate) {
     if (ctx.isPhone()) return `${tools}<ul class="station-turns">${list.flatMap(([, r]) => r.blocks.map((x) => ({ ...x, r }))).sort((x, y) => x.a - y.a).map((x) => `<li><span>${fmt.time(x.a, zone)}<small>to ${fmt.time(x.b, zone)}</small></span><span>${name(x.r)}</span><span><b>${code} ${x.t.n}, ${x.t.next}</b><small>${city(x.t.from)}, then ${city(x.t.to)}</small></span></li>`).join('')}</ul>`;
     return `${tools}<div class="gate-day"><span></span>${axis()}${list.map(([, r]) => `<div class="gate-name">${name(r)}</div><div class="gate-row ${r.t.own ? 'is-own' : ''}">${r.blocks.map((x) => `<i style="left:${at(x.a) * 100}%;width:${(at(x.b) - at(x.a)) * 100}%" title="${say(x)}"><span class="only-read">${say(x)}</span><b aria-hidden="true">${x.t.n}</b></i>`).join('')}</div>`).join('')}</div>`;
   }
-  // The gates themselves: the airport from above, and the one you choose beside it.
-  const ONLY = [['all', 'All'], ['offered', 'For Rent'], ['you', 'Yours'], ['short', 'At Risk'], ['theirs', 'Other Airlines'], [null, 'Shared']], sizeSays = (size) => `Wings Up to ${fmt.whole(world.gates.sizes[size])} m`;
-  function gatesHere(iata) {
-    const mine = new Map(ctx.save.gates.list.filter((g) => g.at === iata).map((g) => [g.gate, g])); return allGatesAt(world, iata).map((g) => { const holder = holderOf(world, iata, g, ctx.save), lease = mine.get(g.id); return { ...g, lease, who: lease ? 'you' : holder, kind: lease ? (lease.short === undefined ? 'you' : 'short') : holder === 'offered' || !holder ? holder : 'theirs' }; });
-  }
-  const looks = { offered: 'For Rent', you: 'Yours', short: 'At Risk', theirs: 'Another Airline', null: 'Shared' }, drawnAt = (iata) => world.gatePlans.airports.find((x) => x.iata === iata), hasMap = (iata) => { const x = drawnAt(iata); return Boolean(x && (Object.keys(x.gates).length || world.settings.satellite.key)); };
-  const marksFor = (iata) => { const { gates } = drawnAt(iata); return gatesHere(iata).filter((g) => gates[g.id]).map((g) => ({ id: g.id, name: g.name, at: gates[g.id], look: `is-${g.kind ?? 'shared'}`, dim: !(view.only === 'all' || String(g.kind) === view.only || (view.only === 'you' && g.kind === 'short')), chosen: g.id === view.gate, say: `Gate ${g.name}, ${g.terminal}, ${looks[g.kind]}` })); };
-  function gatePlanCard(iata, plan) {
-    const a = gateAirport(world, iata), all = gatesHere(iata), chosen = all.find((g) => g.id === view.gate), { satellite } = world.settings, map = hasMap(iata), off = all.filter((g) => !map || !drawnAt(iata).gates[g.id]), kinds = ONLY.filter(([k]) => k === 'all' || all.some((g) => g.kind === k || (k === 'you' && g.kind === 'short')));
-    const dot = (kind) => `<i class="gate-key is-${kind ?? 'shared'}"></i>`, chip = (g) => `<button type="button" class="st-gate" data-gate="${esc(g.id)}" aria-pressed="${g.id === view.gate}" aria-label="Gate ${esc(g.name)}, ${looks[g.kind]}">${dot(g.kind)}${esc(g.name)}</button>`;
-    const about = !a ? `Nobody has mapped the gates at ${city(iata)}, so how many there are is our estimate.` : `${a.guessed?.includes('name') ? 'The numbers are ours, as none are published. ' : a.guessed?.includes('painted') ? 'The numbers are the ones painted on the ground. ' : ''}${a.rents ? 'Choose a gate to see it or rent it.' : `${city(iata)} doesn’t rent out gates: airlines share them.`}`;
-    return `<section class="card"><header class="card-head"><div><h2>Gate Map</h2><p>${about}</p></div></header>${kinds.length > 2 ? `<div class="net-tools gate-kinds">${segment('only', kinds.map(([k, name]) => [k, k === 'all' ? name : `${dot(k)}${name}`]), view.only, 'Show')}</div>` : ''}
-      <div class="st-plan-box"><div>${map ? '<div data-map></div>' : `<div class="st-chips">${all.map(chip).join('')}</div>`}${map ? [['Not on the map, as their place isn’t published:', off.filter((g) => !g.guessed)], [a ? 'More gates nobody has mapped, by our estimate:' : 'Gates, by our estimate:', off.filter((g) => g.guessed)]].filter(([, list]) => list.length).map(([text, list]) => `<p class="st-unknown"><span>${text}</span>${list.map(chip).join('')}</p>`).join('') : ''}</div><div class="st-chosen" aria-live="polite">${chosen ? oneGate(iata, chosen, plan) : gateHelp(iata, plan)}</div></div>
-      ${map ? `<p class="net-small">Gates and Terminals: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">${esc(world.gates.credit)}</a>${satellite.key ? `. Pictures: <a href="${esc(satellite.creditPage)}" target="_blank" rel="noopener">${esc(satellite.credit)}</a>` : ''}</p>` : ''}</section>`;
-  }
-  // The map is made once for each visit and put back each time the page is drawn, so it keeps its place.
-  let map = null;
-  function putMap(iata) { const spot = root.querySelector('[data-map]'); if (!spot) return; map ??= createGateMap({ plan: drawnAt(iata), place: airportOf(world, iata), satellite: world.settings.satellite, rules: world.gates.map, onPick: (gate) => { view.gate = view.gate === gate ? null : gate; view.ask = null; draw(); map.node.querySelector(`[data-gate="${CSS.escape(gate)}"]`)?.focus({ preventScroll: true }); } }); spot.replaceWith(map.node); map.update(marksFor(iata)); }
-  // What a gate would do for us here, before one is chosen.
-  function gateHelp(iata, plan) {
-    const a = gateAirport(world, iata); if (!a?.rents) return '<p class="station-note">Your flights are given a gate each time. Choose one here to see its size and how people board.</p>';
-    const home = plan.filter((t) => !t.abroad), recent = lately(iata).filter((f) => !f.abroad), people = recent.length ? sum(recent, (f) => f.sold) / recent.length : 0, offer = gatesHere(iata).find((g) => g.kind === 'offered'), need = offer ? turnsToPay(world, offer, people) : null, left = home.filter((t) => !t.own).length, use = minimumUse(world, ctx.save, iata);
-    return `<h3>Why Rent One</h3><p class="station-note">Your own gate means no waiting, so people pay about ${fmt.money(world.gates.worth)} more at each end of a flight at home. ${need === null ? 'Once a flight has landed here, you will see how many stops a gate needs to pay for itself.' : `A gate needs about ${fmt.whole(need)} stops a week to pay for itself. ${left ? `You have ${fmt.whole(left)} on shared gates.` : 'You have none left on shared gates.'}`}</p>
-      <h3>Use It or Lose It</h3><p class="station-note">${use ? `Right now a rented gate here has to be used at least ${fmt.percent(use)} of the day. Used less for ${fmt.whole(world.gates.warnDays)} days, it goes back to the airport.` : 'Plenty of gates are still for rent here, so there is no least use for now.'} It rises as gates run out.</p><p class="hint">Rents, and what a gate is worth, are estimates. Flights between countries always share.</p>`;
-  }
-  function oneGate(iata, g, plan) {
-    const flown = [...new Map(ctx.save.fleet.map((x) => { const { craft } = planFor(world, x, ctx.save); return [craft.name, craft]; })).values()], size = (c) => sizeFor(world, world.aircraftTypes.types.find((t) => t.id === c.type).wingspanM), ok = flown.filter((c) => fits(world, g, size(c))), rent = rentOf(world, g), use = gateUse(world, plan, g.id), facts = [['Terminal', esc(g.terminal)], ['Boarding', boards[g.boarding] || 'Not Known'], ['Size', `${sizeSays(g.size)}${g.guessed || gateAirport(world, iata)?.guessed?.includes('size') ? '<small>Our Estimate</small>' : ''}`], ['Flights', g.either ? 'All' : g.abroad ? 'Between Countries' : 'At Home'], ['Your Aircraft', ok.length ? ok.map((c) => esc(c.name)).join(', ') : 'None Fit']];
-    let end = ''; if (g.lease) { const share = useOf(world, ctx.save, plan, g.lease), least = minimumUse(world, ctx.save, iata), back = refundable(world, g.lease, ctx.now()); facts.push(['Rent', `${fmt.money(g.lease.weekly)} a Week`], ['Your Stops', `${fmt.whole(use.turns)} a Week`], ['Used', `${fmt.percent(share)} of the Day${least ? `<small>At Least ${fmt.percent(least)}</small>` : ''}`]); if (g.lease.short !== undefined) end += `<p class="station-note">${pill('At Risk', 'is-warn')} Used too little. Without more stops the airport takes it back.</p>`;
-      end += view.ask === g.lease.id ? `<p class="station-note">${back ? 'You rented it moments ago, so you get the first week back.' : 'The week you have paid for isn’t paid back.'}</p><div class="actions"><button type="button" class="button" data-leave="${g.lease.id}">Yes, Give It Up</button><button type="button" class="text-button" data-keep>Keep It</button></div>` : `<button type="button" class="button" data-ask="${g.lease.id}">Give Up${back ? ' and Get It Back' : ''}</button>`; }
-    else if (g.kind === 'offered') { facts.push(['Rent', `${fmt.money(rent)} a Week`]); const no = !ok.length ? 'None of your aircraft fit.' : rent > ctx.save.cash ? 'You do not have enough cash.' : ''; end = `<button type="button" class="button is-main" data-rent="${esc(g.id)}" ${no ? 'disabled' : ''}>Rent Gate ${esc(g.name)}</button><p class="hint">${no || `The first week is paid now. Change your mind within ${fmt.whole(world.gates.refundMinutes)} minutes and you get it back.`}</p>`; }
-    else if (g.kind === 'theirs') { facts.push([g.held ? 'Used By' : 'Rented By', named(airlineOf(world, g.who))]); end = g.held ? '<p class="hint">Only this airline uses the terminal.</p>' : `<a class="button" href="#gate-deals">Share, Take Over or Swap${icon('chevron-right')}</a>`; } else end = '<p class="hint">Every airline shares it.</p>';
-    return `<h3>Gate ${esc(g.name)}</h3><dl class="station-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${end}`;
-  }
+  const sizeSays = (size) => `Wings Up to ${fmt.whole(world.gates.sizes[size])} m`;
   // Who gets which gate: a rule for your own, a terminal for the shared ones, and one flight at a time.
   function choosing(iata, plan) {
     const mine = ctx.save.gates, numbers = [...new Map(plan.map((t) => [t.n, t])).values()].sort((a, b) => a.n - b.n), code = esc(ctx.save.airline.iata), own = mine.list.some((g) => g.at === iata) || plan.some((t) => t.own);
@@ -133,22 +100,23 @@ export function show(root, ctx, id, tab, gate) {
     const plan = gatePlan(world, ctx.save, iata, week()), station = ctx.save.stations.find((s) => s.iata === iata), port = airportOf(world, iata), recent = lately(iata), late = recent.filter((f) => f.lateMinutes >= world.flying.lateAfterMinutes).length, c = hours(iata), known = gatesAt(world, iata).length, billed = legsAt(iata) && station.billAt, gatesOpen = tab === 'gates';
     const facts = [['Open', c ? `From ${c.until} to ${c.from}` : 'All Day'], ['Weekly Bill', billed ? fmt.money(airportWeekly(world, port)) : 'None'], ['Next Bill', billed ? fmt.day(station.billAt, ctx.home.zone) : '-'], ['Opened', fmt.date(station.openedAt, port.zone)]];
     const day = `<section class="card"><header class="card-head"><div><h2>${view.all ? 'Everyone at the Gates' : known ? 'Gates in a Normal Week' : 'On the Ground in a Normal Week'}</h2><p>${known ? 'Long stays are towed off the gate in between. The airport can change a shared gate on the day.' : 'Each aircraft while it is here.'}</p></div></header>${plan.length || view.all ? board(iata, plan) : `<div class="net-tools">${whose()}</div><p class="empty"><b>Nothing Stops Here</b>Add a flight to see it.</p>`}</section>`;
-    root.innerHTML = `<div class="page ca-page">${pageHead(city(iata), `<a href="#airports/${iata}">${esc(port.name)}</a>`, `<a class="button" href="#stations">${icon('arrow-left')}All Stations</a>`)}
+    root.innerHTML = `<div class="page ca-page">${pageHead(city(iata), `<a href="#airports/${iata}">${esc(port.name)}</a>`, `${gatesOpen ? `<a class="button" href="#airports/${iata}/gates">Gate Map</a>` : ''}<a class="button" href="#stations">${icon('arrow-left')}All Stations</a>`)}
       <nav class="page-tabs" aria-label="Station"><a href="#stations/${iata}" ${gatesOpen ? '' : 'aria-current="page"'}>Overview</a><a href="#stations/${iata}/gates" ${gatesOpen ? 'aria-current="page"' : ''}>Gates</a></nav>
-      ${gatesOpen ? `${known ? gatePlanCard(iata, plan) : ''}${day}${known ? `<div class="pair">${plan.length ? choosing(iata, plan) : ''}${finding(iata)}</div>` : ''}`
+      ${gatesOpen ? `${day}${known ? `<div class="pair">${plan.length ? choosing(iata, plan) : ''}${finding(iata)}</div>` : ''}`
         : `${strip([['Flights a Week', fig(fmt.whole(legsAt(iata))), 'In and Out'], ['Passengers', fig(fmt.whole(sum(recent, (f) => f.sold))), 'Last 7 Days'], ['On Time', recent.length ? fig(fmt.percent(1 - late / recent.length)) : '-', recent.length ? 'Last 7 Days' : 'No Flights Yet'], ['Stops a Week', fig(fmt.whole(plan.length)), 'Aircraft at a Gate']])}<div class="fin-split">${routesHere(iata)}<div class="net-side">${belongings(iata)}${block('About This Station', `<dl class="station-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`)}${closing(iata)}</div></div>`}</div>`;
   }
-  const draw = () => { const known = id && ctx.save.stations.some((s) => s.iata === id); if (known) { drawOne(id); if (tab === 'gates') putMap(id); } else drawList(); };
-  if (view.at !== id) view = fresh(id); if (gate) view.gate = decodeURIComponent(gate);
-  const problems = { cash: 'You do not have enough cash.', gone: 'That gate has gone.', lent: 'Another airline is using that gate. End the deal first.', used: 'Something of yours is still there.' };
-  const run = (change, done) => { const { problem, answer } = ctx.act('gates', change); ctx.notice(problem ? problems[problem.kind] ?? 'That could not be done.' : typeof done === 'function' ? done(answer) : done); view.ask = null; view.closing = false; everyone = null; draw(); };
+  const draw = () => { if (known()) drawOne(id); else drawList(); }, known = () => id && ctx.save.stations.some((s) => s.iata === id);
+  if (view.at !== id) view = fresh(id);
+  // One gate, and the gates where you have no station, are on the airport's own page.
+  if (tab === 'gates' && (gate || !known()) && airportOf(world, id)) { draw(); location.replace(`#airports/${id}/gates${gate ? `/${gate}` : ''}`); return; }
+  const problems = { used: 'Something of yours is still there.' };
+  const run = (change, done) => { const { problem, answer } = ctx.act('gates', change); ctx.notice(problem ? problems[problem.kind] ?? 'That could not be done.' : typeof done === 'function' ? done(answer) : done); view.closing = false; everyone = null; draw(); };
   const back = (s) => root.querySelector(s)?.focus({ preventScroll: true });
   function onClick(e) {
     const d = e.target.closest('button')?.dataset; if (!d) return;
-    if (d.day) { view.day = Number(d.day); draw(); back(`[data-day="${d.day}"]`); } else if (d.whose) { view.all = d.whose === 'all'; draw(); back(`[data-whose="${d.whose}"]`); } else if (d.terminal) { view.terminal = d.terminal; view.gate = null; draw(); back(`[data-terminal="${d.terminal}"]`); } else if (d.only) { view.only = d.only; draw(); back(`[data-only="${d.only}"]`); } else if (d.routes) { view.routes = d.routes; draw(); back(`[data-routes="${d.routes}"]`); }
-    else if (d.sort) { const [by, down] = view.sort; view.sort = [d.sort, by === d.sort ? !down : !['name', 'to'].includes(d.sort)]; draw(); back(`[data-sort="${d.sort}"]`); } else if (d.gate) { view.gate = view.gate === d.gate ? null : d.gate; view.ask = null; draw(); back(`[data-gate="${CSS.escape(d.gate)}"]`); }
-    else if (d.ask) { view.ask = Number(d.ask); draw(); back('[data-leave]'); } else if (d.keep !== undefined) { view.ask = null; view.closing = false; draw(); } else if (d.closing !== undefined) { view.closing = true; draw(); back('[data-shut]'); } else if (d.adding !== undefined) { view.adding = !view.adding; view.add = ''; draw(); back('#st-add'); }
-    else if (d.rent) run((mine, save, out) => rentGate(world, save, mine, out, { at: id, gate: d.rent }), 'The gate is yours from now on.'); else if (d.leave) run((mine, save, out) => leaveGate(world, save, mine, out, Number(d.leave)), (x) => (x?.back ? 'You gave the gate up and got the rent back.' : 'You gave the gate up.'));
+    if (d.day) { view.day = Number(d.day); draw(); back(`[data-day="${d.day}"]`); } else if (d.whose) { view.all = d.whose === 'all'; draw(); back(`[data-whose="${d.whose}"]`); } else if (d.terminal) { view.terminal = d.terminal; draw(); back(`[data-terminal="${d.terminal}"]`); } else if (d.routes) { view.routes = d.routes; draw(); back(`[data-routes="${d.routes}"]`); }
+    else if (d.sort) { const [by, down] = view.sort; view.sort = [d.sort, by === d.sort ? !down : !['name', 'to'].includes(d.sort)]; draw(); back(`[data-sort="${d.sort}"]`); }
+    else if (d.keep !== undefined) { view.closing = false; draw(); } else if (d.closing !== undefined) { view.closing = true; draw(); back('[data-shut]'); } else if (d.adding !== undefined) { view.adding = !view.adding; view.add = ''; draw(); back('#st-add'); }
     else if (d.open) { view = { ...fresh(id), sort: view.sort }; run((_, save, out) => openStation(world, save, out, d.open), 'The station is open.'); } else if (d.shut !== undefined) { run((_, save, out) => closeStation(world, save, out, id), 'The station is closed.'); location.hash = '#stations'; }
   }
   function onInput(e) { const { target: t } = e; if (t.type !== 'search') return; view[t.dataset.set] = t.value; const at = t.selectionStart; draw(); const box = root.querySelector(`#${t.id}`); box.focus({ preventScroll: true }); box.setSelectionRange(at, at); }
