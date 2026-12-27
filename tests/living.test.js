@@ -14,6 +14,7 @@ import { firstFare, letGo, sitDown } from '../sim/living-mind.js';
 import { YOU, listed, startOfDay } from '../sim/market.js';
 import { kindOf, reaches, routeCalled, routesOf } from '../sim/living-costs.js';
 import { aboutAirline, backOn, badBoss, isMonday, mayFly, othersOn, routeOfTrip, skiesOf, tripHours } from '../sim/living-skies.js';
+import { paintsOf } from '../sim/living-paint.js';
 import { movesOn, planesAt, slotsTaken, tableOf, timesAt } from '../sim/living-views.js';
 import { limitNow, limitRoom, limitedOn, settleSlots, slotCost } from '../sim/living-limits.js';
 import { boxRoom, boxesADay, slotPrice, slotsLeft } from '../sim/slots.js';
@@ -149,6 +150,17 @@ test('an order for new aircraft is told once, with how many and when the first o
   const { moves, day } = later.living, orders = moves.filter((m) => m.kind === 'ordered'); assert.ok(orders.length); const coming = later.market.makers.filter((m) => m.dueDay > day);
   assert.equal(new Set(orders.map((m) => `${m.airline} ${m.day} ${m.type}`)).size, orders.length); for (const m of orders) { assert.ok(m.aircraft >= 1 && m.aircraft <= world.market.makers.mostOnOrder); assert.ok(m.arrives > m.day); if (m.arrives > day) assert.ok(coming.some((x) => x.airline === m.airline && x.type === m.type && x.dueDay === m.arrives)); }
   assert.ok(movesOn(after, later).every((m) => m.kind !== 'ordered'));
+});
+
+test('an old aircraft gets its new paint in steps and never goes back one, and a new one comes in the full design', () => {
+  const order = ['sticker', 'tail', 'full'], { day } = later.living, before = JSON.stringify(later); let old = 0;
+  for (const id of airlinesNow(after, later)) {
+    const planes = planesOf(after, later, id), on = (d) => paintsOf(after, later, id, d), now = on(day); assert.deepEqual([...now.keys()], planes.map((p) => p.registration));
+    for (const p of planes) { const { step, was } = now.get(p.registration); assert.equal(was, p.livery); if (p.built > START && !p.past.length) { assert.equal(step, 'full'); continue; } old += 1; assert.equal(on(p.readyAt).get(p.registration).step, 'sticker'); let last = 0; for (let d = p.readyAt; d < day + 400; d += 10) { const at = order.indexOf(on(d).get(p.registration).step); assert.ok(at >= last); last = at; } assert.equal(last, 2); }
+    // Giving one back never sets another back.
+    if (planes.length > 1) { const save = structuredClone(later); save.living.airlines[id].planes.shift(); for (const [reg, { step }] of paintsOf(after, save, id, day)) assert.ok(order.indexOf(step) >= order.indexOf(now.get(reg).step)); }
+  }
+  assert.ok(old > 20); assert.equal(JSON.stringify(later), before); const [id] = airlinesNow(after, later).filter((x) => planesOf(after, later, x).length); assert.ok(planesAt(after, later, id, later.advancedTo).every((p) => order.includes(p.paint.step)));
 });
 
 test('freight is shared with whoever flies there now, and only the people who are back send any', () => {

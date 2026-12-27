@@ -47,6 +47,7 @@
   "fillsShare": 0.9, "overWeeks": 52
  },
  "gates": { "about": "Where gates are for rent, an airline rents one for every turnsADay stops a day its flights at home make, one new gate a week at most, when it is worth more than its rent", "turnsADay": 6 },
+ "paint": { "about": "When an old aircraft gets white paint and a painted tail, and when it gets the full design. None is painted until an airline is from days old, or until it has had the aircraft for after days, and the next one waits every days. An airline is quicker the better its service and slower the cheaper it likes to be, by up to paceVaries. It is only for looks: nobody pays for it", "paceVaries": 0.5, "tail": { "from": 14, "after": 21, "every": 7 }, "full": { "from": 90, "after": 60, "every": 14 } },
  "leaving": {
   "about": "When its year is up, an airline gives an aircraft back that is older than oldestYears, or up to premiumYears younger for one with better service",
   "oldestYears": 27, "premiumYears": 9
