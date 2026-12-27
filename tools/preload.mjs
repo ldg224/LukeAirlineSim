@@ -16,18 +16,19 @@ function follow(path) {
 
 export async function firstFiles() {
   code.clear(); const settings = JSON.parse(text('config/settings.json')), { pagesIn } = await import(pathToFileURL(`${root}/app/pages.js`).href), first = pagesIn(JSON.parse(text('data/menu.json')))[0].page, view = `app/views/${first}.js`;
-  follow('app/main.js'); follow(view);
+  // The player's airlines are asked for before anything else is ready (app/online/early.js), so what that needs comes first.
+  follow('app/online/early.js'); const early = [...code]; follow('app/main.js'); follow(view);
   // What the world is made of is asked for by app/store.js, so it is run here with a stand-in for the browser's own fetch.
   const asked = [], real = globalThis.fetch; globalThis.fetch = async (path) => { asked.push(path); return { ok: true, json: async () => JSON.parse(text(path)) }; };
   try { await (await import(pathToFileURL(`${root}/app/store.js`).href)).loadWorld(); } finally { globalThis.fetch = real; }
   const page = await import(pathToFileURL(`${root}/${view}`).href), data = new Set([...asked, 'config/online.json', ...(page.needs ?? []).map((name) => `data/${name}.json`)]);
-  return { code: [...code], data: [...data], styles: (page.styles ?? []).map((name) => `styles/${name}.css`), settings };
+  return { early, code: [...code], data: [...data], styles: (page.styles ?? []).map((name) => `styles/${name}.css`), settings };
 }
 export const listed = (html) => [...html.slice(html.indexOf(START), html.indexOf(END)).matchAll(/href="([^"]+)"/g)].map(([, path]) => path);
 export const missing = (paths) => paths.filter((path) => !existsSync(`${root}/${path}`));
 
 async function write() {
-  const { code: files, data, styles } = await firstFiles(), lines = [...files.map((x) => `<link rel="modulepreload" href="${x}">`), ...data.map((x) => `<link rel="preload" as="fetch" crossorigin href="${x}">`), ...styles.map((x) => `<link rel="preload" as="style" href="${x}">`)], html = text('index.html'), nl = html.includes('\r\n') ? '\r\n' : '\n';
+  const { early, code: files, data, styles } = await firstFiles(), first = [...early, 'config/online.json'], one = (x) => (x.endsWith('.js') ? `<link rel="modulepreload" href="${x}">` : `<link rel="preload" as="fetch" crossorigin href="${x}">`), lines = [...first, ...[...files, ...data].filter((x) => !first.includes(x))].map(one).concat(styles.map((x) => `<link rel="preload" as="style" href="${x}">`)), html = text('index.html'), nl = html.includes('\r\n') ? '\r\n' : '\n';
   const block = [START, ...lines, END].join(nl), had = html.includes(START), next = had ? html.slice(0, html.indexOf(START)) + block + html.slice(html.indexOf(END) + END.length) : html.replace('<script type="module"', () => `${block}${nl}<script type="module"`);
   writeFileSync(`${root}/index.html`, next); console.log(`${files.length} code files, ${data.length} data files and ${styles.length} style files listed`);
 }

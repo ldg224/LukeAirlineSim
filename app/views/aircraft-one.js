@@ -10,7 +10,7 @@ import { weekOf } from '../../sim/systems/maintenance.js';
 import { giveUp } from '../../sim/systems/orders.js';
 import { resultsOf } from '../../sim/systems/sub-fleets.js';
 import { act, bookedBy, planFor } from '../../sim/live.js';
-import { isCancelled, outlook, stateOf as flightState } from '../../sim/network.js';
+import { isCancelled, isLate, outlook, stateOf as flightState } from '../../sim/network.js';
 import { distanceKm } from '../../sim/geo.js';
 import { equipmentFor, equipmentOf } from '../../sim/equipment.js';
 import { availabilityOf, canRefit, extendLease, ferry, historyOf, longerLease, refit, refitQuote, rename, routeCheck, setNumber } from '../../sim/fleet-work.js';
@@ -19,7 +19,7 @@ import { conversionFor, convert, freighterOf } from '../../sim/freighters.js';
 import { showCabin } from './aircraft-cabin.js';
 import { fuelStops } from '../week.js';
 import { conditionBar } from './aircraft.js';
-import { stuck, waysOn } from '../../sim/maintenance-plans.js';
+import { monthOf, stuck, waysOn } from '../../sim/maintenance-plans.js';
 
 const TABS = { overview: 'Overview', flights: 'Flights', cabin: 'Cabin', equipment: 'Engines & Equipment', maintenance: 'Maintenance', history: 'History' }, FLIGHTS = { next: 'Upcoming', past: 'Past', cancelled: 'Cancelled' };
 // The route being checked, kept while the game is open.
@@ -73,11 +73,11 @@ export function showOne(root, ctx, plane, tab = 'overview') {
     cabin() { body.innerHTML = '<section class="card ac"></section>'; showCabin(body.firstElementChild, ctx, plane); },
     equipment,
     maintenance() {
-      const at = now(), record = save.maintenance.planes[id], shares = sharesOf(world, save, plane, at), week = weekOf(world, save, plane, at), limits = world.maintenance.limits[bodyOf(world, plane)], { checks } = world.maintenance, job = record?.job, log = save.maintenance.log.filter((x) => x.aircraft === id);
+      const at = now(), record = save.maintenance.planes[id], shares = sharesOf(world, save, plane, at), week = weekOf(world, save, plane, at), limits = world.maintenance.limits[bodyOf(world, plane)], { checks } = world.maintenance, job = record?.job, log = save.maintenance.log.filter((x) => x.aircraft === id), month = monthOf(world, save, plane, at), { keepDays } = world.flying, flown = flights.filter((f) => f.landed && f.landsAt > at - keepDays * 24 * 60 * 60 * 1000), months = month.faults ? Math.round(1 / month.faults) : 0;
       const used = (kind) => { const l = limits[kind], x = record[kind]; return [['Hours Flown', record.hours - x.hours, l.hours], ['Landings', record.cycles - x.cycles, l.cycles], ['Days', (at - x.at) / (24 * 60 * 60 * 1000), l.days]].map(([name, v, most]) => row(name, `${fmt.whole(Math.max(0, v))} of ${fmt.whole(most)}`)).join(''); };
       const check = (kind) => { const share = shares[kind], due = dueAt(world, save, plane, kind, at, week); return `<details class="fo-check"><summary><b>${checks[kind].name}</b><span class="meter ${share >= 1 ? 'is-bad' : share >= 1 - world.maintenance.early[1].share ? 'is-warn' : ''}"><i style="--v:${Math.min(1, share)}"></i></span><span class="fo-due">${share >= 1 ? '<b class="bad">Due Now</b>' : `About ${date(due)}`}</span>${icon('chevron-right')}</summary><div><p class="dim">${esc(checks[kind].text)}</p><table class="facts"><tbody>${kind === 'big' ? row('Last Done', date(stateOf(world, plane, at).checkedAt)) : used(kind)}</tbody></table></div></details>`; };
       body.innerHTML = `<div class="split fo-split"><section class="card"><header class="card-head"><h2>When Its Checks Are Due</h2></header>${Object.keys(checks).map(check).join('')}</section>
-        <section class="card am-step"><h2>Condition</h2>${conditionBar(world, fmt, health)}<table class="facts"><tbody>${row('Best It Could Be', `${fmt.percent(stateOf(world, plane, at).condition)}, straight after its checks`)}${row('Chance of a Fault', `${fmt.rate(faultChance(world, health))} of flights`)}${row('Next Visit', job ? `${esc(checks[job.kind]?.name ?? 'Repair')} at ${esc(job.name)}, ${when(job.startsAt)} until ${when(job.until)}` : 'Nothing booked')}</tbody></table></section></div>
+        <section class="card am-step"><h2>Condition</h2>${conditionBar(world, fmt, health)}<table class="facts"><tbody>${row('Best It Could Be', `${fmt.percent(stateOf(world, plane, at).condition)}, straight after its checks`)}${row('Chance of a Fault', `${fmt.rate(faultChance(world, health))} of flights`)}${row('Condition Lost', `About ${fmt.one(month.loses * 100)} points a month${month.flights ? '' : ' while it is parked'}`)}${row('Delays from Faults', !month.flights ? 'None while it is parked' : months > world.maintenance.monthsAYear ? 'Fewer than 1 a year' : months > 1 ? `About 1 every ${fmt.whole(months)} months` : `About ${fmt.whole(month.faults)} a month`)}${flown.length ? row('Flights That Left Late', `${fmt.whole(flown.filter((f) => isLate(world, f)).length)} of ${fmt.whole(flown.length)} in the last ${fmt.whole(keepDays)} days`) : ''}${row('Next Visit', job ? `${esc(checks[job.kind]?.name ?? 'Repair')} at ${esc(job.name)}, ${when(job.startsAt)} until ${when(job.until)}` : 'Nothing booked')}</tbody></table></section></div>
         ${threeWays()}<section class="card"><header class="card-head"><h2>Work Done</h2></header>${log.length ? `<table class="net-table fo-done"><thead><tr><th scope="col">Finished</th><th scope="col">Work</th><th scope="col">Where</th><th scope="col" class="num">Cost</th></tr></thead><tbody>${log.map((x) => `<tr><td>${date(x.at)}</td><td>${esc(checks[x.kind]?.name ?? 'Repair')}</td><td>${esc(x.name)}</td><td class="num">${fmt.money(x.cost)}</td></tr>`).join('')}</tbody></table>` : '<p class="empty"><b>Nothing Yet</b>Checks and repairs show here once they are done.</p>'}</section>`;
     },
     history() {

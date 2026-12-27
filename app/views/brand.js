@@ -3,9 +3,9 @@ import { esc, icon, pageHead } from '../dom.js';
 import { segment } from '../money.js';
 import { tail } from '../tail.js';
 import { smallPicture } from '../pictures.js';
-import { drawnAs, drawPlane, lookOf, planeOf } from '../plane.js';
+import { drawnAs, drawPlane, planeOf } from '../plane.js';
 import { makeTemplate, readPainted, templateSize } from '../template.js';
-import { addLivery, cleanPlane, colourFrom, dropLivery, freighterDrawing, liveryOf, nameLivery, paintPlane, plainLivery, wear, wearing } from '../../sim/systems/brand.js';
+import { addLivery, cleanPlane, colourFrom, dropLivery, freighterDrawing, liveryOf, nameLivery, paintPlane, wear, wearing } from '../../sim/systems/brand.js';
 
 export const styles = ['plane.tokens', 'plane', 'brand.tokens', 'brand'], needs = ['planes'];
 // Which livery and aircraft were on show, so leaving the page and coming back loses nothing.
@@ -20,23 +20,23 @@ export function show(root, ctx, ...asked) {
   const names = new Map(); for (const t of world.aircraftTypes.types) for (const [id, name] of [[t.id, t.name], [freighterDrawing(t.id), `${t.name} Freighter`]]) { const at = world.planes.types.some((x) => x.id === id) && planeOf(world, id).id; if (at) names.set(at, [...(names.get(at) ?? []), name]); }
   const called = (drawing) => names.get(drawing).join(' and '), drawingOf = (a) => planeOf(world, drawnAs(world, a))?.id, own = Map.groupBy(save.fleet.filter(drawingOf), drawingOf), every = [...names.keys()].sort((a, b) => called(a).localeCompare(called(b))), sample = save.fleet[0]?.registration ?? '';
   desk.every ??= !own.size; let asking = null, busy = false;
-  const list = () => (desk.every ? every : [...own.keys()]), livery = () => mine().liveries.find((l) => l.id === desk.livery) ?? mine().liveries.find((l) => l.id === mine().fleet) ?? null, worn = () => livery() ?? plainLivery(world), painting = () => worn().painted[desk.drawing];
+  const list = () => (desk.every ? every : [...own.keys()]), livery = () => [desk.livery, mine().fleet].map((id) => mine().liveries.find((l) => l.id === id)).find(Boolean) ?? mine().liveries[0] ?? null, painting = (drawing = desk.drawing) => livery()?.painted[drawing];
   // The colour that stands for the airline follows what its fleet wears.
   const change = (fn) => ctx.act('brand', (part, all) => { const answer = fn(part) ?? {}; if (!answer.problem) all.airline = { ...all.airline, colour: colourFrom(world, all) }; return answer; });
-  const plane = (drawing, more = {}) => drawPlane(world, drawing, worn(), lookOf(save), { registration: own.get(drawing)?.[0].registration ?? sample, ...more });
+  const plane = (drawing, more = {}) => drawPlane(world, drawing, livery(), mine().art, { registration: own.get(drawing)?.[0].registration ?? sample, ...more });
   const file = (attribute, label, main = false) => `<label class="button ${main ? 'is-main' : ''}">${icon('upload')}${label}<input type="file" accept="image/*" class="only-read" ${attribute}></label>`;
   const sure = (key, question, yes) => (asking === key ? `<span class="br-sure" role="alert"><b>${question}</b><button type="button" class="button is-bad" data-sure="${key}">${yes}</button><button type="button" class="button" data-keep>Keep</button></span>` : null);
 
   function stage() {
-    const l = livery(), done = painting(), count = own.get(desk.drawing)?.length, { show = true, colour = null } = l?.registration ?? {}, states = [done ? 'Painted' : l?.pieces.length ? 'In the Design You Made Earlier' : 'Not Painted Yet', count ? `${fmt.whole(count)} in Your Fleet` : 'Not in Your Fleet'], one = list().length < 2 ? 'disabled' : '';
+    const l = livery(), done = painting(), count = own.get(desk.drawing)?.length, { show = true, colour = null } = l?.registration ?? {}, states = [done ? 'Painted' : 'Not Painted Yet', count ? `${fmt.whole(count)} in Your Fleet` : 'Not in Your Fleet'], one = list().length < 2 ? 'disabled' : '';
     return `<header><div><h2>${esc(called(desk.drawing))}</h2><p>${states.join(', ')}</p></div><button type="button" class="button" data-close aria-pressed="${Boolean(desk.close)}">${icon('search')}Closer Look</button></header>
       <div class="br-show"><button type="button" class="br-step" data-step="-1" aria-label="Previous Aircraft" ${one}>${icon('arrow-left')}</button><div class="br-view ${desk.close ? 'is-close' : ''}" data-view tabindex="-1">${plane(desk.drawing, { id: 'plMain', label: `${called(desk.drawing)}, ${states[0].toLowerCase()}` })}</div><button type="button" class="br-step" data-step="1" aria-label="Next Aircraft" ${one}>${icon('arrow-right')}</button></div>
       <p class="problem" data-problem role="alert"></p>
       ${done ? `<footer><div class="actions">${sure('clean', 'Remove this painting?', 'Remove') ?? `${file('data-painted', 'Upload New Painting')}<button type="button" class="button" data-template>${icon('download')}Download White Plane</button><button type="button" class="button" data-ask="clean">Remove Painting</button>`}</div></footer>`
         : `<ol class="br-steps"><li><b>Download</b><p>The white ${esc(called(desk.drawing))}, ${templateSize(world, desk.drawing).join(' by ')}.</p><button type="button" class="button is-main" data-template>${icon('download')}Download White Plane</button></li><li><b>Paint</b><p>Use any paint app and keep the picture's size. The windows and doors are already in it, and painting over them hides them. To keep them, set your paint layer to Multiply if your app has it.</p></li><li><b>Upload</b><p>It goes on just as you painted it. ${l ? `Every ${esc(called(desk.drawing))} in ${esc(l.name)} wears it.` : 'It starts your first livery, and your whole fleet wears it.'}</p>${file('data-painted', 'Upload Painting')}</li></ol>`}
-      ${l && sample ? `<footer class="br-reg"><label class="tick"><input type="checkbox" data-reg ${show ? 'checked' : ''}>Show Registration</label>${show ? `<label class="br-colour"><input type="color" data-reg-colour value="${esc(colour ?? rules.registration.colour)}">Registration Colour</label>${colour ? '<button type="button" class="text-button" data-reg-auto>Choose for Me</button>' : '<span class="dim">Chosen to Stand Out</span>'}` : ''}</footer>` : ''}`;
+      ${l && sample ? `<footer class="br-reg"><label class="tick"><input type="checkbox" data-reg ${show ? 'checked' : ''}>Show Registration</label>${show ? `<label class="br-colour"><input type="color" data-reg-colour value="${esc(colour ?? (painting()?.dark ? rules.registration.pale : rules.registration.colour))}">Registration Colour</label>${colour ? '<button type="button" class="text-button" data-reg-auto>Choose for Me</button>' : '<span class="dim">Chosen to Stand Out</span>'}` : ''}</footer>` : ''}`;
   }
-  const tiles = () => `<header class="card-head"><h2>Aircraft</h2>${own.size ? segment('every', [['', 'Your Fleet'], ['1', 'Every Type']], desk.every ? '1' : '', 'Which aircraft') : ''}</header><div class="br-tiles">${list().map((d) => { const done = worn().painted[d]; return `<button type="button" data-drawing="${d}" aria-pressed="${d === desk.drawing}"><span class="plane-box">${plane(d, { small: true })}</span><b>${esc(called(d))}</b><small class="${done ? 'good' : ''}">${done ? 'Painted' : worn().pieces.length ? 'Earlier Design' : 'Not Painted'}</small></button>`; }).join('')}</div>`;
+  const tiles = () => `<header class="card-head"><h2>Aircraft</h2>${own.size ? segment('every', [['', 'Your Fleet'], ['1', 'Every Type']], desk.every ? '1' : '', 'Which aircraft') : ''}</header><div class="br-tiles">${list().map((d) => { const done = painting(d); return `<button type="button" data-drawing="${d}" aria-pressed="${d === desk.drawing}"><span class="plane-box">${plane(d, { small: true })}</span><b>${esc(called(d))}</b><small class="${done ? 'good' : ''}">${done ? 'Painted' : 'Not Painted'}</small></button>`; }).join('')}</div>`;
   function about() {
     const l = livery(); if (!l) return ''; const { fleet, own: special } = mine(), all = l.id === fleet, on = wearing(save, l.id), others = save.fleet.length - on.length;
     return `<section class="card side-card br-about"><h2>This Livery</h2><form class="field" data-name novalidate><label for="livery">Name</label><input id="livery" maxlength="${rules.most.name}" value="${esc(l.name)}" autocomplete="off"><p class="problem" role="alert"></p></form>
@@ -65,7 +65,7 @@ export function show(root, ctx, ...asked) {
     if (!picture || busy) return; busy = true; const { drawing } = desk, done = await readPainted(world, drawing, picture); busy = false; if (!root.isConnected) return;
     if (done.problem) { say(unread[done.problem] ?? `That picture is the wrong shape. Keep the white plane's size, ${templateSize(world, drawing).join(' by ')}.`); return; }
     const first = !livery(), { problem } = change((part) => { if (first) desk.livery = addLivery(world, part, 'Livery').id; return paintPlane(world, part, desk.livery, drawing, done); }); if (problem) { say(failed[problem.kind]); return; }
-    desk.drawing = drawing; draw(); notice(`Your ${called(drawing)} is painted.`);
+    desk.drawing = drawing; draw(); notice(`Your painting is on the ${called(drawing)}.`);
   }
   // Changes one thing about how the livery on show is drawn.
   const set = (fn) => { change((part) => { fn(part.liveries.find((l) => l.id === desk.livery)); }); draw(); };
@@ -98,6 +98,6 @@ export function show(root, ctx, ...asked) {
   root.onpointermove = (e) => { if (e.pointerType === 'mouse' && desk.close && e.target.closest('.br-view')) aim(...spot(e)); };
   // A painting can also be dropped on the plane.
   root.ondragover = (e) => { if (e.target.closest('.br-stage')) e.preventDefault(); }; root.ondrop = (e) => { if (e.target.closest('.br-stage')) { e.preventDefault(); upload(e.dataTransfer.files[0]); } };
-  draw(); document.fonts.ready.then(() => { if (root.isConnected && livery()?.pieces.length) draw(); });
+  draw();
   return () => { for (const on of ['onclick', 'onchange', 'onsubmit', 'onpointermove', 'ondragover', 'ondrop']) root[on] = null; };
 }

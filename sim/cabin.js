@@ -143,12 +143,13 @@ export function rowsThatFit(design, index, aircraft, catalog) {
   return rows;
 }
 
-// The same stretch of cabin with another seat in it: as many rows as go where the old ones were, so nothing else has to move.
+// The same stretch of cabin with another seat in it: as many rows as go where the old ones were, so nothing else has to move. If that puts a later row beside an exit and the deck gets too long, it has fewer.
 export function withSeat(design, index, seatId, aircraft, catalog) {
   const was = design.cabins[index], craft = deckOf(aircraft, was.deck), seat = find(catalog.seats, seatId), fits = layoutsFor(seat, craft, catalog), across = Math.max(...fits.map(seatsAcross)); if (!fits.length) return null;
-  const layout = fits.some((l) => l.id === was.layout) && seatsAcross(find(catalog.layouts, was.layout)) === across ? was.layout : fits.find((l) => seatsAcross(l) === across).id, next = { ...was, seat: seatId, layout, pitchM: seat.standardPitchM, rows: 0 }, old = planCabin(design, aircraft, catalog).cabins[index], room = old.endM - old.startM;
-  const long = (rows) => { const c = planCabin({ ...design, cabins: design.cabins.map((x, i) => (i === index ? { ...next, rows } : x)) }, aircraft, catalog).cabins[index]; return c.endM - c.startM; };
-  let rows = Math.min(catalog.maxRows, Math.floor(room / seat.standardPitchM + catalog.pitchStepM)); while (rows > 0 && long(rows) > room + catalog.pitchStepM / 2) rows--; return { ...next, rows };
+  const layout = fits.some((l) => l.id === was.layout) && seatsAcross(find(catalog.layouts, was.layout)) === across ? was.layout : fits.find((l) => seatsAcross(l) === across).id, next = { ...was, seat: seatId, layout, pitchM: seat.standardPitchM, rows: 0 };
+  const tooLong = (p) => p.problems.some((x) => x.kind === 'length' && x.deck === (was.deck ?? 0)), before = planCabin(design, aircraft, catalog), old = before.cabins[index], room = old.endM - old.startM;
+  const goes = (rows) => { const p = planCabin({ ...design, cabins: design.cabins.map((x, i) => (i === index ? { ...next, rows } : x)) }, aircraft, catalog), c = p.cabins[index]; return c.endM - c.startM <= room + catalog.pitchStepM / 2 && (tooLong(before) || !tooLong(p)); };
+  let rows = Math.min(catalog.maxRows, Math.floor(room / seat.standardPitchM + catalog.pitchStepM)); while (rows > 0 && !goes(rows)) rows--; return { ...next, rows };
 }
 // One inch more or less between rows: the design with it, and with fewer rows if they no longer fit. null when the seat can't go that far.
 export function withInch(design, index, by, aircraft, catalog) {
@@ -161,6 +162,52 @@ export function withSpace(design, key, at, id, aircraft, catalog) {
   const next = structuredClone(design), deck = key === 'before' ? next.cabins[at].deck ?? 0 : at; if (key !== 'before') endsOf(next, deck)[key] = id; else if (id) next.cabins[at].before = id; else delete next.cabins[at].before;
   for (let i = next.cabins.length - 1; i >= 0; i--) if ((next.cabins[i].deck ?? 0) === deck && planCabin(next, aircraft, catalog).problems.some((p) => p.kind === 'length' && p.deck === deck)) next.cabins[i].rows = Math.min(next.cabins[i].rows, rowsThatFit(next, i, aircraft, catalog));
   return next;
+}
+
+// The spare room shared out: the rows move apart a centimetre at a time until the room is used, or they are as far apart as an airline would have them. Cabins of one class stay alike unless alone is set. Seats and spaces stay as they are.
+export function shareRoom(design, aircraft, catalog, alone = false) {
+  let next = design; const kindOf = (c) => (alone ? next.cabins.indexOf(c) : `${c.deck ?? 0} ${c.class} ${c.seat}`), kinds = new Map(design.cabins.map((c) => [kindOf(c), 0])), { widestRowsM, triesAhead } = catalog.spareRoom;
+  const most = (c) => Math.min(find(catalog.seats, c.seat).maxPitchM, widestRowsM[c.class]) + catalog.pitchStepM / 2, fits = (d) => planCabin(d, aircraft, catalog).problems.every((p) => p.kind !== 'length');
+  const wider = (kind, steps) => ({ ...next, cabins: next.cabins.map((c) => (kindOf(c) === kind ? { ...c, pitchM: Math.round((c.pitchM + steps * catalog.pitchStepM) * catalog.cmPerM) / catalog.cmPerM } : c)) });
+  // Whichever kind of cabin has gained least goes next, and all of that kind go together. A step that only fails because a row lands beside an exit may fit a little further on.
+  while (kinds.size) {
+    const kind = [...kinds.keys()].reduce((best, k) => (kinds.get(k) < kinds.get(best) ? k : best)); let steps = 1, made = wider(kind, steps); const allowed = () => made.cabins.every((c, i) => kindOf(next.cabins[i]) !== kind || c.pitchM <= most(c));
+    while (steps < triesAhead && allowed() && !fits(made)) made = wider(kind, ++steps);
+    if (allowed() && fits(made)) { next = made; kinds.set(kind, kinds.get(kind) + steps); } else kinds.delete(kind);
+  }
+  return next;
+}
+// Neighbouring cabins that are the same in everything but where they stand, as one.
+export const joined = (design) => ({ ...design, cabins: design.cabins.reduce((list, c) => { const last = list.at(-1), same = last && ['class', 'seat', 'layout', 'deck', 'screens', 'power'].every((key) => last[key] === c[key]); if (same) last.rows += c.rows; else list.push({ ...c }); return list; }, []) });
+// Where one class is broken in two, the space between is moved to the nearest door, a few rows either way. The class keeps its rows.
+function atDoors(design, aircraft, catalog) {
+  const away = (d, i) => { const { space, startM } = planCabin(d, aircraft, catalog).middles.find((m) => m.cabin === i), craft = deckOf(aircraft, d.cabins[i].deck); return Math.min(...[...craft.doors, ...craft.exits].map(({ atM }) => Math.max(0, startM - atM, atM - startM - space.lengthM))); };
+  return design.cabins.reduce((d, c, i) => {
+    if (!c.before || d.cabins[i - 1].seat !== c.seat || d.cabins[i - 1].class !== c.class) return d; const { least, move } = catalog.spareRoom.breakRows[deckOf(aircraft, c.deck).body]; let best = d;
+    for (let by = -move; by <= move; by++) { const made = { ...d, cabins: d.cabins.map((x, k) => (k === i ? { ...x, rows: x.rows - by } : k === i - 1 ? { ...x, rows: x.rows + by } : x)) }; if (made.cabins[i].rows >= least && made.cabins[i - 1].rows >= least && planCabin(made, aircraft, catalog).problems.length === 0 && away(made, i) < away(best, i) - catalog.pitchStepM) best = made; }
+    return best;
+  }, design);
+}
+// An empty floor filled as an airline would, one step at a time until sharing out the rest uses it up: a long cabin broken in two by toilets and food space, at a door if one is near its middle, or a bigger rear food space. Every cabin keeps its seats.
+export function fillFloor(design, aircraft, catalog) {
+  const { mostEmptyM, breakRows, seatsPerToilet } = catalog.spareRoom, plan = (d) => planCabin(d, aircraft, catalog), free = (d, deck) => plan(d).decks[deck].freeM, over = (d) => plan(d).decks.some((x) => x.freeM > mostEmptyM); let next = design;
+  // Moving a break to its door can free a little room, so what is left is shared again.
+  const settled = (d) => { const once = atDoors(shareRoom(d, aircraft, catalog), aircraft, catalog), twice = shareRoom(once, aircraft, catalog); return over(twice) ? shareRoom(twice, aircraft, catalog, true) : twice; };
+  for (const deck of decksOf(aircraft).filter((n) => endsOf(design, n))) {
+    const craft = deckOf(aircraft, deck), rule = breakRows[craft.body], rears = spacesFor(catalog.rear, craft).sort((a, b) => a.lengthM - b.lengthM);
+    const step = (d) => {
+      const p = plan(d), index = d.cabins.reduce((best, c, i) => ((c.deck ?? 0) === deck && (best < 0 || c.rows > d.cabins[best].rows) ? i : best), -1), c = d.cabins[index], rear = find(catalog.rear, endsOf(d, deck).rear), fits = (x) => plan(x).decks[deck].freeM >= 0;
+      if (rule && c?.rows >= rule.from && d.cabins.length < catalog.maxCabins) {
+        const starts = p.rows.filter((r) => r.cabin === index).map((r) => r.xM), half = (p.cabins[index].startM + p.cabins[index].endM) / 2, doors = [...craft.doors, ...craft.exits].map((x) => x.atM).filter((x) => x > starts[rule.least] && x < starts[c.rows - rule.least]).sort((a, b) => Math.abs(a - half) - Math.abs(b - half));
+        const more = p.seats > p.toilets * seatsPerToilet, spaces = spacesFor(catalog.between, craft).sort((a, b) => (more ? b.toilets - a.toilets : a.toilets - b.toilets) || b.lengthM - a.lengthM);
+        for (const at of [...doors, half]) for (const space of spaces) { const rows = starts.reduce((best, x, k) => (Math.abs(x - at) < Math.abs(starts[best] - at) ? k : best), 0), made = { ...d, cabins: d.cabins.toSpliced(index, 1, { ...c, rows }, { ...c, rows: c.rows - rows, before: space.id }) }; if (fits(made)) return made; }
+      }
+      const longer = d.cabins.map((x, i) => [x, i]).filter(([x, i]) => x.before && (x.deck ?? 0) === deck && d.cabins[i - 1].seat === x.seat).map(([x, i]) => { const now = find(catalog.between, x.before).lengthM, [next] = spacesFor(catalog.between, craft).filter((b) => b.lengthM > now).sort((a, b) => a.lengthM - b.lengthM); return next && { ...d, cabins: d.cabins.with(i, { ...x, before: next.id }) }; }).find((x) => x && fits(x));
+      const bigger = rears.find((x) => x.lengthM > rear.lengthM), made = bigger && (deck ? { ...d, upper: { ...d.upper, rear: bigger.id } } : { ...d, rear: bigger.id }); return made && fits(made) ? made : longer ?? null;
+    };
+    for (let made = free(next, deck) > mostEmptyM ? step(next) : null; made; made = free(settled(next), deck) > mostEmptyM ? step(next) : null) next = made;
+  }
+  return over(design) ? settled(next) : design;
 }
 
 // How well toilets and food space serve everyone on board. share is how full its bar should be.

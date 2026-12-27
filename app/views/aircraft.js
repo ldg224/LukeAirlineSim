@@ -11,7 +11,7 @@ import { weekOf } from '../../sim/systems/maintenance.js';
 import { groupOf, moveTo } from '../../sim/systems/sub-fleets.js';
 import { giveUp } from '../../sim/systems/orders.js';
 import { fitCabin } from '../../sim/systems/seats.js';
-import { pictureOfPlane, pictureOfType } from '../aircraft-picture.js';
+import { pictureOfPlane, pictureOfType, pictureToFind } from '../aircraft-picture.js';
 import { showOne } from './aircraft-one.js';
 
 export const styles = ['network.tokens', 'network', 'maintenance.tokens', 'maintenance', 'cabins', 'aircraft-cabin.tokens', 'aircraft-cabin', 'aircraft-market.tokens', 'aircraft-market', 'plane.tokens', 'plane', 'aircraft-picture.tokens', 'aircraft-picture', 'aircraft.tokens', 'aircraft'];
@@ -27,7 +27,7 @@ export function show(root, ctx, id = '', tab) { const plane = ctx.save.fleet.fin
 
 function showList(root, ctx) {
   const { world, save, fmt, home, isPhone } = ctx, { soonDays, arrivingDays, numberMax } = world.fleetWork, names = { working: 'On a Schedule', now: 'Free Now', soon: `Free Within ${soonDays} Days`, later: 'Free Later', coming: 'On Order' };
-  if (!save.fleet.length && !save.orders.waiting.length) { root.innerHTML = `<div class="page">${pageHead('Fleet Overview')}<section class="card"><div class="ap-none">${pictureOfType(world, world.aircraft[0].id, '', { small: false })}<h2>No Aircraft Yet</h2><p>Your aircraft will be listed here. In the menu under Fleet, Used Market has aircraft you can fly today, and Order New has them straight from the maker.</p></div></section></div>`; return; }
+  if (!save.fleet.length && !save.orders.waiting.length) { root.innerHTML = `<div class="page">${pageHead('Fleet Overview')}<section class="card"><div class="ap-none">${pictureToFind(world, save, ctx.now())}<h2>No Aircraft Yet</h2><p>Your aircraft will be listed here. In the menu under Fleet, Used Market has aircraft you can fly today, and Order New has them straight from the maker.</p></div></section></div>`; return; }
   const city = (iata) => placeName(airportOf(world, iata)), date = (ms) => fmt.day(ms, home.zone); let doing = null;
   const about = (plane, now) => {
     const craft = craftOf(world, plane), free = availabilityOf(world, save, plane, now), week = weekOf(world, save, plane, now), trip = save.flights.find((f) => f.aircraft === plane.id && f.left && !f.landed);

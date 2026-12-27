@@ -14,7 +14,7 @@ import { airlineOf } from '../../sim/airlines.js';
 import { named } from '../tail.js';
 import { baysBetween, bookNight, dropCheck, flightsOut, mayCover, nightsFor, setSpare, spareOf, stuck } from '../../sim/maintenance-plans.js';
 import { typeOf } from '../../sim/fleet.js';
-import { pictureOfPlane, pictureOfType } from '../aircraft-picture.js';
+import { pictureOfPlane, pictureToFind } from '../aircraft-picture.js';
 
 export const styles = ['plane.tokens', 'plane', 'aircraft-picture.tokens', 'aircraft-picture', 'maintenance.tokens', 'maintenance'];
 export const needs = ['planes'];
@@ -47,7 +47,7 @@ export function show(root, ctx, tab = 'plan', askFor = null, askKind = null) {
 
   function plan() {
     const { save } = ctx, at = now(), planes = save.fleet.map((p) => ({ p, r: save.maintenance.planes[p.id], health: healthOf(world, save, p, at), shares: sharesOf(world, save, p, at), week: weekOf(world, save, p, at) })).filter((x) => x.r);
-    if (!planes.length) return `<section class="card"><div class="ap-none">${pictureOfType(world, world.aircraft[0].id, '', { small: false })}<h2>No Aircraft Yet</h2><p>When you have one, its checks are planned here by themselves.</p></div></section>`;
+    if (!planes.length) return `<section class="card"><div class="ap-none">${pictureToFind(world, ctx.save, ctx.now())}<h2>No Aircraft Yet</h2><p>When you have one, its checks are planned here by themselves.</p></div></section>`;
     const until = at + planDays * DAY, booked = planes.filter((x) => x.r.job && x.r.job.startsAt < until), mean = planes.reduce((n, x) => n + x.health, 0) / planes.length, faults = planes.reduce((n, x) => n + x.week.cycles * faultChance(world, x.health), 0) * (world.orders.yearDays / world.orders.monthsAYear / world.leases.rentEveryDays), cost = billsDue(world, save, at, until).filter((b) => b.bill === 'maintenance').reduce((n, b) => n + b.amount, 0);
     const facts = [['Fleet Condition', fmt.percent(mean), 'Average', 'is-lead'], ['Checks Booked', fmt.whole(booked.length), `Next ${planDays} Days`], ['Extra Faults', fmt.one(faults), 'A Month from Wear'], ['Maintenance Bills', fmt.money(cost), `Next ${planDays} Days`]];
     const outs = planes.map((x) => ({ ...x, out: flightsOut(world, save, x.p, x.r.job) })).filter((x) => x.out.length), late = planes.filter((x) => !x.r.job && Object.values(x.shares).some((v) => v >= 1)), held = planes.map((x) => ({ ...x, wait: waitingFor(world, save, x.p, at) })).filter((x) => x.wait);

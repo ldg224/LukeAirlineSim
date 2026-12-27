@@ -2,21 +2,22 @@
 import { DAY, HOUR, MINUTE, WEEK, localAt, mondayOf, offsetAt, weekday } from './clock.js';
 import { airlineOf, airlinesIn, fleetOf, flightsOn, networkOf, seatsIn, typeOf } from './airlines.js';
 import { howItGoes } from './boards.js';
-import { find, planCabin, rowsThatFit } from './cabin.js';
+import { fillFloor, find, joined, planCabin, rowsThatFit } from './cabin.js';
 import { chance } from './chance.js';
 import { airportOf } from './demand.js';
 
 // The layout an airline has in one of its aircraft: the ready-made one that suits its kind best, with rows added or taken out until it holds as many seats as the airline sells. Null when nobody has drawn that aircraft's cabin.
 export function cabinOf(world, airline, typeId) {
   const cat = world.cabin, body = world.aircraft.find((a) => a.id === typeId), choices = cat.starts.filter((s) => s.aircraft === typeId && (!s.like || s.like === airline.id)); if (!body || !choices.length) return null;
-  const classes = (s) => s.cabins.map((c) => c.class).join(), start = choices.find((s) => s.like) ?? world.airlines.kinds[airline.kind].cabins.map((want) => choices.find((s) => classes(s) === want)).find(Boolean) ?? choices[0];
-  const design = structuredClone(start), sized = planCabin(design, body, cat).cabins.map((c) => c.seats), last = sized.indexOf(Math.max(...sized)), main = design.cabins[last], seat = find(cat.seats, main.seat), seats = seatsIn(world, airline, typeOf(world, typeId)), first = planCabin(design, body, cat), across = first.cabins[last].seats / main.rows, others = first.seats - first.cabins[last].seats;
+  const classes = (s) => joined(s).cabins.map((c) => c.class).join(), start = choices.find((s) => s.like) ?? world.airlines.kinds[airline.kind].cabins.map((want) => choices.find((s) => classes(s) === want)).find(Boolean) ?? choices[0];
+  const design = joined(start), sized = planCabin(design, body, cat).cabins.map((c) => c.seats), last = sized.indexOf(Math.max(...sized)), main = design.cabins[last], seat = find(cat.seats, main.seat), seats = seatsIn(world, airline, typeOf(world, typeId)), first = planCabin(design, body, cat), across = first.cabins[last].seats / main.rows, others = first.seats - first.cabins[last].seats;
   // The closest spacing decides how many rows can go in, then they spread out into the room that is left.
   const usual = main.pitchM, wanted = Math.max(1, Math.round((seats - others) / across)); let pitch = Math.max(usual, seat.minPitchM); main.pitchM = pitch; main.rows = wanted;
   while (rowsThatFit(design, last, body, cat) < wanted && pitch - cat.pitchStepM >= seat.minPitchM) main.pitchM = pitch = Number((pitch - cat.pitchStepM).toFixed(2));
   main.rows = Math.min(wanted, rowsThatFit(design, last, body, cat));
   while (main.rows === wanted && pitch + cat.pitchStepM <= Math.max(usual, seat.standardPitchM ?? usual)) { main.pitchM = Number((pitch + cat.pitchStepM).toFixed(2)); if (rowsThatFit(design, last, body, cat) < wanted) { main.pitchM = pitch; break; } pitch = main.pitchM; }
-  return { design, body, plan: planCabin(design, body, cat) };
+  // Room left by the seats it doesn't have becomes toilets, food space and legroom.
+  const filled = fillFloor(design, body, cat); return { design: filled, body, plan: planCabin(filled, body, cat) };
 }
 
 // Each airline has its own run of letters among those that share its country's prefix, so no two aircraft match. Letters the player has are passed over.

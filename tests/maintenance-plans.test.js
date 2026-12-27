@@ -11,9 +11,9 @@ import { typeOf } from '../sim/fleet.js';
 import { usedOn } from '../sim/aircraft-market.js';
 import { takeUsed, nextLetters } from '../sim/systems/orders.js';
 import { airlinesIn } from '../sim/airlines.js';
-import { bodyOf, familyOfType, faultOn, healthOf, placesFor } from '../sim/maintenance.js';
+import { bodyOf, familyOfType, faultChance, faultOn, healthOf, placesFor } from '../sim/maintenance.js';
 import { maintenance, setAirportRule, setContract, setLimit, setRule, soldUntil, waitingFor } from '../sim/systems/maintenance.js';
-import { baysBetween, bookNight, dropCheck, flightsOut, mayCover, nightsFor, setSpare, waysOn } from '../sim/maintenance-plans.js';
+import { baysBetween, bookNight, dropCheck, flightsOut, mayCover, monthOf, nightsFor, setSpare, waysOn } from '../sim/maintenance-plans.js';
 const startIt = (save, plan) => { const done = startWeek(save, plan, now, world); assert.equal(done.problem, undefined); return done.save; };
 const DAY = 24 * 60 * 60 * 1000, now = Date.UTC(2026, 11, 28, 2), rules = world.maintenance;
 const blank = () => fillAll(world, bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, now, { economy: { ...world.economy, startingCash: 5e8 }, version: 1 }), world));
@@ -72,4 +72,9 @@ test('a used aircraft is in the condition the market said on the day it joins', 
     const plane = done.save.fleet[0], filled = fillAll(world, done.save) ?? done.save; most = Math.max(most, Math.abs(healthOf(world, filled, plane, start) - x.condition));
   }
   assert.ok(tried > 20, `${tried}`); assert.ok(most < 0.005, `${most}`);
+});
+test('a month of flying wears an aircraft more than a month parked, less with extra care, and says how many flights a fault delays', () => {
+  const parked = take(blank()), flying = fly(parked), of = (save) => monthOf(world, save, save.fleet[0], now), cared = structuredClone(flying); setRule(cared.maintenance, 'care', 'best');
+  assert.equal(of(parked).flights, 0); assert.equal(of(parked).faults, 0); assert.ok(of(parked).loses > 0); assert.ok(of(flying).loses > of(parked).loses); assert.ok(of(cared).loses < of(flying).loses);
+  const { flights, faults } = of(flying); assert.ok(Math.abs(faults - flights * faultChance(world, healthOf(world, flying, flying.fleet[0], now))) < 1e-9); assert.ok(flights > 20);
 });

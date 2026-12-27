@@ -2,7 +2,6 @@
 .al-who { display: flex; align-items: center; gap: var(--s4); min-width: 0; } .al-who > .tail { width: var(--al-tail); height: var(--al-tail); } .al-who h1 { overflow-wrap: anywhere; }
 .al-strip { grid-template-columns: repeat(var(--al-figures), minmax(0, 1fr)); } .al-strip > div { grid-column: auto; gap: var(--s1); } .al-strip dd { font: var(--heavy) var(--text-xl)/var(--leading-tight) var(--font-head); }
 .al-tools { display: flex; flex-wrap: wrap; gap: var(--s3); padding: var(--card-y) var(--card-x) var(--s4); } .al-tools .picker { flex: 0 1 var(--al-find); } .al-tools > select, .al-pick { flex: none; width: var(--al-pick); max-width: 100%; }
-.al-more { display: flex; align-items: center; gap: var(--s4); padding: var(--s4) var(--card-x) var(--card-y); color: var(--ink-dim); font-size: var(--text-note); }
 
 /* Lists with headings: every airline, and an airline's aircraft */
 .al-table th button { position: relative; padding: var(--s1) 0; border: 0; background: none; color: inherit; font: inherit; } .al-table th button:hover { color: var(--ink); } .al-table th:is([aria-sort="ascending"], [aria-sort="descending"]) button { color: var(--heading); font-weight: var(--bold); }
