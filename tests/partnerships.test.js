@@ -1,7 +1,7 @@
 // Deals with other airlines and alliances: who agrees, what they bring, what they cost, and that a closed game matches an open one.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { world } from './load.js';
+import { json, world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { leaseAircraft } from './first-four.js';
 import { fillWeek } from '../sim/timetable.js';
@@ -13,6 +13,8 @@ import { chanceOf, feedTimes, freightTimes, regionalWeek, operatorsFor, commissi
 import { propose, askProblem, endDeal, signingFor, withdraw, answerOffer, mostTheyPay } from '../sim/systems/partnerships.js';
 import { answerRequest, askToJoin, found, inviteAirline, leave, rename, setLogo, setOpen } from '../sim/systems/alliance.js';
 import { codeFor, freeAirlines, hasRoom, playerAlliance, needsOf } from '../sim/alliance.js';
+import { systems } from '../sim/systems.js';
+import { searchAll } from '../app/picker.js';
 import { loungeFor } from '../sim/lounges.js';
 import { storiesIn } from '../sim/newsroom.js';
 import { othersGates, gatesAt, holderOf, rentOf, ownShare, clash } from '../sim/gates.js';
@@ -131,4 +133,10 @@ test('our aircraft can fly for another airline, which pays for each flight and s
 test('other airlines ask too, and an offer can be accepted, turned down or left', () => {
   let s = save, n = 0; while (!s.partnerships.offers.length && n < 90) { n += 1; s = advance(s, now + n * DAY, world); } const [o] = s.partnerships.offers; assert.ok(o, 'somebody asks within three months'); const answer = (ok) => change(s, 'partnerships', (mine, x, out) => answerOffer(world, x, mine, out, o.id, ok), now + n * DAY).save.partnerships;
   assert.equal(answer(true).deals.length, s.partnerships.deals.length + 1); assert.equal(answer(false).past[0].why, 'turnedDown'); const left = advance(s, now + (n + rules.offers.answerDays + 1) * DAY, world).partnerships; assert.ok(left.past.some((d) => d.id === o.id && d.why === 'lapsed')); assert.ok(isUsableSave(reload(s), 1, world));
+});
+test('while the Alliance folder is hidden, search finds no alliance, and one the player is in stands still and costs nothing', () => {
+  const without = { ...world, menu: world.menu.filter((x) => x.folder !== 'alliance') }, mine = { ...save, alliance: { ...save.alliance, joined: 'crosswind', since: day, asks: [{ id: 'crosswind', answers: 1, yes: true }] } }, search = (w) => searchAll({ ...w, region: json('data/region.json'), settings: json('config/settings.json') }, { fleet: [], cabins: [], routes: [] }, 'crosswind').length;
+  assert.equal(search(world), 1); assert.equal(search(without), 0);
+  const { bills } = systems().alliance, week = (w) => Array.from({ length: 7 }, (_, i) => bills(w, mine, now, day + i)).flat().length; assert.equal(week(world), 1); assert.equal(week(without), 0);
+  assert.deepEqual(advance(mine, now + 2 * DAY, without).alliance, mine.alliance);
 });

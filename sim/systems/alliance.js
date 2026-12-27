@@ -3,7 +3,7 @@ import { airlineOf } from '../airlines.js';
 import { allianceOf } from '../alliances.js';
 import { localAt } from '../clock.js';
 import { airportOf } from '../demand.js';
-import { playerAlliance, codeFor, duesFor, hasRoom, needsOf, newRequest, joinChance, inviteChance } from '../alliance.js';
+import { hasAlliances, playerAlliance, codeFor, duesFor, hasRoom, needsOf, newRequest, joinChance, inviteChance } from '../alliance.js';
 import { isLogo } from './company.js';
 import { answerFor, isWeekDay } from '../partnerships.js';
 import { airlinesNow, isLiving } from '../living.js';
@@ -16,7 +16,7 @@ export const alliance = {
   fill: (world, save, mine) => ({ joined: null, since: 0, asks: [], refused: [], open: true, requests: [], log: [], ...mine, own: mine?.own ? { about: '', code: codeFor(world, mine.own.name), ...mine.own } : null }),
   usable: (world, mine) => (mine.joined === null || world.alliances.alliances.some((x) => x.id === mine.joined)) && whole(mine.since) && Array.isArray(mine.asks) && Array.isArray(mine.refused) && maybe(mine.open, (x) => typeof x === 'boolean') && maybe(mine.requests, listOf((r) => Boolean(airlineOf(world, r.airline)) && whole(r.until))) && maybe(mine.log, listOf((x) => Number.isFinite(x.at) && text(x.kind) && text(x.ally) && (x.airline === null || Boolean(airlineOf(world, x.airline))))) && (mine.own === null || ([mine.own.name, mine.own.motto, mine.own.colour].every(text) && [mine.own.code, mine.own.about].every((x) => maybe(x, text)) && maybe(mine.own.logo, (x) => isLogo(world, x)) && Array.isArray(mine.own.members) && mine.own.members.every((id) => Boolean(airlineOf(world, id))))),
   daily(world, save, at, out) {
-    const mine = save.alliance; if (!mine) return; mine.refused = mine.refused.filter((r) => r.again > out.day); let changed = false; const { joining, askAgainDays } = world.allianceRules;
+    const mine = save.alliance; if (!mine || !hasAlliances(world)) return; mine.refused = mine.refused.filter((r) => r.again > out.day); let changed = false; const { joining, askAgainDays } = world.allianceRules;
     // An airline that has closed is no longer a member, and can't join.
     if (isLiving(save)) {
       const open = new Set(airlinesNow(world, save)), gone = mine.own?.members.filter((id) => !open.has(id)) ?? []; for (const airline of gone) out.tell('shut', { airline }); if (gone.length) { mine.own.members = mine.own.members.filter((id) => open.has(id)); changed = true; }
@@ -31,7 +31,7 @@ export const alliance = {
     mine.requests = mine.requests.filter((r) => r.until > out.day); const asker = newRequest(world, save, localAt(at, airportOf(world, save.airline.home).zone).day); if (asker) { mine.requests.push({ airline: asker, until: out.day + world.allianceRules.requests.waitDays }); out.tell('request', { airline: asker }); }
     if (changed) out.resell();
   },
-  bills: (world, save, at, day) => { const a = playerAlliance(world, save); return a && isWeekDay(save.alliance.since, day) ? [{ bill: 'alliance', amount: duesFor(world, save, a.members.length) }] : []; },
+  bills: (world, save, at, day) => { const a = playerAlliance(world, save); return a && hasAlliances(world) && isWeekDay(save.alliance.since, day) ? [{ bill: 'alliance', amount: duesFor(world, save, a.members.length) }] : []; },
   tells: {
     joined: (world, save, note) => ({ title: `Welcome to ${named(world, note)}`, text: 'Its members now sell your flights with theirs, and you can use each other\'s lounges.', page: 'alliance' }), refused: (world, save, note) => ({ title: `${named(world, note)} Said No`, text: 'You can ask again in a few weeks.', page: 'alliance' }), unpaid: (world, save, note) => ({ title: 'Not Joined', text: `${named(world, note)} agreed, but there wasn't enough cash for the joining fee.`, page: 'alliance' }),
     shut: (world, save, note) => { const { name } = airlineOf(world, note.airline); return { title: `${name} Left Your Alliance`, text: `${name} has closed, so it’s no longer a member.`, page: 'alliance-members' }; },

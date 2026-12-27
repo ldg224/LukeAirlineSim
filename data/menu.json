@@ -56,7 +56,7 @@
     { "page": "loans", "name": "Loans & Credit" },
     { "page": "statements", "name": "Statements" }
   ] },
-  { "folder": "alliance", "name": "Alliance", "icon": "handshake", "holds": [
+  { "folder": "alliance", "name": "Alliance", "icon": "handshake", "hidden": true, "holds": [
     { "page": "alliance", "name": "Overview", "title": "Alliance Overview" },
     { "page": "alliance-members", "name": "Members", "title": "Alliance Members" },
     { "page": "alliance-lounges", "name": "Shared Lounges" },
