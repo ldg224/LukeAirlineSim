@@ -4,9 +4,9 @@ import { airlineOf, changesIn, networkOf, typeOf } from './airlines.js';
 import { chance } from './chance.js';
 import { airportOf } from './demand.js';
 import { perLitre, usualPerLitre } from './fuel.js';
-import { resetStories } from './great-reset.js';
+import { resetStories, wasThere } from './great-reset.js';
 import { isLiving } from './living.js';
-import { othersNews, sayAll } from './living-news.js';
+import { newAirlines, othersNews, sayAll } from './living-news.js';
 import { timeline } from './story.js';
 
 const add = (list, value) => list.reduce((n, x) => n + value(x), 0);
@@ -34,12 +34,15 @@ export function storiesIn(world, save, now, back, fmt) {
   const rival = (id) => [...flies(id)].some((r) => mine.has(r));
   for (const x of sales.map((s) => ({ ...s, near: rival(s.airline), local: airportOf(world, airlineOf(world, s.airline).home).country === land })).sort((a, b) => b.near - a.near || b.local - a.local || b.percentOff - a.percentOff || (a.airline < b.airline ? -1 : 1)).slice(0, rules.salesPerWeek)) tell(`${x.airline}:sale:${monday}`, 'sale', { airline: airlineOf(world, x.airline).name, percent: fmt.percent(x.percentOff / 100) }, { airline: x.airline, near: x.near, picture: { off: x.percentOff } });
   // ---- Fuel, once there is enough of it to look back on
-  const at = monday * DAY + DAY, before = at - rules.fuelWeeks * WEEK.length * DAY, price = perLitre(world, at), move = price / perLitre(world, before) - 1;
-  if (before >= save.foundedAt && Math.abs(move) >= rules.fuelMove) tell(`fuel:${monday}`, move > 0 ? 'fuelUp' : 'fuelDown', { percent: fmt.percent(Math.abs(move)), price: fmt.cents(price), usual: fmt.cents(usualPerLitre(world)) }, { at, fuel: true });
+  const at = monday * DAY + DAY, before = at - rules.fuelWeeks * WEEK.length * DAY, price = perLitre(world, at), change = (ms) => perLitre(world, ms) / perLitre(world, ms - rules.fuelWeeks * WEEK.length * DAY) - 1, move = change(at), week = WEEK.length * DAY;
+  // In the new world one rise or fall is told once, not again each week that it still shows.
+  const isOld = isLiving(save) && before - week >= save.foundedAt && change(at - week) * Math.sign(move) >= rules.fuelMove;
+  if (before >= save.foundedAt && Math.abs(move) >= rules.fuelMove && !isOld) tell(`fuel:${monday}`, move > 0 ? 'fuelUp' : 'fuelDown', { percent: fmt.percent(Math.abs(move)), price: fmt.cents(price), usual: fmt.cents(usualPerLitre(world)) }, { at, fuel: true });
   // ---- Your own airline
+  const own = wasThere(world, save) ? world.livingNews.own : {};
   for (const x of timeline(world, save)) {
     if (mondayOf(localAt(x.at, zone).day) !== monday || !rules.stories[x.kind]) continue; const ends = x.route?.ends ?? x.route?.id.split('-'), key = `own:${x.kind}:${x.route?.id ?? x.name ?? ''}`;
-    tell(key, x.kind, { airline: save.airline.name, home: city(save.airline.home), from: ends && city(ends[0]), to: ends && city(ends[1]), name: x.name, count: fmt.count(save.routes.filter((r) => r.openedAt <= x.at).length, 'route', 'routes'), days: fmt.count(Math.max(1, Math.floor((x.at - save.foundedAt) / DAY)), 'day', 'days') }, { at: x.at, own: true, routes: x.route ? [x.route.id] : [], picture: x.route ? { map: [x.route.id] } : null });
+    tell(key, x.kind, { airline: save.airline.name, airlines: newAirlines(world), home: city(save.airline.home), from: ends && city(ends[0]), to: ends && city(ends[1]), name: x.name, count: fmt.count(save.routes.filter((r) => r.openedAt <= x.at).length, 'route', 'routes'), days: fmt.count(Math.max(1, Math.floor((x.at - save.foundedAt) / DAY)), 'day', 'days') }, { at: x.at, own: true, routes: x.route ? [x.route.id] : [], picture: x.route ? { map: [x.route.id] } : null }, own[x.kind]);
   }
   for (const x of save.alliance?.log ?? []) if (mondayOf(localAt(x.at, zone).day) === monday) tell(`own:${x.kind}:${x.ally}:${x.airline ?? ''}:${x.at}`, x.kind, { airline: save.airline.name, ally: x.ally, other: x.airline && airlineOf(world, x.airline).name, home: city(save.airline.home) }, { at: x.at, own: true });
   all.push(...resetStories(world, save, fmt).filter((x) => mondayOf(localAt(x.at, zone).day) === monday));
