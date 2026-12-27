@@ -1,5 +1,5 @@
 {
-  "about": "The story of The Great Reset, for an airline in the new world: the first News, the first message and three later stories, each told once, when it really happens. Words in {} are filled in from the game, and a paragraph with a word that has nothing to say is left out. at is the hour of the morning a later story appears. The user agreed to these words on 27 December 2026",
+  "about": "The story of The Great Reset, for an airline in the new world: the first News, the first message and three later stories, each told once, when it really happens. {airlines} is how many are in the new world, the player's too. Words in {} are filled in from the game, and a paragraph with a word that has nothing to say is left out. at is the hour of the morning a later story appears. The user agreed to these words on 27 December 2026",
   "estimate": ["at", "later.expensive.times", "later.waiting.weeks", "later.waiting.emptyBefore", "later.waiting.nearKm"],
   "desk": "The Great Reset",
   "at": 6,
@@ -10,7 +10,7 @@
       "“Everyday” went first. It missed a rent payment on a Tuesday, and by Friday its check-in desks were empty. “Drover” and “Flying Boat” went the week after, and seven more followed.",
       "Hardly any of them owned their planes. They rented them from companies in America and Europe, and paid in US dollars. Then the banks here froze, our dollar fell, and the rent went through the roof. The owners sent crews to fly the planes out. Most of them are now sitting in a desert in California.",
       "Fifty are still here, scattered from Perth to Tahiti. More than half are over 15 years old, and nobody wanted to pay to move them. A few are nearly new, and stuck until the lawyers finish arguing.",
-      "Governments around the region have now given 45 new airlines $30 million each to get people moving again. None of them has a plane yet."
+      "Governments around the region have now given {airlines} new airlines $30 million each to get people moving again. None of them has a plane yet."
     ]
   },
   "message": {

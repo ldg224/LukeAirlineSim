@@ -1,15 +1,22 @@
 {
-  "about": "What the News says about the other airlines after The Great Reset, and why, from save.living.moves. Only real news is told: fares, orders, airlines that start, close or run short of money, deals, and one that leaves a route of the player's. An aircraft that goes to work, moves or is given back is only in Route Changes (the user's rule). {words} are filled in. {place} is one route, or how many, and {where} says where in a sentence: from Perth to Broome, or on 3 routes with their names. stories go by what happened and why. big ones are always told. Of the rest, a day has up to nearADay on the player's routes and aDay of the others, with sameAWeek of one kind from the others, or what ofKind says, and never one airline twice in a week. They appear between the hours from and until of the day it happened. numbers are written out as far as they go. On Your Routes says the same reasons in fewer words (app/race.js)",
-  "estimate": ["nearADay", "aDay", "sameAWeek", "ofKind", "from", "until"],
+  "about": "What the News says about the other airlines after The Great Reset, and why, from save.living.moves. Only real news is told: fares, orders, airlines that start, close or run short of money, deals, and one that leaves a route of the player's. An aircraft that goes to work, moves or is given back is only in Route Changes (the user's rule). {words} are filled in. {place} is one route, or how many, and {where} says where in a sentence: from Perth to Broome, or on 3 routes with their names. stories go by what happened and why. big ones are always told. Of the rest, a day has up to nearADay on the player's routes and aDay of the others, with sameAWeek of one kind from the others, or what ofKind says, and never one airline twice in a week. There are few airlines, so one that isn't on the player's routes is told doing the same kind of thing only every everyWeeks weeks, and a move in the fuel price only once. own is what the player's own stories say instead of the words in data/news.json. {airlines} there is how many airlines are in the new world, the player's too. They appear between the hours from and until of the day it happened. numbers are written out as far as they go. On Your Routes says the same reasons in fewer words (app/race.js)",
+  "estimate": ["nearADay", "aDay", "sameAWeek", "ofKind", "everyWeeks", "from", "until"],
   "nearADay": 2,
   "aDay": 1,
   "sameAWeek": 2,
+  "everyWeeks": 2,
   "ofKind": {"ordered": 3},
   "from": 6,
   "until": 20,
   "numbers": ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"],
-  "big": ["closed-cannot-pay", "closed-losing-money", "started-new-owners", "trouble-cannot-pay", "rival-codeshare", "rival-host"],
+  "big": ["closed-cannot-pay", "closed-losing-money", "started-new-owners", "started-first-day", "trouble-cannot-pay", "rival-codeshare", "rival-host"],
   "photos": {"closed-cannot-pay": "stored-boeings", "closed-losing-money": "stored-boeings"},
+  "own": {
+    "founded": {
+      "headlines": ["Meet {airline}", "{airline} Is Open for Business"],
+      "leads": ["{airline} is one of the {airlines} new airlines, and it's setting up in {home}. Nobody has been on it yet.", "One of the {airlines} new airlines is based in {home}. {airline} has money in the bank and no planes."],
+      "ends": ["First flights will follow as soon as it has an aircraft and somewhere to go."] }
+  },
   "stories": {
     "closed-cannot-pay": {
       "headlines": ["{airline} Has Gone Broke", "It's Over for {airline}"],
@@ -24,8 +31,8 @@
       "leads": ["{airline} closed {ago} ago. New owners have bought the name, and they're starting again with {cash}."],
       "ends": ["{firstPlane}"] },
     "started-first-day": {
-      "headlines": ["{airline} Is Starting Up", "{airline} Finally Gets Going", "{airline} Makes a Start", "{airline} Is Ready to Go"],
-      "leads": ["{airline} has had its licence for {waited}, the same as everybody else. Now it's starting up in {home}.", "{airline} got its {cash} when everybody else did. It's only now getting going, from {home}."],
+      "headlines": ["{airline} Is Starting Up", "{airline} Gets Going", "{airline} Makes a Start", "{airline} Is Ready to Go"],
+      "leads": ["{airline} is up and running in {home}, {waited} after the licences were handed out.", "{airline} got its licence and its {cash} the same day you did. Now it's starting up in {home}."],
       "ends": ["{firstPlane}"] },
     "trouble-cannot-pay": {
       "headlines": ["{airline} Is Behind on Its Bills", "{airline} Is Short of Money"],
