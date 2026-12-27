@@ -1,7 +1,7 @@
 /* Sizes only the Finance pages use */
 :root {
-  --fin-figures: 4; --fin-beside: 3; --fin-weeks: 6rem; --fin-chart-small-h: 7rem; --fin-chart-h: 14rem; --fin-line: .15625rem; --fin-likely: 6 5; --fin-dot: .625rem; --fin-name: 10rem; --fin-money: 7.5rem; --fin-bar-h: .625rem; --fin-row-h: 2.625rem; --fin-indent: 1.75rem; --fin-detail: 20rem; --fin-loan-w: 8rem; --fin-open-w: 3rem; --fin-turn: 90deg; --fin-check-w: 28rem;
+  --fin-figures: 4; --fin-weeks: 6rem; --fin-chart-small-h: 7rem; --fin-chart-h: 14rem; --fin-line: .15625rem; --fin-likely: 6 5; --fin-dot: .625rem; --fin-name: 10rem; --fin-money: 7.5rem; --fin-bar-h: .625rem; --fin-row-h: 2.625rem; --fin-indent: 1.75rem; --fin-detail: 20rem; --fin-loan-w: 8rem; --fin-open-w: 3rem; --fin-turn: 90deg; --fin-check-w: 28rem;
   --fin-side-w: 17rem; --fin-day: 7.5rem; --fin-find: 17rem; --fin-under: 9%; --fin-scale: 3.25rem; --fin-seat: 13.5rem; --fin-seat-money: 3.5rem; --fin-goal-w: 3px; --fin-goal-out: -.3125rem; --fin-goal-white: 2px; --fin-borrow: minmax(0, 1.75fr) minmax(0, 1fr); --fin-new: minmax(0, 1.6fr) minmax(0, 1fr); --fin-amount: 2.125rem; --fin-amount-h: 3.5rem; --fin-meter: .5rem;
 }
 :root[data-layout="laptop"] { --fin-side-w: 15rem; --fin-seat: 11.5rem; --fin-borrow: minmax(0, 1.5fr) minmax(0, 1fr); }
-:root[data-layout="phone"] { --fin-chart-h: 11rem; --fin-day: 5.5rem; --fin-amount: 1.75rem; }
+:root[data-layout="phone"] { --fin-chart-h: 11rem; --fin-day: 5.5rem; --fin-time: 2.75rem; --fin-amount: 1.75rem; }

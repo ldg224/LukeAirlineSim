@@ -38,3 +38,8 @@
 [data-size="tablet"] .editor-side { position: static; max-height: none; } [data-layout="phone"] .editor-side { position: static; max-height: none; }
 [data-layout="phone"] .cb-open { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: var(--s3); } [data-layout="phone"] .cb-cabin > header { flex-wrap: wrap; padding-right: 0; } [data-layout="phone"] .cb-open { flex-basis: 100%; padding-right: var(--card-x); } [data-layout="phone"] .cb-cabin > header .icon-buttons { display: none; } [data-layout="phone"] .cb-cabin > header:has([aria-expanded="true"]) .icon-buttons { display: flex; padding: 0 var(--s4) var(--s2); }
 [data-layout="phone"] .cb-pick-tools { flex-wrap: wrap; } [data-layout="phone"] .cb-pick-tools > .search { flex: 1 0 100%; }
+
+/* A cabin designed for an order: what it is for, the way back and the one main button, always in view */
+.cb-for { position: sticky; top: var(--s2); z-index: 2; display: flex; align-items: center; gap: var(--s5); min-height: var(--cb-for); padding: var(--s2) var(--card-x); } .cb-for p { flex: 1; min-width: 0; margin: 0; } .cb-for small { display: block; color: var(--ink-dim); font-size: var(--text-s); } .cb-for .button { flex: none; }
+.editor.is-for .editor-side { top: calc(var(--cb-for) + var(--gap)); max-height: calc(100dvh - var(--cb-for) - 2 * var(--gap)); }
+[data-layout="phone"] .cb-for { flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s3); padding: var(--s2) var(--s4) var(--s3); } [data-layout="phone"] .cb-for p { order: -1; flex-basis: 100%; } [data-layout="phone"] .cb-for small { display: none; }
