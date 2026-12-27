@@ -6,6 +6,7 @@ import { createLiveMap } from '../livemap.js';
 import { allDay, axis, beginWeek, busyTimes, emptyFirst, isChanged, layOutWeek, pieces, place, problemText, refused, share, staffLine } from '../week.js';
 import { slotLine } from '../ground.js';
 import { routeNote } from '../sister-note.js';
+import { numberWrong } from '../numbers.js';
 import { craftCard, fixButtons, flightBox, placeBox, startDate, waitingWeek, weekOf } from '../planner.js';
 import { slotsFor } from '../../sim/slots.js';
 import { MINUTE, DAY, WEEK, weekday, localAt, minutesOf } from '../../sim/clock.js';
@@ -148,9 +149,8 @@ export function showRoute(root, ctx, id) {
     const bad = wrongNumber(), now = numbersNow(), all = numbers(), box = $('.week-numbers'), says = $('#number-says'); box.hidden = !draft.legs.length && Boolean(cannot(plane));
     for (const input of root.querySelectorAll('[data-number]')) { const n = now[input.dataset.number]; if (input !== document.activeElement || asked[input.dataset.number] === null) input.value = Number.isNaN(n) ? '' : n; input.setAttribute('aria-invalid', String(Boolean(bad?.why === 'same' || (asked[input.dataset.number] !== null && newNumberProblem(world, save, draft, all, n))))); }
     $('.again').innerHTML = all.again.filter((x) => !now.includes(x.n)).map((x) => `<button type="button" class="button" data-again="${x.n}" data-way="${x.from === A.iata ? 0 : 1}">Use ${esc(code)} ${x.n} Again ${x.from === A.iata ? 'Out' : 'Back'}</button>`).join('');
-    says.classList.toggle('bad', Boolean(bad)); says.textContent = bad ? numberWrong(bad) : `${code} ${now[0]} goes to ${city(B.iata)} and ${code} ${now[1]} comes back. Now choose a time below.`; const fill = $('[data-fill]'); if (fill) fill.disabled = Boolean(bad);
+    says.classList.toggle('bad', Boolean(bad)); says.textContent = bad ? numberWrong(ctx, bad) : `${code} ${now[0]} goes to ${city(B.iata)} and ${code} ${now[1]} comes back. Now choose a time below.`; const fill = $('[data-fill]'); if (fill) fill.disabled = Boolean(bad);
   }
-  const numberWrong = ({ why, n, leg }) => (why === 'used' ? `${code} ${n} is taken. It flies from ${city(leg.from)} to ${city(leg.to)}.` : why === 'same' ? 'Each flight needs a number of its own.' : why === 'empty' ? 'That number is kept for flights without passengers.' : `Choose a number from ${rules.numbers.lowest} to ${rules.numbers.highest}.`);
   // What the numbers change: the outline of the next flight, and what waits under a phone's day. The other number stays as it is.
   function choose(way, n) { asked = numbersNow(); asked[way] = n; tried.clear(); drawNumbers(); drawGhost(); drawNext(); }
   function tryAt(at) { if (wrongNumber()) return { why: 'number' }; const k = `${at.row}:${at.minutes}:${at.lead}`; if (!tried.has(k)) tried.set(k, tripAt(world, save, draft, ends, key, usedNumbers(), at, now, numbersNow())); return tried.get(k); }
