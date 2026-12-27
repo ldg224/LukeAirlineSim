@@ -29,7 +29,7 @@ test('a tour follows the player from page to page', () => {
   assert.deepEqual(stopsFor(stops, 0, ['dashboard']), [0]); assert.equal(stopsFor(stops, 0, ['used-market'])[0], 1);
   assert.equal(stopsFor(stops, 1, ['used-market', 'one'])[0], last, 'opening one passes over the stops before it');
   assert.equal(stopsFor(stops, last, ['used-market'])[0], last - 1, 'going back goes back a stop'); assert.deepEqual(stopsFor(stops, last, ['news']), [0], 'and wandering off points at the menu');
-  const two = tours.find((t) => t.stops.filter((s) => s.go).length > 1).stops, second = two.findLastIndex((s) => s.go);
+  const two = [{ go: 'cabins' }, { on: 'cabins/*', find: 'a' }, { go: 'aircraft' }, { on: 'aircraft', find: 'a' }], second = 2;
   assert.deepEqual(stopsFor(two, second, ['cabins', '1']), [second], 'the second page is asked for from the first'); assert.deepEqual(stopsFor(two, second + 1, ['news']), [second]);
   assert.ok(isAt(['a', 'a/*'], ['a', 'x']) && !isAt('a/*', ['a']) && !isAt('a', ['a', 'x']));
 });

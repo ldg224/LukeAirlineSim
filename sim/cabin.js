@@ -59,6 +59,9 @@ export const endsOf = (design, deck = 0) => (deck ? design.upper : design);
 const spacesOf = (design, catalog) => [design, ...(design.upper ? [design.upper] : [])].flatMap((d) => [find(catalog.front, d.front), find(catalog.rear, d.rear)]).concat(design.cabins.filter((c, i) => c.before && firstOn(design, i) !== i).map((c) => find(catalog.between, c.before)));
 const firstOn = (design, i) => design.cabins.findIndex((c) => (c.deck ?? 0) === (design.cabins[i].deck ?? 0));
 
+// A ready layout by its name. The earlier ones hold fewer or more seats than the one that took their place: they are never offered, and only aircraft that came with one still have it.
+export const layoutCalled = (catalog, id) => [...catalog.starts, ...catalog.earlier].find((s) => s.id === id);
+
 // The way in through each full-size door. A food space in the middle of a wide cabin leaves both sides clear, so only that may stand in line with one.
 const waysIn = (craft) => craft.doors.map((d) => ({ from: d.atM, to: d.atM + d.widthM, side: d.side, beside: d.beside, across: craft.aisles === 1 })).sort((a, b) => a.from - b.from);
 const sidesOf = (block) => (block.side === 'full' ? ['left', 'middle', 'right'] : [block.side]);

@@ -5,3 +5,4 @@
 .ac-sums td { text-align: right; font-variant-numeric: tabular-nums; } .ac-sums .is-total > * { font-weight: var(--heavy); color: var(--ink); }
 [data-size="tablet"] .ac-body { grid-template-columns: minmax(0, 1fr); } [data-size="tablet"] .ac-side { border-top: var(--line-w) solid var(--line); padding-top: var(--card-y); }
 [data-layout="phone"] .ac-row { grid-template-columns: auto minmax(0, 1fr) auto; } [data-layout="phone"] .ac-row > input { grid-row: 1 / span 2; } [data-layout="phone"] .ac-seats { grid-column: 2; grid-row: 2; } [data-layout="phone"] .ac-name { grid-column: 2 / -1; } [data-layout="phone"] .ac-main .plan { overflow-x: auto; }
+.ac-away { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s3); margin: var(--s4) 0; padding: var(--s3) var(--s4); border-radius: var(--round); background: var(--wait); color: var(--wait-ink); }

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'; import test from 'node:test'; import assert from 'node:assert/strict';
 import { world } from './load.js'; import { drawPlan } from '../app/plan.js'; import { airlinesIn } from '../sim/airlines.js'; import { cabinOf } from '../sim/rival-planes.js'; import { quoteFitting } from '../sim/fitting.js';
+import { bringForward, foundAirline, isUsableSave } from '../sim/airline.js'; import { act, advance, marketOf, planFor, startWeek } from '../sim/live.js'; import { fillWeek } from '../sim/timetable.js'; import { DAY } from '../sim/clock.js'; import { craftOf } from '../sim/fleet.js'; import { fitCabin } from '../sim/systems/seats.js';
 import { decksOf, deckOf, find, planCabin, rowsThatFit, shareRoom, spacesFor, withInch, withSpace } from '../sim/cabin.js';
 const cat = world.cabin, drawing = JSON.parse(readFileSync(new URL('../config/settings.json', import.meta.url))).drawing, U = drawing.unitsPerM, near = 0.02, WAY_IN = 0.6;
 // Everything in the picture itself: what stands in line with a door, read off the drawing. A toilet or food space on the far side, or between two aisles, is fine when it leaves a way in.
@@ -46,4 +47,17 @@ test('a design saved with something at a door keeps every seat and is not called
     const a = bodyOf(s), { doorsClear: _, ...saved } = structuredClone(s), i = saved.cabins.reduce((best, c, k) => (!c.deck && c.rows > saved.cabins[best].rows ? k : best), 0); saved.cabins[i].rows = rowsThatFit(s, i, a, cat) + 1; const p = planCabin(saved, a, cat); if (p.problems.length || !p.decks.some((d) => d.blocked)) continue;
     kept++; assert.equal(p.rows.filter((r) => r.cabin === i).length, saved.cabins[i].rows); assert.equal(quoteFitting(world, [], s, saved).plan.problems.length, 0); assert.ok(planCabin({ ...saved, doorsClear: true }, a, cat).problems.length > 0, s.id);
   } assert.ok(kept > 5, `${kept} designs tried`);
+});
+test('an aircraft already flying with an earlier ready layout keeps its seats and everyone booked, until it is refitted', () => {
+  const now = Date.UTC(2027, 1, 9, 21); assert.ok(cat.earlier.length > 0);
+  for (const old of cat.earlier) {
+    const type = old.aircraft, seats = planCabin(old, bodyOf(old), cat).seats, fresh = cat.starts.filter((s) => s.aircraft === type), next = fresh.find((s) => s.name === old.name), fewer = planCabin(next, bodyOf(next), cat).seats; assert.ok(fresh.every((s) => s.id !== old.id)); assert.ok(fewer < seats); assert.deepEqual(planCabin(old, bodyOf(old), cat).problems, []);
+    let save = bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, now, { economy: { ...world.economy, startingCash: 9e8 }, version: 1 }), world);
+    const plane = { id: save.nextAircraftId++, type, came: old.id, built: now - 9000 * DAY, checkedAt: now, hours: 60000, cycles: 9000, engines: world.aircraftMarket.types.find((t) => t.id === type).engines[0], registration: 'VH-TJA', leasedAt: now, at: 'MEL', weekly: 1, deposit: 0, lease: { until: now + 900 * DAY, years: 3, lessor: 'Test' } }; save.fleet = [plane]; assert.equal(craftOf(world, plane).seats, seats);
+    const ends = ['MEL', 'SYD'], fare = marketOf(world, ...ends).fare('MEL', now), begun = startWeek(save, { aircraft: plane.id, legs: fillWeek(planFor(world, plane, save), 'MEL', 'SYD', new Set(), now), fares: { 'MEL-SYD': { ends, fares: [fare, fare] } } }, now, world); assert.equal(begun.problem, undefined); save = begun.save;
+    // Sold out, saved and opened again.
+    const [full] = save.flights; assert.equal(full.seats, seats); for (const c of full.cabins) Object.assign(c, { held: c.seats, want: 0 }); Object.assign(full, { held: full.seats, want: 0 }); save = bringForward(JSON.parse(JSON.stringify(save)), world); assert.ok(isUsableSave(save, 1, world));
+    const later = advance(save, full.landsAt + DAY, world), flown = later.flights.find((f) => f.id === full.id); assert.ok(flown.landed); assert.equal(flown.seats, seats); assert.equal(flown.sold, seats);
+    const refit = act(save, now, world, 'seats', (_, copy, out) => fitCabin(world, copy, out, plane.id, next, now)); assert.equal(refit.problem, undefined); assert.equal(craftOf(world, refit.save.fleet[0]).seats, fewer);
+  }
 });

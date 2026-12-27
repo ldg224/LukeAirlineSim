@@ -3,7 +3,7 @@ import { esc, pill, icon, placeName } from '../dom.js';
 import { createLiveMap } from '../livemap.js';
 import { readText, writeText } from '../store.js';
 import { airportWeekly } from '../../sim/costs.js';
-import { billsDue } from '../../sim/live.js';
+import { billsDue, carries } from '../../sim/live.js';
 import { noticesFrom } from '../../sim/systems.js';
 import { DAY } from '../../sim/clock.js';
 import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, problemsToFix, stepsDone, dayOf, firstLanded, bookedAhead } from '../../sim/summary.js';
@@ -57,17 +57,18 @@ export function show(root, ctx) {
 
   // What is happening right now, in a sentence.
   function drawNow(now) {
-    const up = flyingNow(save, now).length, [next] = save.flights.filter((f) => f.seats && f.leavesAt > now).sort((a, b) => a.leavesAt - b.leavesAt);
-    setHtml($('[data-now]'), `${up ? `${fmt.count(up, 'flight', 'flights')} in the air. ` : ''}${next ? `Next to leave is ${esc(save.airline.iata)} ${esc(next.number)} to ${esc(city(next.to))}, in ${fmt.lasts(next.leavesAt - now)}.` : up ? '' : 'Nothing is flying yet.'}`);
+    // The same flight the list below has next, and when that one is empty, the first one after it that isn't.
+    const up = flyingNow(save, now).length, coming = save.flights.filter((f) => f.leavesAt > now).sort((a, b) => a.leavesAt - b.leavesAt), [next] = coming, full = coming.find(carries), named = (f) => `${esc(save.airline.iata)} ${esc(f.number)} to ${esc(city(f.to))}, in ${fmt.lasts(f.leavesAt - now)}`;
+    setHtml($('[data-now]'), `${up ? `${fmt.count(up, 'flight', 'flights')} in the air. ` : ''}${next ? `Next to leave is ${named(next)}${next === full ? '' : ', flying empty to get to its route'}.${full && next !== full ? ` The next with passengers is ${named(full)}.` : ''}` : up ? '' : 'Nothing is flying yet.'}`);
   }
 
   function drawFigures(now) {
     const cash = cashLately(save, now, ui.lookBackDays, ui.cashPoints), day = today(save, now, home.zone, rules.lateAfterMinutes), up = new Set(flyingNow(save, now).map((f) => f.aircraft)).size, fleet = save.fleet.length;
     const low = Math.min(...cash.line), high = Math.max(...cash.line), { widthPx: w, heightPx: h, padPx: pad } = cashLine;
     const line = cash.line.map((v, i) => `${(i / (cash.line.length - 1)) * w} ${h - pad - ((v - low) / (high - low)) * (h - 2 * pad)}`).join('L');
-    const share = (v) => `<span class="meter"><i style="--v:${v}"></i></span>`;
+    const time = save.foundedAt > now - ui.lookBackDays * DAY ? 'Since You Started' : `in ${fmt.whole(ui.lookBackDays)} Days`, share = (v) => `<span class="meter"><i style="--v:${v}"></i></span>`;
     const figure = (name, value, foot, cls = '') => `<div class="${cls}"><dt>${name}</dt><dd>${value}</dd>${foot}</div>`;
-    setHtml($('.figures'), figure('Cash', fig(fmt.money(save.cash)), `<p>${cash.change ? `<b class="${cash.change < 0 ? 'bad' : ''}">${fmt.change(cash.change)}</b> in ${fmt.whole(ui.lookBackDays)} Days` : save.cash === world.economy.startingCash ? 'Starting Money' : `No Change in ${fmt.whole(ui.lookBackDays)} Days`}</p>${line ? `<svg class="cash-line" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path class="under" d="M${line}L${w} ${h}L0 ${h}Z"/><path d="M${line}"/></svg>` : ''}`, 'is-cash')
+    setHtml($('.figures'), figure('Cash', fig(fmt.money(save.cash)), `<p>${cash.change ? `<b class="${cash.change < 0 ? 'bad' : ''}">${fmt.change(cash.change)}</b> ${time}` : save.cash === world.economy.startingCash ? 'Starting Money' : cash.deposits ? '' : `No Change ${time}`}${cash.deposits ? `${cash.change ? '<br>' : ''}${cash.deposits < 0 ? `${fmt.money(-cash.deposits)} Paid in Deposits You Get Back` : `${fmt.money(cash.deposits)} of Deposits Came Back`}` : ''}</p>${line ? `<svg class="cash-line" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path class="under" d="M${line}L${w} ${h}L0 ${h}Z"/><path d="M${line}"/></svg>` : ''}`, 'is-cash')
       + figure('Flight Profit Today', fig(fmt.money(day.profit)), `<p>${day.landed || !day.empty ? (day.landed ? fmt.count(day.landed, 'Flight Landed', 'Flights Landed') : 'No Flights Landed') : fmt.count(day.empty, 'Empty Flight', 'Empty Flights')}</p>`)
       + figure('Aircraft Flying', `${fig(fmt.whole(up))}${fleet ? `of ${fmt.whole(fleet)}` : ''}`, !fleet ? '<p>No Aircraft Yet</p>' : fleet > ui.maxPips ? share(up / fleet) : `<div class="pips">${save.fleet.map((_, i) => `<i class="${i < up ? 'is-on' : ''}"></i>`).join('')}</div>`));
     const small = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
@@ -84,17 +85,17 @@ export function show(root, ctx) {
 
   function drawProfit(now) {
     if (!$('[data-profit]')) return;
-    const days = profitByDay(save, now, home.zone, ui.lookBackDays), most = Math.max(1, ...days.map((d) => Math.abs(d.profit)));
+    const days = profitByDay(save, now, home.zone, ui.lookBackDays), top = Math.max(0, ...days.map((d) => d.profit)), low = Math.max(0, ...days.map((d) => -d.profit)), all = top + low || 1;
     $('[data-week]').textContent = days.length ? fmt.money(days.reduce((total, d) => total + d.profit, 0)) : '';
-    setHtml($('[data-profit]'), days.length ? `<ol class="chart">${days.map((d) => `<li class="${d.profit < 0 ? 'is-loss' : ''}" style="--v:${Math.abs(d.profit) / most}"><b>${fmt.short(d.profit)}</b><i></i>${fmt.dayName(Date.parse(d.day), 'UTC')}</li>`).join('')}</ol>`
+    setHtml($('[data-profit]'), days.length ? `<ol class="chart" style="--days:${ui.lookBackDays};--up:${top / all};--down:${low / all}">${days.map((d) => `<li class="${d.profit < 0 ? 'is-loss' : ''}" style="--v:${Math.abs(d.profit) / all}"><span><b>${fmt.short(d.profit)}</b><i></i></span>${fmt.dayName(Date.parse(d.day), 'UTC')}</li>`).join('')}</ol>`
       : empty('No Full Day of Flying Yet', 'Each day your aircraft fly adds a bar here.'));
   }
 
   function drawFlights(now) {
-    const status = (f) => (f.lateMinutes >= rules.lateAfterMinutes ? pill(`${fmt.whole(f.lateMinutes)} Min Late`, 'is-bad') : f.leavesAt > now && f.leavesAt - now < rules.boardingMinutes * 60 * 1000 ? pill('Boarding') : pill('On Time', 'is-good'));
+    const status = (f) => (f.lateMinutes >= rules.lateAfterMinutes ? `${carries(f) ? '' : `${pill('Empty')} `}${pill(`${fmt.whole(f.lateMinutes)} Min Late`, 'is-bad')}` : !carries(f) ? pill('Empty') : f.leavesAt > now && f.leavesAt - now < rules.boardingMinutes * 60 * 1000 ? pill('Boarding') : pill('On Time', 'is-good'));
     const row = (f) => {
-      const air = f.leavesAt <= now, at = air ? f.landsAt : f.leavesAt, there = airport(air ? f.to : f.from);
-      return `<tr title="${esc(city(f.from))} to ${esc(city(f.to))}"><td><a href="#operating-flights/${esc(f.id)}">${esc(save.airline.iata)} ${esc(f.number)}</a></td><td><span class="track"><a href="#airports/${esc(f.from)}">${esc(f.from)}</a><i>${air ? `<u style="--v:${(now - f.leavesAt) / (f.landsAt - f.leavesAt)}"></u>` : ''}</i><a href="#airports/${esc(f.to)}">${esc(f.to)}</a></span></td><td class="when">${air ? 'Lands' : 'Leaves'} <b>${fmt.time(at, there.zone)}</b> <span>in ${fmt.lasts(at - now)}</span></td><td>${status(f)}</td></tr>`;
+      const air = f.leavesAt <= now, at = air ? f.landsAt : f.leavesAt, there = airport(air ? f.to : f.from), day = dayOf(at, there.zone) === dayOf(now, there.zone) ? '' : `${fmt.dayName(at, there.zone)} `;
+      return `<tr title="${esc(city(f.from))} to ${esc(city(f.to))}"><td><a href="#operating-flights/${esc(f.id)}">${esc(save.airline.iata)} ${esc(f.number)}</a></td><td><span class="track"><a href="#airports/${esc(f.from)}">${esc(f.from)}</a><i>${air ? `<u style="--v:${(now - f.leavesAt) / (f.landsAt - f.leavesAt)}"></u>` : ''}</i><a href="#airports/${esc(f.to)}">${esc(f.to)}</a></span></td><td class="when">${air ? 'Lands' : 'Leaves'} <b>${day}${fmt.time(at, there.zone)}</b> <span>in ${fmt.lasts(at - now)}</span></td><td>${status(f)}</td></tr>`;
     };
     const next = flightBoard(save, now, ui.boardRows), value = { number: (f) => f.number, route: (f) => `${f.from}${f.to}`, when: (f) => (f.leavesAt <= now ? f.landsAt : f.leavesAt), late: (f) => f.lateMinutes }, list = sort ? [...next].sort((a, b) => { const p = value[sort.by](a), q = value[sort.by](b); return (typeof p === 'string' ? p.localeCompare(q) : p - q) * (sort.down ? -1 : 1); }) : next;
     const ahead = bookedAhead(world, save, now, ui.bookedHours), board = $('.board'), held = board.contains(document.activeElement) && (document.activeElement.dataset.order ? `[data-order="${document.activeElement.dataset.order}"]` : `[href="${document.activeElement.getAttribute('href')}"]`);

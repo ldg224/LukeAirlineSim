@@ -200,6 +200,7 @@ html:has(.takeoff:is([data-stage="cover"], [data-stage="write"])) { overflow: hi
 @keyframes page-out { to { opacity: 0; } } @keyframes page-in { from { opacity: 0; transform: translateY(var(--move-up)); } }
 
 /* A thumb needs more room than a mouse. :where keeps these weak, so a page's own rules still win. */
+.tick { display: inline-flex; align-items: center; gap: var(--s2); font-size: var(--text-note); color: var(--ink-dim); cursor: pointer; } .tick input:not([type="range"], [type="radio"], [type="file"]) { width: var(--icon); min-height: 0; height: var(--icon); padding: 0; }
 [data-layout="phone"] .segment :is(button, a) { min-height: var(--touch); } [data-layout="phone"] .tick { min-height: var(--touch); } :where([data-layout="phone"] main summary) { padding-block: var(--s3); }
 :where([data-layout="phone"] main) :where(a:not([class]):not(:has(*)), .row-button) { position: relative; } :where([data-layout="phone"] main) :where(a:not([class]):not(:has(*)))::after { content: ""; position: absolute; inset: calc(-1 * var(--s2)) 0; } :where([data-layout="phone"] main) :where(.row-button)::after { content: ""; position: absolute; inset: calc(-1 * var(--s3)) 0; }
 :where([data-layout="phone"] main) :where(p, nav) :where(a)::after { content: none; }

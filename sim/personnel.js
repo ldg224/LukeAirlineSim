@@ -12,6 +12,10 @@ export const GROUPS = ['pilots', 'crew', 'ground', 'office'];
 // One licence covers every aircraft of a family, and some families share one.
 export const ratingOfType = (world, type) => { const family = familyOfType(world, type); return world.personnel.sameRating[family] ?? family; };
 export const ratingOf = (world, plane) => ratingOfType(world, typeOf(world, plane));
+// The player's own aircraft that a licence is for, as it is said in a sentence: "A319-100", or the licence itself when they have none.
+export function flownWith(world, save, rating) { const names = [...new Set(save.fleet.filter((p) => ratingOf(world, p) === rating).map((p) => typeFacts(world, typeOf(world, p)).name))].sort(); return names.length ? new Intl.ListFormat('en-AU').format(names) : rating; }
+// A group after a number in a sentence: "3 cabin crew", "3 office staff".
+export const staffName = (world, group) => world.personnel.groups[group].staff ?? world.personnel.groups[group].name.toLowerCase();
 export const tierOf = (world, rating) => world.personnel.tiers[typeFacts(world, world.aircraftTypes.types.find((t) => ratingOfType(world, t.id) === rating).id).body];
 export const pilotsOn = (world, hours) => world.personnel.pilots.long.reduce((n, x) => (hours >= x.fromHours ? x.each : n), world.personnel.pilots.each);
 export const crewOn = (world, craft) => Math.ceil(craft.seats / world.personnel.seatsPerCrew);
