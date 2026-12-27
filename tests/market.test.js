@@ -31,12 +31,12 @@ test('every new airline finds aircraft that suit its home held for it, and they 
   assert.ok(later(begin(), 6).market.list.some((x) => x.held?.airline === YOU));
   const save = structuredClone(begin()), day = save.living.began + 1, made = bringBack(world, save, { airline: 'someone', home: 'SIN', day }); assert.equal(made.length, rules.held.count); assert.ok(made.every((x) => x.held.airline === 'someone')); assert.equal(save.market.short, save.market.list.length - world.reset.aircraft.length);
   const [first] = made; assert.equal(cantTake(world, save, first, YOU, day), 'held'); assert.equal(takeListed(world, save, { id: first.id, airline: 'someone', day }).aircraft, first); assert.ok(!save.market.list.some((x) => x.held?.airline === 'someone'));
-  assert.equal(takeListed(world, save, { id: made[1].id, airline: 'someone', day }).problem, 'one');
+  assert.equal(takeListed(world, save, { id: made[1].id, airline: 'someone', day }).problem, 'offers');
 });
 test('in the first week you may take one, as listed, and it keeps its registration, colours, cabin and past', () => {
   const save = begin(), x = save.market.list.find((y) => !y.engines.first), done = take(save, at(0), { id: x.id, kind: 'lease' }), [plane] = done.save.fleet;
   assert.equal(plane.registration, x.registration); assert.equal(plane.weekly, x.weekly); assert.equal(plane.deposit, x.weekly * rules.rent.depositWeeks); assert.equal(plane.wears, x.livery); assert.deepEqual(plane.past, x.past); assert.equal(plane.came, x.came); assert.equal(plane.engineBuilt, x.engines.built);
-  assert.equal(save.cash - done.save.cash, plane.deposit); assert.ok(!listingOf(done.save, x.id)); assert.ok(!done.save.market.list.some((y) => y.held)); assert.equal(take(done.save, at(1), { id: done.save.market.list[0].id, kind: 'lease' }).problem.kind, 'one');
+  assert.equal(save.cash - done.save.cash, plane.deposit); assert.ok(!listingOf(done.save, x.id)); assert.ok(!done.save.market.list.some((y) => y.held)); assert.equal(take(done.save, at(1), { id: done.save.market.list[0].id, kind: 'lease' }).problem.kind, 'offers');
   const back = recordFrom(world, done.save, plane, at(0)); assert.equal(back.livery, x.livery); assert.deepEqual(back.past, x.past); assert.equal(back.engines.built, x.engines.built); assert.equal(back.engines.first, false);
   const bought = take(rich(save), at(0), { id: x.id, kind: 'buy' }).save.fleet[0]; assert.equal(bought.bought.price, x.value); assert.equal(bought.weekly, 0); assert.ok(bought.cabin.cabins.length);
 });

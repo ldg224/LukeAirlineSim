@@ -33,7 +33,7 @@ function begin(world, save) {
 // It becomes one of the player's. deal is { kind, amount, design }.
 function joins(world, save, out, x, { kind, amount, design }, now) {
   const buys = kind === 'buy', { id: _, ...first } = structuredClone(find(world.cabin.starts, x.came)), cabin = x.cabin ? structuredClone(x.cabin) : buys ? first : null, { yearDays: __, lessors } = world.orders, { years } = world.market.rent;
-  const plane = { id: save.nextAircraftId++, type: x.type, came: x.came, built: x.built, checkedAt: x.checkedAt, hours: x.hours, cycles: x.cycles, engines: x.engines.make, ...(x.engines.first ? {} : { engineBuilt: x.engines.built }), ...(cabin ? { cabin } : {}), registration: x.registration, wears: x.livery, ...(x.design ? { wearsDesign: x.design } : {}), past: x.past, leasedAt: now, at: x.at, ...(buys ? { weekly: 0, deposit: 0, bought: { price: amount, engines: pricesNow(world, x, now).engineAdds } } : { weekly: amount, deposit: depositOf(world, amount), lease: { until: Math.round(now + years * yearMs(world)), years, yearly: true, lessor: lessors[x.id % lessors.length] } }) };
+  const plane = { id: save.nextAircraftId++, type: x.type, came: x.came, built: x.built, checkedAt: x.checkedAt, hours: x.hours, cycles: x.cycles, engines: x.engines.make, ...(x.engines.first ? {} : { engineBuilt: x.engines.built }), ...(cabin ? { cabin } : {}), registration: x.registration, wears: x.livery, ...(x.design ? { wearsDesign: x.design } : {}), past: x.past, leasedAt: now, at: x.at, ...(buys ? { weekly: 0, deposit: 0, bought: { price: amount, engines: pricesNow(world, x, now).engineAdds } } : { weekly: amount, deposit: depositOf(world, amount), lease: { until: Math.round(now + years * yearMs(world)), years, yearly: true, lessor: lessors[Number(x.id) % lessors.length] } }) };
   save.fleet = [...save.fleet, plane]; out.pay(buys ? 'aircraft-bought' : 'deposits', buys ? amount : plane.deposit, { aircraft: plane.id });
   const fitted = design ? !fitCabin(world, save, out, plane.id, design, now).problem : null; return { plane, fitted };
 }
@@ -60,7 +60,7 @@ function sold(world, save, x, winner, at, day, out) {
 export const market = {
   data: ['market', 'reset', 'old-airlines'],
   fill: (world, save, mine) => (isLiving(save) ? mine ?? begin(world, save) : undefined),
-  usable: (world, mine) => [mine.list, mine.offers, mine.results, mine.makers].every(Array.isArray) && whole(mine.next, mine.slot, mine.short) && mine.list.every((x) => whole(x.id, x.day, x.weekly, x.value, x.built, x.checkedAt, x.hours, x.cycles) && typeof x.registration === 'string' && world.aircraftTypes.types.some((t) => t.id === x.type) && world.cabin.starts.some((s) => s.id === x.came) && world.airports.some((a) => a.iata === x.at) && Number.isFinite(x.engines?.built) && Array.isArray(x.past) && typeof x.because?.id === 'string') && mine.offers.every((o) => whole(o.listing, o.amount)),
+  usable: (world, mine) => [mine.list, mine.offers, mine.results, mine.makers].every(Array.isArray) && whole(mine.next, mine.slot, mine.short) && mine.list.every((x) => typeof x.id === 'string' && whole(x.day, x.weekly, x.value, x.built, x.checkedAt, x.hours, x.cycles) && typeof x.registration === 'string' && world.aircraftTypes.types.some((t) => t.id === x.type) && world.cabin.starts.some((s) => s.id === x.came) && world.airports.some((a) => a.iata === x.at) && Number.isFinite(x.engines?.built) && Array.isArray(x.past) && typeof x.because?.id === 'string') && mine.offers.every((o) => typeof o.listing === 'string' && whole(o.amount)),
   daily(world, save, at, out) {
     if (!isLiving(save)) return; const mine = save.market, day = today(world, save, at), gone = (x) => day >= x.day + world.market.daysForSale;
     // The player's stay held until their first aircraft. A hold for anybody else runs out.
@@ -96,6 +96,8 @@ export function takeNow(world, save, out, { id, kind, design }, now) {
   const amount = kind === 'buy' ? x.value : x.weekly, due = dueNow(world, { kind, amount }); if (!out.canPay(due)) return { problem: { kind: 'cash', short: due - save.cash } };
   handOver(world, save, x, YOU, day); const { plane, fitted } = joins(world, save, out, x, { kind, amount, design }, now); return fitted === false ? { problem: { kind: 'cabin' } } : { plane };
 }
+// Several that can be taken now, all leased as listed, or none of them.
+export function takeMany(world, save, out, ids, now) { const planes = []; for (const id of ids) { const done = takeNow(world, save, out, { id, kind: 'lease' }, now); if (done.problem) return done; planes.push(done.plane); } return { planes }; }
 // An offer waits for the round to close. A new one for the same aircraft takes the place of the old one, and it can't be less than what is listed.
 export function makeOffer(world, save, out, { id, kind, amount, design }, now) {
   const x = listingOf(save, id), no = x ? cantTake(world, save, x, YOU, today(world, save, now)) : 'gone'; if (no !== 'offers') return { problem: { kind: no ?? 'free' } };
@@ -111,7 +113,7 @@ export function cantSell(world, save, plane) {
 }
 export function sellOne(world, save, planeId, now) {
   const plane = save.fleet.find((a) => a.id === planeId), no = plane ? cantSell(world, save, plane) : 'gone'; if (no) return { problem: { kind: no } };
-  const x = add(world, save, recordFrom(world, save, plane, now), { at: plane.at, day: today(world, save, now), because: { id: 'yours' }, by: YOU, aircraft: plane.id }); x.value = leavingOf(world, save, plane, now).value; return { listing: x };
+  const x = add(world, save, recordFrom(world, save, plane, now), { at: plane.at, day: today(world, save, now), because: { id: 'yours', facts: { airline: YOU } }, by: YOU, aircraft: plane.id }); x.value = leavingOf(world, save, plane, now).value; return { listing: x };
 }
 export function keepIt(save, planeId) { const x = save.market.list.find((y) => y.aircraft === planeId); if (!x) return { problem: { kind: 'gone' } }; takeOff(save, x.id); return {}; }
 // An aircraft the player sells to a leasing company, or hands back, goes on the list for everybody.

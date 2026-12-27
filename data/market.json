@@ -11,16 +11,19 @@
   "sellerFee": 0.05,
   "repaint": { "about": "Days it takes to paint an aircraft in the airline's own colours when nothing else is being done to it", "days": 2 },
   "keepResults": 40,
+  "rowsShown": 12,
+  "resultsShown": 5,
   "reasons": {
     "reset": "Left behind when {airline} closed",
     "back": "Back from overseas, repainted for the trip",
-    "new-aircraft": "Retired after new aircraft arrived",
-    "old-aircraft": "Retired before a big check",
-    "losing-money": "Given up to save money",
-    "cannot-pay": "Given back when the rent couldn't be paid",
+    "new-aircraft": "Retired by {airline} after new aircraft arrived",
+    "new-aircraft-type": "Retired by {airline} after a new {type} arrived",
+    "old-aircraft": "Retired by {airline} before a big check",
+    "losing-money": "Given up by {airline} to save money",
+    "cannot-pay": "Given back by {airline}, which couldn't pay its rent",
     "closed": "For sale because {airline} closed",
     "not-collected": "New, and never collected by {airline}",
-    "yours": "For sale by you",
-    "gave-up": "You gave it up"
+    "yours": "For sale by {airline}",
+    "gave-up": "Given up by {airline}"
   }
 }

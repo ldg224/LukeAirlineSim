@@ -14,6 +14,7 @@ import { momentOf, WEEK, weekday } from './clock.js';
 import { airportOf } from './demand.js';
 import { find } from './cabin.js';
 import { goodFirst } from './first-aircraft.js';
+import { airlineOf } from './airlines.js';
 import { airlinesNow, giveTo, offersFrom, planesOf } from './living.js';
 
 export const YOU = 'you';
@@ -60,7 +61,7 @@ const only = (list) => Object.fromEntries(Object.entries(list).filter(([, x]) =>
 // What stays with an aircraft whoever has it.
 export const recordOf = ({ registration, type, built, hours, cycles, checkedAt, engines, came, cabin, livery, design, past }) => ({ registration, type, built, hours, cycles, checkedAt, engines, came, livery: livery ?? null, past: past ?? [], ...only({ cabin, design }) });
 export function add(world, save, aircraft, { at, day, because, held = null, ...more }) {
-  const x = { id: save.market.next, ...recordOf(aircraft), at, day, ...pricesOf(world, aircraft, startOfDay(world, save, day)), because, held, ...more };
+  const x = { id: String(save.market.next), ...recordOf(aircraft), at, day, ...pricesOf(world, aircraft, startOfDay(world, save, day)), because, held, ...more };
   save.market.next += 1; save.market.list = [...save.market.list, x]; return x;
 }
 export function takeOff(save, id) { save.market.list = save.market.list.filter((x) => x.id !== id); save.market.offers = save.market.offers.filter((o) => o.listing !== id); }
@@ -112,7 +113,7 @@ export function bringBack(world, save, { airline, home, day }) {
   for (let turn = 0; turn < count && made.length < count; turn++) {
     const types = new Set(turn ? [] : made.map((x) => x.type)), thought = { ...save, market: { ...save.market, list: [] } };
     for (const { id } of mixOf(world)) if (!types.has(id)) comesBack(world, thought, { type: id, at: home, day, name: `held:${airline}:${turn}:${id}`, because: { id: 'back' } });
-    for (const x of suits(thought.market.list, count - made.length)) { const own = { ...x, id: save.market.next, held, registration: freshLetters(world, save, home, `held:${airline}:${turn}:${x.type}`) }; save.market.next += 1; save.market.list = [...save.market.list, own]; save.market.short += 1; made.push(own); }
+    for (const x of suits(thought.market.list, count - made.length)) { const own = { ...x, id: String(save.market.next), held, registration: freshLetters(world, save, home, `held:${airline}:${turn}:${x.type}`) }; save.market.next += 1; save.market.list = [...save.market.list, own]; save.market.short += 1; made.push(own); }
   }
   return made;
 }
@@ -126,10 +127,10 @@ export function closeOf(world, save, x, today) {
   let day = Math.max(today + 1, openFor(world, save, x), x.held?.until ?? 0); while (!closesOn(world, day)) day += 1; return day;
 }
 const inRound = (world, save, x, day) => day >= openFor(world, save, x) && !x.held;
-// Can an airline have it now, as listed? 'yours', 'held', 'one' (it has had its one for the first week), 'offers' (it goes to the best offer) or null when it can.
+// Can an airline have it now, as listed? 'yours', 'held', 'offers' (it goes to the best offer, as every aircraft does for an airline that has had its one for the first week) or null when it can.
 export function cantTake(world, save, x, airline, day) {
   if (x.by && x.by === airline) return 'yours'; if (x.held && x.held.airline !== airline) return 'held'; const { firstWeek } = world.market;
-  if (isFirstWeek(world, save, day)) return (save.market.first[airline] ?? 0) >= firstWeek.most ? 'one' : null; return x.held || x.free ? null : 'offers';
+  if (isFirstWeek(world, save, day)) return (save.market.first[airline] ?? 0) >= firstWeek.most ? 'offers' : null; return x.held || x.free ? null : 'offers';
 }
 // Every way an airline gets an aircraft ends here. It leaves the list, and in the first week it counts.
 export function handOver(world, save, x, airline, day) {
@@ -140,6 +141,15 @@ export function handOver(world, save, x, airline, day) {
 export function takeListed(world, save, { id, airline, day }) {
   const x = listingOf(save, id), no = x ? cantTake(world, save, x, airline, day) : 'gone'; if (no) return { problem: no };
   handOver(world, save, x, airline, day); giveTo(world, save, airline, { ...recordOf(x), weekly: x.weekly, at: x.at }, day); return { aircraft: x };
+}
+
+// --- In words ---
+// The name of any airline an aircraft has been with: one flying now, one that closed in the reset, or the player's.
+export const nameOf = (world, save, id) => (id === YOU ? save.airline.name : (airlineOf(world, id) ?? world.oldAirlines.airlines.find((a) => a.id === id))?.name ?? '');
+// Why it is for sale. The airline is the last one it flew for, unless the reason names another.
+export function reasonOf(world, save, x) {
+  const { id, facts = {} } = x.because, { reasons } = world.market, type = facts.type && find(world.aircraftTypes.types, facts.type);
+  return reasons[type && reasons[`${id}-type`] ? `${id}-type` : id].replace('{airline}', () => nameOf(world, save, facts.airline ?? x.past.at(-1)?.airline)).replace('{type}', () => type?.name ?? '');
 }
 
 // --- A round of offers ---

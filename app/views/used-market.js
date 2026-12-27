@@ -1,4 +1,4 @@
-// Used Market: aircraft other airlines have finished with, to lease or buy. #used-market is the list, #used-market/<id> opens one aircraft, #used-market/auctions and anything under it is app/views/auctions.js, and #used-market/several-<type> takes more than one of a type.
+// Used Market for an airline from before The Great Reset (the others have app/views/market.js): aircraft other airlines have finished with, to lease or buy. #used-market is the list, #used-market/<id> opens one aircraft, #used-market/auctions and anything under it is app/views/auctions.js, and #used-market/several-<type> takes more than one of a type.
 import { esc, icon, placeName, pageHead } from '../dom.js';
 import { distanceKm } from '../../sim/geo.js';
 import { find } from '../../sim/cabin.js';
@@ -9,16 +9,19 @@ import { goodFirst, neverFlown, readyFrom } from '../../sim/first-aircraft.js';
 import { fuelStops, soonAt } from '../week.js';
 import { pictureOfType } from '../aircraft-picture.js';
 import { showAuctions } from './auctions.js';
+import { isLiving } from '../../sim/living.js';
+import { showMarket } from './market.js';
 import { cabinStep, cabinsFor, openBuilder, pickedFor, seatsIn, showChosen } from '../cabin-choice.js';
 import { sameCabin } from '../../sim/fitting.js';
 import { checkRegistration, nextLetters, planeFrom, refitUsed, takeSeveral, takeUsed } from '../../sim/systems/orders.js';
 
-export const styles = ['aircraft-market.tokens', 'aircraft-market', 'plane.tokens', 'plane', 'aircraft-picture'];
+export const styles = ['aircraft-market.tokens', 'aircraft-market', 'plane.tokens', 'plane', 'aircraft-picture', 'used-market.tokens', 'used-market'];
 export const needs = ['planes'];
 const nothing = () => ({ words: '', body: '', age: '', condition: '', maker: '', away: '' }), asked = { ...nothing(), finance: 'lease', years: null, sort: 'type', more: false }, taking = new Map(), SEVERAL = 'several-', HOURS = 24, unfolded = new Set();
 const SORTS = { type: ['Type', (a, b) => a.facts.name.localeCompare(b.facts.name)], price: ['Lowest Price', null], age: ['Newest', (a, b) => a.years - b.years], condition: ['Best Condition', (a, b) => b.condition - a.condition], close: ['Closest', (a, b) => a.awayKm - b.awayKm] };
 
 export function show(root, ctx, id, ...rest) {
+  if (isLiving(ctx.save)) return showMarket(root, ctx, id);
   if (id === 'auctions') return showAuctions(root, ctx, rest, (finance) => { asked.finance = finance; ctx.go('#used-market'); });
   const { world, save, fmt, home } = ctx, rules = world.orders; asked.years ??= rules.leaseUsed.usual;
   const at = (iata) => world.airports.find((a) => a.iata === iata), stations = [...new Set([home.iata, ...save.routes.flatMap((r) => r.ends)])].map(at);

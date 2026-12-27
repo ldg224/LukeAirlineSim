@@ -16,6 +16,13 @@ export function readyFrom(world, save, x, home, now, refit = null) {
   return { way, at: openFrom(world, { from: spot, to: spot, abroad: false, ms: 0 }, way ? way.landsAt + plan.ground(last, { from: home, to: last.from }).minutes * MINUTE : earliest) };
 }
 
+// The most a used aircraft could make in a full week on one of the busiest routes from home, before its rent: { to, profit }, or null when it can fill none.
+export function bestWeek(world, save, x, now) {
+  const { first: { triedPlaces, busyPlaces } } = world.orders, home = save.airline.home, plane = { ...planeFrom(x), id: save.nextAircraftId, at: home, weekly: 0, deposit: 0 }, mine = { ...save, fleet: [...save.fleet, plane] }, plan = planFor(world, plane, mine); if (!longEnough(airportOf(world, home), plan.craft)) return null;
+  const list = placesFrom(world, save, plan.craft, home, triedPlaces).filter((p) => !p.quiet).slice(0, busyPlaces).map(({ a }) => { const ends = [home, a.iata], id = routeId(...ends); return { to: a.iata, profit: forecast(world, mine, { aircraft: plane.id, legs: fillWeek(plan, ...ends, [], now), fares: { [id]: { ends, fares: airlineFares(world, mine, ends, now) } } }, id, now).profit }; });
+  return list.sort((a, b) => b.profit - a.profit)[0] ?? null;
+}
+
 // An airline that has never had an aircraft.
 export const neverFlown = (save) => !save.fleet.length && !save.orders.taken.length && !save.milestones.route;
 
