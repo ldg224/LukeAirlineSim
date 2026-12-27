@@ -42,6 +42,14 @@
   "about": "An airline sits down to work on sittings days of the week, the last of them only with the luck of thirdShare. An aircraft has done badly after patientWeeks poor weeks, and one more for every boldPerWeek points its airline is less than bold. A week is poor when it leaves less than poorShare of the rent. One settled for settledDays is looked at again with the luck of againShare, and moved if somewhere else makes betterTimes as much. No more than mostMoved are moved at one sitting. Flight numbers start at firstNumber, and each route has numbersApart to itself",
   "sittings": 3, "thirdShare": 0.5, "patientWeeks": 2, "boldPerWeek": 40, "poorShare": 0.25, "settledDays": 56, "againShare": 0.12, "betterTimes": 1.25, "mostMoved": 3, "firstNumber": 100, "numbersApart": 40
  },
+ "leaving": {
+  "about": "When its year is up, an airline gives an aircraft back that is older than oldestYears, or up to premiumYears younger for one with better service",
+  "oldestYears": 27, "premiumYears": 9
+ },
+ "orders": {
+  "about": "At a sitting an airline thinks about ordering one new aircraft, with a luck of leastShare and up to boldShare more for a bold one. It never waits more than longestWait days",
+  "leastShare": 0.15, "boldShare": 0.35, "longestWait": 56
+ },
  "offers": {
   "about": "Nobody looks into every aircraft on the list: each round an airline looks at a type it likes with the luck of looksLiked, and at any other with that of looksOther. What it offers for one each week is between firstShare and boldShare more of what it thinks the aircraft would bring in, the more the bolder it is, and up to eitherWay more or less by luck. It never offers more than leaves it worthTimes as much, or more than spendShare of what it can spare for the deposit. What it can spare is its cash beyond keepsTimes its deposits, less for a bold one. At the listed rent it takes an aircraft that leaves it at least leastTimes the rent",
   "looksLiked": 0.9, "looksOther": 0.3, "firstShare": 0.12, "boldShare": 0.25, "eitherWay": 0.15, "worthTimes": 1.3, "spendShare": 0.35, "keepsTimes": 1.4, "leastTimes": 0.5

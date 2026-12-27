@@ -1,12 +1,11 @@
 // The airlines that run themselves after The Great Reset: each has its own money, aircraft, routes and fares, and plays by the player's rules. What they have is kept in save.living, which only this part writes.
 // Who flies where and what a week brings in is in sim/living-skies.js, and how they decide is in sim/living-mind.js. An airline from before the reset has no save.living, and its world goes by sim/airlines.js alone.
 import { airlinesIn } from './airlines.js';
-import { WEEK, localAt, mondayOf } from './clock.js';
+import { DAY, WEEK, localAt, mondayOf } from './clock.js';
 import { airportOf, routeId } from './demand.js';
-import { routeCalled, routesOf } from './living-costs.js';
-import { offerFor, pickFrom, sitDown, sitsOn } from './living-mind.js';
-import { YOU, aboutAirline, backOn, dayOf, flightsFor, fareOf, isMonday, luck, othersOn, routeOfTrip, skiesOf, weekForAll, yourFlights } from './living-skies.js';
-import { having } from './systems.js';
+import { kindOf, routeCalled, routesOf } from './living-costs.js';
+import { market, offerFor, pickFrom, sitDown, sitsOn } from './living-mind.js';
+import { YOU, aboutAirline, backOn, flyingOf, isMonday, luck, momentOn, othersOn, skiesOf, weekForAll, yourFlights } from './living-skies.js';
 
 export const isLiving = (save) => Boolean(save?.living);
 // The world as it is on the day everything starts again. day is a whole day at the player's home.
@@ -23,15 +22,13 @@ export const airlinesNow = (world, save) => (isLiving(save) ? Object.keys(save.l
 export const planesOf = (world, save, id) => save.living?.airlines[id]?.planes ?? [];
 
 // ---- With the Used Market ----
-// Its functions, once it is there: what sells is explained at the top of sim/systems.js.
-const market = () => having('sells')[0]?.[1].sells ?? null;
 const note = (save, day, more) => save.living.moves.push({ day, ...more });
 // What the airlines offer for one aircraft when a round closes: [{ airline, weekly }], never below its listed rent. day is the same for every aircraft of a round.
 export const offersFrom = (world, save, listing, day) => Object.keys(save.living.airlines).flatMap((airline) => { const weekly = offerFor(world, save, airline, listing, day); return weekly ? [{ airline, weekly }] : []; });
 // Puts an aircraft an airline has won or had delivered into its fleet, and takes the deposit. It flies a few days later.
 export function giveTo(world, save, id, aircraft, day) {
-  const mine = own(save).airlines[id], { readyFrom, readyWithin } = world.living.start, plane = { ...aircraft, trips: [], base: null, since: day, poor: 0, made: 0, readyAt: aircraft.readyAt ?? day + readyFrom + Math.floor(readyWithin * luck(world, save, `${id}:${aircraft.registration}:${day}:ready`)) };
-  mine.cash -= world.leases.depositWeeks * plane.weekly; mine.planes.push(plane); note(save, day, { airline: id, kind: 'aircraft', type: plane.type, registration: plane.registration });
+  const mine = own(save).airlines[id], { readyFrom, readyWithin } = world.living.start, plane = { ...aircraft, deposit: world.leases.depositWeeks * aircraft.weekly, until: day + Math.round(world.orders.yearDays), trips: [], base: null, since: day, poor: 0, made: 0, readyAt: aircraft.readyAt ?? day + readyFrom + Math.floor(readyWithin * luck(world, save, `${id}:${aircraft.registration}:${day}:ready`)) };
+  mine.cash -= plane.deposit; mine.planes.push(plane); note(save, day, { airline: id, kind: 'aircraft', type: plane.type, registration: plane.registration });
 }
 // Who takes which of the first aircraft on one day of the first week: [{ airline, listing }]. The player always chooses first, because nobody else sits down on the first day.
 export function firstPicks(world, save, day) {
@@ -60,7 +57,7 @@ function newcomers(world, save, day) {
 function newWeek(world, save, day) {
   const living = own(save), { people: p, work, keep } = world.living, { airlines, filled } = weekForAll(world, save, day - 1), skies = skiesOf(world, save), you = yourFlights(world, save, day - 1), rows = [];
   for (const [id, week] of airlines) {
-    const mine = living.airlines[id]; mine.cash += week.profit; mine.last = week.profit; mine.planes.forEach((plane, i) => { plane.made = week.planes[i]; if (plane.trips.length) plane.poor = plane.made < work.poorShare * plane.weekly ? plane.poor + 1 : 0; });
+    const mine = living.airlines[id]; mine.cash += week.profit; mine.last = week.profit; mine.planes.forEach((plane, i) => { plane.made = week.planes[i]; if (plane.trips.length) plane.poor = plane.made < work.poorShare * plane.weekly ? plane.poor + 1 : 0; flown(world, plane, day); });
     rows.push({ airline: id, aircraft: mine.planes.length, people: week.people, profit: week.profit });
   }
   for (const [n, fill] of filled) for (const [id, percent] of fill) { const route = living.airlines[id].routes[routesOf(world).routes[n].id]; route.filled = percent; delete route.seen; }
@@ -71,6 +68,10 @@ function newWeek(world, save, day) {
   for (const [id, share] of Object.entries(living.awake)) { const { n } = routeCalled(world, id); if (!skies.on.has(n) && !you.has(n)) living.awake[id] = Math.round(share + (p.outOf - share) * p.driftAWeek); }
   rows.push({ airline: YOU, ...yourWeek(world, save, day) }); rows.sort((a, b) => b.aircraft - a.aircraft || b.people - a.people || (a.airline < b.airline ? -1 : 1));
   living.table = [...living.table, { week: mondayOf(day) / WEEK.length - 1, places: rows }].slice(-keep.tables); living.moves = living.moves.filter((x) => x.day > day - keep.movesDays);
+}
+// What a week of flying leaves on an aircraft. Its big check is done when it is due, and is paid for week by week.
+function flown(world, plane, day) {
+  const { hours, flights } = flyingOf(world, plane), { body } = kindOf(world, plane), since = Math.round(world.orders.heavyCheck[body] * world.orders.yearDays * DAY), now = momentOn(day); plane.hours += Math.round(hours); plane.cycles += flights; plane.engines = { ...plane.engines, hours: plane.engines.hours + Math.round(hours) }; if (plane.checkedAt + since <= now) plane.checkedAt = now;
 }
 // The player's own last week: aircraft, passengers and what was left after every bill.
 function yourWeek(world, save, day) {
