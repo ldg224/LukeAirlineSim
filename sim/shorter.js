@@ -1,6 +1,8 @@
 // Work on aircraft used to take days. In a save from then, whatever is still running or booked gets today's times.
 import { HOUR, MINUTE } from './clock.js';
 import { craftOf } from './fleet.js';
+import { isLiving } from './living.js';
+import { slotDay, startOfDay } from './market.js';
 import { distanceKm } from './geo.js';
 import { airportOf } from './demand.js';
 import { checkNamed, hoursFor, shopsOf } from './maintenance.js';
@@ -27,6 +29,12 @@ export function cutShort(world, save) {
     const long = r?.job ? checkNow(world, save, plane, r.job) : null; if (long === null) continue;
     any = true; if (r.job.startsAt > now) { r.job = null; plane.readyAt = Math.max(plane.readyAt ?? 0, now); continue; }
     const until = Math.max(now, r.job.startsAt + long); r.job = { ...r.job, until, resumesAt: until }; plane.readyAt = Math.max(plane.readyAt ?? 0, until);
+  }
+  // New aircraft ordered when the makers were slower have a day past the end of today's line. They come as soon as one ordered today could.
+  if (isLiving(save) && save.market) {
+    const soon = save.living.day + world.market.makers.leastDays, end = Math.max(soon, slotDay(world, save, save.market.slot)) + 1, late = startOfDay(world, save, end + 1), at = startOfDay(world, save, soon);
+    for (const w of save.orders?.waiting ?? []) if (w.dueAt >= late) w.dueAt = at;
+    save.market.makers = save.market.makers.map((m) => (m.dueDay > end ? { ...m, dueDay: soon } : m));
   }
   return any;
 }

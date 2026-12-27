@@ -177,7 +177,7 @@ export function settle(world, save, day, can = () => true, ask = offersFrom) {
 }
 
 // --- New aircraft ---
-const slotDay = (world, save, slot) => { const { aWeek, afterDays } = world.market.makers; return save.living.began + afterDays + Math.floor((slot * WEEK.length) / aWeek); };
+export const slotDay = (world, save, slot) => { const { aWeek, afterDays } = world.market.makers; return save.living.began + afterDays + Math.floor((slot * WEEK.length) / aWeek); };
 const nextSlot = (world, save, day) => { let slot = save.market.slot; const least = day + world.market.makers.leastDays; if (slotDay(world, save, slot) < least) slot = Math.ceil(((least - save.living.began - world.market.makers.afterDays) * world.market.makers.aWeek) / WEEK.length); return slot; };
 // Days until the makers could hand over the next aircraft, or the one count places on.
 export const waitFor = (world, save, type, day, count = 1) => slotDay(world, save, nextSlot(world, save, day) + count - 1) - day;

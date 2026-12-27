@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { world } from './load.js';
+import './slow-pace.js';
 import { leaseAircraft } from './first-four.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { DAY, WEEK, minutesOf } from '../sim/clock.js';
