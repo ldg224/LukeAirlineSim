@@ -27,6 +27,8 @@ import { gatesWeek } from '../sim/living-gates.js';
 import { newSister } from '../sim/systems/sisters.js';
 import { rivals } from '../sim/systems/rivals.js';
 import { shopsOf } from '../sim/maintenance.js';
+import { bestWeek } from '../sim/first-aircraft.js';
+import { usedOn } from '../sim/aircraft-market.js';
 import { worldFor } from '../sim/faces.js';
 import { limitFor, usedBy } from '../sim/rights.js';
 import { pack, unpack } from '../app/pack.js';
@@ -202,3 +204,8 @@ test('on Monday the player hears who joined and who left their routes for good t
   assert.deepEqual(tell(noon(monday)), [['joined', airline], ['left', gone]]); assert.deepEqual(tell(noon(monday + 1)), []);
 });
 test('the airlines are saved in far fewer letters, and come back the same', () => { assert.deepEqual(unpack(pack(later, 1)).living, sent(living)); assert.ok(pack({ living }, 1).length < JSON.stringify({ living }).length * 0.6); });
+
+test('few people being back after the reset does not take first aircraft suggestions away', () => {
+  const far = bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'DRW', colour: '#07402f' }, START, after), after);
+  assert.ok(usedOn(after, far, START).slice(0, 6).some((x) => bestWeek(after, far, x, START)));
+});

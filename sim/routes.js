@@ -209,9 +209,10 @@ export const groundAfter = (plan, f, next) => { const work = plan.ground(f, next
 // The seats an aircraft sells in a week with one trip there and back every day.
 export const dailySeats = (craft) => 2 * craft.seats * WEEK.length;
 // Places an aircraft could fly to from here, with the most passengers first. quiet means too few people for it to fill up.
-export function placesFrom(world, save, craft, from, most) {
+// find is which figures to go by: today's unless said otherwise.
+export function placesFrom(world, save, craft, from, most, find = marketToday) {
   const here = airportOf(world, from), home = airportOf(world, save.airline.home).country, hasRoom = (limit) => limit.allowed && (limit.unlimited || limit.left + limit.over >= usedBy(limit, craft, 1));
-  return world.airports.filter((a) => a !== here && longEnough(a, craft) && hasRoom(limitNow(world, save, limitFor(world, home, here, a)))).map((a) => ({ a, market: marketToday(world, save, from, a.iata) })).filter((x) => x.market.km <= craft.rangeKm).sort((x, y) => y.market.peopleAWeek - x.market.peopleAWeek).slice(0, most).map((x) => ({ ...x, quiet: x.market.peopleAWeek < dailySeats(craft) * world.flying.quiet.seatsTimes }));
+  return world.airports.filter((a) => a !== here && longEnough(a, craft) && hasRoom(limitNow(world, save, limitFor(world, home, here, a)))).map((a) => ({ a, market: find(world, save, from, a.iata) })).filter((x) => x.market.km <= craft.rangeKm).sort((x, y) => y.market.peopleAWeek - x.market.peopleAWeek).slice(0, most).map((x) => ({ ...x, quiet: x.market.peopleAWeek < dailySeats(craft) * world.flying.quiet.seatsTimes }));
 }
 // The aircraft a player can try a route with: their own, or a few they could start with while they have none. plan is how each one flies.
 export function aircraftToTry(world, save) {

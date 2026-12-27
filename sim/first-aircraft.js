@@ -3,7 +3,7 @@ import { HOUR, MINUTE } from './clock.js';
 import { usedOn, usedTerms, yearMs } from './aircraft-market.js';
 import { airportOf, routeId } from './demand.js';
 import { distanceKm, flightHours } from './geo.js';
-import { airlineFares, emptyWay, longEnough, planFor } from './live.js';
+import { airlineFares, emptyWay, longEnough, marketOf, planFor } from './live.js';
 import { forecast, placesFrom } from './routes.js';
 import { planeFrom } from './systems/orders.js';
 import { fillWeek, openFrom } from './timetable.js';
@@ -16,10 +16,13 @@ export function readyFrom(world, save, x, home, now, refit = null) {
   return { way, at: openFrom(world, { from: spot, to: spot, abroad: false, ms: 0 }, way ? way.landsAt + plan.ground(last, { from: home, to: last.from }).minutes * MINUTE : earliest) };
 }
 
+// Which places to try goes by how busy a route usually is, not by how few have come back since the reset: the forecast then says what each would really make.
+const usual = (world, save, from, to) => marketOf(world, from, to);
+
 // The most a used aircraft could make in a full week on one of the busiest routes from home, before its rent: { to, profit }, or null when it can fill none.
 export function bestWeek(world, save, x, now) {
   const { first: { triedPlaces, busyPlaces } } = world.orders, home = save.airline.home, plane = { ...planeFrom(x), id: save.nextAircraftId, at: home, weekly: 0, deposit: 0 }, mine = { ...save, fleet: [...save.fleet, plane] }, plan = planFor(world, plane, mine); if (!longEnough(airportOf(world, home), plan.craft)) return null;
-  const list = placesFrom(world, save, plan.craft, home, triedPlaces).filter((p) => !p.quiet).slice(0, busyPlaces).map(({ a }) => { const ends = [home, a.iata], id = routeId(...ends); return { to: a.iata, profit: forecast(world, mine, { aircraft: plane.id, legs: fillWeek(plan, ...ends, [], now), fares: { [id]: { ends, fares: airlineFares(world, mine, ends, now) } } }, id, now).profit }; });
+  const list = placesFrom(world, save, plan.craft, home, triedPlaces, usual).filter((p) => !p.quiet).slice(0, busyPlaces).map(({ a }) => { const ends = [home, a.iata], id = routeId(...ends); return { to: a.iata, profit: forecast(world, mine, { aircraft: plane.id, legs: fillWeek(plan, ...ends, [], now), fares: { [id]: { ends, fares: airlineFares(world, mine, ends, now) } } }, id, now).profit }; });
   return list.sort((a, b) => b.profit - a.profit)[0] ?? null;
 }
 
@@ -30,7 +33,7 @@ const best = { soonest: (a, b) => a.ready.at - b.ready.at || a.term.weekly - b.t
 // A few good first aircraft from the ones listed now, or from a list of them, each of another type and each the best of those that suit in one way: [{ x, ready, term, why }].
 export function goodFirst(world, save, now, list = usedOn(world, save, now), most = world.orders.first.show) {
   const { first: rules, used, leaseUsed } = world.orders, home = save.airline.home, spot = airportOf(world, home), places = new Map();
-  const fills = (x) => { if (!places.has(x.type)) places.set(x.type, placesFrom(world, save, planFor(world, planeFrom(x), save).craft, home, rules.triedPlaces).filter((p) => !p.quiet)); return places.get(x.type).length >= rules.busyPlaces; };
+  const fills = (x) => { if (!places.has(x.type)) places.set(x.type, placesFrom(world, save, planFor(world, planeFrom(x), save).craft, home, rules.triedPlaces, usual).filter((p) => !p.quiet)); return places.get(x.type).length >= rules.busyPlaces; };
   // Would a full week to the busiest place make money, with this one in the fleet?
   const earns = ({ x, term }) => { const [{ a }] = places.get(x.type), ends = [home, a.iata], id = routeId(...ends), plane = { ...planeFrom(x), id: save.nextAircraftId, at: home, weekly: term.weekly, deposit: term.deposit }, mine = { ...save, fleet: [plane] }; return forecast(world, mine, { aircraft: plane.id, legs: fillWeek(planFor(world, plane, mine), ...ends, [], now), fares: { [id]: { ends, fares: airlineFares(world, mine, ends, now) } } }, id, now).profit > 0; };
   const seats = (x) => planFor(world, planeFrom(x), save).craft.seats, suits = list.map((x) => { const terms = usedTerms(world, x); return { x, term: terms.find((t) => t.years === leaseUsed.usual) ?? terms.at(-1) }; }).filter(({ x, term }) => rules.bodies.includes(x.facts.body) && x.condition >= rules.condition && term.deposit <= save.cash * rules.cashShare && x.checkDue - now >= used.checkSoonYears * yearMs(world) && longEnough(spot, x.facts) && seats(x) >= rules.seats);
