@@ -76,8 +76,6 @@ export function* forward(before, since, now, world, ms) {
   while (save.advancedTo < now) { save = yield* inSteps(save, Math.min(now, save.advancedTo + world.flying.keepDays * DAY), world, ms); for (const f of save.flights) if (f.leavesAt <= now && f.landsAt > from) flights.set(f.id, f); }
   return { save, report: whileAway({ flights: [...flights.values()], ledger: save.ledger }, from, now, world.flying.lateAfterMinutes) };
 }
-// The same, all at once.
-export function goForward(before, since, now, world) { const steps = forward(before, since, now, world, Infinity); for (;;) { const { done, value } = steps.next(); if (done) return value; } }
 
 // What needs the player's attention: aircraft that cost rent but have no flights, cabin designs that could not fly, and what the other parts of the game say.
 export const problemsToFix = (save, planOf, notices = []) => [

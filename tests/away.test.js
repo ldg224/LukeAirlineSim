@@ -10,10 +10,12 @@ import { advance, inSteps, startWeek, marketOf } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { routeResults } from '../sim/routes.js';
 import { inTurns } from '../app/catch-up.js';
-import { forward, goForward, today, profitByDay, dayOf } from '../sim/summary.js';
+import { forward, today, profitByDay, dayOf } from '../sim/summary.js';
 import { DAY, HOUR } from '../sim/clock.js';
 
 const add = (list, value) => list.reduce((total, x) => total + value(x), 0), began = Date.UTC(2026, 11, 26, 2), zone = 'Australia/Sydney', reload = (x) => JSON.parse(JSON.stringify(x));
+// All the time away at once.
+const goForward = (...from) => { const steps = forward(...from, Infinity); for (;;) { const { done, value } = steps.next(); if (done) return value; } };
 // An airline whose aircraft has to fly empty to Sydney before its first real flight.
 function flying(from = 'SYD', to = 'MEL') {
   const offer = world.leases.offers.find((o) => o.at !== from), save = leaseAircraft(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: from, colour: '#07402f' }, began, { economy: world.economy, version: 1 }), offer, 'VH-TST', began, world.leases);
