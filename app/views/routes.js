@@ -2,7 +2,7 @@
 import { esc, icon, placeName, pageHead } from '../dom.js';
 import { bindPicker, searchAirports } from '../picker.js';
 import { showRoute } from './route.js';
-import { airportOf, routeId } from '../../sim/demand.js';
+import { airportOf, rivalFlights, routeId } from '../../sim/demand.js';
 import { DAY } from '../../sim/clock.js';
 import { marketOf } from '../../sim/live.js';
 import { levelOf } from '../../sim/pricing.js';
@@ -61,11 +61,11 @@ function showList(root, ctx) {
 
   function drawPlaces() {
     $('#from').value = placeName(from); $('#from').placeholder = placeName(from);
-    const list = placesFrom(world, save, type.craft, from.iata, ui.routeChoices), { plan } = type, hours = (a) => fmt.lasts(plan.trip(from.iata, a.iata).ms), rivals = (m) => (m.rivalFlightsAWeek ? fmt.whole(Math.round(m.rivalFlightsAWeek)) : 'None'), link = (a) => `<a class="row-button" href="#routes/${from.iata}-${a.iata}">${esc(placeName(a))}</a>`;
+    const list = placesFrom(world, save, type.craft, from.iata, ui.routeChoices), { plan } = type, hours = (a) => fmt.lasts(plan.trip(from.iata, a.iata).ms), rivals = (m) => (rivalFlights(m) ? fmt.whole(rivalFlights(m)) : 'None'), link = (a) => `<a class="row-button" href="#routes/${from.iata}-${a.iata}">${esc(placeName(a))}</a>`;
     // Quiet places come last, because the list starts with the most passengers.
-    const firstQuiet = list.findIndex((x) => x.quiet), quiet = `<b>Quiet for This Aircraft</b> <span>Fewer passengers a week than the ${fmt.whole(dailySeats(type.craft))} seats on one trip there and back a day</span>`;
+    const firstQuiet = list.findIndex((x) => x.quiet), quiet = `<b>Quiet for This Aircraft</b> <span>One trip there and back a day has ${fmt.whole(dailySeats(type.craft))} seats a week, more than the passengers below</span>`;
     $('[data-places]').innerHTML = !list.length ? '<p class="empty"><b>Nowhere in Reach</b>This aircraft can\'t fly to another airport from here. Choose another airport or aircraft.</p>' : isPhone()
-      ? `<ul class="near-phone">${list.map(({ a, market: m }, i) => `${i === firstQuiet ? `<li class="quiet">${quiet}</li>` : ''}<li><span class="chip">${a.iata}</span><div>${link(a)}<small>${hours(a)}, ${fmt.money(m.fare(from, now))}</small></div><div><b>${fmt.whole(Math.round(m.peopleAWeek))}</b><small>People a Week</small></div></li>`).join('')}</ul>`
+      ? `<ul class="near-phone">${list.map(({ a, market: m }, i) => `${i === firstQuiet ? `<li class="quiet">${quiet}</li>` : ''}<li><span class="chip">${a.iata}</span><div>${link(a)}<small>${hours(a)}, ${fmt.money(m.fare(from, now))}</small></div><div><b>${fmt.whole(Math.round(m.peopleAWeek))}</b><small>Passengers a Week</small></div></li>`).join('')}</ul>`
       : `<table class="route-list"><thead><tr><th scope="col">Busiest Places in Reach</th><th scope="col">Country</th><th scope="col" class="num">Passengers a Week</th><th scope="col" class="num">Rival Flights a Week</th><th scope="col" class="num">Usual Fare</th><th scope="col" class="num">Flight Time</th></tr></thead><tbody>${list.map(({ a, market: m }, i) => `${i === firstQuiet ? `<tr class="quiet"><th scope="rowgroup" colspan="6">${quiet}</th></tr>` : ''}<tr><td>${link(a)}</td><td>${esc(world.region.countries[a.country])}</td><td class="num">${fmt.whole(Math.round(m.peopleAWeek))}</td><td class="num">${rivals(m)}</td><td class="num">${fmt.money(m.fare(from, now))}</td><td class="num">${hours(a)}</td></tr>`).join('')}</tbody></table>`;
   }
   const others = (text) => searchAirports(world, text).filter((x) => x.value !== from);

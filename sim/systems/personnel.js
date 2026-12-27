@@ -63,12 +63,19 @@ export const personnel = {
     for (const g of GROUPS) if (headcount(mine, g) && moodOf(world, mine, g) < world.personnel.mood.leaveBelow) list.push({ title: 'Unhappy Staff', text: `Your ${world.personnel.groups[g].name.toLowerCase()} are unhappy, and some may leave.`, page: 'personnel' }); return list;
   },
   tells: {
-    hired: (world, save, n, fmt) => ({ title: 'New Staff', text: `${n.who.map((x) => (x.rating ? `${fmt.count(x.count, 'pilot', 'pilots')} for the ${flownWith(world, save, x.rating)}` : `${fmt.whole(x.count)} ${staffName(world, x.group)}${x.iata ? ` in ${cityOf(world, x.iata)}` : ''}`)).join(', ')} joined${n.cost ? `, costing ${fmt.money(n.cost)}` : ''}.`, page: 'personnel' }),
+    hired: (world, save, n, fmt) => ({ title: 'New Staff', text: `${whoJoined(world, save, n.who, fmt)} joined${n.cost ? `, costing ${fmt.money(n.cost)}` : ''}.`, page: 'personnel' }),
     trained: (world, save, n, fmt) => ({ title: 'Course Finished', text: `${fmt.count(n.count, 'pilot', 'pilots')} can now fly the ${flownWith(world, save, n.rating)}.`, page: 'personnel' }),
     left: (world, save, n, fmt) => ({ title: 'Staff Left', text: `${fmt.whole(n.count)} of your ${world.personnel.groups[n.group].name.toLowerCase()} left for another job. Better pay would help.`, page: 'personnel' }),
   },
 };
 
+// Who joined in one night, in a line: each group as one number, with the aircraft or the airport named only when there is one.
+function whoJoined(world, save, who, fmt) {
+  const total = (list) => add(list.map((x) => x.count)), pilots = who.filter((x) => x.rating), ground = who.filter((x) => x.iata), rest = who.filter((x) => !x.rating && !x.iata);
+  const list = [pilots.length && `${fmt.count(total(pilots), 'pilot', 'pilots')} for ${pilots.length > 1 ? `${fmt.whole(pilots.length)} kinds of aircraft` : `the ${flownWith(world, save, pilots[0].rating)}`}`, ...rest.map((x) => `${fmt.whole(x.count)} ${staffName(world, x.group)}`),
+    ground.length && `${fmt.whole(total(ground))} ${staffName(world, 'ground')} ${ground.length > 1 ? `at ${fmt.whole(ground.length)} airports` : `in ${cityOf(world, ground[0].iata)}`}`].filter(Boolean);
+  return new Intl.ListFormat('en-AU').format(list);
+}
 function leave(world, mine, group, out) {
   const key = group === 'ground' ? Object.entries(mine.ground).sort((a, b) => b[1] - a[1])[0][0] : null, have = key ? mine.ground[key] : mine[group], n = Math.ceil(have * world.personnel.mood.leaveShare); if (!n) return;
   if (key) mine.ground[key] -= n; else mine[group] -= n; out.tell('left', { group, count: n });
