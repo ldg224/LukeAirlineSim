@@ -1,5 +1,5 @@
 /* Sizes for the Used Market after The Great Reset. */
-:root { --um-pic: 14rem; --um-cols: var(--um-pic) minmax(0, 1.1fr) minmax(0, 1.2fr) 10rem 11.5rem; --um-plain: var(--um-pic) minmax(0, 1.1fr) minmax(0, 1.2fr) 10rem; --um-last: minmax(0, 1fr) minmax(0, 1.4fr) auto; --um-big: 21rem; --um-two: minmax(0, 1fr) minmax(0, 1fr); --um-dot: .5rem; --um-past: 1.5rem; --um-why: 3; --um-tall: 3; }
+:root { --um-pic: 14rem; --um-cols: var(--um-pic) minmax(0, 1.1fr) minmax(0, 1.2fr) 10rem 11.5rem; --um-plain: var(--um-pic) minmax(0, 1.1fr) minmax(0, 1.2fr) 10rem; --um-last: minmax(0, 1fr) minmax(0, 1.4fr) auto; --um-big: 21rem; --um-one: minmax(0, 1fr) minmax(0, 1fr) var(--am-side); --um-dot: .5rem; --um-past: 1.5rem; --um-why: 3; --um-tall: 3; }
 :root[data-layout="laptop"] { --um-pic: 11rem; --um-cols: var(--um-pic) minmax(0, 1.1fr) minmax(0, 1.1fr) 9rem 10rem; --um-plain: var(--um-pic) minmax(0, 1.1fr) minmax(0, 1.1fr) 9rem; --um-big: 17rem; }
-:root[data-size="tablet"] { --um-pic: 11rem; --um-cols: var(--um-pic) minmax(0, 1fr) auto; --um-plain: var(--um-cols); --um-big: 16rem; }
-:root[data-layout="phone"] { --um-pic: 7.5rem; --um-cols: var(--um-pic) minmax(0, 1fr); --um-plain: var(--um-cols); --um-last: minmax(0, 1fr) auto; --um-big: 9rem; --um-two: minmax(0, 1fr); }
+:root[data-size="tablet"] { --um-pic: 11rem; --um-cols: var(--um-pic) minmax(0, 1fr) auto; --um-plain: var(--um-cols); --um-big: 16rem; --um-one: minmax(0, 1fr) minmax(0, 1fr); }
+:root[data-layout="phone"] { --um-pic: 7.5rem; --um-cols: var(--um-pic) minmax(0, 1fr); --um-plain: var(--um-cols); --um-last: minmax(0, 1fr) auto; --um-big: 9rem; --um-one: minmax(0, 1fr); }

@@ -10,7 +10,7 @@ import { historyOf, paintJob, paintNow } from '../sim/fleet-work.js';
 import { fitCabin } from '../sim/systems/seats.js';
 import { usedOn, usedTerms, leavingOf, newQuote, levelNow, marketOf } from '../sim/aircraft-market.js';
 import { find } from '../sim/cabin.js';
-import { YOU, bringBack, cantTake, closeOf, closesOn, goesFor, levelOf, levelOfOffer, listed, listingOf, newRent, orderNew as orderFor, priceLike, rentAgain, settle, takeListed, waitFor } from '../sim/market.js';
+import { YOU, bringBack, cantTake, closeOf, closesOn, goesFor, levelOf, levelOfOffer, listed, listingOf, newAt, newRent, orderNew as orderFor, priceLike, pricesOf, rentAgain, settle, takeListed, waitFor } from '../sim/market.js';
 import { cantSell, closingSoon, keepIt, leaveLater, makeOffer, recordFrom, round, sellOne, takeNow, today } from '../sim/systems/market.js';
 import { giveUp, orderNew } from '../sim/systems/orders.js';
 
@@ -128,4 +128,9 @@ test('an airline that joins finds its first aircraft while the player is flying,
   let save = structuredClone(take(begin(), at(0), { id: begin().market.list.find((y) => y.type === 'dash8-300').id, kind: 'lease' }).save); const [plane] = save.fleet, still = structuredClone(save); plane.at = 'MEL';
   const ends = ['HBA', 'MEL'], week = startWeek(save, { aircraft: plane.id, legs: fillWeek(planFor(world, plane, save), 'MEL', 'HBA', new Set(), at(0)), fares: { 'HBA-MEL': { ends, fares: airlineFares(world, save, ends, at(0)) } } }, at(0), world); assert.equal(week.problem, undefined);
   const joins = (s) => bringBack(world, meet(structuredClone(s), 'someone'), { airline: 'someone', home: 'MEL', day: save.living.began + 4 }).map((x) => x.type); assert.equal(joins(week.save).length, rules.held.count); assert.deepEqual(joins(week.save), joins(still));
+});
+test('a used aircraft is never listed for as much as a new one, and costs less the older it is', () => {
+  const { yearDays } = world.orders, at = START; for (const { id, newPrice, engines } of world.aircraftMarket.types) {
+    let last = newAt(after, id, newPrice, 1).price; for (const years of [1 / 100, 1, 2, 5, 10, 20]) { const built = at - years * yearDays * DAY, { value } = pricesOf(after, { type: id, built, checkedAt: built, engines: { make: engines[0], built } }, at); assert.ok(value < last, `${id} after ${years} years: ${value} beside ${last}`); last = value; }
+  }
 });

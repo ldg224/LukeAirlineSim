@@ -39,7 +39,9 @@ test('taking away a day takes away both ways, even when the way back is after mi
 });
 test('hours in the air and reaching a route', () => {
   const { save, look } = airline(['MEL', 'HBA']), plan = planFor(world, save.fleet[0]), hours = hoursByDay(plan, look([], at(0, '08:00')).trip.legs); assert.equal(hours.length, WEEK.length); assert.ok(hours.every((h) => h === hours[0] && h > 2));
-  const { save: far } = airline(['MEL', 'HBA'], 'atr72-chc'), [atr] = far.fleet, cut = { ...world, airports: world.airports.filter((x) => [atr.at, 'MEL', 'HBA'].includes(x.iata)) }; assert.equal(canReach(world, far, atr, ['MEL', 'HBA']), true); assert.equal(canReach(cut, far, atr, ['MEL', 'HBA']), false); assert.equal(canReach(world, save, save.fleet[0], ['MEL', 'HBA']), true);
+  const { save: far } = airline(['MEL', 'HBA'], 'atr72-chc'), [atr] = far.fleet, cut = { ...world, airports: world.airports.filter((x) => [atr.at, 'PER', 'DRW'].includes(x.iata)) }; assert.equal(canReach(world, far, atr, ['MEL', 'HBA']), true);
+  // Further than even an empty aircraft goes in one hop, so without anywhere to land for fuel there is no way.
+  assert.equal(canReach(world, far, atr, ['PER', 'DRW']), true); assert.equal(canReach(cut, far, atr, ['PER', 'DRW']), false); assert.equal(canReach(world, save, save.fleet[0], ['MEL', 'HBA']), true);
 });
 test('room left on an aircraft that already has flights', () => {
   const { save, draft, look } = airline(['MEL', 'HBA']), plan = planFor(world, save.fleet[0]), room = (legs, ends = ['MEL', 'HBA']) => roomFor(world, save, { ...draft, legs }, ends, new Set(legs.map((x) => x.n)), now);

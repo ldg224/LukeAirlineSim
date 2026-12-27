@@ -41,7 +41,7 @@ export const goesFor = (world, save, x) => Math.max(x.weekly, hundreds(asNew(wor
 const conditionAt = (world, x, at) => conditionOf(world, typeOfId(world, x.type).body, ageOf(world, x.built, at), ageOf(world, x.checkedAt, at));
 // A week's rent for an aircraft nobody is fighting over, and what it would sell for. Younger engines come with an aircraft you buy. On a lease they belong to its owner.
 export function pricesOf(world, x, at) {
-  const years = ageOf(world, x.built, at), plain = valueOf(world, x.type, years, conditionAt(world, x, at));
+  const years = ageOf(world, x.built, at), most = marketOf(world, x.type).newPrice * (1 - world.market.worth.lessAYear) ** years, plain = Math.min(valueOf(world, x.type, years, conditionAt(world, x, at)), hundreds(most));
   return { weekly: rentOf(world, x.type, plain, years), value: plain + enginesAdd(world, x.type, years, ageOf(world, x.engines.built, at)) };
 }
 // What a rent becomes after its year. It never goes up.
