@@ -28,7 +28,7 @@ function firstList(world, save, day) {
   for (const x of world.reset.aircraft) add(world, save, { ...x, built: ago(x.years), checkedAt: ago(x.sinceCheck), engines: { make: x.engines.make, built: ago(x.engines.years), hours: Math.round((x.hours * x.engines.years) / x.years), first: x.engines.first }, came: x.cabin, cabin: null, livery: x.was, past: [{ airline: x.was, until: now }] }, { at: x.at, day, because: { id: 'reset', facts: { airline: x.was } } });
 }
 function begin(world, save) {
-  const day = save.living.began, live = { ...save, market: { list: [], next: 1, offers: [], results: [], first: {}, slot: 0, makers: [], short: 0 } };
+  const day = save.living.began, live = { ...save, market: { list: [], next: 1, offers: [], results: [], first: {}, slot: 0, lines: {}, makers: [], short: 0 } };
   firstList(world, live, day); bringBack(world, live, { airline: YOU, home: save.airline.home, day }); live.market.short = 0; return live.market;
 }
 

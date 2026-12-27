@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { world } from './load.js';
 import './slow-pace.js';
+import { cutShort } from '../sim/shorter.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { advance, act, airlineFares, planFor, startWeek } from '../sim/live.js';
 import { fillWeek } from '../sim/timetable.js';
@@ -11,7 +12,7 @@ import { historyOf, paintJob, paintNow, paintWaits, stopPainting } from '../sim/
 import { fitCabin } from '../sim/systems/seats.js';
 import { usedOn, usedTerms, leavingOf, newQuote, levelNow, marketOf } from '../sim/aircraft-market.js';
 import { find } from '../sim/cabin.js';
-import { YOU, bringBack, cantTake, closeOf, closesOn, goesFor, handOver, levelOf, levelOfOffer, listed, listingOf, newAt, newRent, orderNew as orderFor, priceLike, pricesOf, rentAgain, settle, takeListed, waitFor } from '../sim/market.js';
+import { YOU, bringBack, cantTake, closeOf, closesOn, gapOf, goesFor, handOver, levelOf, levelOfOffer, listed, listingOf, newAt, newRent, orderNew as orderFor, priceLike, pricesOf, rentAgain, settle, takeListed, waitFor } from '../sim/market.js';
 import { cantSell, closingSoon, keepIt, leaveLater, makeOffer, recordFrom, round, sellOne, takeNow, today } from '../sim/systems/market.js';
 import { giveUp, orderNew } from '../sim/systems/orders.js';
 
@@ -88,13 +89,12 @@ test('one you hand back is there for everybody, with you in its past', () => {
   const save = take(begin(), at(0), { id: begin().market.list[0].id, kind: 'lease' }).save, [plane] = save.fleet, end = act(save, at(1), world, 'orders', (mine, copy, out) => giveUp(world, copy, out, plane.id, at(1))).save;
   assert.equal(end.fleet.length, 0); const x = end.market.list.find((y) => y.registration === plane.registration); assert.equal(x.past.at(-1).airline, YOU); assert.equal(x.livery, plane.wears); assert.equal(x.because.id, 'gave-up');
 });
-test('new aircraft come in one line for every airline, five on order each, and cost more while used ones are dear', () => {
-  const save = rich(begin()), type = 'a320neo', design = world.cabin.starts.find((s) => s.aircraft === type), ask = { type, count: 2, finance: 'lease', design, engines: marketOf(world, type).engines[0], letters: 'AAA' }, day = save.living.began;
-  const done = act(save, at(0), world, 'orders', (mine, copy, out) => orderNew(world, copy, out, ask, at(0))); assert.equal(done.save.orders.waiting.length, 2); assert.ok(done.save.orders.waiting.every((w) => w.dueAt >= at(rules.makers.afterDays - 1)));
-  assert.equal(act(done.save, at(0), world, 'orders', (mine, copy, out) => orderNew(world, copy, out, { ...ask, count: rules.makers.mostOnOrder - 1, letters: 'BAA' }, at(0))).problem.kind, 'most');
-  const copy = structuredClone(done.save), wait = waitFor(world, copy, type, day); for (let n = 0; n < rules.makers.mostOnOrder; n++) assert.ok(orderFor(world, copy, { airline: 'someone', type, day }).dueDay >= day + wait); assert.equal(orderFor(world, copy, { airline: 'someone', type, day }).problem, 'most'); assert.ok(waitFor(world, copy, type, day) > wait);
-  const usual = newQuote(world, { ...ask, level: 1 }), dear = newQuote(world, { ...ask, level: 2 }), bought = (level) => newQuote(world, { ...ask, finance: 'buy', level }).each; assert.equal(usual.each, marketOf(world, type).newPrice); assert.ok(Math.abs(dear.weekly - 2 * usual.weekly) <= 100); assert.ok(bought(2) > bought(1) && bought(2) < 2 * bought(1));
-  const mine = later(done.save, rules.makers.afterDays + 8).fleet; assert.equal(mine.length, 2); assert.equal(mine[0].lease.yearly, true); assert.equal(mine[0].wears, undefined);
+test('new aircraft come by the same rule for every airline, a few at once and then one at a time, and cost more while used ones are dear', () => {
+  const save = rich(begin()), type = 'a320neo', design = world.cabin.starts.find((s) => s.aircraft === type), ask = { type, count: 5, finance: 'lease', design, engines: marketOf(world, type).engines[0], letters: 'AAA' }, day = save.living.began;
+  const done = act(save, at(0), world, 'orders', (mine, copy, out) => orderNew(world, copy, out, ask, at(0))), { readyAtOnce } = world.orders, gap = gapOf(world, type); assert.equal(done.problem, undefined); assert.equal(done.save.fleet.length, readyAtOnce); assert.deepEqual(done.save.orders.waiting.map((w) => (w.dueAt - at(0)) / DAY), [gap, 2 * gap]);
+  const copy = structuredClone(done.save), dues = Array.from({ length: 5 }, () => orderFor(world, copy, { airline: 'someone', type, day }).dueDay - day); assert.deepEqual(dues, [0, 0, 0, Math.ceil(gap), Math.ceil(2 * gap)]); assert.ok(waitFor(world, copy, 'someone', type, day) > 0); assert.equal(waitFor(world, copy, 'another', type, day), 0); assert.equal(gapOf(world, 'c909'), world.orders.thenEveryDays.c909);
+  const one = { ...ask, count: 1 }, usual = newQuote(world, { ...one, level: 1 }), dear = newQuote(world, { ...one, level: 2 }), bought = (level) => newQuote(world, { ...one, finance: 'buy', level }).each; assert.equal(usual.each, marketOf(world, type).newPrice); assert.ok(Math.abs(dear.weekly - 2 * usual.weekly) <= 100); assert.ok(bought(2) > bought(1) && bought(2) < 2 * bought(1));
+  const mine = later(done.save, 8).fleet; assert.equal(mine.length, 5); assert.equal(mine[0].lease.yearly, true); assert.equal(mine[0].wears, undefined);
 });
 test('a rent is set again after a year, and never goes up', () => {
   const x = begin().market.list[0]; let save = take(rich(begin()), at(0), { id: x.id, kind: 'lease' }).save; save = structuredClone(save); save.fleet[0].weekly = x.weekly * 3; const { until } = save.fleet[0].lease;
@@ -157,5 +157,7 @@ test('a painting can be called off until it starts, and long work in an older sa
   const [mine] = painted.fleet; assert.ok(!paintWaits(mine, now)); assert.equal(act(painted, now, world, 'market', (m, copy, out) => stopPainting(copy, out, plane.id, now)).problem.kind, 'started');
   const waits = structuredClone(painted); waits.fleet[0].toPaint.startsAt = now + 60 * 60 * 1000; waits.fleet[0].readyAt = waits.fleet[0].painting = now + 65 * 60 * 1000; const back = act(waits, now, world, 'market', (m, copy, out) => stopPainting(copy, out, plane.id, now)).save.fleet[0]; assert.equal(back.wears, wears); assert.ok(inOldPaint(back) && back.readyAt === now && !back.painting);
   const old = structuredClone(painted); old.fleet[0].readyAt = old.fleet[0].painting = now + 2 * DAY; delete old.fleet[0].toPaint; const r = old.maintenance.planes[plane.id]; r.job = { kind: 'medium', place: 'call-out', name: 'x', iata: plane.at, cost: 1, startsAt: now - DAY, until: now + 6 * DAY, resumesAt: now + 6 * DAY };
-  assert.ok(isUsableSave(old, old.version, world)); const next = advance(old, now + 60 * 60 * 1000, world); assert.ok(next.fleet[0].readyAt <= now + 60 * 60 * 1000); assert.ok(next.maintenance.planes[plane.id].job.until <= now); assert.deepEqual(advance(next, now + DAY, world), advance(old, now + DAY, world));
+  assert.ok(isUsableSave(old, old.version, world)); const next = advance(old, now + 60 * 60 * 1000, world); const { until } = next.maintenance.planes[plane.id].job; assert.ok(until > now && until < now + 6 * DAY); assert.equal(next.fleet[0].readyAt, until, 'still in its check'); const end = now + 7 * DAY; assert.deepEqual(advance(next, end, world), advance(old, end, world));
+  // Orders from when all airlines shared one line with the makers follow today's rule, and are never later than promised.
+  const early = structuredClone(painted), type = 'a320neo', { day } = early.living; delete early.market.lines; early.market.makers = Array.from({ length: 5 }, () => ({ airline: 'someone', type, dueDay: day + 20, weekly: 1 })); cutShort(world, early); assert.deepEqual(early.market.makers.map((m) => m.dueDay - day), [0, 0, 0, 1, 1]); assert.equal(early.market.lines.someone[type], day + 5 * gapOf(world, type));
 });

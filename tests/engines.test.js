@@ -57,8 +57,8 @@ test('a third set of a make hired at once costs more', () => {
   const end = advance(save, now + 26 * DAY, world), costs = end.maintenance.log.filter((x) => x.kind === 'engines').map((x) => x.cost).sort((a, b) => a - b); assert.equal(costs.length, 3); assert.deepEqual(costs.slice(0, 2), [0, 0]); assert.ok(costs[2] > 0);
 });
 test('a visit close to a medium or big check is done in the same stay', () => {
-  const save = nearlyDue(fly(take(blank()), 1)), [plane] = save.fleet; plane.checkedAt = Math.round(now - world.orders.heavyCheck.narrow * yearMs(world) * 0.93); const end = advance(save, now + 60 * DAY, world), [visit] = end.maintenance.log.filter((x) => x.kind === 'engines'), big = end.maintenance.log.find((x) => x.kind === 'big');
-  assert.ok(visit && big); assert.equal(visit.at, big.at); assert.ok(visit.cost >= 0); assert.equal(lost(end), 0);
+  const save = nearlyDue(fly(take(blank()), 1)), [plane] = save.fleet; plane.checkedAt = Math.round(now - world.orders.heavyCheck.narrow * yearMs(world) * 0.95); const end = advance(save, now + 60 * DAY, world), [visit] = end.maintenance.log.filter((x) => x.kind === 'engines'), big = end.maintenance.log.find((x) => x.kind === 'big');
+  assert.ok(visit && big); assert.equal(visit.at, big.at); assert.equal(-visit.cost, visitCost(world, end.fleet[0]).hire, 'three weeks in the hangar, so nothing is hired'); assert.equal(record(end).set.hired, undefined); assert.equal(lost(end), 0);
 });
 test('stripping an aircraft fills storage, stops its checks, and never makes money', () => {
   for (const type of ['a320-200', 'atr72-600']) for (const young of [true, false]) {

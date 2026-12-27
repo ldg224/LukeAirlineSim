@@ -5,7 +5,6 @@ import { find } from '../cabin.js';
 import { deliveriesOf, leaseEnd, leavingOf, levelNow, newQuote, stillMade, usedOn, usedTerms, yearMs } from '../aircraft-market.js';
 import { checkLetters, suggestLetters, typeFacts } from '../fleet.js';
 import { isLiving } from '../living.js';
-import { YOU, onOrder } from '../market.js';
 import { letGo } from './market.js';
 import { fitCabin, fittingFor } from './seats.js';
 const DAY = 24 * 60 * 60 * 1000;
@@ -54,10 +53,9 @@ export const nextLetters = (world, save) => suggestLetters(save.airline.icao, pr
 export function orderNew(world, save, out, ask, now) {
   const { type, count, finance, years, design, engines, letters, winglets, tanks } = ask, facts = find(world.aircraftTypes.types, type), rules = world.orders, prefix = prefixOf(world, save), living = isLiving(save);
   if (!stillMade(facts) || !Number.isInteger(count) || count < 1 || count > rules.mostAtOnce || design?.aircraft !== type || !isUsableEquipment(world, type, { winglets, tanks }) || (finance === 'lease' && !living && !rules.leaseNew.years.includes(years))) return { problem: { kind: 'order' } };
-  if (living && onOrder(save, YOU) + count > world.market.makers.mostOnOrder) return { problem: { kind: 'most' } };
   const quote = newQuote(world, { ...ask, level: levelNow(world, save) }, save.seats.store); if (!out.canPay(quote.dueNow)) return { problem: { kind: 'cash', short: quote.dueNow - save.cash } };
   const wrong = checkRegistration(world, save, letters); if (wrong) return { problem: { kind: 'letters', text: wrong } };
-  const { days, line, slot } = deliveriesOf(world, save, type, count, now), { id: _, ...cabin } = structuredClone(design), made = []; save.seats.store = quote.leaves; if (living) save.market.slot = slot; else save.orders.line = { ...save.orders.line, [type]: line };
+  const { days, line } = deliveriesOf(world, save, type, count, now), { id: _, ...cabin } = structuredClone(design), made = []; save.seats.store = quote.leaves; save.orders.line = { ...save.orders.line, [type]: line };
   days.forEach((dueAt, i) => {
     const mine = i ? suggestLetters(letters, prefix, world.registrations, lettersTaken(save)) : letters, order = { id: save.orders.nextId++, type, engines, registration: prefix + mine, cabin: structuredClone(cabin), ...(quote.cabins[i]?.wear ? { seatWear: quote.cabins[i].wear } : {}), orderedAt: now, dueAt, ...(winglets ? { winglets } : {}), ...(tanks ? { tanks } : {}), weekly: quote.weekly, deposit: quote.deposit, ...(finance === 'lease' ? { ...(living ? { years: world.market.rent.years, yearly: true } : { years }), lessor: rules.lessors[(save.orders.nextId + rules.lessors.length) % rules.lessors.length] } : { bought: { price: quote.each } }) };
     if (quote.deposit) out.pay('deposits', quote.deposit, { order: order.id }); else out.pay('aircraft-bought', quote.each, { order: order.id });
