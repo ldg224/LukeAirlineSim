@@ -9,6 +9,8 @@ import { allianceOf } from './alliances.js';
 import { craftOf } from './fleet.js';
 import { wholeImage } from './marketing.js';
 import { gatesAt, hoursAWeek, rentOf } from './gates.js';
+import { isLiving, marketNow } from './living.js';
+import { feelingOf, rivalOf } from './wishes.js';
 
 const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0), limit = (v, least, most) => Math.max(least, Math.min(most, v));
 export const dealsOf = (save, kind) => (save.partnerships?.deals ?? []).filter((d) => !kind || d.kind === kind);
@@ -77,6 +79,7 @@ export function chanceOf(world, save, { kind, airline, generous, lent, day, ...a
   if (rules.kinds[kind]) parts.push({ name: 'Routes You Both Fly', points: -Math.min(rules.rivalMost, same * rules.rivalRoute) }, { name: meets ? 'You Meet at an Airport' : 'You Never Meet', points: meets ? rules.meets : -rules.rivalMost });
   if (friend) parts.push({ name: 'Same Alliance', points: rules.sameAlliance }); else if (theirsIs && allies(world, save).length) parts.push({ name: 'Another Alliance', points: -rules.otherAlliance });
   parts.push(...termPoints(world, save, { kind, airline, lent, day, ...ask }, same));
+  const feeling = feelingOf(world, save, airline, day), rival = rivalOf(save, airline, day); if (feeling) parts.push({ name: 'How They Feel About You', points: (feeling / world.wishes.feelings.most) * world.wishes.feelings.points }); if (rival && rival.kind === kind) parts.push({ name: `Their Deal with ${airlineOf(world, rival.with).name}`, points: -world.wishes.rivals.points });
   if (generous) parts.push({ name: 'Bigger Signing Fee', points: rules.generous.points });
   return { percent: Math.round(limit(add(parts, (p) => p.points), rules.leastChance, rules.mostChance)), parts: parts.map((p) => ({ ...p, points: Math.round(p.points) })).filter((p) => p.points) };
 }
@@ -90,7 +93,7 @@ export function operatorsFor(world, a, b) {
   return world.airlines.airlines.filter((x) => x.kind === 'regional' && ends.every((e) => x.nations.includes(e.country))).flatMap((x) => { const type = x.types.map((t) => typeOf(world, t)).filter((t) => t.rangeKm >= km && ends.every((e) => e.runways.some((r) => r.lengthM >= t.runwayM))).sort((p, q) => q.typicalSeats - p.typicalSeats)[0]; return type ? [{ airline: x.id, type: type.id, seats: seatsIn(world, x, type) }] : []; });
 }
 export function regionalWeek(world, save, { airline, type: typeId, from, to, flights, pay }, day) {
-  const { regional: rules } = world.partnerships, a = airlineOf(world, airline), type = typeOf(world, typeId), ends = [from, to].map((x) => airportOf(world, x)), market = marketFor(world, ...ends), seats = seatsIn(world, a, type), hours = flightHours(market.km, type, world.flying), times = feedTimes(world, save, from, to, day), theirs = market.rivalFlightsAWeek / 2;
+  const { regional: rules } = world.partnerships, a = airlineOf(world, airline), type = typeOf(world, typeId), ends = [from, to].map((x) => airportOf(world, x)), usual = marketFor(world, ...ends), market = isLiving(save) ? marketNow(world, save, usual, { from, to }, day) : usual, seats = seatsIn(world, a, type), hours = flightHours(market.km, type, world.flying), times = feedTimes(world, save, from, to, day), theirs = market.rivalFlightsAWeek / 2;
   const asked = ((market.peopleAWeek / 2) * flights * times) / Math.max(flights * times + theirs, flights * Math.max(1, times)), sold = Math.min(asked, seats * flights * rules.fullest), abroad = isAbroad(world, ...ends);
   const fares = ends.map((e) => market.fare(e, day * DAY)), sales = add(ends, (e) => { const i = ends.indexOf(e); return sold * (fares[i] - headCharges(world, e, abroad, day * DAY)); }), pays = flyingPrice(world, { seats, hours, flights, pay });
   return { seats, hours, km: market.km, sold: 2 * sold, load: sold / (seats * flights), sales: Math.round(sales), pays: Math.round(pays), profit: Math.round(sales - pays), fares };

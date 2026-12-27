@@ -8,6 +8,8 @@ import { gatesAt, holderOf, rentOf, gateUse, gatePlan, clash, hoursAWeek, window
 import { loungeFacts } from '../lounges.js';
 import { recount } from './lounges.js';
 import { moveGate } from './gates.js';
+import { airlinesNow, isLiving } from '../living.js';
+import { leadOf, moreFor, remember, rivalFor, wishFor, wishKind } from '../wishes.js';
 
 const whole = Number.isInteger, real = Number.isFinite, today = (world, save, at) => localAt(at, airportOf(world, save.airline.home).zone).day;
 export const KINDS = { interline: 'partnerships', codeshare: 'codeshares', regional: 'regional', flying: 'regional', lounge: 'lounge-deals', host: 'lounge-deals', gate: 'gate-deals', swap: 'gate-deals' };
@@ -21,8 +23,8 @@ export const incomeFor = (world, save, d, day) => (d.kind === 'codeshare' ? comm
 // What is left of a visiting guest's fee after their food and drink. A fee below that costs us money.
 export const hostKeeps = (world, lounge, fee) => { if (!lounge) return 0; const left = (fee ?? world.partnerships.lounges.hostPays) - loungeFacts(world, lounge).perGuest * world.economy.costTimes.service; return fee === undefined ? Math.max(0, left) : left; };
 
-// Keeps a deal that is over, or never was, for the History list. why is withdrawn, refused, turnedDown, lapsed, ended, finished, unpaid or done.
-function file(world, mine, d, why, day) { const { yes, answers, ...deal } = d; mine.past = [{ ...deal, why, closed: day }, ...mine.past].slice(0, world.partnerships.pastKept); }
+// Keeps a deal that is over, or never was, for the History list. why is withdrawn, refused, turnedDown, lapsed, goodbye, ended, finished, closed, unpaid or done.
+function file(world, mine, d, why, day) { const { yes, answers, because, urgency, more, ...deal } = d; mine.past = [{ ...deal, why, closed: day }, ...mine.past].slice(0, world.partnerships.pastKept); }
 // Whatever a deal rests on may be gone by the time it starts.
 const standing = (world, save, d) => (d.lent ? holds(save, d.airport, d.gate) : d.kind === 'swap' ? (!d.gives || (holds(save, d.airport, d.gives) && !lentOut(save, d.airport, d.gives))) && (!d.takes || holderOf(world, d.airport, gatesAt(world, d.airport).find((g) => g.id === d.takes), save) === d.airline) : ['regional', 'flying'].includes(d.kind) ? !save.routes.some((r) => r.id === routeId(d.from, d.to)) : d.kind === 'host' ? save.lounges.list.some((x) => x.id === d.lounge) : true);
 function begin(world, save, mine, out, d) {
@@ -35,6 +37,26 @@ function begin(world, save, mine, out, d) {
 function sign(world, save, mine, out, d) {
   const cost = signingFor(world, d), { generous, ...deal } = d; if (!out.canPay(cost)) return 'unpaid'; if (cost) out.pay('partners', cost);
   if (d.begins > out.day) mine.signed.push(deal); else begin(world, save, mine, out, deal); return 'agreed';
+}
+
+// After The Great Reset an airline asks when it needs something, and says why.
+function comeWishing(world, save, mine, out, day) {
+  const wish = wishFor(world, save, day, out.at); if (!wish) return; const { airline, kind } = wish;
+  mine.offers.push({ ...wish, theirs: true, id: mine.nextId, until: out.day + world.wishes.answerDays }); mine.wished = { ...mine.wished, [airline]: day }; out.tell('wish', { airline, deal: kind, offer: mine.nextId, because: wish.because }); mine.nextId += 1;
+}
+// What happens once the player has said no, or nothing at all.
+function turnedAway(world, save, mine, out, offer, how, day) {
+  if (!isLiving(save) || !offer.because) return; remember(world, save, mine, offer.airline, how, day); const { days, kept } = world.wishes.rivals, rival = rivalFor(world, save, offer, day); if (!rival) return;
+  mine.rivals = [{ airline: offer.airline, with: rival, kind: offer.kind, day, until: day + days }, ...(mine.rivals ?? [])].slice(0, kept); out.tell('rival', { airline: offer.airline, with: rival, deal: offer.kind });
+}
+// An airline that has closed takes its deals with it. New owners start afresh, without its feelings.
+function closedDown(world, save, mine, out) {
+  const open = new Set(airlinesNow(world, save)), gone = (x) => !open.has(x.airline), told = new Set(); let ended = false;
+  for (const list of ['deals', 'signed', 'asks', 'offers']) for (const d of mine[list].filter(gone)) {
+    mine[list] = mine[list].filter((x) => x !== d); file(world, mine, d, 'closed', out.day); if (list === 'deals') { ended = true; const l = save.lounges?.list.find((x) => x.id === d.lounge); if (l) recount(world, save, l); } if (list !== 'offers' && !told.has(d.airline)) { told.add(d.airline); out.tell('closed', { airline: d.airline, deal: d.kind }); }
+  }
+  if (mine.rivals) mine.rivals = mine.rivals.filter((x) => open.has(x.airline) && open.has(x.with)); for (const key of ['feelings', 'wished']) if (mine[key]) mine[key] = Object.fromEntries(Object.entries(mine[key]).filter(([id]) => open.has(id)));
+  return ended;
 }
 
 // Another airline asks us for a deal now and then: one it would have said yes to itself.
@@ -63,16 +85,16 @@ function isSound(world, d) {
 }
 
 export const partnerships = {
-  data: ['partnerships', 'alliances', 'airlines'],
+  data: ['partnerships', 'alliances', 'airlines', 'wishes'],
   // asks wait for their answer, offers for ours. signed holds deals that start on a later date, past those that are over. refused remembers who said no and when they can be asked again.
   fill: (world, save, mine) => ({ deals: [], asks: [], refused: [], offers: [], signed: [], past: [], nextId: 1, ...mine }),
-  usable: (world, mine) => { const list = (l) => l === undefined || Array.isArray(l); return whole(mine.nextId) && [mine.deals, mine.asks, mine.refused].every(Array.isArray) && [mine.offers, mine.signed, mine.past].every(list) && mine.refused.every((x) => isDeal(world, x)) && [mine.deals, mine.asks, mine.offers, mine.signed, mine.past].flatMap((l) => l ?? []).every((x) => isSound(world, x)) && mine.deals.every((d) => whole(d.since) && (d.kind !== 'host' || real(d.guests))); },
+  usable: (world, mine) => { const list = (l) => l === undefined || Array.isArray(l); return whole(mine.nextId) && [mine.deals, mine.asks, mine.refused].every(Array.isArray) && [mine.offers, mine.signed, mine.past].every(list) && mine.refused.every((x) => isDeal(world, x)) && [mine.deals, mine.asks, mine.offers, mine.signed, mine.past].flatMap((l) => l ?? []).every((x) => isSound(world, x)) && mine.deals.every((d) => whole(d.since) && (d.kind !== 'host' || real(d.guests))) && Object.values(mine.feelings ?? {}).every((f) => real(f.points) && whole(f.day) && Array.isArray(f.why)) && Object.values(mine.wished ?? {}).every(whole) && list(mine.rivals) && (mine.rivals ?? []).every((x) => isDeal(world, x) && Boolean(airlineOf(world, x.with)) && whole(x.until)); },
   sway: (world, save, { from, to, day }) => ({ times: feedTimes(world, save, from, to, day) }),
   // On a route we fly for someone else, they sell the seats and pay us for each flight.
   market: (world, save, market, { from, to }) => (flyingFor(save, routeId(from, to)) ? { ...market, peopleAWeek: 0 } : market),
   earns(world, save, f) { const d = flyingFor(save, routeId(f.from, f.to)); return d ? { partners: flightPay(world, save, d, f.craft) } : null; },
   daily(world, save, at, out) {
-    const mine = save.partnerships; if (!mine) return; const day = today(world, save, at); let changed = false;
+    const mine = save.partnerships; if (!mine) return; const day = today(world, save, at), living = isLiving(save); let changed = living && closedDown(world, save, mine, out);
     mine.refused = mine.refused.filter((r) => r.again > out.day);
     for (const ask of mine.asks.filter((a) => a.answers <= out.day)) {
       mine.asks = mine.asks.filter((a) => a !== ask); const { answers, yes, ...deal } = ask;
@@ -80,7 +102,8 @@ export const partnerships = {
       if (!yes) { const { id, kind, airline, at: port, lounge, from, to, airport, gate, takes, gives, lent } = ask; mine.refused.push(Object.fromEntries(Object.entries({ kind, airline, again: out.day + world.partnerships.askAgainDays, at: port, lounge, from, to, airport, gate, takes, gives, lent }).filter(([, v]) => v !== undefined))); file(world, mine, ask, 'refused', out.day); out.tell('refused', { airline: ask.airline, deal: ask.kind }); continue; }
       const how = sign(world, save, mine, out, deal); if (how === 'agreed') changed = true; else file(world, mine, ask, how, out.day); out.tell(how === 'agreed' && deal.begins > out.day ? 'signed' : how, { airline: ask.airline, deal: ask.kind });
     }
-    for (const o of mine.offers.filter((x) => x.until <= out.day)) { mine.offers = mine.offers.filter((x) => x !== o); file(world, mine, o, 'lapsed', out.day); }
+    for (const o of mine.offers.filter((x) => x.until <= out.day)) { mine.offers = mine.offers.filter((x) => x !== o); file(world, mine, o, 'lapsed', out.day); turnedAway(world, save, mine, out, o, 'silent', day); }
+    if (living) for (const d of mine.deals) if (out.day > d.since && !((out.day - d.since) % world.wishes.feelings.keptDays)) remember(world, save, mine, d.airline, 'running', day);
     for (const d of mine.signed.filter((x) => x.begins <= out.day)) { mine.signed = mine.signed.filter((x) => x !== d); if (standing(world, save, d)) { begin(world, save, mine, out, d); out.tell('begun', { airline: d.airline, deal: d.kind }); changed = true; } else { file(world, mine, d, 'gone', out.day); out.tell('gone', { airline: d.airline, deal: d.kind }); } }
     // Once the airline flies a route itself, nobody else flies it for us.
     for (const d of mine.deals.filter((x) => x.kind === 'regional' && save.routes.some((r) => r.id === routeId(x.from, x.to)))) { mine.deals = mine.deals.filter((x) => x !== d); file(world, mine, d, 'ended', out.day); out.tell('replaced', { airline: d.airline, deal: d.kind }); }
@@ -91,10 +114,14 @@ export const partnerships = {
       if (d.kind === 'host') { const l = save.lounges?.list.find((x) => x.id === d.lounge); if (!l) { mine.deals = mine.deals.filter((x) => x !== d); file(world, mine, d, 'ended', out.day); out.tell('ended', { airline: d.airline, deal: d.kind }); } }
     }
     for (const d of mine.deals.filter((x) => x.ends <= out.day)) { endDeal(world, save, mine, out, d.id, 'finished'); out.tell('finished', { airline: d.airline, deal: d.kind }); }
-    comeAsking(world, save, mine, out, day); if (changed) out.resell();
+    (living ? comeWishing : comeAsking)(world, save, mine, out, day); if (changed) out.resell();
   },
   bills: (world, save, at, day) => (save.partnerships?.deals ?? []).filter((d) => isWeekDay(d.since, day)).map((d) => ({ bill: 'partners', amount: weeklyFor(world, save, d, today(world, save, at)) })).filter((b) => b.amount),
-  tells: Object.fromEntries([['agreed', 'Said Yes', 'has agreed to your deal. It starts today.'], ['signed', 'Said Yes', 'has agreed to your deal. It starts on the date you chose.'], ['begun', 'Deal Started', 'and you start your deal today.'], ['refused', 'Said No', "doesn't want this deal now. You can ask again in a few weeks."], ['unpaid', 'Deal Not Signed', "agreed, but there wasn't enough cash to sign."], ['ended', 'Deal Ended', 'has stopped using your lounge, because it closed.'], ['finished', 'Deal Finished', 'and you have reached the last day of your deal.'], ['replaced', 'Deal Ended', 'has stopped flying a route for you, because you fly it yourself now.'], ['gone', 'Deal Not Started', 'agreed, but what the deal was about has changed since you asked.'], ['offer', 'Offers You a Deal', 'has sent you an offer. Answer it in Partnerships Overview.']].map(([kind, title, text]) => [kind, (world, save, note) => { const { name } = airlineOf(world, note.airline); return { title: `${name}: ${title}`, text: `${name} ${text}`, page: kind === 'offer' ? 'partnerships' : KINDS[note.deal] }; }])),
+  tells: { ...Object.fromEntries([['agreed', 'Said Yes', 'has agreed to your deal. It starts today.'], ['signed', 'Said Yes', 'has agreed to your deal. It starts on the date you chose.'], ['begun', 'Deal Started', 'and you start your deal today.'], ['refused', 'Said No', "doesn't want this deal now. You can ask again in a few weeks."], ['unpaid', 'Deal Not Signed', "agreed, but there wasn't enough cash to sign."], ['ended', 'Deal Ended', 'has stopped using your lounge, because it closed.'], ['finished', 'Deal Finished', 'and you have reached the last day of your deal.'], ['replaced', 'Deal Ended', 'has stopped flying a route for you, because you fly it yourself now.'], ['gone', 'Deal Not Started', 'agreed, but what the deal was about has changed since you asked.'], ['offer', 'Offers You a Deal', 'has sent you an offer. Answer it in Partnerships Overview.']].map(([kind, title, text]) => [kind, (world, save, note) => { const { name } = airlineOf(world, note.airline); return { title: `${name}: ${title}`, text: `${name} ${text}`, page: kind === 'offer' ? 'partnerships' : KINDS[note.deal] }; }])),
+    // offer is the number of the wish, so the message can be answered where it is read.
+    wish: (world, save, note, fmt) => ({ title: `${airlineOf(world, note.airline).name} ${world.wishes.kinds[wishKind(note.deal)].title}`, text: leadOf(world, save, note, note.offer, fmt), page: `partnerships/${note.offer}`, offer: note.offer }),
+    rival: (world, save, note) => { const [name, other] = [note.airline, note.with].map((id) => airlineOf(world, id).name); return { title: `${name} Went to ${other}`, text: `You didn't take the offer ${name} made you, so it made the same one to ${other}. They have a deal now.`, page: 'partnerships' }; },
+    closed: (world, save, note) => { const { name } = airlineOf(world, note.airline); return { title: `${name}: Deal Ended`, text: `${name} has closed, so your deal with it is over.`, page: 'partnerships' }; } },
 };
 // Why a deal can't be asked for, or null. ask is { kind, airline, ... }.
 export function askProblem(world, save, ask) {
@@ -117,8 +144,15 @@ export function propose(world, save, mine, out, ask, day) {
 }
 export function withdraw(world, mine, out, id) { const a = mine.asks.find((x) => x.id === id); if (!a) return { problem: { kind: 'late' } }; mine.asks = mine.asks.filter((x) => x !== a); file(world, mine, a, 'withdrawn', out.day); return {}; }
 export function answerOffer(world, save, mine, out, id, yes) {
-  const o = mine.offers.find((x) => x.id === id); if (!o) return { problem: { kind: 'late' } }; const { until, ...deal } = o;
-  if (yes) { const problem = askProblem(world, save, deal); if (problem) return { problem: { kind: problem } }; sign(world, save, mine, out, deal); }
-  mine.offers = mine.offers.filter((x) => x !== o); if (!yes) file(world, mine, deal, 'turnedDown', out.day); out.resell(); return {};
+  const o = mine.offers.find((x) => x.id === id); if (!o) return { problem: { kind: 'late' } }; const { until, because, urgency, more, ...deal } = o, day = today(world, save, out.at);
+  if (yes) { const problem = askProblem(world, save, deal); if (problem) return { problem: { kind: problem } }; sign(world, save, mine, out, deal); if (because) remember(world, save, mine, o.airline, 'yes', day); }
+  mine.offers = mine.offers.filter((x) => x !== o); if (!yes) { file(world, mine, deal, 'turnedDown', out.day); turnedAway(world, save, mine, out, o, 'no', day); } out.resell(); return {};
 }
+// One round of bargaining: a better offer, the same one again, or a goodbye.
+export function askForMore(world, save, mine, out, id) {
+  const o = mine.offers.find((x) => x.id === id); if (!o || o.more || !o.because) return { problem: { kind: 'late' } }; const { answer, terms } = moreFor(world, save, o, today(world, save, out.at));
+  if (answer === 'goodbye') { mine.offers = mine.offers.filter((x) => x !== o); file(world, mine, o, 'goodbye', out.day); } else mine.offers = mine.offers.map((x) => (x === o ? { ...o, ...terms, more: answer } : x)); return { answer };
+}
+// Ending a deal before its last day is remembered.
+export function endEarly(world, save, mine, out, id) { const d = mine.deals.find((x) => x.id === id); endDeal(world, save, mine, out, id); if (d) remember(world, save, mine, d.airline, 'ended', today(world, save, out.at)); }
 export function endDeal(world, save, mine, out, id, why = 'ended') { const d = [...mine.deals, ...mine.signed].find((x) => x.id === id); if (!d) return; mine.deals = mine.deals.filter((x) => x !== d); mine.signed = mine.signed.filter((x) => x !== d); file(world, mine, d, why, out.day); const l = save.lounges?.list.find((x) => x.id === d.lounge); if (l) recount(world, save, l); out.resell(); }
