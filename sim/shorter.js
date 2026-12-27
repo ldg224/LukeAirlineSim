@@ -15,7 +15,7 @@ const wayBack = (world, plane, km) => (km ? 2 * (km / craftOf(world, plane).crui
 function checkNow(world, save, plane, { kind, place, iata, startsAt, until }) {
   const { maintenance: rules } = world, { takes } = rules.callOut;
   if (kind === REPAIR) { const long = most(rules.faults.kinds.flatMap((k) => k.minutes)) * MINUTE; return until - startsAt > long ? long : null; }
-  if (!checkNamed(world, kind)) return null; const work = hoursFor(world, save, plane, kind) * HOUR; if (until - startsAt <= work * most(Object.values(takes)) + wayBack(world, plane, rules.ferry.farthestKm)) return null;
+  if (!checkNamed(world, kind)) return null; const work = hoursFor(world, save, plane, kind) * HOUR; if (until - startsAt <= work * most([...Object.values(takes), ...shopsOf(world).map((w) => w.takes)]) + wayBack(world, plane, rules.ferry.farthestKm)) return null;
   const km = distanceKm(airportOf(world, plane.at), airportOf(world, iata), world.astronomy); return Math.round(work * (shopsOf(world).find((w) => w.id === place)?.takes ?? takes[kind] ?? 1) + wayBack(world, plane, km));
 }
 // Changes save, and gives back whether anything was too long. A check that hasn't started is taken off, and is booked again at the next midnight.
@@ -26,6 +26,8 @@ export function cutShort(world, save) {
     if (!plane.goesBack && plane.readyAt > down + longest(world) && ![r?.job, r?.visit].some((x) => x?.until >= plane.readyAt)) {
       const painting = plane.painting === plane.readyAt, began = plane.log?.find((x) => x.kind === (painting ? 'painted' : 'refitted'))?.at; plane.readyAt = Math.max(now, (began ? Math.min(began, down) : down) + (painting ? repaint.minutes * MINUTE : world.refits.hoursBase * 2 * HOUR)); if (painting) plane.painting = plane.readyAt; any = true;
     }
+    // A stay booked for later keeps its place, day and price, and takes only as long as it would today.
+    const stay = r?.stay ? checkNow(world, save, plane, r.stay) : null; if (stay !== null) { r.stay = { ...r.stay, until: r.stay.startsAt + stay, resumesAt: r.stay.startsAt + stay }; any = true; }
     const long = r?.job ? checkNow(world, save, plane, r.job) : null; if (long === null) continue;
     any = true; if (r.job.startsAt > now) { r.job = null; plane.readyAt = Math.max(plane.readyAt ?? 0, now); continue; }
     const until = Math.max(now, r.job.startsAt + long); r.job = { ...r.job, until, resumesAt: until }; plane.readyAt = Math.max(plane.readyAt ?? 0, until);

@@ -10,6 +10,7 @@ import { act, advance, marketOf, planFor, startWeek } from '../sim/live.js';
 import { recordOf, stayOf } from '../sim/maintenance.js';
 import { caredFor, plannersWeekly, wagesWeekly } from '../sim/personnel.js';
 import { bestPlan } from '../sim/planner.js';
+import { cutShort } from '../sim/shorter.js';
 import { fillAll, noticesFrom } from '../sim/systems.js';
 import { nextLetters, takeUsed } from '../sim/systems/orders.js';
 import { plannerLeaving, setPlanners } from '../sim/systems/personnel.js';
@@ -48,4 +49,9 @@ test('a booking is moved to make room when that is cheaper, but never one the pl
 test('a booking the player cancels is made again, and what was booked stays when the planner goes', () => {
   const after = night(hire(due(fly(some(1), 1, 'HBA'), 1, 40), 1)), at = after.advancedTo, off = changeStay(after, { aircraft: 1, drop: true }, at, world).save; assert.equal(booked(off, 1), null); assert.equal(booked(advance(off, at + DAY, calm), 1).by, 'planner');
   const gone = act(after, at, world, 'personnel', (_, copy, out) => setPlanners(world, copy, out, 0)).save; assert.equal(booked(advance(gone, at + 2 * DAY, calm), 1).by, 'planner');
+});
+
+test('a stay booked under the old, longer times keeps its place and price, and takes as long as it would today', () => {
+  const save = hire(due(fly(some(1), 1, 'HBA'), 1, 40), 1), after = night(save), stay = recordOf(after, after.fleet[0]).stay; assert.ok(stay);
+  stay.until = stay.startsAt + 30 * DAY; assert.ok(cutShort(world, after)); const now_ = recordOf(after, after.fleet[0]).stay; assert.deepEqual([now_.place, now_.cost, now_.startsAt], [stay.place, stay.cost, stay.startsAt]); assert.ok(now_.until - now_.startsAt < 30 * DAY); assert.ok(!cutShort(world, after), 'once is enough');
 });
