@@ -1,6 +1,6 @@
 [ {"id": "leased", "name": "Lease Your First Aircraft", "text": "You need an aircraft before you can sell a seat. Look in the menu under Fleet: Used Market has aircraft you can fly today, and Order New has them straight from the maker."},
-  {"id": "designed", "name": "Design Your Own Cabin", "text": "Pick the seats, legroom and layout your passengers get. Look in the menu under Fleet, in Cabin Configuration."},
   {"id": "route", "name": "Open Your First Route", "text": "Pick two airports, then set the times and fares. Look in the menu under Network, in Routes."},
   {"id": "landed", "name": "Land Your First Flight", "text": "You get paid when the flight lands."},
+  {"id": "designed", "name": "Design Your Own Cabin", "text": "Pick the seats, legroom and layout your passengers get. Designing is free, and your aircraft keeps flying until you choose to fit one. Look in the menu under Fleet, in Cabin Configuration."},
   {"id": "abroad", "name": "Fly to Another Country", "text": "Longer flights, and passengers who want more comfort."},
   {"id": "base", "name": "Open a Second Base", "text": "Crews who live at another airport don't need a hotel there. Look in the menu under Operations: Personnel has Crew Bases."} ]

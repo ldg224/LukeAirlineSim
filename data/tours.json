@@ -1,12 +1,27 @@
 {
- "about": "The guided tours, one for each step in checklist.json. A tour rings the real buttons one at a time, and the player presses them. go is a page to open from the menu. on is the address a stop belongs to, where * is any one part, and find is what it points at there. around rings the whole list or card that holds it. see is for something to look at, so its note has a Next button. after is the step that has to be done first. off is said when the button is there but can't be pressed, and missing when it isn't there. A stop can have a missing of its own. goesOn is for a tour that carries on once its step counts as done. Don't write a figure from the game in the text",
+ "about": "The guided tours, one for each step in checklist.json. A tour rings the real buttons one at a time, and the player presses them. go is a page to open from the menu. on is the address a stop belongs to, where * is any one part, and find is what it points at there. around rings the whole list or card that holds it. see is for something to look at, so its note has a Next button. after is the step that has to be done first. off is said when the button is there but can't be pressed, and missing when it isn't there. A stop can have a missing of its own. beside is what the note talks about, so the note never covers it. goesOn is for a tour that carries on once its step counts as done. Don't write a figure from the game in the text",
  "words": { "inside": "Open {name} to find it.", "off": "It can't be pressed yet. The page says why.", "missing": "There is nothing to choose here yet. The page says what is needed first." },
  "tours": [
   { "id": "leased", "stops": [
    { "go": "used-market", "text": "Used Market has aircraft you can fly today." },
+   { "on": "used-market", "find": "[data-first] a", "around": "[data-first]", "text": "These would suit a new airline. Choose one, or look through every type further down." },
    { "on": "used-market", "find": "[data-list] summary", "around": "[data-list]", "text": "Choose a type. Each one shows its seats, how far it flies and the lowest rent." },
-   { "on": "used-market", "find": "[data-list] details[open] a[href^='#used-market/']:not(.button)", "around": "details", "text": "Choose one of these. A better condition costs more, and one near your home is cheaper to bring back." },
-   { "on": "used-market/*", "find": "[data-go]", "text": "Check the rent and the deposit, then lease it. Rent starts with its first flight." }
+   { "on": "used-market", "find": "[data-list] details[open] a[href^='#used-market/']:not(.button)", "around": "details", "text": "Choose one of these. Each says when it could first fly from your home. A better condition costs more." },
+   { "on": "used-market/*", "find": "[data-go]", "beside": ".am-sum", "text": "Check the rent and the deposit, then lease it. Rent starts with its first flight." }
+  ] },
+  { "id": "route", "after": "leased", "stops": [
+   { "go": "routes", "text": "Routes is where you choose the places you fly between." },
+   { "on": "routes", "find": "[data-places] a", "around": "table, ul, section", "text": "These are the busiest places your aircraft can reach. A busy route is easier to fill, but more airlines fly it." },
+   { "on": "routes/*", "find": "[data-fill]", "text": "This puts in as many flights as fit in a week. You can move or remove any of them." },
+   { "on": "routes/*", "find": ".fares", "see": true, "text": "The usual fare is a safe start. A higher one earns more from each person, and fewer people choose you." },
+   { "on": "routes/*", "find": "[data-start]", "beside": ".forecast, .begin", "text": "This says when the first flight leaves, what an empty flight to get there costs, and who has to be hired. If you like it, start flying." }
+  ] },
+  { "id": "landed", "after": "route", "stops": [
+   { "go": "operating-flights", "text": "Operating Flights lists every flight, one day at a time." },
+   { "on": "operating-flights", "find": "button[data-day]", "around": "ul, nav, section, [role='group']", "text": "Choose a day with flights. Your first may not be today." },
+   { "on": "operating-flights", "find": "a[href^='#operating-flights/']", "text": "Choose a flight to see how it is doing." },
+   { "on": "operating-flights/*", "find": ".net-flight", "see": true, "text": "It takes as long as a real flight, and carries on when the game is closed." },
+   { "on": "operating-flights/*", "find": ".route-strip", "see": true, "text": "How full it is, and what it is likely to make. The money arrives when it lands.", "missing": "This one carries nobody, because it is only moving the aircraft. Choose another." }
   ] },
   { "id": "designed", "after": "leased", "goesOn": true, "stops": [
    { "go": "cabins", "text": "Cabin Configuration is where you design what passengers sit in." },
@@ -15,32 +30,14 @@
    { "on": "cabins/new/*", "find": "[data-start]", "text": "Start with a ready-made layout. You can change all of it." },
    { "on": "cabins/*", "find": ".editor-main .tabs", "see": true, "text": "Each tab is a part of the cabin. Changes are saved as you make them, and nothing is paid yet." },
    { "on": "cabins/*", "find": ".live-strip, .totals", "see": true, "text": "Seats, cost and comfort change as you go. More room means fewer seats to sell." },
-   { "go": "aircraft", "text": "A design does nothing until it is fitted. Open Fleet Overview to choose the aircraft." },
-   { "on": "aircraft", "find": "[data-rows] a[href^='#aircraft/']", "around": "table, ul, section", "text": "Choose the aircraft that gets the new cabin." },
-   { "on": ["aircraft/*", "aircraft/*/*"], "find": "a[href$='/cabin']", "text": "Its cabin has a tab of its own." },
-   { "on": "aircraft/*/cabin", "find": ".ac-list", "text": "Pick your design to see the price and how long the work takes." },
-   { "on": "aircraft/*/cabin", "find": ".is-main[data-fit]", "text": "The aircraft can't fly while the work is done. If the price is right, fit it." }
-  ] },
-  { "id": "route", "after": "leased", "stops": [
-   { "go": "routes", "text": "Routes is where you choose the places you fly between." },
-   { "on": "routes", "find": "a.row-button", "around": "table, ul, section", "text": "These are the busiest places your aircraft can reach. A busy route is easier to fill, but more airlines fly it." },
-   { "on": "routes/*", "find": "[data-fill]", "text": "This puts in as many flights as fit in a week. You can move or remove any of them." },
-   { "on": "routes/*", "find": ".fares", "see": true, "text": "The usual fare is a safe start. A higher one earns more from each person, and fewer people choose you." },
-   { "on": "routes/*", "find": "[data-start]", "text": "The likely profit for a normal week is beside this. If you like it, start flying." }
-  ] },
-  { "id": "landed", "after": "route", "stops": [
-   { "go": "operating-flights", "text": "Operating Flights lists every flight, one day at a time." },
-   { "on": "operating-flights", "find": "button[data-day]", "around": "ul, nav, section, [role='group']", "text": "Choose a day with flights. Your first may be a few days away." },
-   { "on": "operating-flights", "find": "a[href^='#operating-flights/']", "text": "Choose a flight to see how it is doing." },
-   { "on": "operating-flights/*", "find": ".net-flight", "see": true, "text": "It takes as long as a real flight, and carries on when the game is closed." },
-   { "on": "operating-flights/*", "find": ".route-strip", "see": true, "text": "How full it is, and what it is likely to make. The money arrives when it lands.", "missing": "This one carries nobody, because it is only moving the aircraft. Choose another." }
+   { "on": "cabins/*", "find": ".live-strip, .totals", "see": true, "text": "To use a design, open an aircraft from Fleet Overview and choose it under Cabin. The aircraft can't fly while the work is done, and the page says for how long before you pay." }
   ] },
   { "id": "abroad", "after": "route", "stops": [
    { "go": "routes", "text": "A flight to another country is opened the same way as your first route." },
-   { "on": "routes", "find": "a.row-button", "around": "table, ul, section", "text": "Choose a place in another country. It is named beside each one." },
+   { "on": "routes", "find": "[data-places] a", "around": "table, ul, section", "text": "Choose a place in another country." },
    { "on": "routes/*", "find": ".route-checks", "see": true, "text": "Look for Allowed to Fly. Some countries limit how many flights you can have." },
    { "on": "routes/*", "find": "[data-fill]", "text": "Add flights to the week, in the time the aircraft has free.", "missing": "If it has no time left, lease another aircraft for this route." },
-   { "on": "routes/*", "find": "[data-start]", "text": "Check the likely profit beside this, then start flying." }
+   { "on": "routes/*", "find": "[data-start]", "beside": ".forecast, .begin", "text": "Check the likely profit, then start flying." }
   ] },
   { "id": "base", "after": "route", "stops": [
    { "go": "personnel", "text": "Crews are looked after in Personnel." },

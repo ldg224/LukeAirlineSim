@@ -2,8 +2,8 @@
 import { DAY, WEEK } from '../clock.js';
 import { chance } from '../chance.js';
 import { airportOf } from '../demand.js';
-import { daysSince } from '../live.js';
-import { GROUPS, contractTurn, courseFor, flyingPay, handledSeats, headcount, hotelsWeekly, inTraining, isBase, joiningCost, keptNeed, marketFor, moodOf, moodTarget, nameFor, needOf, pilotWeekly, pilotsFor, placesFree, ratingOf, roomIn, schoolOf, servingMood, shortOf, tallyOf, wagesWeekly, wantedBy, weeklyEach } from '../personnel.js';
+import { daysSince, nextMidnight } from '../live.js';
+import { GROUPS, contractTurn, courseFor, flownWith, flyingPay, staffName, handledSeats, headcount, hotelsWeekly, inTraining, isBase, joiningCost, keptNeed, marketFor, moodOf, moodTarget, nameFor, needOf, pilotWeekly, pilotsFor, placesFree, ratingOf, roomIn, schoolOf, servingMood, shortOf, tallyOf, wagesWeekly, wantedBy, weeklyEach } from '../personnel.js';
 
 const MINUTE = 60 * 1000, whole = (n) => Number.isInteger(n) && n >= 0, counts = (x) => x && typeof x === 'object' && Object.values(x).every(whole), cityOf = (world, iata) => airportOf(world, iata).city, add = (list) => list.reduce((n, x) => n + x, 0);
 const isRating = (world, r) => world.aircraftTypes.types.some((t) => (world.personnel.sameRating[t.family] ?? t.family) === r), isPay = ({ personnel: { pay } }, x) => (typeof x === 'string' ? pay.was[x] !== undefined : Number.isFinite(x) && x > 0);
@@ -52,19 +52,19 @@ export const personnel = {
   // Only for players who hire for themselves: a new week has to have the people to fly it.
   problems(world, save, { aircraft, legs }) {
     const mine = save.personnel; if (!mine || mine.auto) return []; const need = needOf(world, save, [...save.timetables.filter((t) => t.aircraft !== aircraft), { aircraft, legs, since: save.advancedTo }]), list = [];
-    for (const [r, n] of Object.entries(need.pilots)) { const have = pilotsFor(mine, r); if (n > have && n > (mine.need.pilots[r] ?? 0)) list.push({ title: 'Not Enough Pilots', text: `This week needs ${n} pilots for the ${r}, and you have ${have}. Hire or train more in Personnel.` }); }
+    for (const [r, n] of Object.entries(need.pilots)) { const have = pilotsFor(mine, r); if (n > have && n > (mine.need.pilots[r] ?? 0)) list.push({ title: 'Not Enough Pilots', text: `This week needs ${n} pilots for the ${flownWith(world, save, r)}, and you have ${have}. Hire or train more in Personnel.` }); }
     if (need.crew > mine.crew && need.crew > mine.need.crew) list.push({ title: 'Not Enough Cabin Crew', text: `This week needs ${need.crew} cabin crew, and you have ${mine.crew}. Hire more in Personnel.` }); return list;
   },
   notices(world, save) {
     const mine = save.personnel, list = []; if (!mine?.need) return list;
-    for (const [r, n] of Object.entries(mine.need.pilots)) { const lack = n - pilotsFor(mine, r); if (lack > 0) list.push({ title: 'Too Few Pilots', text: `You are ${lack} short for the ${r}, so some flights will be cancelled.`, page: 'personnel' }); }
+    for (const [r, n] of Object.entries(mine.need.pilots)) { const lack = n - pilotsFor(mine, r); if (lack > 0) list.push({ title: 'Too Few Pilots', text: `You are ${lack} short for the ${flownWith(world, save, r)}, so some flights will be cancelled.`, page: 'personnel' }); }
     if (mine.need.crew > mine.crew) list.push({ title: 'Too Few Cabin Crew', text: `You are ${mine.need.crew - mine.crew} short, so some flights will be cancelled.`, page: 'personnel' });
     for (const [iata, n] of Object.entries(mine.need.ground)) if (n > mine.ground[iata]) list.push({ title: 'Too Few Ground Staff', text: `You are ${n - mine.ground[iata]} short in ${cityOf(world, iata)}, so flights leave late.`, page: 'personnel' });
     for (const g of GROUPS) if (headcount(mine, g) && moodOf(world, mine, g) < world.personnel.mood.leaveBelow) list.push({ title: 'Unhappy Staff', text: `Your ${world.personnel.groups[g].name.toLowerCase()} are unhappy, and some may leave.`, page: 'personnel' }); return list;
   },
   tells: {
-    hired: (world, save, n, fmt) => ({ title: 'New Staff', text: `${n.who.map((x) => (x.rating ? `${fmt.count(x.count, 'pilot', 'pilots')} for the ${x.rating}` : `${fmt.whole(x.count)} ${world.personnel.groups[x.group].name.toLowerCase()}${x.iata ? ` in ${cityOf(world, x.iata)}` : ''}`)).join(', ')} joined${n.cost ? `, costing ${fmt.money(n.cost)}` : ''}.`, page: 'personnel' }),
-    trained: (world, save, n, fmt) => ({ title: 'Course Finished', text: `${fmt.count(n.count, 'pilot', 'pilots')} can now fly the ${n.rating}.`, page: 'personnel' }),
+    hired: (world, save, n, fmt) => ({ title: 'New Staff', text: `${n.who.map((x) => (x.rating ? `${fmt.count(x.count, 'pilot', 'pilots')} for the ${flownWith(world, save, x.rating)}` : `${fmt.whole(x.count)} ${staffName(world, x.group)}${x.iata ? ` in ${cityOf(world, x.iata)}` : ''}`)).join(', ')} joined${n.cost ? `, costing ${fmt.money(n.cost)}` : ''}.`, page: 'personnel' }),
+    trained: (world, save, n, fmt) => ({ title: 'Course Finished', text: `${fmt.count(n.count, 'pilot', 'pilots')} can now fly the ${flownWith(world, save, n.rating)}.`, page: 'personnel' }),
     left: (world, save, n, fmt) => ({ title: 'Staff Left', text: `${fmt.whole(n.count)} of your ${world.personnel.groups[n.group].name.toLowerCase()} left for another job. Better pay would help.`, page: 'personnel' }),
   },
 };
@@ -90,6 +90,12 @@ function hireMissing(world, save, at, out) {
     const lack = need - (key ? mine.ground[key] : mine[group]); if (lack <= 0) continue; if (key) mine.ground[key] += lack; else mine[group] += lack; owe(mine, at, 'hiring', lack * world.personnel.groups[group].joining); who.push({ group, count: lack, ...(key ? { iata: key } : {}) });
   }
   if (who.length) out.tell('hired', { who, cost: mine.owed.reduce((n, x) => n + x.amount, 0) });
+}
+// What flying a week would do to the staff at the next midnight, by the same rules: who joins, what hiring them costs once, and what they add to the wages every week. Null when nobody has to join, or the player hires for themselves.
+export function hiringFor(world, save, { aircraft, legs }, now) {
+  const mine = structuredClone(save.personnel ?? personnel.fill(world, save)); if (!mine.auto) return null; const at = nextMidnight(world, save, now), was = wagesWeekly(world, mine); let who = [];
+  mine.owed = []; mine.need = keptNeed(needOf(world, { ...save, personnel: mine }, [...save.timetables.filter((t) => t.aircraft !== aircraft), { aircraft, legs, since: at }])); hireMissing(world, { ...save, personnel: mine }, at, { day: daysSince(world, save, at), tell: (kind, told) => { who = told.who; } });
+  return who.length ? { who, cost: mine.owed.reduce((n, x) => n + x.amount, 0), weekly: wagesWeekly(world, mine) - was } : null;
 }
 function join(world, mine, rating, some, day) {
   const week = Math.floor(day / WEEK.length); if (mine.hired.week !== week) mine.hired = { week, by: {} };

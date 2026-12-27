@@ -3,7 +3,7 @@
 import { esc, icon, pill, placeName } from '../dom.js';
 import { named } from '../tail.js';
 import { createLiveMap } from '../livemap.js';
-import { allDay, axis, beginWeek, busyTimes, emptyFirst, isChanged, layOutWeek, pieces, place, problemText, refused, share } from '../week.js';
+import { allDay, axis, beginWeek, busyTimes, emptyFirst, isChanged, layOutWeek, pieces, place, problemText, refused, share, staffLine } from '../week.js';
 import { slotLine } from '../ground.js';
 import { routeNote } from '../sister-note.js';
 import { craftCard, fixButtons, flightBox, placeBox, startDate, waitingWeek, weekOf } from '../planner.js';
@@ -236,7 +236,7 @@ export function showRoute(root, ctx, id) {
     const running = runs(plane), dirty = changed(), empty = !draft.legs.some((x) => x.days.length), ready = !problems.length && dirty && (!empty || running), next = running && save.flights.filter((x) => x.aircraft === plane.id && !x.left).sort((a, b) => a.leavesAt - b.leavesAt)[0], date = (ms, at) => `${fmt.weekday(ms, at)} at ${fmt.time(ms, at)}`;
     const begins = ready && !empty ? startOf(world, save, plane, draft.legs, ctx.now(), starts.from) : null;
     const hint = problems.length ? 'Fix the problem in your week of flights first.' : begins ? `First ${running ? 'changed ' : ''}flight ${date(begins.at, begins.first.zones[0])}.${begins.empty ? emptyFirst(ctx, begins.empty) : running ? " Today's flights stay as they are." : slotsFor(world, save, draft, now).cost ? '' : ' Nothing to pay today.'}` : empty && !running ? (cannot(plane) ? '' : 'Your week needs at least one flight each way.') : empty ? "It stops after today's flights." : running && !dirty && !flies(draft.legs) ? `${plane.registration} flies other routes. Add a flight here, or choose another aircraft.` : next ? `Next flight ${date(next.leavesAt, airport(next.from).zone)}.` : '';
-    const more = `${ready && !empty ? ` ${slotLine(ctx, draft)}` : ''}${dirty && f.share ? routeNote(ctx, draft, key, f) : ''}`.trimEnd();
+    const more = `${ready && !empty ? ` ${slotLine(ctx, draft)} ${staffLine(ctx, draft)}` : ''}${dirty && f.share ? routeNote(ctx, draft, key, f) : ''}`.trimEnd();
     $('.begin').innerHTML = `<div class="actions">${running && dirty ? '<button type="button" class="button" data-undo>Undo</button>' : ''}${running && !dirty ? (flies(draft.legs) ? pill('Flying', 'is-good', 'check') : '') : `<button type="button" class="button is-main" data-start ${ready ? '' : 'disabled'}>${!running ? 'Start Flying' : empty ? 'Stop Flying' : 'Save Changes'}</button>`}</div><p class="hint ${more ? 'is-long' : ''}">${esc(hint)}${more}</p>${flying ? `<p class="answer"><small>Likely Profit a Week</small><b class="${f.high < 0 ? 'bad' : ''}">${money(f.low)} to ${money(f.high)}</b></p>` : ''}`;
     starts.askIn($('.begin'));
   }

@@ -8,6 +8,8 @@ export function wayThere(world, plan, from, to, fits) { return inside(inside(kno
 function find(world, craft, from, to, fits, ground) {
   const spots = new Map(world.airports.filter((a) => a.iata === from || fits(a, craft)).map((a) => [a.iata, a])), end = spots.get(to); if (from === to || !end) return null;
   const km = (a, b) => distanceKm(a, b, world.astronomy), hours = (d) => flightHours(d, craft, world.flying), start = spots.get(from), onGround = ground({ from, to }, { from: to, to: from }).minutes / 60;
+  // Nothing is quicker than going there in one go.
+  if (km(start, end) <= craft.rangeKm) return [from, to];
   // Always goes on from the airport with the best chance of being on the quickest way: the hours so far, and the least it could still take from there.
   const still = (a) => { const left = km(a, end); return Math.max(1, Math.ceil(left / craft.rangeKm)) * world.flying.groundAndClimbHours + left / craft.cruiseKmh; }, open = new Map([[from, { a: start, so: 0, all: still(start), before: null }]]), done = new Map();
   while (open.size) {
