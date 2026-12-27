@@ -10,7 +10,7 @@ import { craftOf } from '../sim/fleet.js';
 import { advance, startWeek, changeService, planFor, marketOf, bookedBy, fareOn, hoursLeftAt } from '../sim/live.js';
 import { settledWith } from '../sim/cabin-care.js';
 import { forecast, weekProfit, matchedFares, tryService } from '../sim/routes.js';
-import { newProfile, firstService, serviceOf, profileOn, profileEffect, cabinEffect, cabinOn, isUsableService, completeService, workShare, routeHours, bandAt } from '../sim/service.js';
+import { newProfile, firstService, serviceOf, profileOn, profileEffect, cabinEffect, cabinOn, isUsableService, completeService, shownIn, leaveOut, withoutProfile, workShare, routeHours, bandAt } from '../sim/service.js';
 
 const rules = world.service, now = Date.UTC(2027, 1, 1, 5), clone = (x) => JSON.parse(JSON.stringify(x)), craft = (id) => craftOf(world, { offer: id }), style = (id) => newProfile(world, 1, 'One', id), effect = (p, a, b, id = 'a321neo-sin') => profileEffect(world, p, craft(id), a, b), total = (e) => e.pay + e.net, add = (list) => list.reduce((n, x) => n + x, 0);
 const changed = (from, change) => { const p = clone(style(from)); change(p); return p; }, every = (p, change) => Object.values(p.cabins).forEach(change), withStyle = (id) => ({ ...firstService(world), profiles: [style(id)] });
@@ -106,4 +106,11 @@ test('a profile with nothing on board never scores above a style that serves som
     const score = (p) => cabinOn(world, p, c.id, craft(id), a, b).score, none = score(empty);
     for (const s of rules.styles) assert.ok(score(style(s.id)) > none, `${a}-${b} ${c.id} ${s.id}: ${score(style(s.id)).toFixed(2)} against ${none.toFixed(2)}`);
   }
+});
+test('any profile but the last can be deleted, and a cabin can be left out and added back', () => {
+  const first = firstService(world), two = { ...first, nextId: 3, profiles: [...first.profiles, newProfile(world, 2, 'Other', world.service.usual)], own: { 'MEL-PER': 1, 'HBA-MEL': 2 } }, left = withoutProfile(two, 1);
+  assert.deepEqual(left.profiles.map((p) => p.id), [2]); assert.ok(left.bands.every((x) => x === 2)); assert.deepEqual(left.own, { 'HBA-MEL': 2 }); assert.ok(isUsableService(world, left)); assert.equal(withoutProfile(left, 2), left);
+  const p = first.profiles[0], kinds = world.cabin.classes.map((c) => c.id), out = leaveOut(world, p, kinds[0], true), kept = { ...first, profiles: [out] };
+  assert.deepEqual(shownIn(world, out).map((c) => c.id), kinds.slice(1)); assert.deepEqual(out.cabins, p.cabins); assert.ok(isUsableService(world, kept)); assert.deepEqual(completeService(world, kept), kept); assert.deepEqual(leaveOut(world, out, kinds[0], false), p);
+  const one = kinds.reduce((x, kind) => leaveOut(world, x, kind, true), p); assert.equal(shownIn(world, one).length, 1); for (const without of [kinds, ['none'], 'first']) assert.equal(isUsableService(world, { ...first, profiles: [{ ...p, without }] }), false);
 });
