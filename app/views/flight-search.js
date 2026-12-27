@@ -56,7 +56,7 @@ export function show(root, ctx, id = '') {
     const { list, soldOut } = found, own = list.filter((x) => !x.airline), share = own.reduce((n, x) => n + x.share, 0), cabin = classes.find((c) => c.id === view.cabin)?.name;
     count.textContent = list.length ? `${fmt.count(list.length, 'trip', 'trips')}${own.length ? `. ${fmt.percent(share)} of nonstop passengers choose you` : ''}` : '';
     box.innerHTML = !list.length ? `<p class="empty"><b>${soldOut ? 'Everything Is Sold Out' : 'No Flights to Show'}</b>${soldOut ? 'Turn on Show Sold Out to see them, or try another day.' : `No ${cabin ? `${esc(cabin)} ` : ''}trip from ${city(view.from)} to ${city(view.to)} is left that day${view.straight ? ' without a change' : ', even with changes'}. Try another day${cabin ? ' or cabin' : ''}.`}</p>`
-      : `<ul class="find-list">${list.slice(0, most).map(trip).join('')}</ul>${list.length > most ? `<p class="find-more"><button type="button" class="button" data-more>Show More</button><span>${fmt.whole(most)} of ${fmt.whole(list.length)}</span></p>` : ''}`;
+      : `<ul class="find-list">${list.slice(0, most).map(trip).join('')}</ul>${list.length > most ? `<p class="list-more"><button type="button" class="button" data-more>Show More</button><span>${fmt.whole(most)} of ${fmt.whole(list.length)}</span></p>` : ''}`;
   }
   const change = (next) => { Object.assign(view, next); if (!view.picked) view.day = 0; most = rules.rows; draw(); };
   for (const key of ['from', 'to']) {

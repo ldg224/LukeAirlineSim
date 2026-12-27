@@ -8,7 +8,7 @@
 .on-choose.on-cover { width: min(var(--on-one), calc(100% - 2 * var(--page-x))); } .on-cover .actions { flex-wrap: wrap; gap: var(--s4); padding: 0 var(--page-x) var(--s6); } .on-cover header { border: 0; }
 .on-saved { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s1); color: var(--green-dim); font: var(--medium) var(--text-note)/var(--leading-tight) var(--font); } .on-saved::before { content: ""; width: var(--on-dot); height: var(--on-dot); border-radius: 50%; background: currentColor; }
 [data-layout="phone"] .on-saved { justify-content: flex-end; }
-.on-saved.is-busy::before { background: none; border: var(--line-w) solid currentColor; } .on-saved.is-bad { color: var(--orange); font-weight: var(--heavy); }
+.on-saved.is-busy::before { background: none; border: var(--line-w) solid currentColor; } .on-saved.is-bad { color: var(--late); font-weight: var(--heavy); }
 /* Two copies side by side: the same three facts on the same three lines, so they can be compared across. */
 .on-choose header, .on-note { overflow-wrap: anywhere; } .on-choose { width: min(var(--on-choose), calc(100% - 2 * var(--page-x))); } .on-choose:has([data-count="1"]) { width: min(var(--on-one), calc(100% - 2 * var(--page-x))); }
 .on-copies { display: grid; grid-template-columns: var(--on-two); border-top: var(--line-w) solid var(--line); } .on-copies[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
