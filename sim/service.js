@@ -112,12 +112,20 @@ export function servedTo(effect, by) {
   return Object.fromEntries(['sold', 'fees', 'food', 'other'].map((k) => [k, add(Object.entries(by), ([kind, n]) => n * cabin(kind)[k]) / people]));
 }
 
+// A profile lists only the cabins the airline flies. One left out keeps its settings, so an aircraft that has it still gets that service, and adding it back brings them back.
+export const shownIn = (world, p) => world.cabin.classes.filter((c) => !p.without?.includes(c.id));
+export function leaveOut(world, p, kind, out) { const { without = [], ...rest } = p, now = world.cabin.classes.map((c) => c.id).filter((id) => (id === kind ? out : without.includes(id))); return now.length === world.cabin.classes.length ? p : now.length ? { ...rest, without: now } : rest; }
+// Deleting a profile. Its flight lengths go to another one in use, or the first left, and its own routes follow their length again. The last one stays, because every flight needs one.
+export function withoutProfile(service, id) {
+  const profiles = service.profiles.filter((p) => p.id !== id); if (!profiles.length) return service; const next = service.bands.find((x) => x !== id) ?? profiles[0].id;
+  return { ...service, profiles, bands: service.bands.map((x) => (x === id ? next : x)), own: Object.fromEntries(Object.entries(service.own).filter(([, x]) => x !== id)) };
+}
 // Is this something the game saved? Anything missing is filled in afterwards, so items can be added later.
 export function isUsableService(world, service) {
   const { service: rules, cabin } = world, real = Number.isFinite, within = (v, list) => Number.isInteger(v) && v >= 0 && v < list.length, ids = service?.profiles?.map?.((p) => p?.id) ?? [], known = (id) => ids.includes(id);
   const item = (d, s) => s === undefined || (Boolean(s) && real(s.price) && s.price >= 0 && within(s.q, rules.quality.worthTimes) && within(s.from, rules.hours) && (!d.meal || (within(s.style, rules.meal.styles) && within(s.plate, rules.meal.plates) && within(s.fork, rules.meal.forks) && Number.isInteger(s.mains) && s.mains >= 1 && s.mains <= rules.meal.mostMains)));
   const set = (c) => Boolean(c?.items) && rules.items.every((d) => item(d, c.items[d.id])) && within(c.library, rules.library.levels) && ['none', 'free', 'sale'].includes(c.wifi) && real(c.wifiPrice) && c.wifiPrice > 0 && Number.isInteger(c.bags) && c.bags >= 0 && c.bags <= rules.bags.most;
-  const profile = (p) => Number.isInteger(p.id) && typeof p.name === 'string' && p.name.trim() !== '' && [p.bagFee, p.seatFee].every((v) => real(v) && v >= 0) && (p.cleaning === undefined || Boolean(byId(world.cabinCare.cleaning, p.cleaning))) && cabin.classes.every((c) => p.cabins?.[c.id] === undefined || set(p.cabins[c.id]));
+  const profile = (p) => Number.isInteger(p.id) && typeof p.name === 'string' && p.name.trim() !== '' && [p.bagFee, p.seatFee].every((v) => real(v) && v >= 0) && (p.cleaning === undefined || Boolean(byId(world.cabinCare.cleaning, p.cleaning))) && (p.without === undefined || (Array.isArray(p.without) && p.without.every((x) => byId(cabin.classes, x)) && shownIn(world, p).length > 0)) && cabin.classes.every((c) => p.cabins?.[c.id] === undefined || set(p.cabins[c.id]));
   return ids.length > 0 && new Set(ids).size === ids.length && service.profiles.every((p) => p && profile(p)) && Number.isInteger(service.nextId) && Array.isArray(service.bands) && service.bands.length === rules.bands.length && service.bands.every(known) && Boolean(service.own) && Object.values(service.own).every(known);
 }
 export function completeService(world, service) {
