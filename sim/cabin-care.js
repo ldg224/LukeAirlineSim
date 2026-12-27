@@ -46,6 +46,12 @@ export function flown(world, save, plane, { from, to, leavesAt, landsAt }) {
   const r = save.seats?.planes?.[plane.id], level = cleaningOn(world, save, from, to); if (!r) return;
   r.clean += (level.settles - r.clean) * world.cabinCare.eachFlight; r.wear = Math.min(1, r.wear + (landsAt - leavesAt) / HOUR / lifeHours(world, typeFacts(world, typeOf(world, plane)).body, level));
 }
+// next is this airline with another service. Gives it back with what people will feel once its cabins have settled to the new way of cleaning, so that a normal week can be worked out before the change is made.
+export function settledWith(world, save, next) {
+  const planes = save.seats?.planes; if (!planes) return next;
+  const settles = (one, id) => { const ways = one.timetables.filter((t) => t.aircraft === id).flatMap((t) => t.legs.flatMap((x) => x.days.map(() => cleaningOn(world, one, x.from, x.to).settles))); return ways.length ? curve(world.cabinCare.cleanComfort, ways.reduce((sum, x) => sum + x, 0) / ways.length) : 0; };
+  return { ...next, seats: { ...next.seats, planes: Object.fromEntries(Object.entries(planes).map(([id, r]) => [id, { ...r, felt: r.felt + settles(next, Number(id)) - settles(save, Number(id)) }])) } };
+}
 // A check, or a new cabin: spotless again. wear is given when seats were changed.
 export function cleaned(save, id, wear) { const r = save.seats?.planes?.[id]; if (r) Object.assign(r, { clean: 1, ...(wear === undefined ? {} : { wear }) }); return r; }
 // Brings what people feel up to date. Says if it moved, so that flights on sale can be worked out again.
