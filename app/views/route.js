@@ -33,12 +33,12 @@ export function showRoute(root, ctx, id) {
   root.innerHTML = `<div class="page">
   <section class="card route-top"><div class="route-text"><p class="crumb"><a href="#routes">${icon('arrow-left')}All Routes</a></p>
     <div class="ends"><h1><b>${esc(placeName(A))}</b><span class="only-read"> to </span><svg viewBox="0 0 160 40" aria-hidden="true"><path d="M8 32Q80 -20 152 32"/><circle cx="8" cy="32" r="6"/><circle cx="152" cy="32" r="6"/></svg><b>${esc(placeName(B))}</b></h1><small>${places(A)}</small><small>${places(B)}</small></div>
-    <div><div class="route-checks"></div><p class="rights"></p></div></div><div class="live-map"></div></section>
+    <div><div class="route-checks"></div><p class="rights"></p></div><div class="route-act"></div></div><div class="live-map"></div></section>
   <div data-demand></div>
   ${open ? `<section class="card" data-flights></section><div data-panel></div>
-  <div class="thirds"><section class="card"><header class="card-head"><h2>${esc(cheapest.name)} Fares</h2><label class="tick"><input type="checkbox" data-same>Same Both Ways</label></header><p class="follow"><button type="button" class="as-link" data-follow hidden>Follow the Airline's Fare</button></p><p class="follow own-fares" hidden></p><div class="fares">${[0, 1].map((i) => { const low = Math.round((usual[i] * world.fares.lowestPercent) / 100), high = Math.round((usual[i] * world.fares.highestPercent) / 100), mark = ((usual[i] - low) / (high - low)) * 100; return `<div class="fare"><label for="fare${i}">${esc(placeName(i ? B : A))} to ${esc(placeName(i ? A : B))}<small data-against="${i}"></small></label><output class="price" data-price="${i}"></output><div class="rail"><input type="range" id="fare${i}" data-fare="${i}" min="${low}" max="${high}"><u style="left:${mark}%"></u><span style="left:${mark}%">Usual Fare</span></div></div>`; }).join('')}</div><div class="day-fares"></div><div class="actions fare-actions" hidden><button type="button" class="button" data-undo>Undo</button><button type="button" class="button main" data-save-fares>Save Fares</button></div></section>
+  <div class="thirds"><section class="card"><header class="card-head"><h2>${esc(cheapest.name)} Fares</h2><label class="tick"><input type="checkbox" data-same>Same Both Ways</label></header><p class="follow"><button type="button" class="as-link" data-follow hidden>Follow the Airline's Fare</button></p><p class="follow own-fares" hidden></p><div class="fares">${[0, 1].map((i) => { const low = Math.round((usual[i] * world.fares.lowestPercent) / 100), high = Math.round((usual[i] * world.fares.highestPercent) / 100), mark = ((usual[i] - low) / (high - low)) * 100; return `<div class="fare"><label for="fare${i}">${esc(placeName(i ? B : A))} to ${esc(placeName(i ? A : B))}<small data-against="${i}"></small></label><output class="price" data-price="${i}"></output><div class="rail"><input type="range" id="fare${i}" data-fare="${i}" min="${low}" max="${high}"><u style="left:${mark}%"></u><span style="left:${mark}%">Usual Fare</span></div></div>`; }).join('')}</div><div class="day-fares"></div><div class="actions fare-actions" hidden><button type="button" class="button" data-undo>Undo</button><button type="button" class="button is-main" data-save-fares>Save Fares</button></div></section>
     <section class="card"><header class="card-head"><div><h2>Why Passengers Choose You</h2><p>About ${fmt.percent(workShare(world, ...ends))} fly for work, the rest for holidays and family.</p></div></header><dl class="reasons"></dl><div class="cabin-fill"></div></section>
-    <section class="card money"><header class="card-head"><h2>Money in a Normal Week</h2></header><p class="empty no-money"><b>No Flights Yet</b>Add a flight to see what this route would make.</p><div class="filled"></div><table class="sums"><tbody></tbody></table></section></div>` : '<section class="card" data-opening></section>'}
+    <section class="card money"><header class="card-head"><h2>Money in a Normal Week</h2></header><p class="empty no-money"><b>No Flights Yet</b>Add a flight to see what this route would make.</p><div class="filled"></div><table class="sums"><tbody></tbody></table></section></div>` : ''}
   <section class="card who"><header class="card-head"><div><h2>Seats and Passengers</h2><p data-who-says></p></div></header><div data-who></div></section><section class="card" data-past hidden></section></div><section class="pop" role="dialog" aria-label="Fare on One Day" hidden></section>`;
   const $ = (s) => root.querySelector(s), all = (s) => root.querySelectorAll(s);
   const map = createLiveMap($('.live-map'), { ...world, settings: { ...world.settings, liveMap: { ...world.settings.liveMap, ...routeMap } } });
@@ -56,9 +56,13 @@ export function showRoute(root, ctx, id) {
     $('.rights').innerHTML = !limit.allowed ? `${esc(refused[limit.why] ?? refused.other)}${another()}` : !market.abroad ? '' : limit.unlimited ? 'No limit on flights between the two countries.' : `${fmt.count(Math.max(0, Math.floor(limit.left)), ...unit)} a Week Left Between the Two Countries${limit.source === 'estimate' ? ', Estimate' : ''}`;
   }
 
-  function drawOpening() {
-    const save = ctx.save, fee = openingFee(world, save, key), allowed = limitFor(world, home.country, A, B).allowed, short = save.cash < fee;
-    $('[data-opening]').innerHTML = `<header class="card-head"><div><h2>Open This Route</h2><p>${!allowed ? 'Your airline can\'t fly it. Choose a route that starts or ends in your own country.' : short ? `Opening costs ${fmt.money(fee)}, which is more than your cash.` : 'Pay the opening fee once, then add its flights.'}</p></div></header>${allowed ? `<div class="actions"><button type="button" class="button main" data-open ${short ? 'disabled' : ''}>Open Route for ${fmt.money(fee)}</button></div>` : ''}`;
+  // Open Route before the route is open, New Flight after: the page's main button.
+  function drawAct() {
+    const save = ctx.save, box = $('.route-act'), button = (mark, name, more = '') => `<button type="button" class="button is-main" ${mark} ${more}>${icon('add')}${name}</button>`;
+    if (open) { box.innerHTML = panel || !planesFor(world, save, ...ends).length ? '' : button('data-new', 'New Flight'); return; }
+    const fee = openingFee(world, save, key), allowed = limitFor(world, home.country, A, B).allowed, short = save.cash < fee;
+    box.innerHTML = !allowed ? '<p>Your airline can\'t fly it. Choose a route that starts or ends in your own country.</p>'
+      : `${button('data-open', `Open Route for ${fmt.money(fee)}`, short ? 'disabled' : '')}${short ? '<p>The opening fee is more than your cash.</p>' : ''}`;
   }
 
   const days = (list) => (list.length === WEEK.length ? 'Every Day' : WEEK.filter((d) => list.includes(d)).join(', '));
@@ -82,7 +86,7 @@ export function showRoute(root, ctx, id) {
         ${line.back ? `<button type="button" class="button" data-change="${line.out.n}">Change</button>` : `<a class="button" href="#schedules">Change in Schedules</a>`}</li>`;
     }).join('');
     $('[data-flights]').innerHTML = `<header class="card-head"><div><h2>Flights</h2><p>${list.length ? 'A normal week. Profit on each flight is before rent and airport bills.' : 'No flights on this route yet.'}</p></div></header>${list.length ? `<ul class="flight-list">${rows}</ul>` : ''}
-      ${!ctx.save.fleet.length ? `<p class="empty"><b>You Need an Aircraft First</b>Lease one that can fly ${fmt.km(market.km)}, in Fleet Overview under Fleet.</p>` : !can ? '<p class="empty"><b>None of Your Aircraft Can Fly It</b>Lease one with the range and a short enough take-off.</p>' : panel ? '' : '<div class="actions"><button type="button" class="button main" data-new>New Flight</button></div>'}`;
+      ${!ctx.save.fleet.length ? `<p class="empty"><b>You Need an Aircraft First</b>Lease one that can fly ${fmt.km(market.km)}, in Fleet Overview under Fleet.</p>` : !can ? '<p class="empty"><b>None of Your Aircraft Can Fly It</b>Lease one with the range and a short enough take-off.</p>' : ''}`;
   }
 
   // The fare each day, and how full that day's flights get. One day can cost more or less than the others.
@@ -113,8 +117,9 @@ export function showRoute(root, ctx, id) {
   // Every airline here, with its share of the seats beside its share of the passengers. A bigger share of passengers than of seats means people choose it.
   function drawWho(f) {
     const list = whoCarries(world, ctx.save, key, f, f ? fares.fares : usual, now), kinds = world.cabin.classes.filter((c) => list.some((x) => x.cabins[c.id])), few = (v) => (v && !Math.round(v * 100) ? '&lt;1%' : fmt.percent(v)), box = $('[data-who]');
-    $('[data-who-says]').textContent = f ? 'In a normal week, with your flights and fares.' : 'Who flies this route now.';
-    if (!list.length) { box.innerHTML = '<p class="empty"><b>Nobody Flies It</b>You would have every passenger to yourself.</p>'; return; }
+    // Before the player flies it, this card is only there when someone else does: the demand above already says when nobody does.
+    $('.who').hidden = !f && !list.length; $('[data-who-says]').textContent = f ? 'In a normal week, with your flights and fares.' : 'Who flies this route now.';
+    if (!list.length) { box.innerHTML = ''; return; }
     const bar = (v, c) => `<span class="meter"><i style="--v:${v};--c:${c}"></i></span>`, both = (x) => `<span class="who-bars"><span>${bar(x.room, 'var(--ink-dim)')}<small>${few(x.room)}<span class="only-read"> of seats</span></small></span><span>${bar(x.passengers, 'var(--go)')}<small>${few(x.passengers)}<span class="only-read"> of passengers</span></small></span></span>`;
     const names = '<ul class="key"><li style="--c:var(--ink-dim)">Share of Seats</li><li style="--c:var(--go)">Share of Passengers</li></ul>';
     box.innerHTML = names + (ctx.isPhone() ? `<ul class="who-list">${list.map((x) => `<li><b>${named(x.airline)}</b><span>${fmt.count(x.flights, 'Flight', 'Flights')} a Week</span>${both(x)}<small>${kinds.filter((c) => x.cabins[c.id]).map((c) => `${esc(c.name)} ${fmt.money(x.cabins[c.id])}`).join(', ')}</small></li>`).join('')}</ul>`
@@ -150,10 +155,12 @@ export function showRoute(root, ctx, id) {
 
   function draw() {
     const active = document.activeElement, keep = active && root.contains(active) && !active.closest('[data-panel]') ? [...active.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `[${a.name}="${a.value}"]`).join('') : '', inPop = Boolean(active?.closest?.('.pop'));
-    drawChecks(); drawMap(); drawPast(); (bars ?? before).draw();
-    if (!open) { drawOpening(); drawWho(null); return; }
+    drawChecks(); drawAct(); drawMap(); drawPast(); (bars ?? before).draw();
+    if (!open) { drawWho(null); return; }
     if (!touched) fares = routeFares();
-    const f = routeForecast(); drawFlights(f); drawMoney(f); drawWho(f); drawPop();
+    const f = routeForecast(); drawFlights(f); drawWho(f);
+    // Fares, what draws passengers and the money wait for the first flight.
+    $('.thirds').hidden = !lines().length; drawMoney(f); drawPop();
     if (keep) { const again = (inPop ? $('.pop') : root).querySelector(keep); if (again && again !== document.activeElement) again.focus({ preventScroll: true }); }
   }
 

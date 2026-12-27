@@ -55,9 +55,9 @@ export function newFlight(box, ctx, { ends, usual, editing = null, changed, clos
         <div data-nf-turn></div><div data-nf-out></div><div data-nf-back></div>
         <div data-nf-craft></div><div data-nf-week></div>
         <div class="nf-result" aria-live="polite"></div>
-        <div class="actions"><button type="button" class="button main" data-nf-start></button>${editing ? '<button type="button" class="button" data-nf-remove>Remove Flight</button>' : ''}</div>`
+        <div class="actions"><button type="button" class="button is-main" data-nf-start></button>${editing ? '<button type="button" class="button" data-nf-remove>Remove Flight</button>' : ''}</div>`
       : `<div class="week-numbers" role="group" aria-label="Flight Numbers">${[0, 1].map((i) => `<div class="field"><label for="nf-number${i}">${i ? `${esc(city(to))} to ${esc(city(from))}` : `${esc(city(from))} to ${esc(city(to))}`}</label><span><b>${esc(code)}</b><input id="nf-number${i}" data-nf-number="${i}" inputmode="numeric" maxlength="4" value="${i ? trip.back : trip.out}"></span></div>`).join('')}</div>
-        <p class="nf-says" aria-live="polite"></p><div class="actions"><button type="button" class="button main" data-nf-confirm>Confirm Numbers</button></div>`}</section>`;
+        <p class="nf-says" aria-live="polite"></p><div class="actions"><button type="button" class="button is-main" data-nf-confirm>Confirm Numbers</button></div>`}</section>`;
     if (!numbered) { check(); return; }
     const at = (sel) => box.querySelector(sel), set = (change) => { Object.assign(trip, change); draw(); };
     parts = [
