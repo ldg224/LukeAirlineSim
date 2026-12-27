@@ -1,4 +1,4 @@
-import { find } from './cabin.js';
+import { find, layoutCalled } from './cabin.js';
 import { cabinFacts, cabinKey, isUsableCabin } from './fitting.js';
 import { isUsableEquipment, withEquipment } from './equipment.js';
 
@@ -39,7 +39,7 @@ export const firstPlanes = (world) => world.founding.firstTypes.map((type) => ({
 // The facts of one aircraft in the airline: its listing if it was one of the first four, and otherwise its type with its own age and place.
 export const listingOf = (world, plane) => world.leases.offers.find((o) => o.id === plane.offer) ?? { ...typeFacts(world, plane.type), id: plane.id, engines: plane.engines, hours: plane.hours, cycles: plane.cycles, built: new Date(plane.built).getUTCFullYear(), weekly: plane.weekly, at: plane.at };
 // The cabin a leased aircraft came with. It belongs to the company it is leased from.
-export const cameOf = (world, plane) => (plane.came ? find(world.cabin.starts, plane.came) : null);
+export const cameOf = (world, plane) => (plane.came ? layoutCalled(world.cabin, plane.came) : null);
 
 // Everything known about one aircraft: the listing it came from, what it costs to run, the cabin fitted to it and which one it is.
 export function craftOf(world, plane) {
@@ -56,7 +56,7 @@ export const typeOf = (world, plane) => plane.type ?? world.leases.offers.find((
 // Is this an aircraft the game saved? One of the first four has a listing, and any other has its own type, age and engines.
 export function isUsableAircraft(world, a) {
   const { airports, leases, aircraftTypes, cabin } = world, real = (...list) => list.every(Number.isFinite), type = typeOf(world, a), or = (x, test) => x === undefined || test(x);
-  const own = a.offer ? leases.offers.some((o) => o.id === a.offer) : aircraftTypes.types.some((t) => t.id === a.type) && real(a.built, a.hours, a.cycles, a.checkedAt) && typeof a.engines === 'string' && (a.cabin != null || cabin.starts.some((s) => s.id === a.came && s.aircraft === a.type) || a.freighter) && Boolean(a.lease || a.bought);
+  const own = a.offer ? leases.offers.some((o) => o.id === a.offer) : aircraftTypes.types.some((t) => t.id === a.type) && real(a.built, a.hours, a.cycles, a.checkedAt) && typeof a.engines === 'string' && (a.cabin != null || layoutCalled(cabin, a.came)?.aircraft === a.type || a.freighter) && Boolean(a.lease || a.bought);
   return own && Number.isInteger(a.id) && typeof a.registration === 'string' && a.registration.trim() !== '' && airports.some((x) => x.iata === a.at) && real(a.leasedAt, a.deposit, a.weekly) && or(a.readyAt, real) && or(a.lease, (l) => real(l.until)) && or(a.bought, (b) => real(b.price)) && or(a.freighter, (f) => real(f.at, f.price) && Boolean(world.freighters.types[type])) && or(a.number, (n) => typeof n === 'string') && or(a.log, Array.isArray) && isUsableEquipment(world, type, a)
     && (a.cabin == null || (a.cabin.aircraft === type && isUsableCabin(world, a.cabin)));
 }

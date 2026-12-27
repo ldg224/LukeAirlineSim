@@ -21,7 +21,8 @@ function typesOf({ world, save }) {
   return [...types].map(([type, n]) => ({ ...n, type, facts: find(world.aircraft, type) })).sort((a, b) => b.have - a.have || b.coming - a.coming || a.facts.name.localeCompare(b.facts.name));
 }
 const howMany = (fmt, t) => [t.have && `You Have ${fmt.whole(t.have)}`, t.coming && `${fmt.whole(t.coming)} on Order`].filter(Boolean).join(', ');
-const mixOf = ({ world, fmt }, d, plan) => `<ul class="mix">${d.cabins.map((c, i) => `<li style="--c:var(--class-${esc(c.class)})">${esc(find(world.cabin.classes, c.class).name)} <b>${fmt.whole(plan.cabins[i].seats)}</b></li>`).join('')}</ul>`;
+// Seats in each class, once each however many parts the class is in.
+const mixOf = ({ world, fmt }, d, plan) => `<ul class="mix">${world.cabin.classes.map((k) => [k, d.cabins.reduce((n, c, i) => n + (c.class === k.id ? plan.cabins[i].seats : 0), 0)]).filter(([, seats]) => seats).map(([k, seats]) => `<li style="--c:var(--class-${esc(k.id)})">${esc(k.name)} <b>${fmt.whole(seats)}</b></li>`).join('')}</ul>`;
 function addDesign({ world, save, keep }, from) { const design = structuredClone({ ...from, id: save.nextCabinId++, name: freeName(from.name, save.cabins.map((d) => d.name), world.founding.name.max), aircraft: from.aircraft }); save.cabins.push(design); keep(); return design; }
 
 function showList(root, ctx) {
