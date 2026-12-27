@@ -11,12 +11,14 @@ const flight = (leave, hours, more = {}) => ({ number: 1, aircraft: 1, from: 'BN
 const balanceAt = (save, ms) => save.ledger.filter((x) => x.at <= ms).reduce((total, x) => total + x.amount, 0);
 test('a new airline shows no figures it has not earned', () => {
   const s = start(); assert.deepEqual(today(s, noon, zone, 15), { profit: 0, landed: 0, empty: 0, left: 0, late: 0, onTime: null, load: null });
-  assert.deepEqual(cashLately(s, noon, 7, 9), { change: 0, line: [] }); assert.deepEqual(profitByDay(s, noon, zone, 7), []); assert.deepEqual(billsAhead(s, noon, 7, () => 0), []); assert.equal(whileAway(s, 0, noon, 15), null);
+  assert.deepEqual(cashLately(s, noon, 7, 9), { change: 0, deposits: 0, line: [] }); assert.deepEqual(profitByDay(s, noon, zone, 7), []); assert.deepEqual(billsAhead(s, noon, 7, () => 0), []); assert.equal(whileAway(s, 0, noon, 15), null);
 });
 test('the list of payments always adds up to the cash, in new and older saves', () => {
   const s = leaseAircraft(start(), leases.offers[2], 'VH-TST', noon - H, leases); assert.equal(balanceAt(s, noon), s.cash);
   const { ledger, flights, ...old } = s; assert.equal(balanceAt(bringForward(old, world), noon), s.cash); assert.deepEqual(bringForward(old, world).ledger, ledger); assert.deepEqual(bringForward(old, world).flights, []);
-  const lately = cashLately(s, noon, 7, 9); assert.equal(lately.change, s.cash - economy.startingCash); assert.equal(lately.line.at(-1), s.cash);
+  const lately = cashLately(s, noon, 7, 9); assert.equal(lately.change + lately.deposits, s.cash - economy.startingCash); assert.equal(lately.line.at(-1), s.cash);
+  // A deposit comes back, so it isn't money lost, but what the lessor keeps for leaving early is.
+  assert.equal(lately.change, 0); assert.equal(lately.deposits, -s.fleet[0].deposit); const back = { ...s, ledger: [...s.ledger, { at: noon, kind: 'income', bill: 'deposits-back', amount: 60, deposit: 100 }] }; assert.equal(cashLately(back, noon, 7, 9).change, -40);
 });
 test('punctuality and load factor count only flights that have left, and long flights count for more', () => {
   const s = { ...start(), flights: [flight(-3, 1), flight(-1, 2, { lateMinutes: 15, sold: 100, km: 2250 }), flight(-2, 1, { lateMinutes: 14 }), flight(1, 1, { lateMinutes: 90 })] }, t = today(s, noon, zone, 15);
@@ -26,7 +28,8 @@ test('punctuality and load factor count only flights that have left, and long fl
 test('today starts again at midnight at home, not at midnight UTC', () => {
   const s = { ...start(), flights: [flight(-13, 0.5), flight(-11, 0.5)] };
   assert.equal(today(s, noon, zone, 15).landed, 1); assert.equal(today(s, noon + 12.1 * H, zone, 15).landed, 0);
-  const days = profitByDay(s, noon, zone, 7); assert.equal(days.length, 7); assert.equal(days.at(-1).day, '2026-12-25'); assert.equal(days.at(-1).profit, 1000);
+  // A week that has all been flown, then an airline that began the day before: it has no days from before it existed.
+  const days = profitByDay({ ...s, foundedAt: noon - 30 * 24 * H }, noon, zone, 7), young = profitByDay({ ...s, foundedAt: noon - 20 * H }, noon, zone, 7); assert.equal(days.length, 7); assert.deepEqual(young, days.slice(-1)); assert.equal(days.at(-1).day, '2026-12-25'); assert.equal(days.at(-1).profit, 1000);
 });
 test('the board puts late flights first, then landings, then departures', () => {
   const s = { ...start(), flights: [flight(2, 1, { number: 5 }), flight(-1, 3, { number: 2 }), flight(-1, 2, { number: 3 }), flight(-1, 4, { number: 1, lateMinutes: 36 }), flight(1, 1, { number: 4 })] };

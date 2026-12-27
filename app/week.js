@@ -5,6 +5,8 @@ import { airportOf } from '../sim/demand.js';
 import { flightsBetween, refMonday } from '../sim/timetable.js';
 import { planFor, startWeek, homeZone } from '../sim/live.js';
 import { groundAfter, isFull } from '../sim/routes.js';
+import { staffName } from '../sim/personnel.js';
+import { hiringFor } from '../sim/systems/personnel.js';
 
 export const allDay = 24 * 60, share = (m) => (m / allDay) * 100, place = (p) => `left:${share(p.at)}%;width:${share(p.minutes)}%`;
 // A block that passes midnight carries on in the next row, and Sunday's carries on in Monday's.
@@ -29,6 +31,13 @@ export function axis({ world, fmt }) {
 // Why a planned week can't start, in a sentence.
 export const refused = { 'between-foreign-countries': 'Your airline may only sell flights to and from its own country.', 'no-international-airport': 'One of these airports takes no overseas flights.', other: 'The agreement between the two countries does not allow this route.' };
 const onDays = (fullDay, days) => (days.length === WEEK.length ? 'every day' : days.length > 2 ? `${days.length} days a week` : days.map((d) => `on ${fullDay(d)}`).join(' and '));
+// A day and time in words, for something soon: "Today, 17:35", "Tomorrow, 06:10" or "Tue 29 Dec, 06:10".
+export const soonAt = ({ fmt }, ms, now, zone) => { const ahead = localAt(ms, zone).day - localAt(now, zone).day; return `${['Today', 'Tomorrow'][ahead] ?? fmt.day(ms, zone)}, ${fmt.time(ms, zone)}`; };
+// Who a planned week would have to hire, and what they cost, in a sentence. Empty when it needs nobody new.
+export function staffLine({ world, save, fmt, now }, draft) {
+  const h = hiringFor(world, save, draft, now()); if (!h) return ''; const groups = h.who.map((x) => (x.rating ? fmt.count(x.count, 'pilot', 'pilots') : `${fmt.whole(x.count)} ${staffName(world, x.group)}`));
+  return `<b>New staff:</b> ${new Intl.ListFormat('en-AU').format(groups)}. They cost ${h.cost ? `${fmt.money(h.cost)} to hire and ` : ''}${fmt.money(h.weekly)} a week in wages, which the likely profit leaves out.`;
+}
 // Where an aircraft lands for fuel on a way from emptyWay: ", landing for fuel in Darwin and Adelaide", or nothing when it gets there in one go.
 export const fuelStops = (world, way) => (way.stops.length ? `, landing for fuel in ${new Intl.ListFormat('en-AU').format(way.stops.map((iata) => placeName(airportOf(world, iata))))}` : '');
 // The same for a week that starts somewhere else, with when it leaves and what it costs.

@@ -81,7 +81,7 @@ export function show(root, ctx) {
       ${kept.way === 'hand' ? (given() ? group('Who Gets It', 'Airlines with domestic flights there.', flyersAt(given().airport, part.day()).map((id) => pick('pa-to', id, kept.to === id, named(airlineOf(world, id)), airlineOf(world, id).iata, '')), 'No other airline flies there.') : '') : group('Their Gate', 'The one you would get.', want.map((g) => pick('pa-takes', `${g.airport} ${g.id}`, kept.takes === `${g.airport} ${g.id}`, `${gateName(g.airport, g.id)}, ${city(g.airport)}`, `${named(airlineOf(world, g.airline))}. ${facts(g)}`, `${fmt.money(g.weekly)} a Week`)), none)}`;
   }
   function draw() {
-    all = offers(); const none = `None yet. Airlines hold their own domestic gates in ${world.gates.airports.filter((a) => a.rents).map((a) => city(a.iata)).join(' and ')}, so you need domestic flights there.`;
+    all = offers(); const none = 'None yet. You need domestic flights at a big airport where other airlines rent gates. Each airport’s own page says who has them, under Gates.';
     const main = kept.swap ? trading(none) : sharing(none), beside = side();
     root.innerHTML = `<div class="page pa-page">${pageHead('Gate Partnerships', 'Share a gate with another airline for some hours of the week, or trade gates for good.')}
       ${part.running('Your Gate Deals', ['gate', 'swap'], (d) => (d.kind === 'swap' ? '' : `<b>${fmt.change(d.lent ? d.weekly : -d.weekly)}</b><small>a week, ${fmt.whole(hoursAWeek(d))} hours</small>`))}
