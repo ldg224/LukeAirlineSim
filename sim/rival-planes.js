@@ -5,6 +5,7 @@ import { howItGoes } from './boards.js';
 import { deckOf, fillFloor, find, joined, planCabin, rowsThatFit, spacesFor } from './cabin.js';
 import { chance } from './chance.js';
 import { airportOf } from './demand.js';
+import { planesAt } from './living-views.js';
 
 // The same design with room for more rows in one cabin: legroom beyond the usual goes first, then the toilets and food spaces are swapped for shorter ones, whichever makes the most room, until the rows wanted fit.
 function withRoom(design, last, wanted, body, cat) {
@@ -39,6 +40,7 @@ function lettersFor(world, save, airline) {
 
 // { registration, type, builtAt, hours, at, flight, next }. flight is the one it is on now, and next is the one after, each { number, from, to, leavesAt, landsAt }.
 export function planesOf(world, save, id, now) {
+  if (save.living) return planesAt(world, save, id, now);
   const airline = airlineOf(world, id), { planes: rules, aircraftWeek } = world.airlines.rules, today = localAt(now, airportOf(world, airline.home).zone).day, monday = mondayOf(today), letters = lettersFor(world, save, airline);
   const list = fleetOf(world, save, id, today).flatMap(({ type, aircraft }) => Array.from({ length: aircraft }, (_, i) => {
     const t = typeOf(world, type), registration = letters(type, i), founded = new Date(save.foundedAt).getUTCFullYear(), last = Math.min(founded, t.noLongerMade ?? founded), year = Math.max(t.inService, last - Math.floor(rules.oldestYears * chance(`built:${registration}`, world.chance))), builtAt = Math.min(Date.UTC(year, 0, 1) + rules.builtWithinDays * DAY * chance(`month:${registration}`, world.chance), save.foundedAt);

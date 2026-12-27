@@ -126,6 +126,8 @@ export async function openOnline(root, { world, fmt, now, notice, newer }) {
     // main.js says so after every save. flown is true when nothing but the clock changed it.
     // Opening another of the airlines isn't a change either, but the next device should open the same one, so it goes up at once.
     changed: (flown = false) => { const turned = airlines.played() !== played; played = airlines.played(); sync.changed(flown, turned); if (!flown || turned) { plan(rules.saveAfterMs); show(); } },
+    // Whether the page is on its way out for good, so nothing more is written for this player.
+    over: () => closing,
     // Signs out once everything is saved.
     signOut() { leaving = true; settle(); },
     async deleteAccount(password) { await sync.inTurn(() => cloud.deleteAccount(password)); goodbye(true); },

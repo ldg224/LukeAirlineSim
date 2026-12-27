@@ -5,6 +5,7 @@ import { yearlyPassengers, marketFor, shareOut, airportOf, routeId } from '../si
 import { groundJobs } from '../sim/ground.js';
 import { flightCosts, total } from '../sim/costs.js';
 import { chance } from '../sim/chance.js';
+import { WEEK } from '../sim/clock.js';
 const at = (iata) => airportOf(world, iata), year = (a, b) => yearlyPassengers(world, at(a), at(b)), now = Date.UTC(2026, 11, 26);
 
 // This one comes first on purpose: the lookup it needs once broke only when nothing had been looked up before.
@@ -74,4 +75,14 @@ test('a trip with a change is worth less than a nonstop, even where nobody else 
   const m = { ...marketFor(world, at('MEL'), at('HBA')), rivalFlightsAWeek: 0 }, usual = m.fare(at('MEL'), now), f = (more) => ({ leaves: 8 * 60, lands: 12 * 60, fare: usual, seats: 1e6, hours: 1.25, ...more }), asked = (...list) => shareOut(world, m, usual, 'Wed', list).asked, sum = (list) => list.reduce((n, x) => n + x, 0);
   const direct = f(), change = f({ hours: 5, directHours: 1.25 }), [alone] = asked(direct), [slow] = asked(change), both = asked(direct, change);
   assert.ok(slow < alone / 2); assert.ok(both[0] > both[1] && both[0] < alone); assert.ok(Math.abs(sum(both) - alone) < 1e-6); assert.equal(asked(f({ hours: 9 }))[0], alone);
+});
+
+test('people who find the other airlines full come to this one, where it is known how many seats those have', () => {
+  const m = marketFor(world, at('MEL'), at('HBA')), usual = m.fare(at('MEL'), now), mine = [{ leaves: 8 * 60, lands: 9 * 60 + 15, fare: usual, seats: 1e6, hours: 1.25 }, { leaves: 17 * 60, lands: 18 * 60 + 15, fare: usual * 1.2, seats: 1e6, hours: 1.25 }], out = (more) => shareOut(world, { ...m, ...more }, usual, 'Wed', mine), all = (x) => x.asked.reduce((sum, n) => sum + n, 0);
+  // Today's markets don't say, and nothing changes there. Nor does it where the others have plenty of seats.
+  const today = out({}); assert.equal(m.rivalSeatsAWeek, undefined); assert.deepEqual(out({ rivalSeatsAWeek: 1e9 }), today);
+  // Without a single seat, as many of the others' people come as try another airline, and no more. They choose between the flights here as everyone does.
+  const theirs = (all(today) * today.them) / today.us, none = out({ rivalSeatsAWeek: 0 }); assert.ok(theirs > 0); assert.ok(Math.abs(all(none) - all(today) - theirs * world.living.people.triesOthers) < 1e-9); none.asked.forEach((n, i) => assert.ok(Math.abs(n / all(none) - today.asked[i] / all(today)) < 1e-12));
+  // With seats for half of them, half as many come.
+  const half = out({ rivalSeatsAWeek: theirs * WEEK.length }); assert.ok(Math.abs(all(half) - all(today) - (theirs * world.living.people.triesOthers) / 2) < 1e-9);
 });
