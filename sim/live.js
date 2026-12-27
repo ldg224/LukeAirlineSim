@@ -136,7 +136,7 @@ function putOnSale(world, save, timetable, from, until, now, held = new Map()) {
     if (isGrounded(world, save, plane, o)) continue;
     const id = idOn(o.n, o.day), route = save.routes.find((r) => r.id === routeId(o.from, o.to)), fare = fareFor(world, save, route, o.from, o.day, o.n), before = held.get(id), seats = plan.craft.seats; if (off.has(id)) continue;
     const kept = before ? Math.min(seats, before.sold) : 0, onSaleAt = before?.onSaleAt ?? Math.max(now, o.leavesAt - windowMs(world));
-    made.push({ id, number: o.n, aircraft: plane.id, route: route.id, from: o.from, to: o.to, km: o.km, abroad: o.abroad, day: o.day, plannedLeavesAt: o.leavesAt, plannedLandsAt: o.landsAt, leavesAt: o.leavesAt, landsAt: o.landsAt, lateMinutes: 0,
+    made.push({ id, number: o.n, aircraft: plane.id, route: route.id, from: o.from, to: o.to, km: o.km, abroad: o.abroad, day: o.day, plannedLeavesAt: o.leavesAt, plannedLandsAt: o.landsAt, leavesAt: o.leavesAt, landsAt: o.landsAt, lateMinutes: 0, ...(o.leg.pad && { pad: o.leg.pad }),
       onSaleAt, ...(plan.craft.freight ? { fare, each: fare, freight: true } : pricesOn(world, save, plan.craft, route.id, fare, kept, before?.by, o.n)), seats, sold: 0, profit: 0, held: kept, heldSales: before?.sold ? Math.round((before.sales * kept) / before.sold) : 0, since: before ? now : onSaleAt, want: 0, ...(before?.joined && { had: Math.min(kept, before.joined) }) });
   }
   return made;
@@ -168,7 +168,7 @@ function learn(world, save, f, before) {
   let leavesAt = openFrom(world, trip, Math.max(f.plannedLeavesAt + ownDelay(world, save, f) * MINUTE, before ? before.landsAt + plan.ground(before, f).minutes * MINUTE : 0));
   const held = holdOn(world, save, plane, { ...f, leavesAt }); if (held?.cancel) return held.cancel;
   if (held && held.until > leavesAt) { leavesAt = openFrom(world, trip, held.until); if (leavesAt > f.plannedLeavesAt + world.flying.cancelled.afterMinutes * MINUTE) return held.why; f.why = held.why; }
-  Object.assign(f, { leavesAt, landsAt: leavesAt + trip.ms, lateMinutes: Math.round((leavesAt - f.plannedLeavesAt) / MINUTE), known: true });
+  Object.assign(f, { leavesAt, landsAt: f.pad ? Math.max(f.plannedLandsAt, leavesAt + trip.ms) : leavesAt + trip.ms, lateMinutes: Math.round((leavesAt - f.plannedLeavesAt) / MINUTE), known: true });
   return null;
 }
 // A cancelled flight isn't a flight any more, so it is kept in a list of its own. Everyone who had booked is looked after and flown by someone else.
