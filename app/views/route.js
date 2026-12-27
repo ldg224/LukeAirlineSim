@@ -1,6 +1,6 @@
 // One route: who flies it already, a week of flights for one aircraft, the fares, and what it is likely to earn.
 // Changes are a draft, kept in the save, until the player starts it.
-import { esc, icon, pill, placeName } from '../dom.js';
+import { esc, icon, pill, placeName, profitChange } from '../dom.js';
 import { named } from '../tail.js';
 import { createLiveMap } from '../livemap.js';
 import { allDay, axis, beginWeek, busyTimes, emptyFirst, isChanged, layOutWeek, pieces, place, problemText, refused, share, staffLine } from '../week.js';
@@ -160,7 +160,11 @@ export function showRoute(root, ctx, id) {
     const { trip } = tryAt({ row, minutes }) ?? {}; if (!trip || (trip.adds <= 0 && draft.legs.length)) return null;
     const back = layOut(trip.legs).find((f) => f.n === trip.second && f.row === row); return back && back.start + (back.landsAt - back.leavesAt) / MINUTE <= minutesOf(rules.fill.until) ? { row, minutes } : null;
   }
-  const effect = (trip) => (Math.abs(trip.adds) < 1000 / 2 ? 'Changes Little' : `${trip.adds > 0 ? 'Adds' : 'Loses'} About ${money(Math.abs(trip.adds))} a Week${othersFly() ? ', Counting Your Other Flights Here' : draft.legs.length ? '' : ', Rent Included'}`), daysOf = ({ days }) => (days.length === WEEK.length ? 'Every Day' : 2 * days.length > WEEK.length ? `Not ${WEEK.filter((d) => !days.includes(d)).map(fullDay).join(' or ')}` : days.map(fullDay).join(', '));
+  // What adding a trip does to the week, said as more or less profit, with the week's figure without it and with it, so it can't be read as what the new flights make.
+  const weekWith = (trip) => profitChange(fmt, Math.round(trip.adds / 1000) * 1000, trip.was, 1000, 'with it');
+  const effect = (trip) => (Math.round(trip.adds / 1000) ? `${weekWith(trip).figure} ${trip.adds > 0 ? 'More' : 'Less'} Profit a Week If Added` : 'About the Same Profit If Added');
+  const figures = (trip) => `${trip.days.length === WEEK.length ? 'All 7 days' : daysOf(trip)}. ${new Set(trip.legs.map((x) => routeId(x.from, x.to))).size > 1 ? 'Its routes make' : 'Route makes'} about ${weekWith(trip).both}`;
+  const daysOf = ({ days }) => (days.length === WEEK.length ? 'Every Day' : 2 * days.length > WEEK.length ? `Not ${WEEK.filter((d) => !days.includes(d)).map(fullDay).join(' or ')}` : days.map(fullDay).join(', '));
   function reason({ why, problem: p, where }) {
     const say = { number: () => 'Choose a Free Flight Number First', away: () => `The Aircraft Is in ${city(where)} Then`, room: () => 'No Room for Both Ways Here', closed: () => `${city(p.where)} Is Closed ${p.hours.from} to ${p.hours.until}`, full: () => 'Too Full to Catch Up After a Delay', limit: () => 'No More Flights Allowed on This Route', range: () => 'Too Far for This Aircraft', runway: () => 'Runway Too Short for This Aircraft', rights: () => 'Not Allowed to Fly Here', start: () => `Can't Get Here From ${city(plane.at)}`, money: () => 'Nothing New Can Start While You Owe Money', other: () => p.title, soon: () => 'No Room for Both Ways Here', stuck: () => 'No Room for Both Ways Here' };
     return say[why]();
@@ -178,14 +182,14 @@ export function showRoute(root, ctx, id) {
       if (f.n === trip.first) pieces(f.row + Math.floor((f.start + minutes) / allDay), (f.start + minutes) % allDay, f.long).forEach((p) => html[p.row].push(`<span class="turn is-ghost ${close ? 'is-here' : ''}" style="${place(p)}"></span>`));
     }
     lanes.forEach((x, i) => { x.innerHTML = html[i].join(''); }); box.classList.toggle('is-ready', Boolean(spot));
-    const out = (here.landsAt - here.leavesAt) / MINUTE; ghost = { trip, row: here.row, from: here.start, until: here.start + 2 * out + here.long }; put((wide * share(here.start + out + here.long / 2)) / 100, trip.adds < 0, `<b>${effect(trip)}</b><span>${daysOf(trip)}</span>`);
-    if (!spot) lanes[here.row].insertAdjacentHTML('beforeend', `<button type="button" class="ghost-add" data-add style="left:${share(here.start)}%;width:${share(2 * out + here.long)}%" aria-label="Add ${fmt.time(here.leavesAt, here.zones[0])} to ${esc(city(here.to))} and the flight back, ${daysOf(trip)}. ${effect(trip)}"></button>`);
+    const out = (here.landsAt - here.leavesAt) / MINUTE; ghost = { trip, row: here.row, from: here.start, until: here.start + 2 * out + here.long }; put((wide * share(here.start + out + here.long / 2)) / 100, trip.adds < 0, `<b>${effect(trip)}</b><span>${figures(trip)}</span>`);
+    if (!spot) lanes[here.row].insertAdjacentHTML('beforeend', `<button type="button" class="ghost-add" data-add style="left:${share(here.start)}%;width:${share(2 * out + here.long)}%" aria-label="Add ${fmt.time(here.leavesAt, here.zones[0])} to ${esc(city(here.to))} and the flight back. ${effect(trip)}. ${figures(trip)}"></button>`);
   }
   // On a phone the next flight there and back waits under the day's list.
   function drawNext() {
     const row = WEEK.indexOf(today), box = $('.next-trip'), at = ctx.isPhone() && !problems.length ? waiting(row) : null, trip = at && tryAt(at).trip; box.innerHTML = ''; if (!trip) { if (ctx.isPhone() && (draft.legs.length || wrongNumber()) && !problems.length) box.innerHTML = `<p class="dim">${wrongNumber() ? 'Choose a Free Flight Number First' : 'No Room for Another Flight There and Back'}</p>`; return; }
     ghost = { trip }; const [out, back] = [trip.first, trip.second].map((n) => layOut(trip.legs).find((f) => f.n === n && f.row === row));
-    if (out && back) box.innerHTML = `<button type="button" data-add><i></i><span><b>${fmt.time(out.leavesAt, out.zones[0])} to ${esc(city(out.to))}, Back at ${fmt.time(back.landsAt, back.zones[1])}</b><small>${effect(trip)}, ${daysOf(trip)}</small></span>${icon('add')}</button>`;
+    if (out && back) box.innerHTML = `<button type="button" data-add><i></i><span><b>${fmt.time(out.leavesAt, out.zones[0])} to ${esc(city(out.to))}, Back at ${fmt.time(back.landsAt, back.zones[1])}</b><small><b>${effect(trip)}</b> ${figures(trip)}</small></span>${icon('add')}</button>`;
   }
   function addGhost() {
     if (!ghost) return; const { trip } = ghost; after = numbersNow(); asked = [null, null]; landing = new Set([trip.first, trip.second]); spot = null; draft.legs = trip.legs; wiped.delete(plane.id); keepDraft(); steady(draw); landing = new Set();

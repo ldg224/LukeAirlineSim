@@ -35,12 +35,12 @@ function fitAt(world, save, draft, ends, used, spot, now, from) {
   }
   return { trip: { first, second, legs, days, leavesAt: at, homeAt: at + long - extra * MINUTE } };
 }
-// The same, with what the trip adds to the profit of a normal week. from is the flight numbers it goes out and comes back with, or the next free ones after them.
+// The same, with what the trip adds to the profit of a normal week, and what those routes make without it (was). from is the flight numbers it goes out and comes back with, or the next free ones after them.
 export function tripAt(world, save, draft, ends, id, used, spot, now, from) {
   const found = fitAt(world, save, draft, ends, used, spot, now, from); if (!found?.trip) return found;
   // Every route this aircraft flies is counted, because a new one takes over some of its rent from the others.
   const earns = (list) => [...new Set([id, ...list.map((x) => routeId(x.from, x.to))])].reduce((sum, one) => sum + forecast(world, save, { ...draft, legs: list, fares: { [one]: save.routes.find((r) => r.id === one), ...draft.fares } }, one, now).profit, 0);
-  return { trip: { ...found.trip, adds: earns(found.trip.legs) - earns(draft.legs) } };
+  const was = earns(draft.legs); return { trip: { ...found.trip, was, adds: earns(found.trip.legs) - was } };
 }
 
 // Where an aircraft that already has flights could still fit this route: { by: 'day', days, minutes }, the first good time on the airline's own clock,
