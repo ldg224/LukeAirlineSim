@@ -6,12 +6,14 @@ import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { airlinesAt, airlinesIn, airlinesOn, fleetOf, flightsOn, networkOf, weekOf } from '../sim/airlines.js';
 import { DAY, WEEK } from '../sim/clock.js';
 import { airportOf, routeId } from '../sim/demand.js';
-import { advance, marketAt } from '../sim/live.js';
+import { act, advance, marketAt, marketOf, planFor, startWeek } from '../sim/live.js';
+import { takeNow } from '../sim/systems/market.js';
+import { fillWeek } from '../sim/timetable.js';
 import { airlinesNow, isLiving, planesOf } from '../sim/living.js';
 import { letGo, sitDown } from '../sim/living-mind.js';
 import { YOU, listed, startOfDay } from '../sim/market.js';
 import { kindOf, reaches, routeCalled } from '../sim/living-costs.js';
-import { aboutAirline, mayFly, routeOfTrip, skiesOf, tripHours } from '../sim/living-skies.js';
+import { aboutAirline, backOn, mayFly, othersOn, routeOfTrip, skiesOf, tripHours } from '../sim/living-skies.js';
 import { movesOn, planesAt, tableOf, timesAt } from '../sim/living-views.js';
 import { pack, unpack } from '../app/pack.js';
 
@@ -63,6 +65,12 @@ test('a rent is set again after a year and never goes up, and an aircraft that i
   const save = sent(later), day = living.day, [id, other] = ids.filter((x) => planesOf(after, save, x).some((p) => p.trips.length && !p.poor)), plane = planesOf(after, save, id).find((p) => p.trips.length && !p.poor), was = (plane.weekly *= 50), old = planesOf(after, save, other)[0], days = Math.round(world.orders.yearDays);
   plane.until = day; plane.built = startOfDay(after, save, day) - 5 * days * DAY; old.until = day; old.built = startOfDay(after, save, day) - 30 * days * DAY; for (const x of [id, other]) sitDown(after, save, x, day, false);
   assert.ok(plane.weekly < was); assert.equal(plane.until, day + days); assert.ok(planesOf(after, save, id).includes(plane)); assert.ok(!planesOf(after, save, other).includes(old)); assert.equal(save.living.moves.findLast((m) => m.registration === old.registration && m.kind === 'retired').because.id, 'old-aircraft');
+});
+test('the player flies among them: the others see those flights, and the player has a place in the table, whether the game is open or closed', () => {
+  const to = 'SYD', id = routeId('MEL', to), held = listed(after, first).find((x) => x.held?.airline === YOU), at = START + 60 * 60 * 1000, { save: taken } = act(first, at, after, 'market', (mine, copy, out) => takeNow(after, copy, out, { id: held.id, kind: 'lease' }, at)), [plane] = taken.fleet, ends = ['MEL', to];
+  const { save, problem } = startWeek(taken, { aircraft: plane.id, legs: fillWeek(planFor(after, plane, taken), 'MEL', to, new Set(), at), fares: { [id]: { ends, fares: ends.map((x) => Math.round(marketOf(after, ...ends).fare(airportOf(world, x), at))) } } }, at, after); assert.equal(problem, undefined);
+  const end = advance(save, on(3) + 1000, after); let open = save; for (let day = 1; day <= 3 * WEEK.length; day += 2) open = advance(open, START + day * DAY + 1000, after); assert.deepEqual(sent(advance(open, on(3) + 1000, after).living), sent(end.living));
+  const mine = tableOf(after, end).find((x) => x.airline === YOU), r = routeCalled(world, id), seen = othersOn(after, end, r, ids[0], end.living.day); assert.equal(mine.aircraft, 1); assert.ok(mine.people > 0); assert.ok(seen.flights > 0 && seen.pull > 0); assert.ok(backOn(world, end.living, r) > backOn(world, first.living, r, end.living.day), 'more people are back than if nobody had flown there');
 });
 test('what a route says, what an airline says and what its aircraft do all agree', () => {
   const day = living.day, week = weekOf(after, later, day); let flights = 0;
