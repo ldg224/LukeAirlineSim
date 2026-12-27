@@ -14,7 +14,7 @@ import { news } from '../sim/story.js';
 const START = Date.UTC(2027, 0, 4, 1), on = { ...world, living: { ...world.living, on: true } }, fmt = { whole: String, money: (n) => `$${n}`, percent: (n) => `${Math.round(n * 100)}%`, cents: String, date: () => '1 March', count: (n, one, many) => `${n} ${n === 1 ? one : many}` };
 const first = bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, START, { ...on, version: 1 }), on), later = advance(first, START + 5 * WEEK.length * DAY, on), after = worldFor(on, later), rules = world.livingNews;
 const { day } = later.living, monday = mondayOf(day), [a, b] = after.airlines.airlines.map((x) => x.id), type = 'atr72-600', registration = 'VH-TST';
-const withMoves = (moves, more = {}) => ({ ...later, routes: [], ...more, living: { ...later.living, moves: moves.map((m) => ({ day: monday, airline: a, ...m })) } }), read = (save) => othersNews(after, save, monday, fmt), text = (save) => storiesIn(after, save, START + 9 * WEEK.length * DAY, 4, fmt);
+const withMoves = (moves, more = {}) => ({ ...later, routes: [], ...more, living: { ...later.living, moves: moves.map((m) => ({ day: monday, airline: a, ...m })) } }), weekly = { ...after, livingNews: { ...rules, everyWeeks: 1 } }, read = (save) => othersNews(weekly, save, monday, fmt), text = (save) => storiesIn(after, save, START + 9 * WEEK.length * DAY, 4, fmt);
 const move = (kind, id, facts = {}, more = {}) => ({ kind, because: { id, facts }, ...more }), flown = (kind, id, route, more) => move(kind, id, { route }, { route, type, registration, ...more });
 
 test('every kind of story is written in full, whatever is picked', () => {
@@ -40,6 +40,14 @@ test('orders from a real run are told as they were made: who, how many of which,
   const ordered = later.living.moves.filter((m) => m.kind === 'ordered'), told = Array.from({ length: 5 }, (_, back) => othersNews(after, later, monday - back * WEEK.length, { ...fmt, date: (ms) => String(ms) })).flat().filter((s) => s.name === 'ordered'); assert.ok(ordered.length && told.length, `${ordered.length} orders, ${told.length} told`);
   const { zone } = airportOf(world, 'MEL'); for (const s of told) { const m = ordered.find((x) => x.airline === s.airline && x.day === s.day); assert.ok(m); assert.equal(s.words.count, rules.numbers[m.aircraft]); assert.ok(s.words.arrives.includes(String(momentOf(m.arrives, 0, zone)))); assert.equal(s.words.types.endsWith('s'), m.aircraft > 1); }
   const written = Array.from({ length: 5 }, (_, back) => storiesIn(after, later, START + 5 * WEEK.length * DAY, back, fmt)).flat().filter((s) => s.id.includes(':ordered:')); assert.ok(written.length); for (const s of written) assert.ok(!/undefined|NaN|\{/.test(`${s.headline} ${s.text.join(' ')}`), s.headline);
+});
+test('an airline far from the player is never in the News for the same thing two weeks running', () => {
+  const seen = Array.from({ length: 5 }, (_, back) => othersNews(after, later, monday - back * WEEK.length, { ...fmt, date: String }).filter((s) => !s.more.near && !rules.big.includes(s.name)).map((s) => `${s.airline} ${s.name.split('-').slice(0, 2).join('-')}`)); assert.ok(seen.flat().length);
+  seen.slice(1).forEach((week, i) => assert.deepEqual(week.filter((x) => seen[i].includes(x)), []));
+});
+test('the first News and the player’s own first story say how many new airlines there are, in words up to ten', () => {
+  const nine = { ...after, airlines: { ...after.airlines, airlines: after.airlines.airlines.slice(0, 9) } }, told = (w) => storiesIn(w, first, START, 0, fmt).filter((s) => s.id === 'began' || s.own).map((s) => s.text.join(' ')); assert.equal(told(nine).length, 2); for (const text of told(nine)) assert.ok(text.includes('ten new airlines'), text);
+  for (const text of told(after)) assert.ok(text.includes(`${after.airlines.airlines.length + 1} new airlines`), text);
 });
 test('a move of a kind the News has never seen, or without a reason, never stops the page', () => { for (const kind of ['something-new', 'started', 'closed', 'trouble', 'fare-up', 'fare-down', 'left', 'ordered', 'opened', 'retired']) assert.deepEqual(read(withMoves([{ kind, route: 'MEL-SYD', aircraft: 1, arrives: day, type }], { routes: [{ id: 'MEL-SYD' }] })).map((s) => s.name), kind === 'ordered' ? ['ordered'] : [], kind); });
 test('an airline that starts later had its licence all along, and has its first aircraft', () => {

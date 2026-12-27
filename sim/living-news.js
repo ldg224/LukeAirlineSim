@@ -1,7 +1,7 @@
 // What the News says about the airlines that run themselves: what one of them did on one day, and why. The words, and how many are told, are in data/living-news.json. sim/newsroom.js puts them with the rest.
 // They are chosen a day at a time, from what had happened by then, so a story that has been told doesn't change or go away again when more happens that week.
 import { WEEK, momentOf, mondayOf } from './clock.js';
-import { airlineOf, typeOf } from './airlines.js';
+import { airlineOf, airlinesIn, typeOf } from './airlines.js';
 import { chance } from './chance.js';
 import { airportOf } from './demand.js';
 import { YOU } from './living-skies.js';
@@ -9,6 +9,8 @@ import { YOU } from './living-skies.js';
 const VOWEL = /^[aeiou]/i;
 // An ATR 72-600, a Boeing 737-800.
 export const withA = (name) => `${VOWEL.test(name) ? 'an' : 'a'} ${name}`;
+// How many airlines were given a licence on the first day, the player's too, as the News writes it: ten, or 45.
+export const newAirlines = (world) => { const n = airlinesIn(world).length + 1; return world.livingNews.numbers[n] ?? String(n); };
 // Tregarthen Airlines' lounge, Qantas' lounge, Lorikeet's lounge.
 const whose = (name) => `${name}${name.endsWith('s') ? "'" : "'s"}`;
 const inRow = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0]);
@@ -41,7 +43,7 @@ export function othersNews(world, save, monday, fmt) {
   // Everybody who starts on the first day is in the first News already.
   const days = byKey(living.moves.filter((m) => mondayOf(m.day) === monday && (m.kind !== 'started' || m.day > living.began)), (m) => m.day);
   for (let day = monday; day < monday + WEEK.length; day++) {
-    const all = happenings(days.get(day) ?? [], mine).filter((x) => rules.stories[x.name]), isBig = (x) => rules.big.includes(x.name), isLocal = (x) => airportOf(world, airlineOf(world, x.airline).home).country === home.country, times = (x, far = false) => told.filter((y) => y.name === x.name && !(far && y.more.near)).length, rank = (x) => luck(`${x.airline}:${x.name}:${x.day}:${x.type ?? ''}`), room = (x) => times(x, true) < (rules.ofKind[x.name] ?? rules.sameAWeek);
+    const all = happenings(days.get(day) ?? [], mine).filter((x) => rules.stories[x.name]), isBig = (x) => rules.big.includes(x.name), isLocal = (x) => airportOf(world, airlineOf(world, x.airline).home).country === home.country, times = (x, far = false) => told.filter((y) => y.name === x.name && !(far && y.more.near)).length, rank = (x) => luck(`${x.airline}:${x.name}:${x.day}:${x.type ?? ''}`), isTurn = (x) => (monday / WEEK.length + Math.floor(luck(`${x.airline}:${x.kind}:turn`) * rules.everyWeeks)) % rules.everyWeeks < 1, room = (x) => isTurn(x) && times(x, true) < (rules.ofKind[x.name] ?? rules.sameAWeek);
     for (const x of all.filter(isBig)) tell(x);
     // An airline's biggest news is enough: nothing else is told of it that week.
     for (const [list, most, fits] of [[all.filter(isNear), rules.nearADay, () => true], [all.filter((x) => !isNear(x)), rules.aDay, room]]) for (let n = 0; n < most; n++) { const next = list.filter((x) => fits(x) && !told.some((y) => y.airline === x.airline)).sort((a, b) => times(a) - times(b) || isLocal(b) - isLocal(a) || rank(a) - rank(b) || (a.airline < b.airline ? -1 : 1))[0]; if (next) tell(next); }

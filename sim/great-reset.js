@@ -6,7 +6,7 @@ import { airportOf } from './demand.js';
 import { typeFacts } from './fleet.js';
 import { distanceKm } from './geo.js';
 import { isLiving } from './living.js';
-import { withA } from './living-news.js';
+import { newAirlines, withA } from './living-news.js';
 
 const WORD = /\{(\w+)\}/g;
 const fill = (text, words) => text.replace(WORD, (_, key) => words[key]);
@@ -41,5 +41,5 @@ const plane = (world, type) => { const it = withA(typeFacts(world, type).name); 
 // Every story so far, in the shape sim/newsroom.js gives its own.
 export function resetStories(world, save, fmt) {
   if (!wasThere(world, save)) return []; const { desk, at, first, later } = world.greatReset, story = (id, when, { headline, text, photo }, words) => ({ id, at: when, airline: null, own: false, near: false, routes: [], desk, picture: { photo }, headline: fill(headline, words), text: written(text, words) });
-  return [story('began', save.foundedAt, first, {}), ...save.greatReset.told.map((x) => story(`began:${x.kind}`, x.at + at * HOUR, later[x.kind], WORDS[x.kind](world, x.facts, fmt)))];
+  return [story('began', save.foundedAt, first, { airlines: newAirlines(world) }), ...save.greatReset.told.map((x) => story(`began:${x.kind}`, x.at + at * HOUR, later[x.kind], WORDS[x.kind](world, x.facts, fmt)))];
 }
