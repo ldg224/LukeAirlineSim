@@ -10,12 +10,15 @@ import { historyOf, paintJob, paintNow } from '../sim/fleet-work.js';
 import { fitCabin } from '../sim/systems/seats.js';
 import { usedOn, usedTerms, leavingOf, newQuote, levelNow, marketOf } from '../sim/aircraft-market.js';
 import { find } from '../sim/cabin.js';
-import { YOU, bringBack, cantTake, closeOf, closesOn, levelOf, levelOfOffer, listed, listingOf, newRent, orderNew as orderFor, priceLike, rentAgain, settle, takeListed, waitFor } from '../sim/market.js';
+import { YOU, bringBack, cantTake, closeOf, closesOn, goesFor, levelOf, levelOfOffer, listed, listingOf, newRent, orderNew as orderFor, priceLike, rentAgain, settle, takeListed, waitFor } from '../sim/market.js';
 import { cantSell, closingSoon, keepIt, leaveLater, makeOffer, recordFrom, round, sellOne, takeNow, today } from '../sim/systems/market.js';
 import { giveUp, orderNew } from '../sim/systems/orders.js';
 
 const DAY = 24 * 60 * 60 * 1000, START = Date.UTC(2027, 0, 4), after = { ...world, living: { ...world.living, on: true } }, rules = world.market;
-const begin = (home = 'MEL', w = after) => bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home, colour: '#07402f' }, START, w), w);
+// A new airline with nobody else flying, so each rule can be looked at by itself. meet gives it other airlines, for the tests that hand one of them an aircraft.
+const alone = (save) => (save.living ? { ...save, living: { ...save.living, airlines: {}, gone: world.airlines.airlines.map(({ id }) => ({ id })) } } : save);
+const begin = (home = 'MEL', w = after) => alone(bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home, colour: '#07402f' }, START, w), w));
+const meet = (save, ...ids) => { for (const id of ids) save.living.airlines[id] = { since: save.living.began, cash: 0, planes: [], routes: {}, last: 0, poor: 0 }; return save; };
 const rich = (save) => ({ ...save, cash: 1e9 }), later = (save, days) => advance(save, START + days * DAY, world), at = (days) => START + days * DAY;
 const take = (save, now, ask) => act(save, now, world, 'market', (mine, copy, out) => takeNow(world, copy, out, ask, now));
 // A pair of hands for changing a copy of a save by itself, with what it paid and told.
@@ -33,7 +36,7 @@ test('an airline from before the reset keeps the market it had', () => {
 test('every new airline finds aircraft that suit its home held for it, and they wait for the player', () => {
   for (const home of ['MEL', 'NAN', 'GUM', 'DRW', 'AKL']) { const held = begin(home).market.list.filter((x) => x.held?.airline === YOU); assert.equal(held.length, rules.held.count, home); }
   assert.ok(later(begin(), 6).market.list.some((x) => x.held?.airline === YOU));
-  const save = structuredClone(begin()), day = save.living.began + 1, made = bringBack(world, save, { airline: 'someone', home: 'SIN', day }); assert.equal(made.length, rules.held.count); assert.ok(made.every((x) => x.held.airline === 'someone')); assert.equal(save.market.short, save.market.list.length - world.reset.aircraft.length);
+  const save = meet(structuredClone(begin()), 'someone'), day = save.living.began + 1, made = bringBack(world, save, { airline: 'someone', home: 'SIN', day }); assert.equal(made.length, rules.held.count); assert.ok(made.every((x) => x.held.airline === 'someone')); assert.equal(save.market.short, save.market.list.length - world.reset.aircraft.length);
   const [first] = made; assert.equal(cantTake(world, save, first, YOU, day), 'held'); assert.equal(takeListed(world, save, { id: first.id, airline: 'someone', day }).aircraft, first); assert.ok(!save.market.list.some((x) => x.held?.airline === 'someone'));
   assert.equal(takeListed(world, save, { id: made[1].id, airline: 'someone', day }).problem, 'offers');
 });
@@ -52,12 +55,12 @@ test('after that it goes to the best offer, and what nobody wants can be taken a
   assert.equal(save.fleet[0].registration, x.registration); assert.equal(save.fleet[0].weekly, x.weekly + 2000); assert.deepEqual(save.market.offers, []); assert.ok(save.notes.some((m) => m.kind === 'won')); assert.ok(listingOf(save, y.id).free); assert.equal(take(save, save.advancedTo, { id: y.id, kind: 'lease' }).save.fleet.length, 2); assert.ok(isUsableSave(save, save.version, world));
 });
 test('the highest offer beside the listed rent wins, an airline wins one a round, and a price counts as a year of a higher rent', () => {
-  const save = structuredClone(later(begin(), 8)); save.market.list.forEach((x) => { x.held = null; }); const [x, y, z] = save.market.list, day = save.living.began + 10; save.market.offers = [{ listing: z.id, kind: 'buy', amount: priceLike(world, z, z.weekly * 2) }];
+  const save = meet(structuredClone(later(begin(), 8)), 'a', 'b', 'c'); save.market.list.forEach((x) => { x.held = null; }); const [x, y, z] = save.market.list, day = save.living.began + 10; save.market.offers = [{ listing: z.id, kind: 'buy', amount: priceLike(world, z, z.weekly * 2) }];
   const ask = (w, s, l) => (l === x ? [{ airline: 'a', weekly: x.weekly * 3 }, { airline: 'b', weekly: x.weekly * 2 }] : l === y ? [{ airline: 'a', weekly: y.weekly * 2 }, { airline: 'b', weekly: y.weekly * 1.5 }, { airline: 'c', weekly: y.weekly - 100 }] : l === z ? [{ airline: 'c', weekly: z.weekly * 1.9 }] : []);
   const who = (can) => { const all = settle(world, save, day, can, ask); return [x, y, z].map((l) => all.find((r) => r.listing === l).winner?.airline ?? null); };
   assert.deepEqual(who(() => true), ['a', 'b', YOU]); assert.deepEqual(who(() => false), ['a', 'b', 'c']); assert.ok(Math.abs(levelOfOffer(world, z, save.market.offers[0]) - 2) < 0.01);
   assert.equal(settle(world, save, day, () => true, ask).find((r) => r.listing === y).offers.length, 2);
-  const cash = save.cash = 1e9, out = hands(save); round(world, save, START + 10 * DAY, day, out, ask); assert.equal(save.fleet[0].bought.price, cash - save.cash); assert.equal(save.market.results.length, 3); assert.equal(levelOf(world, save), 2); assert.equal(newRent(world, save, 'a320neo') > newRent(world, begin(), 'a320neo'), true);
+  const cash = save.cash = 1e9, out = hands(save); round(world, save, START + 10 * DAY, day, out, ask); assert.equal(save.fleet[0].bought.price, cash - save.cash); assert.equal(save.market.results.length, 3); assert.equal(levelOf(world, save), 1);
   assert.ok([x, y, z].every((l) => !listingOf(save, l.id)));
 });
 test('aircraft come back a few at a time, wait four weeks, and stop while enough are for sale', () => {
@@ -69,7 +72,7 @@ test('aircraft come back a few at a time, wait four weeks, and stop while enough
 });
 test('your own goes on the same list, can\'t fly while it is there, and is sold to whoever offers most', () => {
   const x = begin().market.list[0]; let save = take(rich(begin()), at(0), { id: x.id, kind: 'buy' }).save; const [plane] = save.fleet; assert.equal(cantSell(world, save, plane), null);
-  save = structuredClone(later(save, 8)); const now = at(8), { listing } = sellOne(world, save, plane.id, now); assert.equal(cantSell(world, save, save.fleet[0]), 'selling'); assert.equal(listing.value <= plane.bought.price, true); assert.equal(cantTake(world, save, listing, YOU, today(world, save, now)), 'yours');
+  save = meet(structuredClone(later(save, 8)), world.airlines.airlines[0].id); const now = at(8), { listing } = sellOne(world, save, plane.id, now); assert.equal(cantSell(world, save, save.fleet[0]), 'selling'); assert.equal(listing.value <= plane.bought.price, true); assert.equal(cantTake(world, save, listing, YOU, today(world, save, now)), 'yours');
   const kept = structuredClone(save); keepIt(kept, plane.id); assert.equal(cantSell(world, kept, kept.fleet[0]), null);
   const day = today(world, save, now) + 3, out = hands(save), before = save.cash; round(world, save, at(11), day, out, (w, s, l) => (l.id === listing.id ? [{ airline: world.airlines.airlines[0].id, weekly: listing.weekly * 2 }] : []));
   const price = priceLike(world, listing, listing.weekly * 2); assert.equal(save.fleet.length, 0); assert.equal(save.cash - before, price - Math.round(price * rules.sellerFee)); assert.ok(out.seen.told.some((m) => m.kind === 'sold'));
@@ -113,4 +116,16 @@ test('a rent ties you for its first year only, and an aircraft in the air leaves
 test('the Dashboard hears of your offers and your aircraft for sale that close soon', () => {
   const later_ = structuredClone(rich(later(begin(), 9))), x = later_.market.list.find((y) => !y.free && !y.by && !y.held), h = hands(later_); assert.deepEqual(closingSoon(world, later_, later_.advancedTo), []);
   assert.equal(makeOffer(world, later_, h, { id: x.id, kind: 'lease', amount: x.weekly }, later_.advancedTo).problem, undefined); const [soon] = closingSoon(world, later_, later_.advancedTo, rules.daysForSale); assert.equal(soon.listing.id, x.id); assert.equal(soon.offer.amount, x.weekly); assert.ok(soon.closes > later_.advancedTo); assert.deepEqual(closingSoon(world, begin('MEL', world), START), []);
+});
+test('one dear old aircraft doesn\'t make every new one dear, and what the last winners paid shows for young and old alike', () => {
+  const save = structuredClone(begin()), asNew = (type) => newQuote(world, { type, count: 1, finance: 'lease', level: 1 }).weekly, win = (type, listed_, amount) => ({ type, listed: listed_, level: amount / listed_, winner: { airline: 'a', kind: 'lease', amount } });
+  assert.equal(levelOf(world, save), 1); const dash = save.market.list.find((x) => x.type === 'dash8-300'), jet = save.market.list.find((x) => x.type === 'a320-200'); assert.equal(goesFor(world, save, dash), dash.weekly);
+  save.market.results = [win('a320-200', 40000, 3 * asNew('a320-200')), win('b737-800', 30000, 3 * asNew('b737-800')), win('e190', 500, 3 * asNew('e190'))]; assert.ok(Math.abs(levelOf(world, save) - 3) < 1e-9);
+  assert.ok(Math.abs(newRent(world, save, 'a320neo') - 3 * asNew('a320neo')) <= 200); for (const x of [dash, jet]) assert.ok(Math.abs(goesFor(world, save, x) - 3 * asNew(x.type)) <= 200); assert.equal(rentAgain(world, save, jet, 1e9, START), goesFor(world, save, jet));
+  save.market.results = [win('dash8-300', dash.weekly, dash.weekly)]; assert.equal(levelOf(world, save), 1); assert.ok(goesFor(world, save, jet) >= jet.weekly);
+});
+test('an airline that joins finds its first aircraft while the player is flying, and the player\'s routes make no difference to them', () => {
+  let save = structuredClone(take(begin(), at(0), { id: begin().market.list.find((y) => y.type === 'dash8-300').id, kind: 'lease' }).save); const [plane] = save.fleet, still = structuredClone(save); plane.at = 'MEL';
+  const ends = ['HBA', 'MEL'], week = startWeek(save, { aircraft: plane.id, legs: fillWeek(planFor(world, plane, save), 'MEL', 'HBA', new Set(), at(0)), fares: { 'HBA-MEL': { ends, fares: airlineFares(world, save, ends, at(0)) } } }, at(0), world); assert.equal(week.problem, undefined);
+  const joins = (s) => bringBack(world, meet(structuredClone(s), 'someone'), { airline: 'someone', home: 'MEL', day: save.living.began + 4 }).map((x) => x.type); assert.equal(joins(week.save).length, rules.held.count); assert.deepEqual(joins(week.save), joins(still));
 });
