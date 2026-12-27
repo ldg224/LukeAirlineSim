@@ -1,4 +1,5 @@
 // May this aircraft fly this route, what is wrong with a planned week, and what the week is likely to earn.
+import { settledWith } from './cabin-care.js';
 import { MINUTE, HOUR, DAY, WEEK, weekday, localAt, momentOf } from './clock.js';
 import { airportOf, routeId, shareOut, leavingAppeal, likelySold } from './demand.js';
 import { flightMoney, airportWeekly, total } from './costs.js';
@@ -163,7 +164,7 @@ export function matchedFares(world, save, service, now) {
 // What a normal week would be like with another service, before it is saved. by is how much more or less the airline makes.
 export function tryService(world, save, service, now, match) {
   const weeks = servedWeeks(world, save, { ...save, service }, now), fares = match ? matchedFares(world, save, service, now) : {}; if (weeks.problem) return { ...weeks, fares, by: null };
-  return { fares, by: weekProfit(world, { ...save, service, timetables: weeks.timetables, routes: save.routes.map((r) => ({ ...r, ...fares[r.id] })) }, now) - weekProfit(world, save, now) };
+  return { fares, by: weekProfit(world, settledWith(world, save, { ...save, service, timetables: weeks.timetables, routes: save.routes.map((r) => ({ ...r, ...fares[r.id] })) }), now) - weekProfit(world, save, now) };
 }
 
 // How a route really did over the last few days, from flights that have landed: the same whole days the dashboard shows. Without an id it is the flights that carried nobody.

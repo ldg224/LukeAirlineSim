@@ -8,6 +8,7 @@ import { airportOf, routeId } from '../sim/demand.js';
 import { fillWeek } from '../sim/timetable.js';
 import { craftOf } from '../sim/fleet.js';
 import { advance, startWeek, changeService, planFor, marketOf, bookedBy, fareOn, hoursLeftAt } from '../sim/live.js';
+import { settledWith } from '../sim/cabin-care.js';
 import { forecast, weekProfit, matchedFares, tryService } from '../sim/routes.js';
 import { newProfile, firstService, serviceOf, profileOn, profileEffect, cabinEffect, cabinOn, isUsableService, completeService, workShare, routeHours, bandAt } from '../sim/service.js';
 
@@ -85,7 +86,8 @@ test('the change shown before saving is what the airline gets after saving', () 
   const { save, at } = flying(), service = withStyle('full'), before = weekProfit(world, save, at);
   for (const match of [true, false]) {
     const tried = tryService(world, save, service, at, match), done = changeService(save, service, at, world, tried.fares); assert.equal(done.problem, undefined);
-    assert.ok(Math.abs(weekProfit(world, done.save, at) - before - tried.by) < 1, `${match}`); assert.equal(Object.keys(tried.fares).length > 0, match);
+    // A new way of cleaning is felt once the cabins have settled to it, which is the normal week that is shown.
+    assert.ok(Math.abs(weekProfit(world, settledWith(world, save, done.save), at) - before - tried.by) < 1, `${match}`); assert.equal(Object.keys(tried.fares).length > 0, match);
   }
   assert.ok(Math.abs(tryService(world, save, save.service ?? firstService(world), at, true).by) < 1);
 });
