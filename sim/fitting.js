@@ -60,7 +60,7 @@ export function storeAfter(store, quote, { wear, from } = {}) {
 }
 // How worn an aircraft's seats are after a fitting: those that stay, those from storage and the new ones together.
 export function wearAfter(store, quote, wear) { const all = add(quote.seats.map((s) => s.need)); return all ? add(quote.seats.map((s) => s.stays * wear + s.stored * (store.find((x) => x.seat === s.seat)?.wear ?? wear))) / all : 0; }
-export const resaleOf = (world, seat, n, wear = world.cabinCare.start.wear) => Math.round(find(world.cabin.seats, seat).price * world.refits.resaleShare * curve(world.cabinCare.resaleByWear, wear) * n);
+export const resaleOf = (world, seat, n, wear = world.cabinCare.start.stored) => Math.round(find(world.cabin.seats, seat).price * world.refits.resaleShare * curve(world.cabinCare.resaleByWear, wear) * n);
 export function sellStored(store, seat, n) { const had = store.find((s) => s.seat === seat)?.count ?? 0; if (!Number.isInteger(n) || n < 1 || n > had) return null; return store.map((s) => (s.seat === seat ? { ...s, count: had - n } : s)).filter((s) => s.count > 0); }
 
 // What the rest of the game needs to know about a fitted cabin, in place of the layout the aircraft came with. extraComfort is how much better a class is than

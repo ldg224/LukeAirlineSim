@@ -21,7 +21,7 @@ export function showCabin(box, ctx, plane) {
   const more = (n) => (n ? `<small class="${n > 0 ? 'good' : 'bad'}">${n > 0 ? '+' : '-'}${fmt.whole(Math.abs(n))}</small>` : '');
   const option = (d) => {
     const q = d && quotes.get(d), seats = d ? q.plan.seats : nowSeats, name = d ? d.name : out ? world.cabinCare.noSeats : own?.name ?? 'As Leased', list = d ? classesOf(d) : out ? [] : craft.cabins;
-    return `<label class="ac-row"><input type="radio" name="ac-cabin" value="${d ? d.id : ''}" ${d === chosen ? 'checked' : ''}><span class="ac-name"><b>${esc(name)}</b>${list.length ? mix(list) : '<small>They are in Seat Inventory, or sold.</small>'}</span><span class="ac-seats"><b>${fmt.whole(seats)}</b> seats${d && !out ? more(seats - nowSeats) : ''}</span><span class="ac-price">${!d ? (out ? pill('Can’t Carry Passengers', 'is-warn') : pill('Fitted Now', 'is-good')) : q.why === 'fits' ? '<span class="bad">Does Not Fit</span>' : `<b>${fmt.money(q.total)}</b>`}</span></label>`;
+    return `<label class="ac-row"><input type="radio" name="ac-cabin" value="${d ? d.id : ''}" ${d === chosen ? 'checked' : ''}><span class="ac-name"><b>${esc(name)}</b>${list.length ? mix(list) : '<small>They are in Seat Inventory, or sold.</small>'}</span><span class="ac-seats"><b>${fmt.whole(seats)}</b> seats${d && !out ? more(seats - nowSeats) : ''}</span><span class="ac-price">${!d ? (out ? pill('Now', 'is-warn') : pill('Fitted Now', 'is-good')) : q.why === 'fits' ? '<span class="bad">Does Not Fit</span>' : `<b>${fmt.money(q.total)}</b>`}</span></label>`;
   };
   // How clean it is and how worn its seats are, in the words of the plan: 82% clean, seats half worn.
   function state() {

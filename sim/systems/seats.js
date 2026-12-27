@@ -8,7 +8,7 @@ import { quoteFitting, storeAfter, sellStored, resaleOf, stripped, wearAfter } f
 export const seats = {
   data: ['refits', 'cabin-care', 'equipment', 'fleet-work', 'freighters'],
   // An airline from before cabins got dirty starts as clean and as worn as today's figures go by, so its flights earn what they did.
-  fill: (world, save, mine) => ({ favourites: [], planes: Object.fromEntries(save.fleet.map((plane) => [plane.id, startRecord(world)])), ...mine, store: (mine?.store ?? []).map((s) => ({ wear: world.cabinCare.start.wear, ...s })) }),
+  fill: (world, save, mine) => ({ favourites: [], planes: Object.fromEntries(save.fleet.map((plane) => [plane.id, startRecord(world, plane.id)])), ...mine, store: (mine?.store ?? []).map((s) => ({ wear: world.cabinCare.start.stored, ...s })) }),
   usable: ({ cabin }, mine) => Array.isArray(mine.store) && mine.store.every((s) => cabin.seats.some((x) => x.id === s.seat) && Number.isInteger(s.count) && s.count > 0 && (s.wear === undefined || (s.wear >= 0 && s.wear <= 1))) && Object.values(mine.planes ?? {}).every(isUsableCare) && (!mine.favourites || (Array.isArray(mine.favourites) && mine.favourites.every((id) => typeof id === 'string'))),
   problems: ({ cabinCare }, save, { aircraft, legs }) => (legs.length && hasNoSeats(save, aircraft) ? [{ title: cabinCare.noSeats, text: 'This aircraft has no seats. Fit a cabin from its own page first.' }] : []),
   holds: ({ refits, market, cabinCare }, save, plane, flight) => (flight.seats && flight.leavesAt > save.seats?.planes?.[plane.id]?.bare ? { cancel: cabinCare.noSeats } : plane.readyAt > flight.leavesAt ? { until: plane.readyAt, why: plane.painting === plane.readyAt ? market.repaint.why : refits.why } : null),

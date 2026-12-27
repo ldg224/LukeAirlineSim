@@ -18,7 +18,7 @@
   "aboutWarns": "Seats and cabins past these are marked on the aircraft's page",
   "eachFlight": 0.07,
   "aboutEachFlight": "How much of the way to where it settles the cabin goes with each flight. About 40 flights take it nearly all of the way. A check or a new cabin makes it spotless",
-  "start": { "about": "Every aircraft from before cabins got dirty. It feels exactly as it did", "clean": 0.8, "wear": 0.5 },
+  "start": { "about": "Aircraft from before cabins got dirty. Each has its own wear, so a fleet never wears out all at once, and it is close enough to half worn that nobody feels a difference on the day. stored is for seats that were already in storage", "clean": 0.8, "wear": [0.36, 0.55], "stored": 0.5 },
   "used": { "about": "How worn the seats of a used aircraft are, once it is older than its seats last", "wear": [0.15, 0.95] },
   "cleanComfort": [[0.5, -0.6], [0.65, -0.3], [0.8, 0], [0.95, 0.4], [1, 0.5]],
   "wearComfort": [[0, 0.3], [0.5, 0], [1, -0.7]],

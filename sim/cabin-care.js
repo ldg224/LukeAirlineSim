@@ -26,11 +26,11 @@ export function wearOf(world, { type, built }, at) {
 }
 const pointsOf = ({ cabinCare: rules }, { clean, wear }) => curve(rules.cleanComfort, clean) + curve(rules.wearComfort, wear), inSteps = ({ cabinCare: { comfortStep } }, points) => Math.round(points / comfortStep) * comfortStep;
 const recordWith = (world, state) => ({ ...state, felt: inSteps(world, pointsOf(world, state)) });
-export const startRecord = (world) => { const { clean, wear } = world.cabinCare.start; return recordWith(world, { clean, wear }); };
+export const startRecord = (world, id) => { const { clean, wear } = world.cabinCare.start; return { clean, wear: between(wear, chance(`${id}:seats`, world.chance)), felt: 0 }; };
 // An aircraft that has just joined: spotless when new, and otherwise as clean as usual.
 export function careOf(world, save, plane, at) {
   const { planes } = save.seats, { start } = world.cabinCare, built = plane.built ?? null;
-  return (planes[plane.id] ??= built === null ? startRecord(world) : recordWith(world, { clean: at - built < DAY ? 1 : start.clean, wear: plane.seatWear ?? wearOf(world, { type: typeOf(world, plane), built }, at) }));
+  return (planes[plane.id] ??= built === null ? startRecord(world, plane.id) : recordWith(world, { clean: at - built < DAY ? 1 : start.clean, wear: plane.seatWear ?? wearOf(world, { type: typeOf(world, plane), built }, at) }));
 }
 // The points people feel in this aircraft now. None for one that isn't the player's yet.
 export const feelOf = (save, craft) => save?.seats?.planes?.[craft.plane]?.felt ?? 0;
