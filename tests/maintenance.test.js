@@ -13,7 +13,8 @@ import { flightCosts } from '../sim/costs.js';
 import { usedOn, stateOf, yearMs } from '../sim/aircraft-market.js';
 import { takeUsed, nextLetters } from '../sim/systems/orders.js';
 import { checkCost, faultChance, healthOf, hourlyUpkeep, placesFor, sharesOf } from '../sim/maintenance.js';
-import { buildHangar, sellEngines, sellHangar, setContract, setRule, swapEngines } from '../sim/systems/maintenance.js';
+import { buildHangar, sellHangar, setContract, setRule } from '../sim/systems/maintenance.js';
+import { sellSet, swapEngines } from '../sim/engine-visits.js';
 const DAY = 24 * 60 * 60 * 1000, now = Date.UTC(2026, 11, 28, 2), rules = world.maintenance;
 const blank = () => fillAll(world, bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, now, { economy: { ...world.economy, startingCash: 5e8 }, version: 1 }), world));
 const take = (save, finance = 'lease', pick = null) => { const all = usedOn(world, save, now), x = pick ? all.find(pick) : all.filter((u) => u.type === 'a220-300').sort((a, b) => b.built - a.built)[0], done = act(save, now, world, 'orders', (_, copy, out) => takeUsed(world, copy, out, { id: x.id, finance, years: finance === 'lease' ? 5 : null, letters: nextLetters(world, copy) }, now)); assert.equal(done.problem, undefined); return done.save; };
@@ -52,7 +53,7 @@ test('a hangar and a contract both make checks cheaper', () => {
 });
 test('engines can be swapped on an aircraft you own, and stored ones cost nothing to refit', () => {
   let save = take(blank(), 'buy', (x) => world.aircraftMarket.types.find((t) => t.id === x.type).engines.length > 1 && x.value < 4e8); const [plane] = save.fleet, other = world.aircraftMarket.types.find((t) => t.id === plane.type).engines.find((e) => e !== plane.engines), was = plane.engines, swap = (s, make, at) => go(s, (c, out) => swapEngines(world, c, out, plane.id, make, at), at);
-  const once = swap(save, other, now).save; assert.ok(once.cash < save.cash); assert.equal(once.maintenance.engines[0].make, was); const back = swap(once, was, now + 5 * DAY).save; assert.equal(back.fleet[0].engines, was); assert.equal(back.maintenance.engines[0].make, other);
-  const sold = go(back, (s, out) => sellEngines(world, s, out, back.maintenance.engines[0].family, other), back.advancedTo).save; assert.equal(sold.maintenance.engines.length, 0); assert.ok(sold.cash > back.cash);
+  const once = swap(save, other, now).save; assert.ok(once.cash < save.cash); assert.equal(once.maintenance.engines[0].make, was); const back = swap(once, was, now + 5 * DAY).save; assert.equal(back.cash, once.cash, 'the stored set is free'); assert.equal(back.fleet[0].engines, was); assert.equal(back.maintenance.engines[0].make, other);
+  const sold = go(back, (s, out) => sellSet(world, s, out, back.maintenance.engines[0].id, now + 8 * DAY), now + 8 * DAY).save; assert.equal(sold.maintenance.engines.length, 0); assert.ok(sold.cash > back.cash);
   assert.equal(go(take(blank()), (s, out) => swapEngines(world, s, out, 1, other, now)).problem.kind, 'leased');
 });

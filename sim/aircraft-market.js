@@ -28,6 +28,11 @@ export function valueOf(world, type, years, condition = 1) {
   const { orders: rules } = world, m = marketOf(world, type), { worst, best } = rules.conditionPrice, keeps = 1 + (m.keepsValue - 1) * clamp(years / rules.keepsShownBy, 0, 1);
   return hundreds(m.newPrice * curve(rules.valueByAge, years) * keeps * (years ? worst + (best - worst) * condition : 1));
 }
+// What a set of engines is worth at an age, going down like an aircraft does. And what they add to an aircraft whose own age is years: younger engines more, none (null) as much less as the usual ones are worth.
+export function setWorth(world, type, years) {
+  const { setShare, worthCheckedYears } = world.maintenance.engines, { newPrice } = marketOf(world, type); return hundreds(newPrice * setShare * (years ? Math.min(1, valueOf(world, type, years, conditionOf(world, find(world.aircraftTypes.types, type).body, years, worthCheckedYears)) / newPrice) : 1));
+}
+export const enginesAdd = (world, type, years, setYears) => (setYears === null ? 0 : setWorth(world, type, setYears)) - setWorth(world, type, years);
 // A week's rent. Older aircraft are cheap to buy but cost more of their price to rent. times is for a shorter or longer lease.
 export const rentOf = (world, type, value, years, times = 1) => hundreds((value * curve(world.orders.rentByAge, years) * marketOf(world, type).rentTimes * times * world.orders.monthsAYear * weekMs(world)) / yearMs(world));
 
@@ -35,7 +40,7 @@ export const rentOf = (world, type, value, years, times = 1) => hundreds((value 
 let kept = null;
 function listed(world, seed, day) {
   if (kept?.world === world && kept.seed === seed && kept.day === day) return kept.list;
-  const { used, lessors, heavyCheck } = world.orders, between = ([from, to], share) => from + (to - from) * share, years = yearMs(world), list = [];
+  const { used, lessors, heavyCheck } = world.orders, changed = world.maintenance.engines.used, between = ([from, to], share) => from + (to - from) * share, years = yearMs(world), list = [];
   for (const { id: type, listings, engines } of world.aircraftMarket.types) {
     const facts = find(world.aircraftTypes.types, type), { body } = facts, cabins = world.cabin.starts.filter((s) => s.aircraft === type), places = world.airports.filter((a) => used.airportSizes.includes(a.size) && a.runways.some((r) => r.lengthM >= facts.runwayM));
     if (!facts.inService || facts.left || !cabins.length) continue;
@@ -43,8 +48,8 @@ function listed(world, seed, day) {
       const luck = (what) => chance(`${seed}:used:${type}:${place}:${what}`, world.chance), days = Math.round(between(used.listedDays, luck('days'))), early = Math.floor(days * luck('start')), turn = Math.floor((day + early) / days), from = turn * days - early, since = from * DAY;
       const roll = (what) => luck(`${turn}:${what}`), pick = (list_, what) => list_[Math.floor(roll(what) * list_.length)];
       const oldest = Math.min(used.oldestYears, ageOf(world, during(world, facts.inService), since)), youngest = Math.max(used.youngestYears, facts.noLongerMade ? ageOf(world, during(world, facts.noLongerMade), since) : 0); if (oldest < youngest) continue;
-      const age = between([youngest, oldest], roll('age')), hours = Math.round(age * used.hoursAYear[body] * between(used.hoursTimes, roll('hours'))), checked = Math.min(age, heavyCheck[body] * roll('check'));
-      list.push({ id: `${type}.${place}.${turn}`, type, built: Math.round(since - age * years), hours, cycles: Math.round(hours / (used.hoursAFlight[body] * between(used.flightTimes, roll('flights')))), checkedAt: Math.round(since - checked * years), engines: pick(engines, 'engines'), at: pick(places, 'at').iata, lessor: pick(lessors, 'lessor'), came: pick(cabins, 'cabin').id, until: (from + days) * DAY });
+      const age = between([youngest, oldest], roll('age')), hours = Math.round(age * used.hoursAYear[body] * between(used.hoursTimes, roll('hours'))), checked = Math.min(age, heavyCheck[body] * roll('check')), newer = age >= changed.changedFrom && roll('set') >= changed.firstShare ? age * between(changed.ages, roll('set-age')) : null;
+      list.push({ id: `${type}.${place}.${turn}`, type, built: Math.round(since - age * years), hours, cycles: Math.round(hours / (used.hoursAFlight[body] * between(used.flightTimes, roll('flights')))), checkedAt: Math.round(since - checked * years), engines: pick(engines, 'engines'), ...(newer === null ? {} : { engineBuilt: Math.round(since - newer * years) }), at: pick(places, 'at').iata, lessor: pick(lessors, 'lessor'), came: pick(cabins, 'cabin').id, until: (from + days) * DAY });
     }
   }
   kept = { world, seed, day, list }; return list;
@@ -55,8 +60,9 @@ export function usedOn(world, save, at) {
   return listed(world, save.seed, day).filter((x) => !taken.has(x.id)).map((x) => priced(world, x, at));
 }
 function priced(world, x, at) {
-  const facts = typeFacts(world, x.type), years = ageOf(world, x.built, at), cycle = world.orders.heavyCheck[facts.body], checkedAt = x.checkedAt ?? at - (years % cycle) * yearMs(world), condition = conditionOf(world, facts.body, years, ageOf(world, checkedAt, at)), value = valueOf(world, x.type, years, condition);
-  return { ...x, checkedAt, facts, years, condition, value, weekly: rentOf(world, x.type, value, years), checkDue: checkedAt + cycle * yearMs(world) };
+  const facts = typeFacts(world, x.type), years = ageOf(world, x.built, at), cycle = world.orders.heavyCheck[facts.body], checkedAt = x.checkedAt ?? at - (years % cycle) * yearMs(world), condition = conditionOf(world, facts.body, years, ageOf(world, checkedAt, at)), plain = valueOf(world, x.type, years, condition), engineYears = ageOf(world, x.engineBuilt ?? x.built, at), engineAdds = enginesAdd(world, x.type, years, engineYears);
+  // Younger engines come with an aircraft you buy. On a lease they belong to its owner, so the rent is the same.
+  return { ...x, checkedAt, facts, years, condition, engineYears, engineAdds, value: plain + engineAdds, weekly: rentOf(world, x.type, plain, years), checkDue: checkedAt + cycle * yearMs(world) };
 }
 // The three ways to lease a used aircraft: short and dear, or long and cheap with a bigger deposit.
 export const usedTerms = (world, x) => world.orders.leaseUsed.terms.map((t) => { const weekly = hundreds(x.weekly * t.times); return { ...t, weekly, deposit: weekly * t.depositWeeks }; });
@@ -87,7 +93,8 @@ export function leavingOf(world, save, plane, at) {
   const rules = world.orders, facts = typeFacts(world, plane.type ?? world.leases.offers.find((o) => o.id === plane.offer).type), flying = save.flights.some((f) => f.aircraft === plane.id && f.left && !f.landed), state = stateOf(world, plane, at);
   const base = { ...state, flying, booked: save.flights.filter((f) => f.aircraft === plane.id && f.seats && !f.left).length };
   // Never more than was paid for it, or a big order at a lower price could be sold on for a profit.
-  if (plane.bought) { const value = Math.min(valueOf(world, facts.type, state.years, state.condition), plane.bought.price); return { ...base, kind: 'sell', value, amount: hundreds(value * rules.sellingShare) }; }
+  // Engines are counted by their own age. bought.engines is what they added to the price.
+  if (plane.bought) { const care = save.maintenance?.planes[plane.id], own = care?.out?.set ?? care?.set, adds = own || care?.bare ? enginesAdd(world, facts.type, state.years, own ? ageOf(world, own.built, at) : null) : 0, value = Math.min(valueOf(world, facts.type, state.years, state.condition), plane.bought.price - (plane.bought.engines ?? 0)) + adds; return { ...base, kind: 'sell', value, amount: hundreds(value * rules.sellingShare) }; }
   const until = leaseEnd(world, plane), weeksLeft = Math.max(0, Math.ceil((until - at) / weekMs(world))), fee = Math.min(weeksLeft, rules.breakWeeks) * plane.weekly;
   return { ...base, kind: 'return', until, weeksLeft, fee, amount: plane.deposit - fee };
 }

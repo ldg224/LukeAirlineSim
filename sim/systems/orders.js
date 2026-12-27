@@ -63,7 +63,7 @@ export function orderNew(world, save, out, ask, now) {
   return { made, quote };
 }
 // A listing as the aircraft it would become.
-export const planeFrom = (x) => ({ type: x.type, came: x.came, built: x.built, checkedAt: x.checkedAt, hours: x.hours, cycles: x.cycles, engines: x.engines });
+export const planeFrom = (x) => ({ type: x.type, came: x.came, built: x.built, checkedAt: x.checkedAt, hours: x.hours, cycles: x.cycles, engines: x.engines, ...(x.engineBuilt ? { engineBuilt: x.engineBuilt } : {}) });
 // The same listing once it is taken. A bought one brings its seats with it, and a leased one's belong to its owner.
 function ownUsed(world, x, finance) { const own = planeFrom(x); if (finance === 'buy') { const { id: _, ...cabin } = structuredClone(find(world.cabin.starts, x.came)); own.cabin = cabin; } return own; }
 // What another cabin would take, fitted as soon as a listing is taken: the price and time of any refit.
@@ -74,7 +74,7 @@ export function takeUsed(world, save, out, { id, finance, years, letters, design
   const term = usedTerms(world, x).find((t) => t.years === years), wrong = checkRegistration(world, save, letters); if (wrong) return { problem: { kind: 'letters', text: wrong } }; if (finance !== 'buy' && !term) return { problem: { kind: 'order' } };
   const due = finance === 'buy' ? x.value : term.deposit, refit = design ? refitUsed(world, save, x, finance, design, now) : null, all = due + (refit?.total ?? 0); if (refit?.why && refit.why !== 'cash') return { problem: { kind: 'cabin' } }; if (!out.canPay(all)) return { problem: { kind: 'cash', short: all - save.cash } };
   const own = ownUsed(world, x, finance);
-  const plane = join(save, { ...own, registration: prefixOf(world, save) + letters, leasedAt: now, at: x.at, ...(finance === 'buy' ? { weekly: 0, deposit: 0, bought: { price: x.value } } : { weekly: term.weekly, deposit: term.deposit, lease: { until: Math.round(now + years * yearMs(world)), years, lessor: x.lessor } }) });
+  const plane = join(save, { ...own, registration: prefixOf(world, save) + letters, leasedAt: now, at: x.at, ...(finance === 'buy' ? { weekly: 0, deposit: 0, bought: { price: x.value, engines: x.engineAdds } } : { weekly: term.weekly, deposit: term.deposit, lease: { until: Math.round(now + years * yearMs(world)), years, lessor: x.lessor } }) });
   save.orders.taken = [...save.orders.taken, x.id]; out.pay(finance === 'buy' ? 'aircraft-bought' : 'deposits', due, { aircraft: plane.id });
   if (refit) { const done = fitCabin(world, save, out, plane.id, design, now); if (done.problem) return done; }
   return { plane };
