@@ -5,6 +5,7 @@ import { browser, read, readText, takeOver, writeText } from '../store.js';
 import { unpack } from '../pack.js';
 import { isUsableSave } from '../../sim/airline.js';
 import { CloudError, makeCloud } from './cloud.js';
+import { early } from './early.js';
 import { isWaiting, makeSync } from './sync.js';
 import { makeBundle, makeHolder } from './bundle.js';
 import { makeScreens } from './screens.js';
@@ -28,7 +29,7 @@ export async function openOnline(root, { world, fmt, now, notice, newer }) {
     return { many: more.length > 0, name: s.airline.name + (more.length ? ` and ${fmt.whole(more.length)} More` : ''), iata: s.airline.iata, home: s.airline.home, cash: sum((x) => x.cash), fleet: sum((x) => (x.fleet ?? []).length), at: Math.max(...all.map((x) => x.lastOpenedAt || x.foundedAt)), text: more.length ? text : airlines.partsOf(text)[saveKey] }; };
   const onScreen = async () => facts(await airlines.text());
   const download = ({ text, iata }) => { const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: `${game.backupName}-${iata}-${new Date(now()).toISOString().split('T')[0]}.json` }); link.click(); URL.revokeObjectURL(link.href); };
-  const cloud = makeCloud({ rules, now, renewed: (account) => store(keys.account, account) });
+  let sooner = await early; const cloud = sooner?.cloud ?? makeCloud({ rules, now, renewed: (account) => store(keys.account, account) });
   const screens = makeScreens(root, { world, fmt, rules, cloud, download, factsOf: async () => facts(await old.text()) });
   let sync, played, playing = false, stopped = false, misses = 0, leaving = false, closing = false, late = false, timer, due = Infinity;
   const unsaved = () => Boolean(sync) && isWaiting(sync.note()), show = () => { for (const look of watchers) look(); };
@@ -53,7 +54,10 @@ export async function openOnline(root, { world, fmt, now, notice, newer }) {
     if ((await cloud.load(uid, await cloud.head(uid), { whole: true })).text !== text) throw new CloudError('broken', 'What came back from your account wasn’t the same as what was sent. Everything is still in this browser.');
     old.place(null);
   }
-  const syncFor = (uid) => makeSync({ cloud, uid, rules, airlines, read: readText, write: writeText, now, usable: (text) => Boolean(openAll(text)), arrived: (here, all) => { if (!playing) screens.opening(here / all); },
+  const arrived = (here, all) => { if (!playing) screens.opening(here / all); };
+  // What early.js began, if it was for this account. Its pieces are in the cloud's hands by then, so settling only looks for anything newer. One that failed is tried again there, unless trying again would only mean waiting twice.
+  async function carryOn(uid) { const begun = sooner; sooner = null; if (begun?.uid !== uid) return; begun.listen(arrived); try { await begun.coming; } catch (error) { if (SLOW.includes(error.kind) || error.kind === 'signed-out') throw error; } }
+  const syncFor = (uid) => makeSync({ cloud, uid, rules, airlines, read: readText, write: writeText, now, usable: (text) => Boolean(openAll(text)), arrived,
     // It may have been played on another device since it was last open here: While You Were Away starts from whichever is later.
     newer(text) { writeText(game.seenKey, text && String(Math.max(Number(readText(game.seenKey)), openAll(text)[airlines.playedIn(text)].lastOpenedAt))); played = airlines.played(); if (playing) newer(); },
     lost(there) { late = true; if (playing) notice(there ? 'This airline had already been changed on another device, so that is what you see now. Your last change here wasn’t saved.' : 'Your airline was removed on another device.'); } });
@@ -90,10 +94,10 @@ export async function openOnline(root, { world, fmt, now, notice, newer }) {
     for (;;) {
       let account = stored(keys.account);
       if (!account) { airlines.place(null); store(keys.sync, null); sync = null; account = await screens.signIn({ said }); store(keys.account, account); screens.opening(); }
-      cloud.use(account); said = ''; sync ??= syncFor(account.uid);
+      if (cloud.account()?.refresh !== account.refresh) cloud.use(account); said = ''; sync ??= syncFor(account.uid);
       // Someone already signed in sees the game's usual first words, unless their airline takes a while to come.
       const slow = setTimeout(() => screens.opening(), rules.openingAfterMs);
-      try { await sync.settle(); clearTimeout(slow); await bringIn(account.uid); return; } catch (error) {
+      try { await carryOn(account.uid); await sync.settle(); clearTimeout(slow); await bringIn(account.uid); return; } catch (error) {
         clearTimeout(slow);
         if (error.kind === 'signed-out') { store(keys.account, null); said = error.message; continue; }
         if (!error.kind) console.error(error);

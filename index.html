@@ -12,7 +12,14 @@
 <link rel="stylesheet" href="styles/catch-up.css">
 <link rel="stylesheet" href="styles/routes.css">
 <link rel="stylesheet" href="styles/service.css">
+<script type="module" src="app/online/early.js"></script>
 <!-- first files: written by tools/preload.mjs -->
+<link rel="modulepreload" href="app/online/early.js">
+<link rel="modulepreload" href="app/browser.js">
+<link rel="modulepreload" href="app/online/cloud.js">
+<link rel="modulepreload" href="app/squash.js">
+<link rel="modulepreload" href="app/online/pieces.js">
+<link rel="preload" as="fetch" crossorigin href="config/online.json">
 <link rel="modulepreload" href="app/main.js">
 <link rel="modulepreload" href="app/store.js">
 <link rel="modulepreload" href="sim/systems.js">
@@ -90,7 +97,6 @@
 <link rel="modulepreload" href="app/sisters.js">
 <link rel="modulepreload" href="app/pack.js">
 <link rel="modulepreload" href="app/shelf.js">
-<link rel="modulepreload" href="app/squash.js">
 <link rel="modulepreload" href="app/catch-up.js">
 <link rel="modulepreload" href="app/dom.js">
 <link rel="modulepreload" href="app/figures.js">
@@ -106,8 +112,6 @@
 <link rel="modulepreload" href="app/views/found.js">
 <link rel="modulepreload" href="sim/starting.js">
 <link rel="modulepreload" href="app/online/online.js">
-<link rel="modulepreload" href="app/online/cloud.js">
-<link rel="modulepreload" href="app/online/pieces.js">
 <link rel="modulepreload" href="app/online/sync.js">
 <link rel="modulepreload" href="app/online/bundle.js">
 <link rel="modulepreload" href="app/online/screens.js">
@@ -192,7 +196,6 @@
 <link rel="preload" as="fetch" crossorigin href="data/news.json">
 <link rel="preload" as="fetch" crossorigin href="assets/map/outline.json">
 <link rel="preload" as="fetch" crossorigin href="assets/figures.json">
-<link rel="preload" as="fetch" crossorigin href="config/online.json">
 <link rel="preload" as="fetch" crossorigin href="data/tours.json">
 <link rel="preload" as="style" href="styles/dashboard.tokens.css">
 <link rel="preload" as="style" href="styles/dashboard.css">
