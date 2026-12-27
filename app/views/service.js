@@ -6,7 +6,7 @@ import { planFor, changeService } from '../../sim/live.js';
 import { flownRoutes, placesFrom, tryService, matchedFares } from '../../sim/routes.js';
 import { accessOf, tiersOf } from '../../sim/lounges.js';
 import { newProfile, profileOn, profileEffect, cabinOn, routeHours, stepAt, bandAt, isServed } from '../../sim/service.js';
-import { firstPlanes, typeFacts } from '../../sim/fleet.js';
+import { firstPlanes, typeFacts, typeOf } from '../../sim/fleet.js';
 
 // work is what the player has changed and not saved yet. It lasts while the game is open, so looking at another page loses nothing.
 let work = null, cabin = null;
@@ -32,7 +32,7 @@ export function show(root, ctx, id) {
   let priced = null;
   function flightFor(band) {
     const own = routes.filter((r) => r.flights && bandAt(rules, r.hours) === band); if (own.length) return busiest(own);
-    priced ??= examples([...(save.fleet.length ? save.fleet : firstPlanes(world))].sort((x, y) => typeFacts(world, y.type).rangeKm - typeFacts(world, x.type).rangeKm)[0]); return priced.find((x) => bandAt(rules, x.hours) === band);
+    priced ??= examples([...(save.fleet.length ? save.fleet : firstPlanes(world))].sort((x, y) => typeFacts(world, typeOf(world, y)).rangeKm - typeFacts(world, typeOf(world, x)).rangeKm)[0]); return priced.find((x) => bandAt(rules, x.hours) === band);
   }
   let flight = editing === null ? null : busiest(stopsOf(editing)).id, asking = null, making = null, drag = null, timer = 0;
   const stops = () => stopsOf(editing), trip = () => stops().find((x) => x.id === flight) ?? stops()[0], piece = (p = current(), kind = cabin, at = trip()) => cabinOn(world, p, kind, at.craft, at.a, at.b), set = () => current().cabins[cabin], fitted = (kind) => crafts.some((c) => c.cabins.some((x) => x.class === kind));
