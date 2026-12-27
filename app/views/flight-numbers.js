@@ -1,7 +1,7 @@
 // One flight number: its next flights, how it has done, its fares and its number. #flight-numbers/<number>, reached from its route.
 import { meetRows } from '../meets.js';
 import { meetings } from '../../sim/routes.js';
-import { backTo, esc, placeName } from '../dom.js';
+import { backTo, esc, pageHead, placeName } from '../dom.js';
 import { renumberWrong } from '../numbers.js';
 import { MINUTE, DAY, WEEK, localAt, mondayOf, weekday } from '../../sim/clock.js';
 import { airportOf, leavingAppeal } from '../../sim/demand.js';
@@ -15,13 +15,18 @@ import { cabinFare } from '../../sim/seating.js';
 export const needs = ['pricing'];
 export const styles = ['network.tokens', 'network', 'schedules.tokens', 'schedules'];
 const last = (world) => world.cabin.classes.at(-1).id;
+const LEVELS = { flight: 'Its Own', route: "Its Route's", airline: "The Airline's" };
+// Saves new flight fares. Whoever has booked keeps their price.
+function saveFares(ctx, draft) { const done = ctx.act('pricing', (mine, s, out) => { Object.assign(mine, withFares(s, draft).pricing); out.resell(); }); ctx.notice(done.problem ? 'These fares could not be saved.' : 'Fares saved. Everyone who has booked keeps their price.'); return !done.problem; }
 const effectText = (fmt, by) => (Math.abs(by) < 1000 / 2 ? 'Changes Little' : `${by > 0 ? 'Adds' : 'Loses'} About ${fmt.money(Math.round(Math.abs(by) / 1000) * 1000)} a Week`);
 
 export function show(root, ctx, id = '') {
-  const one = numbersOf(ctx.world, ctx.save, ctx.now()).find((x) => String(x.n) === id); if (!one) { ctx.go('#routes'); return; }
+  const one = numbersOf(ctx.world, ctx.save, ctx.now()).find((x) => String(x.n) === id); // The list of numbers is gone: its old address goes on to the routes. The heading is there for the moment that takes.
+  if (!one) { root.innerHTML = `<div class="page">${pageHead('Routes')}</div>`; ctx.go('#routes'); return; }
   return showNumber(root, ctx, one.n);
 }
 const clock = (fmt, minutes) => fmt.time(minutes * MINUTE, 'UTC');
+const fareText = ({ world, save, fmt, now }, x, route) => { if (x.plane.freighter) return 'Freight Only'; const all = x.days.map((d) => numberFare(world, save, route, x.from, d, x.n, now())), [low, high] = [Math.min(...all), Math.max(...all)]; return low === high ? fmt.money(low) : `${fmt.money(low)} to ${fmt.money(high)}`; };
 const dots = (fmt, days) => `<span class="net-week" aria-label="${days.length === WEEK.length ? 'Every day' : days.join(', ')}">${WEEK.map((d) => `<i class="${days.includes(d) ? 'is-on' : ''}">${d[0]}</i>`).join('')}</span>`;
 function showNumber(root, ctx, n) {
   const { world, fmt } = ctx, { nextDays, resultBars, meetsShown } = world.settings.network, airport = (iata) => airportOf(world, iata), city = (iata) => esc(placeName(airport(iata))), zone = homeZone(world, ctx.save);
