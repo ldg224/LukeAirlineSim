@@ -1,1 +1,15 @@
 /* LAS v2: demand bars and the before-you-open panel (GAME2). */
+.demand-ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); padding: 0 var(--card-x) var(--card-y); }
+.demand-way h3 { font-size: var(--text-m); margin: 0 0 var(--s2); }
+.demand-way ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
+.demand-way li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: var(--s1) var(--s2); }
+.demand-way li b { font-size: var(--text-l); }
+.demand-way li .dim { font-size: var(--text-s); }
+.demand-way li .meter { grid-column: 1 / -1; }
+.demand-facts { display: flex; flex-wrap: wrap; gap: var(--s6); margin: 0; padding: 0 var(--card-x) var(--s4); }
+.demand-facts dt { font-size: var(--text-s); color: var(--ink-dim); }
+.demand-facts dd { margin: 0; font-size: var(--text-l); font-weight: var(--bold); }
+/* On a phone the two ways stay side by side, so the route page's flights aren't pushed far down. */
+[data-layout="phone"] .demand-ways { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
+[data-layout="phone"] .demand-way li { display: flex; flex-wrap: wrap; row-gap: var(--s1); }
+[data-layout="phone"] .demand-way li > span:first-child, [data-layout="phone"] .demand-way li .meter { flex: 0 0 100%; }
