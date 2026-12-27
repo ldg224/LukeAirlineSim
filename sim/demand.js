@@ -128,7 +128,9 @@ export function shareOut(world, market, usualFare, day, mine) {
   const us = add(weights, (w) => w); if (!us) return { want: [], by: [], asked: [], us, them };
   // Fares also change how many people travel at all, as far as this airline carries them. Where only trips with a change exist, some people stay at home.
   const mood = add(mine.map((f, i) => weights[i] * (usualFare / feels(f)) ** demand.totalDemandFarePower), (x) => x) / us, all = people * (them ? 1 : Math.max(...mine.map(slow))) * (1 + (us / (us + them)) * (mood - 1));
-  const asked = weights.map((w) => (all * w) / (us + them)), kinds = world.cabin.classes.map((c) => c.id), rows = mine.map((f) => f.cabins ?? [{ id: kinds.at(-1), seats: f.seats, share: 1 }]), down = mine.map(() => 0), by = mine.map(() => ({}));
+  // Where it is known how many seats the others have, some of the people who find them full come to this airline instead.
+  const full = market.rivalSeatsAWeek === undefined ? 0 : Math.max(0, (all * them) / (us + them) - market.rivalSeatsAWeek / 2 / WEEK.length) * world.living.people.triesOthers;
+  const asked = weights.map((w) => (all * w) / (us + them) + (full * w) / us), kinds = world.cabin.classes.map((c) => c.id), rows = mine.map((f) => f.cabins ?? [{ id: kinds.at(-1), seats: f.seats, share: 1 }]), down = mine.map(() => 0), by = mine.map(() => ({}));
   // One cabin at a time, from the front. Some people who can't get a seat in it take the next one back. The others try the airline's other flights that day, then other airlines.
   for (const kind of kinds) {
     const cabin = rows.map((r) => r.find((c) => c.id === kind)), want = cabin.map((c, i) => (c ? asked[i] * c.share + down[i] : 0)), seats = cabin.map((c) => c?.seats ?? 0); let over = 0;
