@@ -7,7 +7,7 @@ import { ageOf } from './aircraft-market.js';
 import { craftOf } from './fleet.js';
 import { flightHours } from './geo.js';
 import { fareFor } from './live.js';
-import { classesOn, enginesHour, flightOn, freightOn, fuelPrice, kindOf, officeFor, routeCalled, routesOf, sellOn, usualFare, weeklyFor } from './living-costs.js';
+import { careOf, careOn, classesOn, cleansFor, enginesHour, flightOn, freightOn, fuelPrice, kindOf, officeFor, routeCalled, routesOf, sellOn, usualFare, weeklyFor } from './living-costs.js';
 import { effectOn } from './service.js';
 import { limitOn, limitedOn } from './living-limits.js';
 import { usedBy } from './rights.js';
@@ -37,7 +37,8 @@ const abroadToo = (world, me) => !world.living.look.staysHome.includes(me.kind);
 export const mayFly = (world, me, r) => (r.abroad ? abroadToo(world, me) && r.nations.some((n) => me.nations.has(n)) && limitOn(world, me, r).allowed : me.nations.has(r.nations[0]));
 
 // How long one there-and-back trip keeps an aircraft busy, in hours, with the time on the ground at both ends.
-export const tripHours = (world, kind, r) => WAYS * (flightOn(world, kind, r).hours + world.airlines.rules.aircraftWeek[kind.body].turnHours);
+export const tripHours = (world, kind, r, style) => WAYS * (flightOn(world, kind, r).hours + turnHours(world, kind, r, style));
+const turnHours = (world, kind, r, style) => world.airlines.rules.aircraftWeek[kind.body].turnHours + cleansFor(world, kind, r, style) / 60;
 export const routeOfTrip = (world, plane, trip) => routeCalled(world, routeId(plane.base, trip.to));
 // Flights in a week, both ways, for this many trips there and back a day.
 export const flightsFor = (perDay) => perDay * WAYS * WEEK.length;
@@ -115,7 +116,9 @@ export function weekOn(world, { r, people, kinds, others, percent, style, at }) 
   return all;
 }
 // What one flight costs before anyone boards, today.
-export const costOf = (world, kind, r, engines, at, extra = enginesHour(world, kind, engines, at)) => { const f = flightOn(world, kind, r); return f.fixed + f.fuelKg * fuelPrice(world, at) + f.hours * extra; };
+export const costOf = (world, kind, r, engines, at, style, extra = enginesHour(world, kind, engines, at)) => { const f = flightOn(world, kind, r); return f.fixed + f.fuelKg * fuelPrice(world, at) + f.hours * extra + careOn(world, kind, r, style); };
+// What is left of a week's flying after the days an aircraft spends having new seats fitted.
+export const fliesFor = (world, kind, style, hours) => 1 - careOf(world, kind, style).lost * hours;
 // The hours an aircraft flies and the flights it makes in a week.
 export const flyingOf = (world, plane) => { const kind = kindOf(world, plane); let hours = 0, flights = 0; for (const trip of plane.trips) { const n = flightsFor(trip.perDay); flights += n; hours += n * flightOn(world, kind, routeOfTrip(world, plane, trip)).hours; } return { hours, flights }; };
 export const yearsOld = (world, plane, at) => ageOf(world, plane.built, at);
@@ -128,11 +131,11 @@ export function weekForAll(world, save, day) {
     for (const row of here.values()) { const x = weekOn(world, { r, people, kinds: [...row.kinds.values()], others: othersOn(world, save, r, row.id, day), percent: fareOf(living, row.id, r), style: aboutAirline(world, row.id).style, at }); fill.set(row.id, Math.round((100 * x.sold) / x.seats)); per.set(`${row.id} ${n}`, x); }
   }
   for (const [id, a] of Object.entries(living.airlines)) {
-    const places = new Set(); let people = 0;
+    const places = new Set(), { style } = aboutAirline(world, id); let people = 0;
     const planes = a.planes.map((plane) => {
-      const kind = kindOf(world, plane), { hours, flights } = flyingOf(world, plane), { wages, checks } = weeklyFor(world, kind, hours, flights, yearsOld(world, plane, at)); let made = -plane.weekly - wages - checks;
-      for (const trip of plane.trips) { const r = routeOfTrip(world, plane, trip), x = per.get(`${id} ${r.n}`), part = (flightsFor(trip.perDay) * kind.seats) / x.seats; made += x.made * part - flightsFor(trip.perDay) * costOf(world, kind, r, plane.engines.built, at); people += x.sold * part; for (const e of r.ends) places.add(e); }
-      return Math.round(made);
+      const kind = kindOf(world, plane), { hours, flights } = flyingOf(world, plane), { wages, checks } = weeklyFor(world, kind, hours, flights, yearsOld(world, plane, at)); let flown = 0;
+      for (const trip of plane.trips) { const r = routeOfTrip(world, plane, trip), x = per.get(`${id} ${r.n}`), part = (flightsFor(trip.perDay) * kind.seats) / x.seats; flown += x.made * part - flightsFor(trip.perDay) * costOf(world, kind, r, plane.engines.built, at, style); people += x.sold * part; for (const e of r.ends) places.add(e); }
+      return Math.round(flown * fliesFor(world, kind, style, hours) - plane.weekly - wages - checks);
     });
     airlines.set(id, { planes, people: Math.round(people), profit: Math.round(add(planes, (x) => x) - (places.size ? officeFor(world, [...places]) : 0)) });
   }
@@ -143,13 +146,13 @@ export const isMonday = (day) => weekday(day) === WEEK[0];
 // ---- Times of day ----
 // One day of an aircraft: its flights in order, with the minutes on the clock of each place counted from midnight where the flight starts. They follow from its trips, so nothing about times is saved.
 export function dayOf(world, save, id, plane, day) {
-  const { from, spreadMinutes } = world.living.day, kind = kindOf(world, plane), step = world.flying.stepMinutes, turn = world.airlines.rules.aircraftWeek[kind.body].turnHours * 60, noon = momentOn(day) + DAY / 2, neat = (m) => Math.round(m / step) * step, base = airportOf(world, plane.base), legs = [];
+  const { from, spreadMinutes } = world.living.day, kind = kindOf(world, plane), step = world.flying.stepMinutes, { style } = aboutAirline(world, id), noon = momentOn(day) + DAY / 2, neat = (m) => Math.round(m / step) * step, base = airportOf(world, plane.base), legs = [];
   let clock = minutesOf(from) + neat(spreadMinutes * luck(world, save, `${plane.registration}:first`));
   // The longest trips come first, and shorter ones to one place are spread between the others.
   const trips = [...plane.trips].sort((a, b) => routeOfTrip(world, plane, b).km - routeOfTrip(world, plane, a).km || (a.to < b.to ? -1 : 1)), rounds = Math.max(0, ...trips.map((t) => t.perDay));
   for (let i = 0; i < rounds; i++) for (const t of trips) if (i < t.perDay) {
-    const r = routeOfTrip(world, plane, t), there = airportOf(world, t.to), minutes = neat(flightOn(world, kind, r).hours * 60), ahead = (offsetAt(noon, there.zone) - offsetAt(noon, base.zone)) / MINUTE, back = clock + minutes + neat(turn);
-    legs.push({ airline: id, plane, route: r.id, from: plane.base, to: t.to, leaves: clock, lands: clock + minutes + ahead, minutes }, { airline: id, plane, route: r.id, from: t.to, to: plane.base, leaves: back + ahead, lands: back + minutes, minutes }); clock = back + minutes + neat(turn);
+    const r = routeOfTrip(world, plane, t), there = airportOf(world, t.to), minutes = neat(flightOn(world, kind, r).hours * 60), ahead = (offsetAt(noon, there.zone) - offsetAt(noon, base.zone)) / MINUTE, turn = neat(turnHours(world, kind, r, style) * 60), back = clock + minutes + turn;
+    legs.push({ airline: id, plane, route: r.id, from: plane.base, to: t.to, leaves: clock, lands: clock + minutes + ahead, minutes }, { airline: id, plane, route: r.id, from: t.to, to: plane.base, leaves: back + ahead, lands: back + minutes, minutes }); clock = back + minutes + turn;
   }
   return legs;
 }

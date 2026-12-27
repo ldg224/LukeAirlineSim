@@ -5,7 +5,7 @@ import { airportWeekly } from './costs.js';
 import { airportOf } from './demand.js';
 import { enginesHour, kindOf, reaches, routesOf, weeklyFor } from './living-costs.js';
 import { newAt, newRent, onOrder, orderNew, putUp, rentAgain, startOfDay, waitFor } from './market.js';
-import { WAYS, aboutAirline, backOn, badBoss, costOf, fareOf, flightsFor, flyingOf, isThere, luck, mayFly, momentOn, othersOn, place, routeOfTrip, skiesOf, tripHours, weekOn, slotEnds, takesOf, yearsOld } from './living-skies.js';
+import { WAYS, aboutAirline, backOn, badBoss, costOf, fareOf, fliesFor, flightsFor, flyingOf, isThere, luck, mayFly, momentOn, othersOn, place, routeOfTrip, skiesOf, tripHours, weekOn, slotEnds, takesOf, yearsOld } from './living-skies.js';
 import { limitRoom, limitedOn, settleSlots, slotRoom, slotsWeekly } from './living-limits.js';
 
 const add = (list, value) => { let sum = 0; for (const x of list) sum += value(x); return sum; }, clamp = (n, from, until) => Math.min(until, Math.max(from, n));
@@ -21,7 +21,7 @@ const routesFrom = new WeakMap();
 // The routes an airline thinks about from one of its airports with one kind of aircraft, busiest first.
 function choicesFor(world, me, kind, base) {
   if (!routesFrom.has(world.airlines)) routesFrom.set(world.airlines, new Map()); const known = routesFrom.get(world.airlines), key = `${me.id} ${base} ${kind.key}`;
-  if (!known.has(key)) known.set(key, routesOf(world).from.get(base).filter((r) => mayFly(world, me, r) && reaches(world, kind, r)).slice(0, world.living.look.routes).map((r) => ({ r, to: r.ends[0] === base ? r.ends[1] : r.ends[0], hours: tripHours(world, kind, r), limit: limitedOn(world, me, r) })));
+  if (!known.has(key)) known.set(key, routesOf(world).from.get(base).filter((r) => mayFly(world, me, r) && reaches(world, kind, r)).slice(0, world.living.look.routes).map((r) => ({ r, to: r.ends[0] === base ? r.ends[1] : r.ends[0], hours: tripHours(world, kind, r, me.style), limit: limitedOn(world, me, r) })));
   return known.get(key);
 }
 
@@ -45,7 +45,7 @@ export function bestDay(world, save, id, plane, day) {
   for (const base of basesFor(world, save, me, mine, day)) {
     const seen = choicesFor(world, me, kind, base).map((c) => ({ ...c, n: 0, had: 0, next: null, view: null, cost: 0 })); let left = room, made = 0;
     const worth = (c) => {
-      const view = (c.view ??= viewOf(world, save, id, c.r, day)), flights = flightsFor(c.n + 1); c.cost ||= costOf(world, kind, c.r, plane.engines.built, at, engines);
+      const view = (c.view ??= viewOf(world, save, id, c.r, day)), flights = flightsFor(c.n + 1); c.cost ||= costOf(world, kind, c.r, plane.engines.built, at, me.style, engines);
       const all = weekOn(world, { ...view, kinds: [...view.kinds, { kind, flights }] }).made - view.now - flights * c.cost; return { all, more: (all - c.had) * view.eye - (c.n || places.has(c.to) ? 0 : airportWeekly(world, airportOf(world, c.to))) - slotEnds(world, c.r).reduce((sum, iata) => sum + slotsWeekly(world, save, id, iata, had(iata), WAYS), 0) };
     };
     // What this week would take so far of each limit between countries, and of the slots at each airport.
@@ -62,7 +62,7 @@ export function bestDay(world, save, id, plane, day) {
 // What an aircraft would bring this airline in a week before its rent, or null when there is nothing for it to do. Types it likes or flies already are worth a little more to it.
 export function worthOf(world, save, id, plane, day) {
   const best = bestDay(world, save, id, plane, day); if (!best) return null; const me = aboutAirline(world, id), { look } = world.living, kind = kindOf(world, plane), { hours, flights } = flyingOf(world, { ...plane, ...best }), { wages, checks } = weeklyFor(world, kind, hours, flights, yearsOld(world, plane, momentOn(day)));
-  return { ...best, worth: (best.made - wages - checks) * (me.types.has(plane.type) ? look.likedTimes : 1) * (save.living.airlines[id].planes.some((p) => p.type === plane.type) ? look.hasTimes : 1) };
+  return { ...best, worth: (best.made * fliesFor(world, kind, me.style, hours) - wages - checks) * (me.types.has(plane.type) ? look.likedTimes : 1) * (save.living.airlines[id].planes.some((p) => p.type === plane.type) ? look.hasTimes : 1) };
 }
 
 // ---- What an airline does when it sits down to work ----

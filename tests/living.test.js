@@ -45,7 +45,7 @@ test('another airline has another world', () => { const other = bringForward({ .
 test('every airline flies only what the player could: in reach, where it may, and no longer than a day', () => {
   let flying = 0;
   for (const id of ids) for (const plane of planesOf(after, later, id)) {
-    const kind = kindOf(world, plane), me = aboutAirline(world, id), trips = plane.trips.map((t) => ({ ...t, r: routeOfTrip(world, plane, t) })), hours = trips.reduce((sum, t) => sum + t.perDay * tripHours(world, kind, t.r), 0); if (!trips.length) continue; flying += 1;
+    const kind = kindOf(world, plane), me = aboutAirline(world, id), trips = plane.trips.map((t) => ({ ...t, r: routeOfTrip(world, plane, t) })), hours = trips.reduce((sum, t) => sum + t.perDay * tripHours(world, kind, t.r, me.style), 0); if (!trips.length) continue; flying += 1;
     for (const { r } of trips) { assert.ok(reaches(world, kind, r), `${plane.type} reaches ${r.id}`); assert.ok(mayFly(world, me, r), `${id} may fly ${r.id}`); }
     assert.ok(hours <= world.living.day.hours[kind.body] || (trips.length === 1 && trips[0].perDay === 1 && hours <= world.living.day.longestHours), `${plane.registration} is busy for ${hours} hours`);
   }

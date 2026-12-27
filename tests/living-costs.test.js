@@ -9,9 +9,10 @@ import { flightMoney, total } from '../sim/costs.js';
 import { advance, marketOf, planFor, startWeek } from '../sim/live.js';
 import { cabinsOn } from '../sim/seating.js';
 import { fillWeek } from '../sim/timetable.js';
+import { cleaningCost, seatsPerHour } from '../sim/cabin-care.js';
 import { flownNow, limitsFlown } from '../tools/living-routes.mjs';
 import { DAY, WEEK } from '../sim/clock.js';
-import { classesOn, enginesHour, filled, flightOn, freightOn, fuelPrice, kindOf, officeFor, reaches, routesOf, sellOn, usualFare, weeklyFor } from '../sim/living-costs.js';
+import { careOn, classesOn, cleansFor, enginesHour, filled, flightOn, freightOn, fuelPrice, kindOf, officeFor, reaches, routesOf, sellOn, usualFare, weeklyFor } from '../sim/living-costs.js';
 
 const START = Date.UTC(2027, 0, 4), save = bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, START, world), world), { routes } = routesOf(world);
 const kinds = world.cabin.starts.map((s) => kindOf(world, { type: s.aircraft, came: s.id, engines: world.aircraftMarket.types.find((t) => t.id === s.aircraft).engines[0], built: START, checkedAt: START, hours: 0, cycles: 0 }));
@@ -50,4 +51,11 @@ test('five weeks flown for real, with every bill, come to what the quick sums sa
   const kind = kindOf(world, plane), r = routesOf(world).byId.get('ADL-MEL'), f = flightOn(world, kind, r), n = flown.length / 4, them = r.today * world.demand.rivals.usualTimes, one = sellOn(world, kind, r, world.service.usual, r.people / (n * world.demand.rivals.usualTimes + them), usualFare(world, r, at), at);
   const week = weeklyFor(world, kind, n * f.hours, n, years), mine = n * (one.made + freightOn(world, kind, r, one.sold, (n + r.today) / 2) - f.fixed - f.hours * enginesHour(world, kind, built, at) - f.fuelKg * fuelPrice(world, at)) - week.wages - week.checks - officeFor(world, ends);
   assert.ok(Math.abs(mine / real - 1) < 0.05, `${Math.round(mine)} a week, and the game really made ${Math.round(real)}`);
+});
+test('an airline pays for new seats and for its own way of cleaning, and its passengers feel both', () => {
+  const type = 'a320-200', kind = kinds.find((k) => k.type === type), r = routes.find((x) => x.id === 'ADL-MEL'), start = world.cabin.starts.find((s) => s.aircraft === type), { hours } = flightOn(world, kind, r);
+  for (const [style, clean] of Object.entries(world.cabinCare.byStyle)) {
+    const level = world.cabinCare.cleaning.find((x) => x.id === clean), { cost } = seatsPerHour(world, type, start, level); assert.ok(Math.abs(careOn(world, kind, r, style) - (hours * cost + cleaningCost(world, level, kind.seats, hours))) < 1e-6, style);
+    const more = cleansFor(world, kind, r, style); assert.ok(level.takes === 1 ? more === 0 : level.takes > 1 ? more > 0 : more <= 0, style);
+  }
 });
