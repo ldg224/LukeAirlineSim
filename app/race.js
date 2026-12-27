@@ -25,7 +25,7 @@ export function tableCard(ctx) {
 
 // ---- What the others did on the player's routes ----
 const DID = { opened: 'started flying here', more: 'added flights', fewer: 'cut flights', left: 'stopped flying here', 'fare-up': 'raised its fares', 'fare-down': 'cut its fares', retired: 'retired an aircraft', trouble: 'is short of money', closed: 'went broke' };
-const WHY = { 'full-flights': ', as its flights were full', 'empty-flights': ', as too many seats were empty', 'better-elsewhere': ' for a better route', 'losing-money': ', as it was losing money', 'cannot-pay': ', as it couldn’t pay its bills', 'old-aircraft': ', as it was too old' };
+const WHY = { 'full-flights': ', as its flights were full', 'empty-flights': ', as too many seats were empty', 'better-elsewhere': ' for a better route', 'losing-money': ', as it was losing money', 'cannot-pay': ', as it couldn’t pay its bills', 'old-aircraft': ', as it was too old', 'price-war': ' in a price war' };
 export function movesCard(ctx) {
   const { world, save, fmt, home } = ctx, list = onYourRoutes(world, save, ctx.now(), world.settings.ui.race); if (!list.length) return '';
   const why = ({ because, type }) => (because?.id === 'undercut' ? `, as ${because.facts.by === YOU ? 'yours' : `${esc(airlineOf(world, because.facts.by).name)}’s`} were lower` : because?.id === 'new-aircraft' && type ? ` with a ${esc(typeOf(world, type).name)}` : WHY[because?.id] ?? '');
