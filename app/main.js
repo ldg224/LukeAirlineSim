@@ -30,7 +30,7 @@ import { tapNotes } from './tap-notes.js';
 
 const app = document.getElementById('app'), root = document.documentElement, noticeBox = document.getElementById('notice');
 const now = () => Date.now(), START = 'start';
-let world, save, online, sisters, following = false, flying = false, turn = 0, fmt, fig, clock, film, shown = '#', screen = {}, leave = () => {}, noticeTimer;
+let world, save, online, sisters, following = false, flying = false, turn = 0, past = null, fmt, fig, clock, film, shown = '#', screen = {}, leave = () => {}, noticeTimer;
 
 function notice(message) {
   clearTimeout(noticeTimer);
@@ -62,8 +62,8 @@ function catchUp(later = false) {
 
 // The other airlines are called what they are called in the airline that is opening.
 const opening = (next) => { world.airlines = airlinesFor(world, next); return next; };
-// The open airline. One that can't be read is kept beside it (app/sisters.js).
-const readSave = async () => opening(await sisters.read());
+// The open airline. One that can't be read is kept beside it (app/sisters.js), and past is the name of one from before The Great Reset.
+const readSave = async () => { past = null; return opening(await sisters.read()); };
 
 // The saved airline was changed by another tab or another device: show that one. Until it is open, the old one must not be saved over it.
 async function follow() { const at = scrollY; turn += 1; flying = false; following = true; try { sisters.again(); save = await readSave(); } finally { following = false; } if (save && isLong(save.advancedTo)) await wake(); draw(); scrollTo(0, at); }
@@ -125,7 +125,7 @@ async function openAirline(at, show) {
 const goToDashboard = () => { history.replaceState(null, '', '#dashboard'); draw(true); };
 
 function context() {
-  return { world, save, fmt, fig, now, notice, keep, planOf, setTheme, theme: () => root.dataset.theme, home: save && world.airports.find((a) => a.iata === save.airline.home), isPhone, online, redraw: () => draw(true), refreshMenu: showCount,
+  return { world, save, past, fmt, fig, now, notice, keep, planOf, setTheme, theme: () => root.dataset.theme, home: save && world.airports.find((a) => a.iata === save.airline.home), isPhone, online, redraw: () => draw(true), refreshMenu: showCount,
     go: (hash) => { location.hash = hash; },
     // The one way a page changes a part of the airline: brings it up to date, makes the change, and saves. Gives back { problem } if it couldn't be done.
     act: (system, change) => { const done = act(save, now(), world, system, change); if (!done.problem) { Object.assign(save, done.save); keep(); showCount(); } return done; },
@@ -139,7 +139,7 @@ function context() {
       start: async (input, amount) => { const done = await sisters.start(input, amount); if (!done.problem) await openAirline(done.at, () => arrive()); return done; } },
     // A new airline gets a moment of its own on the way to its dashboard.
     startAirline: async (next) => {
-      take(next); const at = homeNow();
+      if (past) { sisters.clear(); past = null; } take(next); const at = homeNow();
       const words = { home: placeName(at), airports: fmt.whole(world.airports.length), countries: fmt.whole(countriesIn(world.airports)), cash: fmt.money(save.cash) };
       const shown = await playFilm(app, { world, loading: film, words, mostWaitMs: world.settings.film.mostWaitMs });
       return arrive(shown);
@@ -199,7 +199,7 @@ try {
   root.dataset.theme = readText(world.settings.game.themeKey) === 'dark' ? 'dark' : 'light';
   watchSize();
   // Signs in first, when accounts are on, and gets the player's airlines from their account.
-  sisters = makeSisters({ world, now, opening: () => following, current: () => save, swap: (next) => Object.assign(save, next), changed: (flown) => online?.changed(flown), unread: () => notice(`Your saved airline could not be read. ${online ? 'Reload the page to try again.' : 'A copy has been kept in this browser.'}`) });
+  sisters = makeSisters({ world, now, opening: () => following, current: () => save, swap: (next) => Object.assign(save, next), changed: (flown) => online?.changed(flown), past: (name) => { past = name; }, unread: () => notice(`Your saved airline could not be read. ${online ? 'Reload the page to try again.' : 'A copy has been kept in this browser.'}`) });
   online = await openOnline(app, { world, fmt, now, notice, newer: follow });
   sisters.again(true); save = await readSave();
   addEventListener('hashchange', visit); app.addEventListener('pointerover', getReady);

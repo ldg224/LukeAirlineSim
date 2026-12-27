@@ -20,6 +20,7 @@ import { boxRoom, boxesADay, slotPrice, slotsLeft } from '../sim/slots.js';
 import { wantedAWeek } from '../sim/cargo.js';
 import { gatesAt, holderOf, rentOf } from '../sim/gates.js';
 import { gatesWeek } from '../sim/living-gates.js';
+import { newSister } from '../sim/systems/sisters.js';
 import { limitFor, usedBy } from '../sim/rights.js';
 import { pack, unpack } from '../app/pack.js';
 
@@ -113,7 +114,7 @@ test('an airline that owes money gives its worst aircraft back, and one that goe
   assert.ok(!airlinesNow(after, closed).includes(id)); assert.equal(gone.because.id, 'cannot-pay'); assert.equal(told(closed, 'closed').length, 1); assert.ok([...skiesOf(after, closed).on.values()].every((here) => !here.has(id))); assert.ok(tableOf(after, closed).some((x) => x.airline === id), 'it flew last week, so it is in that table for the last time'); assert.ok(!tableOf(after, advance(closed, on(12), after)).some((x) => x.airline === id));
   const put = listed(after, closed).filter((x) => x.because?.id === 'closed'); assert.ok(put.length); for (const x of put) { assert.ok(left.includes(x.registration)); assert.equal(x.because.facts.airline, id); } assert.ok(isUsableSave(sent(closed), closed.version, after));
   // New owners start it again from nothing.
-  const again = sent(closed); again.living.gone.find((x) => x.id === id).back = closed.living.day + 1; const back = advance(again, on(11) + 2 * DAY, after); assert.ok(airlinesNow(after, back).includes(id)); assert.equal(back.living.airlines[id].since, closed.living.day + 1); assert.ok(back.living.airlines[id].planes.length <= 1); assert.ok(!back.living.gone.some((x) => x.id === id)); assert.equal(told(back, 'started').at(-1).because.id, 'new-owners');
+  const again = sent(closed); again.living.gone.find((x) => x.id === id).back = closed.living.day + 1; const back = advance(again, on(11) + 2 * DAY, after); assert.ok(airlinesNow(after, back).includes(id)); assert.equal(back.living.airlines[id].since, closed.living.day + 1); assert.ok(back.living.airlines[id].planes.length <= 1); assert.ok(!back.living.gone.some((x) => x.id === id)); assert.deepEqual(told(back, 'started').at(-1).because, { id: 'new-owners', facts: { since: closed.living.gone.find((x) => x.id === id).day } });
 });
 test('a bad boss comes now and then, never to a new airline, and leaves again', () => {
   const { bossDays, bossShare, safeDays } = after.living.trouble, turns = 40, days = ids.flatMap((id) => Array.from({ length: turns }, (_, n) => ({ id, day: living.began + safeDays + n * bossDays }))), share = days.filter(({ id, day }) => badBoss(after, later, id, day)).length / days.length; assert.ok(share > bossShare / 2 && share < bossShare * 2, String(share));
@@ -145,5 +146,11 @@ test('every gate that can be rented is free on the first day, and the airlines r
 });
 test('freight is shared with whoever flies there now, and only the people who are back send any', () => {
   const [route] = [...skiesOf(after, later).on.keys()].map((n) => routesOf(after).routes[n]), [a, b] = route.ends, usual = wantedAWeek(world, a, b), now = wantedAWeek(after, a, b, later); assert.ok(Math.abs(now.kg / usual.kg - backOn(after, later.living, route)) < 1e-9); assert.equal(now.theirs, othersOn(after, later, route, YOU, living.day).flights / 2); for (const key of ['kg', 'theirs', 'peopleAWeek', 'rivalFlightsAWeek']) assert.equal(wantedAWeek(world, a, b, { timetables: [] })[key], usual[key]);
+});
+test('another airline of the player starts in the same world, without what is only the first one\'s', () => {
+  const parent = sent(later), [gate] = gatesAt(world, 'MEL').filter((g) => holderOf(after, 'MEL', g, parent) === 'offered'); parent.gates.moved[`MEL ${gate.id}`] = YOU; parent.market.offers = [{ listing: parent.market.list[0].id, kind: 'lease', amount: 1 }];
+  const note = { n: 1, amount: 2e7, found: { at: later.advancedTo, name: 'Second Air', iata: 'Z9', icao: 'SEC', home: 'BNE', colour: '#07402f' } }, second = bringForward(newSister(after, parent, note, later.version), after); assert.ok(isUsableSave(sent(second), later.version, after));
+  assert.deepEqual(second.living.airlines, parent.living.airlines); assert.equal(second.living.day, parent.living.day); assert.ok(second.living.table.every((week) => week.places.every((x) => x.airline !== YOU))); assert.equal(second.gates.moved[`MEL ${gate.id}`], undefined); assert.deepEqual(second.market.offers, []);
+  assert.equal(second.market.list.filter((x) => x.held?.airline === YOU).length, world.market.held.count); assert.notEqual(second.living, parent.living); const week = advance(second, second.advancedTo + WEEK.length * DAY, after); assert.equal(week.living.day, second.living.day + WEEK.length); assert.equal(newSister(world, begin(world), note, later.version).living, undefined);
 });
 test('the airlines are saved in far fewer letters, and come back the same', () => { assert.deepEqual(unpack(pack(later, 1)).living, sent(living)); assert.ok(pack({ living }, 1).length < JSON.stringify({ living }).length * 0.6); });
