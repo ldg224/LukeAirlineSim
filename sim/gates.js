@@ -47,7 +47,8 @@ function rentedOut(world, iata) {
 }
 // Who has a gate: 'offered' for rent, another airline that is based there, or null when everyone shares it. A gate that has changed hands is in save.gates.moved.
 export const gateKey = (iata, id) => `${iata} ${id}`;
-export const holderOf = (world, iata, gate, save) => save?.gates?.moved?.[gateKey(iata, gate.id)] ?? gate.held ?? rentedOut(world, iata).get(gate.id) ?? null;
+// After The Great Reset nobody had one on the first day, so all of those are for rent.
+export function holderOf(world, iata, gate, save) { const moved = save?.gates?.moved?.[gateKey(iata, gate.id)]; if (moved) return moved; const today = gate.held ?? rentedOut(world, iata).get(gate.id) ?? null; return today && save?.living ? 'offered' : today; }
 // The share of its day a rented gate has to be used, or the airport takes it back. It grows as the airport runs out of gates to rent.
 export function minimumUse(world, save, iata) {
   const all = gatesAt(world, iata).map((g) => holderOf(world, iata, g, save)).filter(Boolean), left = all.filter((x) => x === 'offered').length - (save.gates?.list ?? []).filter((x) => x.at === iata && !save.gates.moved?.[gateKey(iata, x.gate)]).length;

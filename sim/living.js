@@ -5,6 +5,7 @@ import { DAY, WEEK, localAt, mondayOf } from './clock.js';
 import { airportOf, routeId } from './demand.js';
 import { kindOf, routeCalled, routesOf } from './living-costs.js';
 import { bringBack, listed, putUp, takeListed } from './market.js';
+import { gatesWeek } from './living-gates.js';
 import { letGo, offerFor, pickFrom, sitDown, sitsOn } from './living-mind.js';
 import { YOU, aboutAirline, backOn, flyingOf, isMonday, luck, momentOn, othersOn, place, skiesOf, weekForAll, yourFlights } from './living-skies.js';
 
@@ -80,10 +81,10 @@ function close(world, save, id, day, because) {
 function comebacks(world, save, day) { const { gone } = save.living; for (const { id } of gone.filter((x) => x.back && x.back <= day)) { own(save).gone = save.living.gone.filter((x) => x.id !== id); arrive(world, save, id, day, 'new-owners'); } }
 // Monday: last week's money for everyone, how full they flew, who came back to flying and the table.
 function newWeek(world, save, day) {
-  const living = own(save), { people: p, work, keep } = world.living, { airlines, filled } = weekForAll(world, save, day - 1), skies = skiesOf(world, save), you = yourFlights(world, save, day - 1), rows = [];
+  const living = own(save), { people: p, work, keep } = world.living, { airlines, filled } = weekForAll(world, save, day - 1), skies = skiesOf(world, save), you = yourFlights(world, save, day - 1), rows = [], gates = gatesWeek(world, save, day);
   for (const [id, week] of airlines) {
-    const mine = living.airlines[id]; mine.cash += week.profit; mine.last = week.profit; mine.planes.forEach((plane, i) => { plane.made = week.planes[i]; if (plane.trips.length) plane.poor = plane.made < work.poorShare * plane.weekly ? plane.poor + 1 : 0; flown(world, plane, day); });
-    rows.push({ airline: id, aircraft: mine.planes.length, people: week.people, profit: week.profit });
+    const mine = living.airlines[id]; mine.last = week.profit + (gates.get(id) ?? 0); mine.cash += mine.last; mine.planes.forEach((plane, i) => { plane.made = week.planes[i]; if (plane.trips.length) plane.poor = plane.made < work.poorShare * plane.weekly ? plane.poor + 1 : 0; flown(world, plane, day); });
+    rows.push({ airline: id, aircraft: mine.planes.length, people: week.people, profit: mine.last });
   }
   for (const [n, fill] of filled) for (const [id, percent] of fill) { const route = living.airlines[id].routes[routesOf(world).routes[n].id]; route.filled = percent; delete route.seen; }
   for (const n of new Set([...skies.on.keys(), ...you.keys()])) {

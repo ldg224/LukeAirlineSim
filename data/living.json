@@ -46,6 +46,7 @@
   "about": "At airports that need slots, the airlines fill up to fillsShare of a day, because nobody wants the middle of the night. When one plans, it spreads the price of a slot over overWeeks",
   "fillsShare": 0.9, "overWeeks": 52
  },
+ "gates": { "about": "Where gates are for rent, an airline rents one for every turnsADay stops a day its flights at home make, one new gate a week at most, when it is worth more than its rent", "turnsADay": 6 },
  "leaving": {
   "about": "When its year is up, an airline gives an aircraft back that is older than oldestYears, or up to premiumYears younger for one with better service",
   "oldestYears": 27, "premiumYears": 9

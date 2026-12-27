@@ -18,6 +18,8 @@ import { movesOn, planesAt, slotsTaken, tableOf, timesAt } from '../sim/living-v
 import { limitNow, limitRoom, limitedOn, settleSlots, slotCost } from '../sim/living-limits.js';
 import { boxRoom, boxesADay, slotPrice, slotsLeft } from '../sim/slots.js';
 import { wantedAWeek } from '../sim/cargo.js';
+import { gatesAt, holderOf, rentOf } from '../sim/gates.js';
+import { gatesWeek } from '../sim/living-gates.js';
 import { limitFor, usedBy } from '../sim/rights.js';
 import { pack, unpack } from '../app/pack.js';
 
@@ -134,6 +136,12 @@ test('an airline pays for its slots as the player does, and gets back as much fo
   const save = sent(later), [id, iata, slot] = ids.flatMap((x) => Object.entries(save.living.airlines[x].slots ?? {}).map(([at, s]) => [x, at, s]))[0], mine = save.living.airlines[id], { cash } = mine, moves = skiesOf(after, save).moves.get(iata), had = moves.by.get(id); assert.equal(slot.n, had - world.slots.newAirline.freeADay);
   moves.by.set(id, had + 2); moves.all += 2; const each = slotCost(after, save, iata); settleSlots(after, save, id); assert.equal(mine.cash, cash - 2 * WEEK.length * each); assert.equal(mine.slots[iata].paid, slot.paid + 2 * WEEK.length * each);
   const { paid } = mine.slots[iata], held = mine.cash; moves.by.set(id, 0); settleSlots(after, save, id); assert.equal(mine.cash, held + Math.round(paid * world.slots.refund.share)); assert.equal(mine.slots[iata], undefined);
+});
+test('every gate that can be rented is free on the first day, and the airlines rent one where their own flights fill it', () => {
+  for (const { iata } of world.gates.airports) for (const g of gatesAt(world, iata)) { const today = holderOf(world, iata, g, { timetables: [] }); assert.equal(today, holderOf(world, iata, g)); assert.equal(holderOf(after, iata, g, first), today && 'offered'); }
+  assert.ok(Object.values(later.gates.moved).some((who) => ids.includes(who))); const save = { ...sent(later), gates: { ...sent(first).gates, moved: {} } }, id = ids.find((x) => x === 'longreach') ?? ids[0], home = 'MEL', plane = planesOf(after, save, id).find((p) => p.trips.length), trips = [{ to: 'SYD', perDay: 6 }]; for (const p of planesOf(after, save, id)) p.trips = []; Object.assign(plane, { base: home, trips }); save.living.airlines[id].routes[routeId(home, 'SYD')] = { fare: 100, since: 0, number: 1, filled: 90 };
+  const none = gatesWeek(after, save, living.day), mine = () => Object.entries(save.gates.moved).filter(([key, who]) => who === id); assert.equal(none.get(id), 0); assert.equal(mine().length, 1); const [[key]] = mine(), [at] = key.split(' '), gate = gatesAt(world, at).find((g) => `${at} ${g.id}` === key); assert.ok([home, 'SYD'].includes(at)); assert.equal(holderOf(after, at, gate, save), id);
+  const net = gatesWeek(after, save, living.day).get(id); assert.ok(net > 0); assert.equal(mine().length, 2, 'one more a week, at the other end'); plane.trips = []; assert.ok(gatesWeek(after, save, living.day).get(id) <= -rentOf(world, gate)); assert.equal(mine().length, 0);
 });
 test('freight is shared with whoever flies there now, and only the people who are back send any', () => {
   const [route] = [...skiesOf(after, later).on.keys()].map((n) => routesOf(after).routes[n]), [a, b] = route.ends, usual = wantedAWeek(world, a, b), now = wantedAWeek(after, a, b, later); assert.ok(Math.abs(now.kg / usual.kg - backOn(after, later.living, route)) < 1e-9); assert.equal(now.theirs, othersOn(after, later, route, YOU, living.day).flights / 2); for (const key of ['kg', 'theirs', 'peopleAWeek', 'rivalFlightsAWeek']) assert.equal(wantedAWeek(world, a, b, { timetables: [] })[key], usual[key]);
