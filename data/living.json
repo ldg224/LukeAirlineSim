@@ -1,7 +1,8 @@
 {
- "about": "The airlines that run themselves, after The Great Reset. on decides whether a new airline starts in that world. An airline already playing stays in the world it started in, whatever this says. Everything here is our own estimate, tried out over many runs of one and two years of the new world.",
+ "about": "The airlines that run themselves, after The Great Reset. on decides whether a new airline starts in that world. An airline already playing stays in the world it started in, whatever this says. who lists the ids of the airlines that are in it, and null is every one in data/airlines.json. Once somebody has played in the new world only ever add to it, because their airline may be flying against any of them. Everything here is our own estimate, tried out over many runs of one and two years of the new world.",
  "estimate": ["everything"],
  "on": false,
+ "who": null,
  "costs": {
   "about": "How finely a week is looked at when working out how many seats sell: each day of the week with spreadSteps kinds of luck, and an answer kept for spreadPoints steps up to spreadMost people for each seat. Service is worked out at both ends of each stretch of stretchHours, stopping justUnder the next one",
   "spreadSteps": 8, "spreadPoints": 80, "spreadMost": 4, "stretchHours": 0.25, "justUnder": 0.000001

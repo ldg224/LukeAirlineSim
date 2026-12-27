@@ -9,7 +9,7 @@ import { airportOf, routeId } from '../sim/demand.js';
 import { act, advance, marketAt, marketOf, planFor, startWeek } from '../sim/live.js';
 import { takeNow } from '../sim/systems/market.js';
 import { fillWeek } from '../sim/timetable.js';
-import { airlinesNow, isLiving, planesOf } from '../sim/living.js';
+import { airlinesNow, isLiving, onlyThoseIn, planesOf } from '../sim/living.js';
 import { firstFare, letGo, sitDown } from '../sim/living-mind.js';
 import { YOU, listed, startOfDay } from '../sim/market.js';
 import { kindOf, reaches, routeCalled, routesOf } from '../sim/living-costs.js';
@@ -161,6 +161,14 @@ test('an old aircraft gets its new paint in steps and never goes back one, and a
     if (planes.length > 1) { const save = structuredClone(later); save.living.airlines[id].planes.shift(); for (const [reg, { step }] of paintsOf(after, save, id, day)) assert.ok(order.indexOf(step) >= order.indexOf(now.get(reg).step)); }
   }
   assert.ok(old > 20); assert.equal(JSON.stringify(later), before); const [id] = airlinesNow(after, later).filter((x) => planesOf(after, later, x).length); assert.ok(planesAt(after, later, id, later.advancedTo).every((p) => order.includes(p.paint.step)));
+});
+
+test('only the airlines on the list are in the new world, and one let in later joins it', () => {
+  const near = first.living.airlines, some = [...Object.keys(near).slice(0, 3), ...ids.filter((id) => !near[id]).slice(0, 2)], withThese = (who, on = true) => onlyThoseIn({ ...world, living: { ...world.living, on, who } }), few = withThese(some);
+  assert.equal(withThese(some, false).airlines, world.airlines); assert.equal(withThese(null).airlines, world.airlines); assert.deepEqual(new Set(airlinesIn(few).map((x) => x.id)), new Set(some));
+  for (const a of few.alliances.alliances) { assert.ok(a.members.length > 1); assert.ok(a.members.every((id) => some.includes(id))); }
+  const start = begin(few); assert.equal(airlinesNow(few, start).length, 3); const save = advance(start, on(5), few); assert.deepEqual(new Set(airlinesNow(few, save)), new Set(some)); assert.ok(tableOf(few, save).every((x) => x.airline === YOU || some.includes(x.airline)));
+  const added = Object.keys(near)[3], more = withThese([...some, added]), next = advance(save, save.advancedTo + 7 * DAY, more); assert.ok(airlinesNow(more, next).includes(added)); assert.ok(next.living.airlines[added].since > save.living.day);
 });
 
 test('freight is shared with whoever flies there now, and only the people who are back send any', () => {
