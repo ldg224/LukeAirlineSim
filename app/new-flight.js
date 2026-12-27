@@ -43,7 +43,7 @@ export function newFlight(box, ctx, { ends, usual, editing = null, changed, clos
   function times() {
     const plane = planeNow(); if (!plane) return null;
     const using = planFor(world, plane, save), legs = settle(using, legsWith(world, save, { ...trip, aircraft: plane.id, days: [...WEEK] }, clock()).filter((x) => x.n === trip.out || x.n === trip.back), refMonday(clock()));
-    const start = refMonday(clock()) * DAY, flights = flightsBetween(using, legs, start, start + 3 * WEEK.length * DAY), first = flights.find((f) => f.n === trip.out), home = first && flights.find((f) => f.n === trip.back && f.leavesAt > first.leavesAt);
+    const start = refMonday(clock()) * DAY, flights = flightsBetween(using, legs, start, start + 2 * WEEK.length * DAY), first = flights.find((f) => f.n === trip.out), home = first && flights.find((f) => f.n === trip.back && f.leavesAt > first.leavesAt);
     return first && home && { using, first, home, work: using.ground(first, home).minutes };
   }
 

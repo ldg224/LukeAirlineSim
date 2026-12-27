@@ -12,9 +12,11 @@
   { "id": "route", "after": "leased", "stops": [
    { "go": "routes", "text": "Routes is where you choose the places you fly between." },
    { "on": "routes", "find": "[data-places] a", "around": "table, ul, section", "text": "These are the busiest places your aircraft can reach. A busy route is easier to fill, but more airlines fly it." },
-   { "on": "routes/*", "find": "[data-fill]", "text": "This puts in as many flights as fit in a week. You can move or remove any of them." },
-   { "on": "routes/*", "find": ".fares", "see": true, "text": "The usual fare is a safe start. A higher one earns more from each person, and fewer people choose you." },
-   { "on": "routes/*", "find": "[data-start]", "beside": ".forecast, .begin", "text": "This says when the first flight leaves, what an empty flight to get there costs, and who has to be hired. If you like it, start flying." }
+    { "on": "routes/*", "find": ".demand", "see": true, "text": "This is how many people fly here each week. Win as many of them as you can." },
+    { "on": "routes/*", "find": "[data-open]", "text": "Opening a route costs a small fee. Then you can add its flights." },
+    { "on": "routes/*", "find": "[data-new]", "text": "A new flight goes there and back. You choose its time, days and aircraft." },
+    { "on": "routes/*", "find": "[data-nf-confirm]", "text": "These are its two flight numbers. Keep them or type your own." },
+    { "on": "routes/*", "find": "[data-nf-start]", "beside": ".new-flight", "text": "Choose an aircraft and this shows what the flight would earn. If you like it, start flying." }
   ] },
   { "id": "landed", "after": "route", "stops": [
    { "go": "operating-flights", "text": "Operating Flights lists every flight, one day at a time." },
@@ -36,8 +38,8 @@
    { "go": "routes", "text": "A flight to another country is opened the same way as your first route." },
    { "on": "routes", "find": "[data-places] a", "around": "table, ul, section", "text": "Choose a place in another country." },
    { "on": "routes/*", "find": ".route-checks", "see": true, "text": "Look for Allowed to Fly. Some countries limit how many flights you can have." },
-   { "on": "routes/*", "find": "[data-fill]", "text": "Add flights to the week, in the time the aircraft has free.", "missing": "If it has no time left, lease another aircraft for this route." },
-   { "on": "routes/*", "find": "[data-start]", "beside": ".forecast, .begin", "text": "Check the likely profit, then start flying." }
+    { "on": "routes/*", "find": "[data-new]", "text": "Add a flight for an aircraft with time free.", "missing": "Open the route first, or lease another aircraft if none can fly it." },
+    { "on": "routes/*", "find": "[data-nf-start]", "beside": ".new-flight", "text": "Check what it would earn, then start flying.", "missing": "Confirm the flight numbers first." }
   ] },
   { "id": "base", "after": "route", "stops": [
    { "go": "personnel", "text": "Crews are looked after in Personnel." },
