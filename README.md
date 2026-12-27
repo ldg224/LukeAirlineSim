@@ -3,9 +3,9 @@ Run your own airline in Australia, New Zealand, the Pacific, Bali and South-East
 
 **Play:** https://ldg224.github.io/LukeAirlineSim/
 
-This is an early version. You can start an airline, lease aircraft, design A320neo cabins to scale, and explore 673 real airports on the map. Routes, passengers and rivals come next.
+Lease or order aircraft, paint them, plan a week of flights and race nine other airlines, all of whom start from zero.
 
-Your airline is saved in your own browser. Download a backup from Settings.
+Your airline is saved in your account, so it opens on your computer and your phone. You need to sign in and be online. You can also download a backup from Settings.
 
 ## Run it on your computer
 It needs no installing or building. Serve the folder, for example with `python -m http.server`, then open the address it gives. Run the checks with `node --test`.

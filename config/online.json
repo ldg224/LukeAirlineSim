@@ -1,6 +1,6 @@
 {
   "note": "Accounts and saving online, through Firebase. While on is true, an airline is only ever saved in its account, never in the browser. While it is false the game never asks anyone to sign in and never contacts Firebase. The key is the public one Firebase means to be seen: config/firestore.rules is what keeps each airline private.",
-  "on": false,
+  "on": true,
   "project": "lukeairlinesim",
   "key": "AIzaSyCQ8oXBjzqu32mU_6A3TFj-BGQIFg-8Oes",
   "addresses": { "accounts": "https://identitytoolkit.googleapis.com/v1/accounts", "tokens": "https://securetoken.googleapis.com/v1/token", "store": "https://firestore.googleapis.com/v1" },
