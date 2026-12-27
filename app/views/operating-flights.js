@@ -1,5 +1,6 @@
 // Every flight by day: what has flown, what is in the air, and how the next ten days are selling. #operating-flights/<id> is one flight.
-import { esc, icon, pageHead, pill, placeName } from '../dom.js';
+import { esc, icon, pill, placeName } from '../dom.js';
+import { tabbedHead } from '../page-tabs.js';
 import { showFlight } from './flight.js';
 import { DAY, localAt } from '../../sim/clock.js';
 import { airportOf } from '../../sim/demand.js';
@@ -24,7 +25,7 @@ function showList(root, ctx) {
   let from = Math.min(Math.max((view.day ?? today()) - 1, first()), last() - week + 1); view.day ??= today(); view.most ||= flightsShown;
   if (view.day < first() || view.day > last()) view.day = today();
 
-  root.innerHTML = `<div class="page">${pageHead('Operating Flights', 'Every flight by day. Choose one to see how it sold and what it made.')}
+  root.innerHTML = `<div class="page">${tabbedHead(ctx, 'Operating Flights', 'Every flight by day. Choose one to see how it sold and what it made.')}
     <section class="card"><div class="net-days"><button type="button" class="net-step" data-step="-1" aria-label="Earlier days">${icon('arrow-left')}</button><div class="net-strip" role="group" aria-label="Day"></div><button type="button" class="net-step" data-step="1" aria-label="Later days">${icon('arrow-right')}</button></div>
       <div class="net-tools"><div class="segment net-kinds" role="group" aria-label="Flights to show"></div>
         <div class="field is-find"><div class="picker search">${icon('search')}<input type="search" data-find placeholder="Flight, City or Aircraft" aria-label="Find a flight, city or aircraft" autocomplete="off" spellcheck="false"></div></div>
