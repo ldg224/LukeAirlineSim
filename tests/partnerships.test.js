@@ -13,7 +13,7 @@ import { chanceOf, feedTimes, freightTimes, regionalWeek, operatorsFor, commissi
 import { propose, askProblem, endDeal, signingFor, withdraw, answerOffer, mostTheyPay } from '../sim/systems/partnerships.js';
 import { answerRequest, askToJoin, found, inviteAirline, leave, rename, setLogo, setOpen } from '../sim/systems/alliance.js';
 import { codeFor, freeAirlines, hasRoom, playerAlliance, needsOf } from '../sim/alliance.js';
-import { systems } from '../sim/systems.js';
+import { alliance } from '../sim/systems/alliance.js';
 import { searchAll } from '../app/picker.js';
 import { loungeFor } from '../sim/lounges.js';
 import { storiesIn } from '../sim/newsroom.js';
@@ -137,6 +137,6 @@ test('other airlines ask too, and an offer can be accepted, turned down or left'
 test('while the Alliance folder is hidden, search finds no alliance, and one the player is in stands still and costs nothing', () => {
   const without = { ...world, menu: world.menu.filter((x) => x.folder !== 'alliance') }, mine = { ...save, alliance: { ...save.alliance, joined: 'crosswind', since: day, asks: [{ id: 'crosswind', answers: 1, yes: true }] } }, search = (w) => searchAll({ ...w, region: json('data/region.json'), settings: json('config/settings.json') }, { fleet: [], cabins: [], routes: [] }, 'crosswind').length;
   assert.equal(search(world), 1); assert.equal(search(without), 0);
-  const { bills } = systems().alliance, week = (w) => Array.from({ length: 7 }, (_, i) => bills(w, mine, now, day + i)).flat().length; assert.equal(week(world), 1); assert.equal(week(without), 0);
+  const week = (w) => Array.from({ length: 7 }, (_, i) => alliance.bills(w, mine, now, day + i + 1)).flat().length; assert.equal(week(world), 1); assert.equal(week(without), 0);
   assert.deepEqual(advance(mine, now + 2 * DAY, without).alliance, mine.alliance);
 });
