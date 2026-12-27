@@ -1,5 +1,5 @@
 /* The baggage hold on a seat plan, for aircraft that carry bags beside the cabin */
-.plan .block-bags rect { fill: var(--border); }
+.plan .block-bags rect { fill: var(--wardrobe); }
 
 /* Two decks: each is drawn at the same scale, with its name above */
 .plan-deck { display: grid; gap: var(--s1); } .plan-deck + .plan-deck { margin-top: var(--s2); } .plan-deck > b { font-size: var(--text-s); color: var(--ink-dim); } .plan-deck .plan:not(.is-upright) { width: calc(var(--long) * 100%); padding: 0; }

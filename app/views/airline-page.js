@@ -9,6 +9,7 @@ import { allianceOf } from '../../sim/alliances.js';
 import { DAY, localAt } from '../../sim/clock.js';
 import { airportOf } from '../../sim/demand.js';
 import { distanceKm } from '../../sim/geo.js';
+import { find as findIn, joined, planCabin } from '../../sim/cabin.js';
 import { cabinOf, planesOf } from '../../sim/rival-planes.js';
 import { news } from '../../sim/story.js';
 import { airlineWeek } from '../../sim/world.js';
@@ -63,7 +64,9 @@ export function showAirline(root, ctx, x, part = '', only = '') {
       box.innerHTML = fleet.map(({ type, aircraft }) => {
         const c = cabinOf(world, x, type), seats = seatsIn(world, x, typeOf(world, type)), head = `<header class="card-head"><div><h2>${typeName(type)}</h2><p>${fmt.count(seats, 'Seat', 'Seats')}${c && c.plan.seats !== seats ? `, ${fmt.whole(c.plan.seats)} in This Drawing` : ''}</p></div><a href="#airlines/${x.id}/fleet/${type}">See ${fmt.whole(aircraft)} Aircraft</a></header>`;
         if (!c) return `<section class="card">${head}${nothing('No Seat Plan Yet', 'There is no drawing of this aircraft\'s cabin.')}</section>`;
-        return `<section class="card">${head}<div class="al-plan">${drawPlan(c.plan, c.design, c.body, cat, world.settings.drawing, { upright: ctx.isPhone(), label: `Seat plan of the ${typeOf(world, type).name}, ${c.plan.seats} seats` })}</div><ul class="al-classes">${c.design.cabins.map((one, i) => { const seat = cat.seats.find((s) => s.id === one.seat); return `<li style="--c:var(--class-${esc(one.class)})"><b>${esc(name(one.class))}</b><span>${fmt.count(c.plan.cabins[i].seats, 'Seat', 'Seats')}, ${esc(one.layout)}</span><small>${esc([seat.maker, seat.name].filter(Boolean).join(' '))}, ${fmt.whole(Math.round(one.pitchM * cat.cmPerM))} cm Between Rows</small></li>`; }).join('')}</ul></section>`;
+        // A class with a food space in the middle is still one line.
+        const together = joined(c.design), seatsOf = planCabin(together, c.body, cat).cabins;
+        return `<section class="card">${head}<div class="al-plan">${drawPlan(c.plan, c.design, c.body, cat, world.settings.drawing, { upright: ctx.isPhone(), label: `Seat plan of the ${typeOf(world, type).name}, ${c.plan.seats} seats` })}</div><ul class="al-classes">${together.cabins.map((one, i) => { const seat = findIn(cat.seats, one.seat); return `<li style="--c:var(--class-${esc(one.class)})"><b>${esc(name(one.class))}</b><span>${fmt.count(seatsOf[i].seats, 'Seat', 'Seats')}, ${esc(one.layout)}</span><small>${esc([seat.maker, seat.name].filter(Boolean).join(' '))}, ${fmt.whole(Math.round(one.pitchM * cat.cmPerM))} cm Between Rows</small></li>`; }).join('')}</ul></section>`;
       }).join('');
     }
     ctx.relayout = draw; draw(); return () => {};

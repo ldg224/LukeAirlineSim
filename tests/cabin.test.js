@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { json } from './load.js';
-import { planCabin, rateCabins, rowsThatFit, layoutsFor, find, curve, freeName, deckOf, withSeat, withInch, withSpace } from '../sim/cabin.js';
+import { json, world } from './load.js';
+import { planCabin, rateCabins, rowsThatFit, layoutsFor, find, curve, freeName, deckOf, withSeat, withInch, withSpace, fillFloor, joined, shareRoom } from '../sim/cabin.js';
+import { airlinesIn } from '../sim/airlines.js';
+import { cabinOf } from '../sim/rival-planes.js';
 const cat = json('data/cabin.json'), crafts = json('data/aircraft.json'), craft = crafts[0], mine = cat.starts.filter((s) => s.aircraft === craft.id);
 const copy = (x) => structuredClone(x);
 const start = (id) => copy(find(cat.starts, id));
@@ -9,6 +11,24 @@ const start = (id) => copy(find(cat.starts, id));
 test('every starting layout fits its aircraft', () => {
   for (const s of cat.starts) assert.deepEqual(planCabin(s, find(crafts, s.aircraft), cat).problems, [], s.id);
   for (const a of crafts) assert.ok(cat.starts.some((s) => s.aircraft === a.id), `${a.id} has nothing to start from`);
+});
+test('no starting layout leaves more than about one row of empty floor', () => {
+  const most = cat.spareRoom.mostEmptyM, over = cat.starts.flatMap((s) => planCabin(s, find(crafts, s.aircraft), cat).decks.filter((d) => d.front && d.freeM > most).map((d) => `${s.id} ${d.freeM.toFixed(2)} m`)); assert.deepEqual(over, []);
+});
+test('filling an empty floor keeps every seat, fits, and stops at the widest rows an airline has', () => {
+  const byClass = (d, a) => { const p = planCabin(d, a, cat); return cat.classes.map((k) => d.cabins.reduce((n, c, i) => n + (c.class === k.id ? p.cabins[i].seats : 0), 0)); };
+  for (const s of cat.starts) {
+    const a = find(crafts, s.aircraft), few = joined(s), long = few.cabins.reduce((best, c, i) => (c.rows > few.cabins[best].rows ? i : best), 0); few.cabins[long].rows = Math.ceil(few.cabins[long].rows * 0.8);
+    const kept = JSON.stringify(few), full = fillFloor(few, a, cat), shared = shareRoom(few, a, cat), free = (d) => planCabin(d, a, cat).decks.reduce((n, d2) => n + d2.freeM, 0); assert.equal(JSON.stringify(few), kept, 'the design given is not touched');
+    for (const d of [full, shared]) { assert.deepEqual(byClass(d, a), byClass(few, a), s.id); assert.deepEqual(planCabin(d, a, cat).problems, [], s.id); assert.ok(free(d) <= free(few) + 1e-9, s.id); }
+    full.cabins.forEach((c) => assert.ok(c.pitchM <= Math.max(cat.spareRoom.widestRowsM[c.class], ...few.cabins.filter((x) => x.class === c.class).map((x) => x.pitchM)) + 1e-9, s.id));
+  }
+});
+test('the other airlines have no empty floor either, unless their rows are already as wide as they go', () => {
+  for (const airline of airlinesIn(world)) for (const { id } of airline.types.map((t) => find(world.aircraftTypes.types, t.id ?? t))) {
+    const c = cabinOf(world, airline, id); if (!c || c.plan.decks.every((d) => d.freeM <= cat.spareRoom.mostEmptyM)) continue;
+    assert.ok(c.design.cabins.every((x) => x.pitchM >= cat.spareRoom.widestRowsM[x.class] - 1e-9), `${airline.id} ${id}`);
+  }
 });
 test('seats never overlap and stay inside the cabin', () => {
   for (const s of cat.starts) {
