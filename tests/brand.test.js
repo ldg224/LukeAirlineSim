@@ -6,6 +6,7 @@ import { json, world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { act } from '../sim/live.js';
 import { pictureOfFleet } from '../app/aircraft-picture.js';
+import { isPainted, wearsNow } from '../app/plane.js';
 import { typesNow } from '../sim/aircraft-market.js';
 import { addLivery, cleanPlane, colourFrom, dropLivery, freighterDrawing, liveryOf, nameLivery, paintPlane, wear, wearing } from '../sim/systems/brand.js';
 const now = Date.UTC(2026, 11, 28, 2), { liveries: rules } = world, copy = (x) => JSON.parse(JSON.stringify(x)), old = json('tests/old-liveries.json').brand, [first, second] = world.planes.types.filter((t) => !t.like && world.aircraftTypes.types.some((x) => x.id === t.id)).map((t) => t.id);
@@ -34,7 +35,7 @@ test('a new painting is shown just as it was painted, and one from before that k
   const save = withOne(); assert.equal(save.brand.liveries[0].painted[first].whole, true); for (const whole of [false, true]) { const s = copy(save); s.brand.liveries[0].painted[first].whole = whole; assert.ok(isUsableSave(s, 1, world)); assert.equal(bringForward(s, world).brand.liveries[0].painted[first].whole, whole); }
 });
 test('the picture that stands for an airline is its first painted aircraft, or its first one, or none at all', () => {
-  const plane = (id, type) => ({ id, registration: `VH-TS${id}`, type }), fleet = [plane(1, second), plane(2, first), plane(3, first)], shown = (save) => pictureOfFleet(world, { ...save, fleet }).match(/VH-TS\d/)?.[0];
+  const fleet = [plane(1, second), plane(2, first), plane(3, first)], shown = (save) => pictureOfFleet(world, { ...save, fleet }).match(/VH-TS\d/)?.[0];
   assert.equal(pictureOfFleet(world, blank()), ''); assert.equal(shown(blank()), 'VH-TS1'); assert.equal(shown(ok(change(blank(), (mine) => addLivery(world, mine, 'Livery')))), 'VH-TS1'); assert.equal(shown(withOne()), 'VH-TS2');
 });
 test('paintings share one amount of room, and one too many changes nothing', () => {
@@ -44,20 +45,34 @@ test('paintings share one amount of room, and one too many changes nothing', () 
 test("the airline's colour comes from what its fleet wears, and a grey one leaves it alone", () => {
   const save = withOne(), as = (tones) => { const s = copy(save); s.brand.liveries[0].painted[first].tones = tones; return colourFrom(world, s); }; assert.equal(as([rules.unpainted, '#c8102e', '#0f8bc4']), '#c8102e'); assert.equal(as([rules.unpainted, '#777777']), '#07402f'); assert.equal(colourFrom(world, blank()), '#07402f');
 });
-test('designs from before painting moved out of the game keep the colours, lettering and symbol they had', () => {
-  const before = { ...blank(), brand: copy(old) }; assert.ok(isUsableSave(before, 1, world)); const { brand } = bringForward(copy(before), world), [one] = brand.liveries; assert.ok(isUsableSave({ ...before, brand }, 1, world));
-  assert.deepEqual(Object.keys(brand).sort(), ['art', 'fleet', 'liveries', 'next', 'own', 'pictures']); assert.equal(brand.liveries.length, old.liveries.length); assert.deepEqual([brand.fleet, brand.own], [old.fleet, old.own]); assert.equal(one.paint.fin, '#07402f'); assert.equal(one.paint.tips, old.second); assert.equal(one.lettering, old.lettering); assert.equal(one.symbol, old.mark.symbol);
-  for (const [i, l] of brand.liveries.entries()) { assert.ok([...Object.values(l.paint), ...l.pieces.map((p) => p.colour)].every((c) => c.startsWith('#')), l.name); assert.deepEqual(l.pieces.map(({ colour, ...p }) => p), old.liveries[i].pieces.map(({ colour, ...p }) => p)); }
-  // A new colour for the airline, or opening it again, changes none of them.
-  assert.deepEqual(bringForward(copy({ ...before, brand, airline: { ...before.airline, colour: '#c8102e' } }), world).brand, copy(brand));
+// An airline saved with the old designs in it: fn changes what was saved, before it is opened.
+const plane = (id, type, more) => ({ id, registration: `VH-TS${id}`, type, ...more }), opened = (fn = () => {}) => { const before = { ...blank(), brand: copy(old) }; fn(before.brand, before); assert.ok(isUsableSave(before, 1, world)); const after = bringForward(copy(before), world); assert.ok(isUsableSave(after, 1, world)); return after; };
+const paintedOn = (b, id, drawing = first) => { b.art = { a1: picture().data }; b.liveries.find((l) => l.id === id).painted = { [drawing]: { picture: 'a1', dark: true, tones: ['#112233'] } }; };
+test('liveries that were only designs made in the game go, and their aircraft are plain white', () => {
+  const save = opened((b, all) => { all.airline.logo = `data:image/png;base64,${'A'.repeat(8)}`; all.company = {}; }); assert.deepEqual(save.brand, { liveries: [], next: old.next, fleet: null, own: {}, art: {} }); assert.equal(save.airline.colour, '#07402f'); assert.ok(save.airline.logo);
+  const drawn = wearsNow(world, save, plane(1, first)); assert.match(drawn, /VH-TS1/); assert.doesNotMatch(drawn, /Test Air|<path|<g /); assert.equal(isPainted(world, save, plane(1, first)), false); assert.deepEqual(bringForward(copy(save), world).brand, save.brand);
+});
+test('a livery with paintings keeps them, its name and who wears it, and loses its design', () => {
+  const save = opened((b) => { paintedOn(b, 1); b.liveries[0].registration = { show: true, colour: '#cc0000' }; }), { liveries: [one, ...rest], fleet, own } = save.brand; assert.equal(rest.length, 0); assert.deepEqual(Object.keys(one).sort(), ['id', 'name', 'painted', 'registration']); assert.deepEqual([one.id, one.name, fleet, own], [1, old.liveries[0].name, 1, {}]);
+  assert.match(wearsNow(world, save, plane(1, first)), /data:image/); const other = wearsNow(world, save, plane(2, second)); assert.match(other, /VH-TS2/); assert.match(other, /#cc0000/); assert.doesNotMatch(other, /data:image|<path/);
+});
+test('one aircraft with a design of its own goes back to what the fleet wears, and one with a painting keeps it', () => {
+  const [[special, id]] = Object.entries(old.own), gone = opened((b) => { paintedOn(b, 1); }); assert.equal(liveryOf(gone, special).id, 1); const kept = opened((b) => { paintedOn(b, id); }); assert.equal(kept.brand.fleet, null); assert.equal(liveryOf(kept, special).id, id); assert.equal(liveryOf(kept, Number(special) + 1), null);
+  // It can be taken off again while the fleet wears nothing, and the next new livery is the fleet's.
+  const off = ok(change(kept, (mine) => wear(mine, null, special))); assert.equal(liveryOf(off, special), null); assert.equal(ok(change(kept, (mine) => addLivery(world, mine, 'Livery'))).brand.fleet, old.next);
+});
+test('a converted freighter in an old design is a white freighter, and keeps a painting of its own', () => {
+  const [type] = Object.keys(world.freighters.types), drawing = freighterDrawing(type), craft = plane(3, type, { freighter: true }); assert.match(wearsNow(world, opened(), craft), new RegExp(`${drawing}-small.webp`)); assert.doesNotMatch(wearsNow(world, opened(), craft), /data:image/); assert.match(wearsNow(world, opened((b) => { paintedOn(b, 1, drawing); }), craft), /data:image/);
+});
+test('an empty livery made on the Liveries page stays, whether or not it was saved with the old parts', () => {
+  const save = opened((b) => { b.liveries = [{ id: 1, name: 'Livery 1', painted: {}, pieces: [], paint: { body: rules.white, fin: rules.white } }, { id: 2, name: 'Livery 2', painted: {} }, { id: 3, name: 'Red Tail', painted: {}, pieces: [], paint: { body: rules.white, fin: '#cc0000' } }]; b.own = {}; }); assert.deepEqual(save.brand.liveries, [{ id: 1, name: 'Livery 1', painted: {} }, { id: 2, name: 'Livery 2', painted: {} }]); assert.equal(save.brand.fleet, 1);
 });
 test('a save from before liveries still opens, and one with a bad livery is refused', () => {
   const none = blank(); delete none.brand; assert.ok(isUsableSave(none, 1, world)); assert.equal(bringForward(none, world).brand.fleet, null);
   const save = withOne(); save.brand.liveries[0].registration = { show: true, colour: '#cc0000' }; const bad = (from, fn) => { const s = copy(from); fn(s.brand); return isUsableSave(s, 1, world); }; assert.ok(bad(save, () => {}));
-  for (const fn of [(b) => { b.fleet = 9; }, (b) => { b.own = { 1: 9 }; }, (b) => { b.liveries[0].paint.body = '"><script>'; }, (b) => { b.liveries[0].painted[first].picture = 'a9'; }, (b) => { b.liveries[0].painted[first].whole = 'yes'; }, (b) => { b.liveries[0].registration.colour = 'red'; }, (b) => { b.liveries[0].registration = { show: 1, colour: null }; }, (b) => { b.art.a1 = 'https://example.com/a.png'; }]) assert.equal(bad(save, fn), false, String(fn));
-  const before = { ...blank(), brand: copy(old) }; for (const fn of [(b) => { b.liveries[0].pieces[0].x = '1'; }, (b) => { b.liveries[0].pieces[0].shape = 'no'; }, (b) => { b.liveries[0].pieces[0].colour = 'constructor'; }, (b) => { b.pictures = { p1: 'https://example.com/a.png' }; }, (b) => { b.second = 'red'; }, (b) => { b.mark.symbol = 'no'; }, (b) => { b.lettering = 'no'; }]) assert.equal(bad(before, fn), false, String(fn));
+  for (const fn of [(b) => { b.fleet = 9; }, (b) => { b.own = { 1: 9 }; }, (b) => { b.liveries[0].painted[first].picture = 'a9'; }, (b) => { b.liveries[0].painted[first].whole = 'yes'; }, (b) => { b.liveries[0].registration.colour = 'red'; }, (b) => { b.liveries[0].registration = { show: 1, colour: null }; }, (b) => { b.art.a1 = 'https://example.com/a.png'; }]) assert.equal(bad(save, fn), false, String(fn));
 });
 test('every type in the game, and every aircraft that can be made a freighter, has a white plane to paint', () => {
-  for (const { id } of typesNow(world)) { const plane = world.planes.types.find((t) => t.id === id), drawn = plane?.like ? world.planes.types.find((t) => t.id === plane.like) : plane; assert.ok(drawn, id); assert.ok(drawn.fin && drawn.wing && Number.isFinite(drawn.reg + drawn.tail[0]) && drawn.low > drawn.top, id); for (const end of ['', '-small']) assert.ok(existsSync(new URL(`../assets/planes/${drawn.id}${end}.webp`, import.meta.url)), id + end); }
+  for (const { id } of typesNow(world)) { const plane = world.planes.types.find((t) => t.id === id), drawn = plane?.like ? world.planes.types.find((t) => t.id === plane.like) : plane; assert.ok(drawn, id); assert.ok(drawn.wing && Number.isFinite(drawn.reg + drawn.tail[0]) && drawn.low > drawn.top, id); for (const end of ['', '-small']) assert.ok(existsSync(new URL(`../assets/planes/${drawn.id}${end}.webp`, import.meta.url)), id + end); }
   const drawn = new Set(world.planes.types.map((t) => t.id)); for (const type of Object.keys(world.freighters.types)) assert.ok(drawn.has(freighterDrawing(type)), type);
 });
