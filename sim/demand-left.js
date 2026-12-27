@@ -12,13 +12,14 @@ import { layOut, oneDay } from './routes.js';
 
 const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0);
 // Any seats at all, so that the flight being imagined turns nobody away.
-const ROOM = Number.MAX_SAFE_INTEGER, NOON = 12 * 60;
+const ROOM = Number.MAX_SAFE_INTEGER;
 
 // One more flight beside the day's own: same fare, service and speed as theirs, at a time that is neither good nor bad.
 function another(world, market, mine, fare, wanted) {
   const typical = (key, otherwise) => (mine.length ? add(mine, (f) => f[key] ?? 0) / mine.length : otherwise);
-  const times = world.demand.rivals.usualTimes / (leavingAppeal(world, NOON) * landingAppeal(world, NOON));
-  return { times, leaves: NOON, lands: NOON, fare: typical('fare', fare), pay: typical('pay', 0), hours: typical('hours', market.rivalHours), seats: ROOM, cabins: wanted.map((c) => ({ id: c.id, share: c.share, seats: ROOM })) };
+  // What the clock times would add or take away is divided out again, so it doesn't matter which are given.
+  const times = world.demand.rivals.usualTimes / (leavingAppeal(world, 0) * landingAppeal(world, 0));
+  return { times, leaves: 0, lands: 0, fare: typical('fare', fare), pay: typical('pay', 0), hours: typical('hours', market.rivalHours), seats: ROOM, cabins: wanted.map((c) => ({ id: c.id, share: c.share, seats: ROOM })) };
 }
 
 // plan is the airline's weeks with a flight still being chosen swapped in: { timetables, fares }, both as forecast() in sim/routes.js has them.
