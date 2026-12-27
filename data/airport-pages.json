@@ -7,6 +7,8 @@
  "placesShown": 8,
  "refreshMs": 30000,
  "board": { "before": 0.5, "after": 24 },
+ "photo": { "about": "How much ground the satellite picture on the Overview shows from top to bottom: this many times the longest runway, and never fewer metres of runway than leastM", "runwayTimes": 0.7, "leastM": 1800 },
+ "townsShown": 5,
  "nearbyKm": 200,
  "nearbyShown": 6,
  "mapPlaces": 12,

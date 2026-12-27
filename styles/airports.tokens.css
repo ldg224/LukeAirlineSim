@@ -1,5 +1,5 @@
 /* Sizes for Airports. Colours are always in tokens.css. */
-:root { --port-find: 19rem; --port-code: 3.1rem; --port-row: 3.1rem; --port-time: 1.1875rem; --port-day: 1.45rem; --port-place: 3.4rem; --port-leave: 3.6rem; --port-land: 4.6rem; --port-bar: 15rem; --port-bar-h: .625rem; --port-over: .62; --port-about: 21rem; --port-facts: 4; --port-map: 17rem; --port-land-name: 10rem; --port-figure: 8rem; --port-figures: 3; --port-count: 6rem; }
+:root { --port-find: 19rem; --port-code: 3.1rem; --port-row: 3.1rem; --port-time: 1.1875rem; --port-day: 1.45rem; --port-place: 3.4rem; --port-leave: 3.6rem; --port-land: 4.6rem; --port-bar: 15rem; --port-bar-h: .625rem; --port-over: .62; --port-about: 21rem; --port-facts: 4; --port-map: 17rem; --port-land-name: 10rem; --port-figure: 8rem; --port-figures: 3; --port-count: 6rem; --port-count-w: 7rem; --port-sum-w: 9.5rem; --port-photo: 24rem; --port-drawn: 11rem; }
 :root[data-layout="laptop"] { --port-bar: 10rem; }
 :root[data-size="tablet"] { --port-bar: 6rem; --port-find: 14rem; }
-:root[data-layout="phone"] { --port-find: 100%; --port-code: 2.4rem; --port-row: auto; --port-facts: 2; }
+:root[data-layout="phone"] { --port-photo: 15rem; --port-find: 100%; --port-code: 2.4rem; --port-row: auto; --port-facts: 2; }

@@ -66,8 +66,9 @@ export function comingUp(world, save, now, days) {
   return list.sort((a, b) => a.at - b.at || (a.bill < b.bill ? -1 : 1));
 }
 // Cash at the end of each day: what it was, and what it is likely to be from the bills that are known and the flights on sale. Days with nothing on sale yet repeat the week before.
+// A computer whose clock has gone back to before the airline began still gets today.
 export function cashAhead(world, save, now, back, ahead) {
-  const today = dayOf(world, save, now), first = Math.max(dayOf(world, save, save.foundedAt), today - back), moved = new Map(), put = (map, day, amount) => map.set(day, (map.get(day) ?? 0) + amount);
+  const today = dayOf(world, save, now), first = Math.min(today, Math.max(dayOf(world, save, save.foundedAt), today - back)), moved = new Map(), put = (map, day, amount) => map.set(day, (map.get(day) ?? 0) + amount);
   for (const x of save.ledger) put(moved, Math.max(first, dayOf(world, save, x.at)), x.amount);
   let cash = 0; const was = Array.from({ length: today - first + 1 }, (_, i) => ({ day: first + i, cash: (cash += moved.get(first + i) ?? 0) })); was.at(-1).cash = cash = save.cash;
   const earned = new Map(), bills = new Map(), last = dayOf(world, save, save.onSaleUntil ?? now) - 1; for (const f of save.flights) if (!f.landed) put(earned, dayOf(world, save, f.landsAt), outlook(world, save, f).profit);

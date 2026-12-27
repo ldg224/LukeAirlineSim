@@ -2,14 +2,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { world } from './load.js';
-import { boardAt, busyness, timetableAt } from '../sim/boards.js';
+import { boardAt, busyness, flownFrom, timetableAt } from '../sim/boards.js';
 import { foundAirline, bringForward } from '../sim/airline.js';
 import { leaseAircraft } from './first-four.js';
 import { craftOf } from '../sim/fleet.js';
 import { plannerFor, fillWeek } from '../sim/timetable.js';
 import { advance, marketOf, startWeek } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
-import { DAY, HOUR, localAt } from '../sim/clock.js';
+import { DAY, HOUR, localAt, momentOf, mondayOf } from '../sim/clock.js';
+import { weekOf } from '../sim/airlines.js';
 
 const began = Date.UTC(2026, 11, 28, 2), now = began + 2 * DAY, hours = { before: 1, after: 24 }, add = (list, value) => list.reduce((n, x) => n + value(x), 0);
 const day = localAt(now, airportOf(world, 'SYD').zone).day, empty = { seed: 'boards-test', airline: { iata: '9C' }, fleet: [], timetables: [], flights: [], cancelled: [] };
@@ -58,4 +59,17 @@ test('every country has its facts, and every airport a place name', () => {
   assert.deepEqual(world.countries.countries.map((c) => c.code).sort(), Object.keys(world.region.countries).sort());
   for (const c of world.countries.countries) { assert.ok(c.capital && c.people > 0 && c.peopleYear, c.code); assert.equal(Boolean(c.incomeUsd), Boolean(c.incomeYear), c.code); }
   for (const a of world.airports) { assert.ok(a.city, a.iata); assert.ok(world.region.countries[a.country], a.iata); }
+});
+
+test('passengers flown in seven days: a share of two weeks for the others, and the real count for the player', () => {
+  const save = flying(), monday = mondayOf(day), at = (d, h = 0) => momentOf(d, h * 60, airportOf(world, 'SYD').zone), inWeek = (d, id) => add([...weekOf(world, save, d).routes].filter(([route]) => route.split('-').includes('SYD')).flatMap(([, list]) => list), (x) => (x.airline === id ? x.passengers : 0));
+  const start = flownFrom(world, save, 'SYD', at(monday)), one = [...start.keys()].find((id) => id && inWeek(monday, id) && inWeek(monday - 7, id)); assert.ok(one);
+  assert.equal(start.get(one), inWeek(monday - 7, one), 'on Monday at midnight it is all last week');
+  const half = flownFrom(world, save, 'SYD', at(monday + 3, 12)).get(one), [low, high] = [inWeek(monday, one), inWeek(monday - 7, one)].sort((x, y) => x - y); assert.ok(half >= low - 1 && half <= high + 1);
+  const later = advance(save, now, world), mine = later.flights.filter((f) => f.from === 'SYD' && f.leavesAt <= now); assert.ok(mine.length, 'some have left'); assert.equal(flownFrom(world, later, 'SYD', now).get(null), add(mine, (f) => f.sold));
+  assert.equal(flownFrom(world, save, 'SYD', began).get(null), undefined, 'nothing has left yet');
+});
+
+test('the board knows which of the player\'s own flights each line is', () => {
+  const save = flying(), own = boardAt(world, save, 'SYD', now, false, hours).filter((f) => f.airline === null); assert.ok(own.length); for (const f of own) assert.ok(save.flights.some((x) => x.id === f.id));
 });

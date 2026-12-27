@@ -4,6 +4,7 @@ import { createLiveMap } from '../livemap.js';
 import { citiesIn, regionName, regionsIn, serving } from '../../sim/places.js';
 
 const none = '<span class="dim">-</span>', plain = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').replace(/\u0111/g, 'd').toLowerCase();
+export const crumbs = (list) => `<nav class="land-crumbs" aria-label="Where this is"><a href="#countries">Countries</a>${list.map(([href, name]) => `${icon('chevron-right')}<a href="${href}">${esc(name)}</a>`).join('')}</nav>`;
 const cityLink = (c) => `<a class="row-button" href="#countries/${c.country}/city/${c.id}">${esc(c.name)}</a>`;
 const wide = (world) => ({ ...world, settings: { ...world.settings, liveMap: { ...world.settings.liveMap, ...world.airportPages.map } } });
 
@@ -34,7 +35,7 @@ export function showCities(root, ctx, land, top) {
   root.innerHTML = `<div class="page">${top}<section class="card"><header class="card-head"><div><h2>Cities</h2><p>${ctx.fmt.count(cities.length, 'town or city', 'towns and cities')}, leaving out suburbs and places under about 5,000 people.</p></div></header><div data-cities></div></section>${credit}</div>`;
   ctx.relayout = cityTable(root.querySelector('[data-cities]'), ctx, cities, true);
 }
-const credit = '<p class="hint">City names, positions and people from <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0). Counts are from different years.</p>';
+export const credit = '<p class="hint">City names, positions and people from <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0). Counts are from different years.</p>';
 
 export function showRegions(root, ctx, land, busy, top) {
   const { world, fmt } = ctx, rows = regionsIn(world, land.code).map((r) => ({ ...r, ports: r.airports.length, flights: r.airports.reduce((n, a) => n + (busy.get(a.iata)?.flights ?? 0), 0) }));

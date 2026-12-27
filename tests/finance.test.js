@@ -37,6 +37,11 @@ test('the bills to come are the bills that are paid, and cash is guessed closely
   const due = comingUp(world, save, now, 9), later = advance(save, now + 9 * DAY, world), paid = later.ledger.filter((x) => x.kind === 'bill' && x.at > now && x.bill !== 'cancelled'); assert.deepEqual(due.map((x) => [x.at, x.bill, x.amount]).sort(), paid.map((x) => [x.at, x.bill, x.amount]).sort());
   const { was, next } = cashAhead(world, save, now, 28, 14); assert.equal(was.at(-1).cash, save.cash); assert.equal(next.length, 14); const then = later.ledger.filter((x) => x.at <= now + 8 * DAY); const real = add(then, (x) => x.amount) - save.cash, guess = next[7].cash - save.cash; assert.ok(Math.abs(real - guess) < real / 4, `${guess} against ${real}`);
 });
+test('the cash forecast still has today when the clock is before the airline began', () => {
+  const save = foundAirline({ name: 'Clock Air', iata: 'CK', icao: 'CLK', home: 'PER', colour: '#07402f' }, start, { economy: world.economy, version: 1 }), { was, next } = cashAhead(world, save, start - 60 * DAY, 28, 14);
+  assert.equal(was.length, 1); assert.equal(was[0].cash, save.cash); assert.equal(next.length, 14);
+});
+
 test('a loan is paid back exactly, with interest at its own rate', () => {
   const credit = creditOf(world, save, now), amount = 1e6; assert.ok(credit.left > amount); assert.ok(rateFor(world, credit, credit.left) > rateFor(world, credit, amount)); assert.equal(rateFor(world, { limit: 100, debt: 0 }, 100), 0.1);
   assert.equal(weeklyFor(world, 1e6, 0.0627, 104), 10237); const { save: s, answer } = lend(save, now, amount, 26), { loan } = answer; assert.equal(s.cash, save.cash + amount);

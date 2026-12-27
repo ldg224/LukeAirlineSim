@@ -4,6 +4,7 @@ import { airportOf } from '../demand.js';
 import { find } from '../cabin.js';
 import { deliveriesOf, leaseEnd, leavingOf, newQuote, stillMade, usedOn, usedTerms, yearMs } from '../aircraft-market.js';
 import { checkLetters, suggestLetters, typeFacts } from '../fleet.js';
+import { fitCabin, fittingFor } from './seats.js';
 const DAY = 24 * 60 * 60 * 1000;
 
 // The save keeps waiting: new aircraft not handed over yet, line: when each type's maker catches up, and taken: used listings that are gone.
@@ -63,15 +64,20 @@ export function orderNew(world, save, out, ask, now) {
 }
 // A listing as the aircraft it would become.
 export const planeFrom = (x) => ({ type: x.type, came: x.came, built: x.built, checkedAt: x.checkedAt, hours: x.hours, cycles: x.cycles, engines: x.engines });
-// Leases or buys one used aircraft. ask is { id, finance, years, letters }.
-export function takeUsed(world, save, out, { id, finance, years, letters }, now) {
+// The same listing once it is taken. A bought one brings its seats with it, and a leased one's belong to its owner.
+function ownUsed(world, x, finance) { const own = planeFrom(x); if (finance === 'buy') { const { id: _, ...cabin } = structuredClone(find(world.cabin.starts, x.came)); own.cabin = cabin; } return own; }
+// What another cabin would take, fitted as soon as a listing is taken: the price and time of any refit.
+export const refitUsed = (world, save, x, finance, design, now) => fittingFor(world, save, ownUsed(world, x, finance), design, now);
+// Leases or buys one used aircraft. ask is { id, finance, years, letters, design }. design is another cabin to fit straight away.
+export function takeUsed(world, save, out, { id, finance, years, letters, design }, now) {
   const x = usedOn(world, save, now).find((u) => u.id === id); if (!x) return { problem: { kind: 'gone' } };
   const term = usedTerms(world, x).find((t) => t.years === years), wrong = checkRegistration(world, save, letters); if (wrong) return { problem: { kind: 'letters', text: wrong } }; if (finance !== 'buy' && !term) return { problem: { kind: 'order' } };
-  const due = finance === 'buy' ? x.value : term.deposit; if (!out.canPay(due)) return { problem: { kind: 'cash', short: due - save.cash } };
-  const own = planeFrom(x);
-  if (finance === 'buy') { const { id: _, ...cabin } = structuredClone(find(world.cabin.starts, x.came)); own.cabin = cabin; }
+  const due = finance === 'buy' ? x.value : term.deposit, refit = design ? refitUsed(world, save, x, finance, design, now) : null, all = due + (refit?.total ?? 0); if (refit?.why && refit.why !== 'cash') return { problem: { kind: 'cabin' } }; if (!out.canPay(all)) return { problem: { kind: 'cash', short: all - save.cash } };
+  const own = ownUsed(world, x, finance);
   const plane = join(save, { ...own, registration: prefixOf(world, save) + letters, leasedAt: now, at: x.at, ...(finance === 'buy' ? { weekly: 0, deposit: 0, bought: { price: x.value } } : { weekly: term.weekly, deposit: term.deposit, lease: { until: Math.round(now + years * yearMs(world)), years, lessor: x.lessor } }) });
-  save.orders.taken = [...save.orders.taken, x.id]; out.pay(finance === 'buy' ? 'aircraft-bought' : 'deposits', due, { aircraft: plane.id }); return { plane };
+  save.orders.taken = [...save.orders.taken, x.id]; out.pay(finance === 'buy' ? 'aircraft-bought' : 'deposits', due, { aircraft: plane.id });
+  if (refit) { const done = fitCabin(world, save, out, plane.id, design, now); if (done.problem) return done; }
+  return { plane };
 }
 // Leases or buys several listings together, or none of them. They get the next free registrations.
 export function takeSeveral(world, save, out, { ids, finance, years }, now) {
