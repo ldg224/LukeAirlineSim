@@ -3,6 +3,7 @@
 import { esc } from './dom.js';
 import { isPainted, planeOf, wearsNow } from './plane.js';
 import { typeOf } from '../sim/fleet.js';
+import { usedOn } from '../sim/aircraft-market.js';
 
 const fit = (picture, look) => `<span class="plane-fit ${look}">${picture}</span>`;
 // Lists use the small pictures and fetch each one as it comes into view. A freighter has its own drawing, without cabin windows.
@@ -15,3 +16,5 @@ export function pictureOfPlane(world, save, plane, look = '', { small = true } =
 }
 // One picture for a whole airline: its first painted aircraft, or its first one if none is. Nothing while it has no aircraft.
 export function pictureOfFleet(world, save, look = '', more = {}) { const best = save.fleet.find((plane) => isPainted(world, save, plane)) ?? save.fleet[0]; return best ? pictureOfPlane(world, save, best, look, more) : ''; }
+// For a page with no aircraft yet: the one that costs least to lease today.
+export function pictureToFind(world, save, at) { const [x] = [...usedOn(world, save, at)].sort((a, b) => a.weekly - b.weekly); return x ? pictureOfType(world, x.type, '', { small: false }) : ''; }

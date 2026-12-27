@@ -75,6 +75,12 @@ export function coverFor(world, save, flight, at) {
   return null;
 }
 
+// What a month of its week does to an aircraft, with no check in it: the condition it loses, and how many of its flights a fault would delay.
+export function monthOf(world, save, plane, now) {
+  const { monthDays } = world.maintenance, week = weekOf(world, save, plane, now), weeks = monthDays / world.leases.rentEveryDays, r = recordOf(save, plane), planes = { ...save.maintenance.planes, [plane.id]: { ...r, hours: r.hours + week.hours * weeks, cycles: r.cycles + week.cycles * weeks } };
+  const health = healthOf(world, save, plane, now), later = healthOf(world, { ...save, maintenance: { ...save.maintenance, planes } }, plane, now + monthDays * DAY); return { loses: Math.max(0, health - later), flights: week.cycles * weeks, faults: week.cycles * weeks * faultChance(world, health) };
+}
+
 // Three ways on with an aircraft over the next few years: keep it as it is, give it a big check now, or give it up for a new one on lease. Fuel, crew and everyday upkeep are the same each way, so they are left out.
 export function waysOn(world, save, plane, now) {
   const rules = world.maintenance, { years } = rules.compare, type = typeOf(world, plane), body = bodyOf(world, plane), week = weekOf(world, save, plane, now), weeks = (years * yearMs(world)) / (world.leases.rentEveryDays * DAY), a = { hours: week.hours * weeks, cycles: week.cycles * weeks, days: (years * yearMs(world)) / DAY }, state = stateOf(world, plane, now), half = now + (years * yearMs(world)) / 2, end = now + years * yearMs(world), cycle = world.orders.heavyCheck[body];
