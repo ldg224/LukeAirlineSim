@@ -1,8 +1,8 @@
 // Seats, and the cabins fitted to aircraft. What this can plug into is listed at the top of sim/systems.js.
 import { forSale } from '../aircraft-market.js';
 import { careOf, cleaned, cleaningCost, cleaningOn, feelAgain, flown, hasNoSeats, isUsableCare, isWornOut, startRecord } from '../cabin-care.js';
-import { cameOf, paint, typeOf } from '../fleet.js';
-import { quoteFitting, storeAfter, sellStored, resaleOf, stripped, wearAfter } from '../fitting.js';
+import { cameOf, craftOf, paint, typeOf } from '../fleet.js';
+import { quoteFitting, quoteNewSeats, storeAfter, sellStored, resaleOf, stripped, wearAfter } from '../fitting.js';
 
 // The save keeps store: the seats in storage, as [{ seat, count, wear, from }], favourites: the seats with a heart, by id, and planes: how clean each aircraft is and how worn its seats are (sim/cabin-care.js). Each aircraft keeps its own copy of the cabin fitted to it, so changing a design never changes an aircraft that has it.
 export const seats = {
@@ -24,16 +24,17 @@ export const seats = {
 };
 
 // What fitting a design to an aircraft would take, or why it can't be done now. An aircraft that is flying or boarding goes in as soon as it lands.
-// fresh puts new seats in the cabin it has.
+// fresh puts new seats in the cabin it has, which freshCabin gives.
+export const freshCabin = (world, plane) => { const came = cameOf(world, plane); return plane.cabin ?? (came ? { ...came, aircraft: typeOf(world, plane) } : null); };
 export function fittingFor(world, save, plane, design, now, fresh = false) {
-  const quote = quoteFitting(world, save.seats.store, plane.cabin ?? null, design, cameOf(world, plane), { fresh, bare: hasNoSeats(save, plane.id) }), last = save.flights.find((f) => f.aircraft === plane.id && f.known && !f.landed) ?? null, startsAt = last?.landsAt ?? now;
-  const why = design.aircraft !== typeOf(world, plane) || plane.freighter ? 'type' : quote.plan.problems.length ? 'fits' : quote.same ? 'same' : plane.readyAt > now ? 'busy' : quote.total > save.cash ? 'cash' : null;
+  const quote = design ? quoteFitting(world, save.seats.store, plane.cabin ?? null, design, cameOf(world, plane), { fresh, bare: hasNoSeats(save, plane.id) }) : quoteNewSeats(world, craftOf(world, plane)), last = save.flights.find((f) => f.aircraft === plane.id && f.known && !f.landed) ?? null, startsAt = last?.landsAt ?? now;
+  const why = (design && design.aircraft !== typeOf(world, plane)) || plane.freighter ? 'type' : quote.plan.problems.length ? 'fits' : quote.same ? 'same' : plane.readyAt > now ? 'busy' : quote.total > save.cash ? 'cash' : null;
   return { ...quote, why, last, startsAt, readyAt: startsAt + quote.ms };
 }
 // For ctx.act('seats', ...): pays, swaps the seats and keeps the aircraft on the ground until the work is done.
 export function fitCabin(world, save, out, planeId, design, now, fresh = false) {
   const plane = save.fleet.find((a) => a.id === planeId), job = fittingFor(world, save, plane, design, now, fresh); if (job.why) return { problem: { kind: job.why } };
-  const { wear } = careOf(world, save, plane, now), then = wearAfter(save.seats.store, job, wear); save.seats.store = storeAfter(save.seats.store, job, { wear, from: plane.registration }); const r = cleaned(save, plane.id, then); feelAgain(world, r); delete r.bare; if (!fresh) delete r.missing; plane.cabin = structuredClone(design); plane.readyAt = job.readyAt; delete plane.cabin.id; paint(plane);
+  const { wear } = careOf(world, save, plane, now), then = wearAfter(save.seats.store, job, wear); save.seats.store = storeAfter(save.seats.store, job, { wear, from: plane.registration }); const r = cleaned(save, plane.id, then); feelAgain(world, r); delete r.bare; if (!fresh) delete r.missing; plane.readyAt = job.readyAt; if (design) { plane.cabin = structuredClone(design); delete plane.cabin.id; } paint(plane);
   out.pay('refits', job.total, { aircraft: plane.id }); out.chosen(); return { job };
 }
 // What taking seats out would mean, every one or those of one class, or why it can't be done now. The seats a leased aircraft came with belong to its owner.

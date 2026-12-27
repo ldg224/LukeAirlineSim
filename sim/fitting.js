@@ -32,6 +32,12 @@ export function quoteFitting(world, store, mine, design, came = null, { fresh = 
   ];
   return { plan, seats, out, lines, total: add(lines.map((l) => l.amount)), saved: add(seats.map((s) => s.stored * price(cat.seats, s.seat))), ms: (rules.hoursBase + rules.hoursPerSeat * plan.seats) * HOUR, same: !fresh && !bare && Boolean(mine) && sameCabin(mine, design) };
 }
+// New seats for an aircraft whose layout was never drawn, one of the first four the game had. It keeps the cabin it has, so only the seats, screens and work are paid for.
+export function quoteNewSeats({ cabin: cat, refits: rules }, { cabins, screens, seats: all }) {
+  const seats = cabins.map((c) => ({ seat: rules.newSeats[c.class], need: c.seats, stays: 0, stored: 0, buy: c.seats })), price = (list, id) => find(list, id).price;
+  const lines = [{ id: 'seats', name: 'New Seats', amount: add(seats.map((s) => s.buy * price(cat.seats, s.seat))) }, { id: 'equipment', name: 'Screens and Power', amount: all * price(cat.screens, screens) }, { id: 'labour', name: 'Fitting', amount: cat.fittingLabour.base + cat.fittingLabour.perSeat * all }];
+  return { plan: { seats: all, problems: [] }, seats, out: [], lines, total: add(lines.map((l) => l.amount)), saved: 0, ms: (rules.hoursBase + rules.hoursPerSeat * all) * HOUR, same: false };
+}
 // Everything about a design except what it is called. Two designs with the same key are the same cabin.
 export const cabinKey = ({ front, rear, wifi, cabins, upper }) => JSON.stringify([front, rear, wifi, cabins.map((c) => [c.class, c.seat, c.layout, c.rows, c.pitchM, c.screens, c.power, ...(c.deck || c.before ? [c.deck ?? 0, c.before ?? ''] : [])]), ...(upper ? [upper.front, upper.rear] : [])]);
 export const sameCabin = (a, b) => cabinKey(a) === cabinKey(b);
