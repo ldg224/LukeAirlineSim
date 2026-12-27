@@ -24,6 +24,9 @@
 .card-head .map-go { display: inline-flex; align-items: center; gap: var(--s1); color: var(--accent-text); font-size: var(--text-note); font-weight: var(--bold); } .map-go .icon { width: var(--icon-s); height: var(--icon-s); transition: transform var(--quick); } .card:has(.to-map:hover) { box-shadow: var(--shadow), 0 0 0 var(--line-w) var(--edge); } .card:has(.to-map:hover) .map-go .icon { transform: translateX(var(--s1)); }
 .card:has(.to-map) .live-map { z-index: 2; }
 
+/* What waits for the player: side by side when there is room */
+.soon { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(var(--soon-w), 100%), 1fr)); gap: var(--gap); } .soon[hidden] { display: none; }
+
 /* The race: Monday's table near you, and what others did on your routes */
 .race .wo-list li { grid-template-columns: var(--race-row); } .race .race-fleet, .race .wo-list small { color: var(--ink-dim); font-size: var(--text-note); font-weight: var(--regular); white-space: nowrap; } .race .wo-list .is-after { border-top-style: dashed; border-top-color: var(--ink-dim); }
 .race-goal { margin: auto 0 0; padding: var(--s4) var(--card-x); border-top: var(--line-w) solid var(--line); color: var(--ink-dim); } .race-goal b { color: var(--heading); } .race:has(> [hidden]) > :first-child { grid-column: 1 / -1; }

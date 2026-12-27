@@ -30,7 +30,7 @@
   --film-text: clamp(1.875rem, 4.6vw, 4.75rem); --film-measure: 17em; --film-x: 4vw; --film-y: 4.5vw; --film-end: 4vw; --film-credit: 24rem; --film-from: 1.02; --film-to: 1.12; --film-logo-w: 13rem; --film-bar: .3rem;
   --takeoff-text: clamp(2.125rem, 6.2vw, 5.75rem); --takeoff-w: 82vw; --takeoff-line: .4rem; --takeoff-dot: .75rem; --takeoff-run: 19.5dvh; --takeoff-full: 100vw;
   /* --live is anything flying, and the next step. */
-  --green: #00604a; --green-ink: #ffffff; --green-dim: #c4ecdf; --green-soft: #c4ecdf;
+  --wish-paper: #ffffff; --green: #00604a; --green-ink: #ffffff; --green-dim: #c4ecdf; --green-soft: #c4ecdf;
   --live: #009678; --live-ink: #04211a; --late: #c0362c; --late-soft: #fdecea; --go: #007d62; --go-ink: #00664f; --go-soft: #dcf5ee; --chart: #9fe0cf; --wait: #edf2f1; --wait-ink: #3d4c45;
   --menu-bg: #ffffff; --menu-ink: #34443f; --menu-dim: #61716c; --menu-on: #dcf5ee; --menu-on-ink: #00604a; --menu-hover: #f3f7f6; --menu-shade: rgb(16 40 34 / .1); --logo: #13211e; --main: #007d62; --main-ink: #ffffff; --bright: #14b390; --menu-gutter: .75rem; --bar-w-most: 36rem; --pressed: .98; --move: 220ms; --move-out: 90ms; --move-up: .5rem; --field-tint: 60%; --edge-fade: 1.5rem;
   --link-line: 35%; --link-gap: .22em; --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23566561' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");

@@ -2,6 +2,7 @@
 import { esc, pageHead } from '../dom.js';
 import { named } from '../tail.js';
 import { dealParts } from '../deals.js';
+import { isLiving } from '../../sim/living.js';
 import { airlineOf, airlinesAt } from '../../sim/airlines.js';
 import { flightsFrom } from '../../sim/marketing.js';
 import { chanceOf, chanceWord } from '../../sim/partnerships.js';
@@ -17,7 +18,7 @@ export function show(root, ctx) {
   const tierOf = (d) => rules.tiers[airlineOf(world, d.airline).lounges.find((x) => x.airport === d.at).tier], loungeOf = (id) => ctx.save.lounges.list.find((x) => x.id === id), profit = (deals) => weekByRoute(world, { ...ctx.save, partnerships: { ...ctx.save.partnerships, deals } }, ctx.now()).reduce((n, r) => n + r.week.profit, 0);
   // Lounges at the airports we fly from, and airlines with no lounge of their own where we have one.
   const taken = (ask) => [...part.mine().deals, ...part.mine().signed].some((d) => d.kind === ask.kind && d.airline === ask.airline && d.at === ask.at && d.lounge === ask.lounge), offers = () => { const flown = flightsFrom(ctx.save), day = part.day(); return [
-    ...world.airlines.airlines.flatMap((a) => a.lounges.filter((x) => flown.has(x.airport)).map((x) => ({ kind: 'lounge', airline: a.id, at: x.airport, cabins }))),
+    ...world.airlines.airlines.filter((a) => !isLiving(ctx.save) || ctx.save.living.airlines[a.id]).flatMap((a) => a.lounges.filter((x) => flown.has(x.airport)).map((x) => ({ kind: 'lounge', airline: a.id, at: x.airport, cabins }))),
     ...ctx.save.lounges.list.filter((x) => x.open).flatMap((x) => airlinesAt(world, ctx.save, x.at, day).filter((a) => !airlineOf(world, a.airline).lounges.some((l) => l.airport === x.at)).slice(0, shown).map((a) => ({ kind: 'host', airline: a.airline, lounge: x.id }))),
   ].filter((ask) => !taken(ask)); };
   const keyOf = (x) => `${x.kind} ${x.airline} ${x.at ?? x.lounge}`, chosen = () => offers().find((x) => keyOf(x) === kept.chosen), ask = () => { const x = chosen(); return { ...x, ...(x.kind === 'lounge' ? { cabins: kept.cabins, ...(kept.generous && { generous: true }) } : { fee: kept.fee, limit: kept.limit }), ...part.termDates(kept) }; }, hosting = (a) => { const l = loungeOf(a.lounge), guests = Math.min(a.limit || Infinity, guestsOf(world, ctx.save, a.airline, l.at, part.day())); return { l, guests, pays: Math.round(guests * hostKeeps(world, l, a.fee)) }; };

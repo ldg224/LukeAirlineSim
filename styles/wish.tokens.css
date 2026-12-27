@@ -1,0 +1,3 @@
+/* Sizes for a message from another airline. The words on its band are black or white, whichever reads better on its colour: colours lighter than --wish-turn get black. */
+:root { --wish-w: 44rem; --wish-least: 34rem; --wish-about: 26rem; --wish-about-least: 19rem; --wish-badge: 2.75rem; --wish-band-y: 1.125rem; --wish-total: 2rem; --wish-turn: .58; --wish-sharp: 1000; --wish-ring: 2px; }
+:root[data-layout="phone"] { --wish-badge: 2.25rem; --wish-band-y: .875rem; --wish-total: 1.75rem; }
