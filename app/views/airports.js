@@ -1,10 +1,11 @@
 // Every airport in the game, and a page for each: an overview, the live board, the week's timetable, its gates and what it costs. #airports/SYD/arrivals opens one part of one airport.
 import { esc, icon, pill, placeName, pageHead } from '../dom.js';
-import { named, tail } from '../tail.js';
+import { named } from '../tail.js';
 import { ALSO, airlinesOf, withOthers } from '../sister-note.js';
 import { buildingsPart, costsPart, placesPart } from './airport-parts.js';
 import { askStation, gatesPart, openHere } from './airport-gates.js';
 import { overviewPart } from './airport-overview.js';
+import { airlinesPart } from './airport-airlines.js';
 import { timetablePart } from './airport-timetable.js';
 import { crumbs } from './country-places.js';
 import { segment } from '../money.js';
@@ -111,18 +112,13 @@ function showOne(root, ctx, a, view, others, gate) {
       : `<table class="port-board"><thead><tr>${Object.entries(columns).map(([key, [name]]) => `<th scope="col" aria-sort="${key === order.by ? (order.down ? 'descending' : 'ascending') : 'none'}"><button type="button" data-sort="${key}">${name}${icon('chevron-right')}</button></th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>${more(shown.length, list.length, 'Flights')}`;
   }
   const more = (n, all, what) => (all > n ? `<p class="list-more"><button type="button" class="button" data-more>Show More</button><span class="dim">${fmt.whole(n)} of ${fmt.whole(all)} ${what}</span></p>` : '');
-  function airlines() {
-    if (!here) return nothing; const list = [...here.airlines.values()].sort((p, q) => q.seats - p.seats), top = list[0].seats / here.seats;
-    const share = (x) => x.seats / here.seats;
-    return isPhone() ? `<ul class="near-phone port-shares">${list.map((x) => `<li class="${own(x)}">${tail(flown(x))}<div><b>${x.airline && !also(x) ? `<a href="#airlines/${x.airline}">${esc(who(x))}</a>` : esc(who(x))}</b><small>${also(x) ? `${ALSO}, ` : ''}${fmt.whole(x.flights)} Flights, ${fmt.count(x.places.size, 'Place', 'Places')}</small></div><div><b>${fmt.percent(share(x))}</b><small>Of Seats</small></div></li>`).join('')}</ul>`
-      : `<table class="port-shares"><thead><tr><th scope="col">Airline</th><th scope="col" class="num">Places</th><th scope="col" class="num">Flights a Week</th><th scope="col" class="num">Seats a Week</th><th scope="col">Share of Seats Leaving</th></tr></thead><tbody>${list.map((x) => `<tr class="${own(x)}"><td><b>${x.airline && !also(x) ? `<a href="#airlines/${x.airline}">${named(flown(x))}</a>` : named(flown(x))}</b> <span class="dim">${esc(flown(x).iata)}${also(x)}</span></td><td class="num">${fmt.whole(x.places.size)}</td><td class="num">${fmt.whole(x.flights)}</td><td class="num">${fmt.whole(x.seats)}</td><td><span class="port-share"><i style="--v:${share(x) / top}"></i><b>${share(x) * 100 < 1 ? 'Under 1%' : fmt.percent(share(x))}</b></span></td></tr>`).join('')}</tbody></table>`;
-  }
-  const draws = { departures: board, arrivals: board, airlines }, heads = { departures: ['Flights', `What just left, and the next ${page.board.after} hours, in local time.`], arrivals: ['Flights', `What just landed, and the next ${page.board.after} hours, in local time.`], airlines: ['Airlines', 'Most seats leaving first.'] };
-  let done = () => {}; const parts = { overview: () => { done = overviewPart(box, ctx, a, here, yours); }, gates: () => gatesPart(box, ctx, a, gate, station), timetable: () => timetablePart(box, ctx, a, { here, others, today, say: { city, who, flown, craft, own, also, clock, fits, nothing } }), places: () => placesPart(box, ctx, a, here), costs: () => costsPart(box, ctx, a), buildings: () => buildingsPart(box, ctx, a) };
+  const draws = { departures: board, arrivals: board }, heads = { departures: ['Flights', `What just left, and the next ${page.board.after} hours, in local time.`], arrivals: ['Flights', `What just landed, and the next ${page.board.after} hours, in local time.`] };
+  let done = () => {}; const parts = { overview: () => { done = overviewPart(box, ctx, a, here, yours); }, gates: () => gatesPart(box, ctx, a, gate, station), timetable: () => timetablePart(box, ctx, a, { here, others, today, say: { city, who, flown, craft, own, also, clock, fits, nothing } }), places: () => placesPart(box, ctx, a, here), airlines: () => airlinesPart(box, ctx, a, { here, others, say: { who, flown, own, also, nothing } }), costs: () => costsPart(box, ctx, a), buildings: () => buildingsPart(box, ctx, a) };
     box.innerHTML = `${view in heads ? `<header class="card-head port-tools"><div><h2>${heads[view][0]}</h2><p>${heads[view][1]}</p></div>${view in WAYS && here ? `${segment('way', WAYS, view, 'Which flights')}<div class="picker search">${icon('search')}<input type="search" id="flight-find" autocomplete="off" spellcheck="false" placeholder="${isPhone() ? 'Find a Flight or Gate' : 'City, Airline, Flight or Gate 8'}" aria-label="Find a flight by its city, airline, number or gate"></div>` : ''}</header>` : ''}<div data-body></div>`;
   const draw = () => { $('[data-body]').innerHTML = draws[view](); }, tick = () => { $('[data-time]').textContent = fmt.time(ctx.now(), a.zone); $('[data-day]').textContent = `${fmt.day(ctx.now(), a.zone)}, ${utc}`; }, tabs = $('.port-tabs'), now = tabs.querySelector('[aria-current]'); tabs.scrollLeft = now.offsetLeft - (tabs.clientWidth - now.offsetWidth) / 2;
   $('#flight-find')?.addEventListener('input', (e) => { find = e.target.value; most = page.boardRows; draw(); });
-  box.addEventListener('click', (e) => { const way = e.target.closest('[data-way]')?.dataset.way; if (way && way !== view) location.hash = `#airports/${a.iata}/${way}`; const by = e.target.closest('[data-sort]')?.dataset.sort; if (by) { order = { by, down: order.by === by && !order.down }; most = page.boardRows; draw(); $(`[data-sort="${by}"]`).focus(); } if (e.target.closest('[data-more]')) { most += page.boardRows; draw(); } });
+  // The other parts answer their own buttons.
+  if (view in WAYS) box.addEventListener('click', (e) => { const way = e.target.closest('[data-way]')?.dataset.way; if (way && way !== view) location.hash = `#airports/${a.iata}/${way}`; const by = e.target.closest('[data-sort]')?.dataset.sort; if (by) { order = { by, down: order.by === by && !order.down }; most = page.boardRows; draw(); $(`[data-sort="${by}"]`).focus(); } if (e.target.closest('[data-more]')) { most += page.boardRows; draw(); } });
   if (parts[view]) parts[view](); else { ctx.relayout = draw; draw(); } tick();
   const timers = [setInterval(tick, world.settings.ui.clockRefreshMs), ...(draws[view] === board ? [setInterval(draw, page.refreshMs)] : [])]; return () => { timers.forEach(clearInterval); done(); };
 }

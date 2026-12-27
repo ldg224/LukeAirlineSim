@@ -38,6 +38,14 @@ export function timetableAt(world, save, iata, day, others = []) {
   return [...everyOne(save, others).flatMap(([s, airline]) => mine(world, s, iata, day, airline)), ...theirs].sort((a, b) => a.leaves - b.leaves || (a.number < b.number ? -1 : 1));
 }
 
+// How many passengers each airline has flown out of one airport in the last seven days. The other airlines are worked out by the week, so theirs is part of last week and part of this one.
+export function flownFrom(world, save, iata, now, others = []) {
+  const all = new Map(), more = (airline, n) => all.set(airline, (all.get(airline) ?? 0) + n), { day, minutes } = localAt(now, airportOf(world, iata).zone), gone = (day - mondayOf(day) + (minutes * MINUTE) / DAY) / WEEK.length;
+  for (const [when, part] of [[day - WEEK.length, 1 - gone], [day, gone]]) for (const [id, list] of weekOf(world, save, when).routes) if (id.split('-').includes(iata)) for (const x of list) more(x.airline, x.passengers * part);
+  for (const [s, airline] of everyOne(save, others)) for (const f of s.flights) if (f.from === iata && f.seats && f.leavesAt <= now && f.leavesAt > now - WEEK.length * DAY) more(airline, f.sold);
+  return new Map([...all].map(([airline, n]) => [airline, Math.round(n)]));
+}
+
 // How one of the other airlines' flights goes on one day: minutes late, or null if it is cancelled. Always the same for the same flight and day.
 export function howItGoes(world, save, flight, day) {
   const { late } = world.airlines.rules, luck = (what) => chance(`${save.seed}:${what}:${flight.number}:${day}`, world.chance);
