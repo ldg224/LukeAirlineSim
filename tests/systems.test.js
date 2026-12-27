@@ -6,7 +6,7 @@ import { marketing } from '../sim/systems/marketing.js';
 import { orders } from '../sim/systems/orders.js';
 import { systems, wordsFor } from '../sim/systems.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
-import { leaseAircraft } from '../sim/fleet.js';
+import { leaseAircraft } from './first-four.js';
 import { fillWeek } from '../sim/timetable.js';
 import { advance, startWeek, act, planFor, marketOf, billsDue, nextMidnight } from '../sim/live.js';
 import { forecast } from '../sim/routes.js';

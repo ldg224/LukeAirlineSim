@@ -1,7 +1,7 @@
 // Pictures of aircraft: one of the player's own, with its registration and its livery if it has one, or any type in plain white. A type that has left the game may have no drawing, and is a plain panel.
 // A page that uses this says needs: ['planes'] and styles: ['plane.tokens', 'plane', 'aircraft-picture']. look is the page's own class for it.
 import { esc } from './dom.js';
-import { planeOf, wearsNow } from './plane.js';
+import { isPainted, planeOf, wearsNow } from './plane.js';
 import { typeOf } from '../sim/fleet.js';
 
 const fit = (picture, look) => `<span class="plane-fit ${look}">${picture}</span>`;
@@ -13,3 +13,5 @@ export function pictureOfType(world, type, look = '', { small = true, freighter 
 export function pictureOfPlane(world, save, plane, look = '', { small = true } = {}) {
   const worn = wearsNow(world, save, plane, { small }); return worn ? fit(worn, look) : pictureOfType(world, typeOf(world, plane), look, { small, freighter: Boolean(plane.freighter) });
 }
+// One picture for a whole airline: its first painted aircraft, or its first one if none is. Nothing while it has no aircraft.
+export function pictureOfFleet(world, save, look = '', more = {}) { const best = save.fleet.find((plane) => isPainted(world, save, plane)) ?? save.fleet[0]; return best ? pictureOfPlane(world, save, best, look, more) : ''; }

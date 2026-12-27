@@ -1,5 +1,5 @@
 // Draws an aircraft from the side in a livery. The only way the game does it, on every page. A page that uses it says needs: ['planes'] and styles: ['plane.tokens', 'plane'].
-// The white plane is the artist's picture (assets/planes). What the player painted goes under it, cut to its shape, and its shadows, doors and windows are laid over the top. data/planes.json says where each part is.
+// The white plane is the artist's picture (assets/planes). What the player painted is laid over it just as they painted it, cut to its shape. Designs made in the game, and the first paintings, go under its shadows, doors and windows instead (see whole in sim/systems/brand.js). data/planes.json says where each part is.
 import { esc } from './dom.js';
 import { freighterDrawing, liveryOf, plainLivery } from '../sim/systems/brand.js';
 import { typeOf } from '../sim/fleet.js';
@@ -65,3 +65,5 @@ export function wearsNow(world, save, aircraft, { small = true } = {}) {
   const livery = liveryOf(save, aircraft.id), type = drawnAs(world, aircraft); if (!planeOf(world, type)) return '';
   return `<span class="plane-box">${drawPlane(world, type, livery ?? plainLivery(world), lookOf(save), { small, registration: aircraft.registration, label: livery ? `${aircraft.registration} in ${livery.name}` : `${aircraft.registration}, not painted yet` })}</span>`;
 }
+// Whether that is more than plain white: its livery has a painting for its type, or a design made in the game.
+export const isPainted = (world, save, aircraft) => { const livery = liveryOf(save, aircraft.id); return Boolean(livery && (livery.pieces.length || livery.painted[planeOf(world, drawnAs(world, aircraft))?.id])); };

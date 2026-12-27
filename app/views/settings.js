@@ -7,6 +7,7 @@ import { checkFounding, checkTaken } from '../../sim/airline.js';
 import { airportOf } from '../../sim/demand.js';
 import { hotelsWeekly, needOf } from '../../sim/personnel.js';
 import { moveHome, nextNumber } from '../../sim/systems/company.js';
+import { typeOf } from '../../sim/fleet.js';
 
 export const styles = ['settings.tokens', 'settings'];
 
@@ -53,7 +54,7 @@ export function show(root, ctx) {
   $('[data-hubs]').onclick = (e) => { const d = e.target.closest('button')?.dataset; if (d?.drop) change(hubs.filter((x) => x !== d.drop)); else if (d?.up) { const i = hubs.indexOf(d.up), list = [...hubs]; [list[i - 1], list[i]] = [list[i], list[i - 1]]; change(list); } };
 
   // Fleet numbers, with the number the next aircraft would get.
-  const way = mineNow.numbers ?? { id: own.numbers[0].id }, next = (numbers) => nextNumber(world, save, { id: save.nextAircraftId, type: save.fleet.at(-1)?.type, offer: save.fleet.at(-1)?.offer ?? world.leases.offers[0].id }, now(), numbers), says = (numbers) => { const number = next(numbers); return numbers.id === own.numbers[0].id ? 'New aircraft get no number.' : number ? `The next one would be ${esc(number)}.` : `Too long. A fleet number has up to ${fmt.whole(world.fleetWork.numberMax)} characters.`; };
+  const way = mineNow.numbers ?? { id: own.numbers[0].id }, next = (numbers) => nextNumber(world, save, { id: save.nextAircraftId, type: save.fleet.length ? typeOf(world, save.fleet.at(-1)) : world.founding.firstTypes[0] }, now(), numbers), says = (numbers) => { const number = next(numbers); return numbers.id === own.numbers[0].id ? 'New aircraft get no number.' : number ? `The next one would be ${esc(number)}.` : `Too long. A fleet number has up to ${fmt.whole(world.fleetWork.numberMax)} characters.`; };
   $('[data-numbers]').innerHTML = `<p class="field"><label for="numbers">How to Number Them</label><select id="numbers">${own.numbers.map((x) => `<option value="${x.id}" ${x.id === way.id ? 'selected' : ''}>${x.name}</option>`).join('')}</select></p>${way.id === 'own' ? `<form class="set-own" novalidate><p class="field"><label for="start">Starts With</label><input id="start" maxlength="${world.fleetWork.numberMax}" value="${esc(way.start ?? '')}"></p><button class="button" type="submit">Save</button></form>` : ''}<p class="hint" data-next>${says(way)}</p>`;
   $('#numbers').onchange = (e) => set((mine) => { mine.numbers = { id: e.target.value, ...(e.target.value === 'own' ? { start: '' } : {}) }; });
   if (way.id === 'own') { $('#start').oninput = (e) => { $('[data-next]').innerHTML = says({ id: 'own', start: e.target.value }); }; $('.set-own').onsubmit = (e) => { e.preventDefault(); const numbers = { id: 'own', start: $('#start').value }; if (next(numbers)) set((mine) => { mine.numbers = numbers; }, 'New aircraft will be numbered this way.'); }; }

@@ -7,7 +7,9 @@ import { fillAll } from '../sim/systems.js';
 import { act, advance, planFor } from '../sim/live.js';
 import { aircraftToTry, placesFrom } from '../sim/routes.js';
 import { craftOf, typeOf } from '../sim/fleet.js';
-import { deliveriesOf, leavingOf, newQuote, stateOf, stillHere, stillMade, typesNow, usedOn, usedTerms, valueOf, rentOf, yearMs } from '../sim/aircraft-market.js';
+import { deliveriesOf, leaseEnd, leavingOf, newQuote, stateOf, stillHere, stillMade, typesNow, usedOn, usedTerms, valueOf, rentOf, yearMs } from '../sim/aircraft-market.js';
+import { distanceKm } from '../sim/geo.js';
+import { leaseAircraft } from './first-four.js';
 import { orderNew, takeUsed, takeSeveral, giveUp, nextLetters } from '../sim/systems/orders.js';
 const DAY = 24 * 60 * 60 * 1000, now = Date.UTC(2026, 11, 28, 2), types = world.aircraftTypes.types;
 const start = (cash = 5e8) => fillAll(world, bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, now, { economy: { ...world.economy, startingCash: cash }, version: 1 }), world));
@@ -103,5 +105,16 @@ test('an airline with only an aircraft from the market and no routes still sees 
   const { save } = order(start()), [plane] = save.fleet, ready = { ...save, fleet: [{ ...plane, at: 'MEL' }] }; assert.equal(plane.offer, undefined); assert.equal(save.routes.length, 0);
   const [mine, ...rest] = aircraftToTry(world, ready); assert.equal(rest.length, 0); assert.equal(mine.id, String(plane.id)); assert.ok(mine.name.startsWith(plane.registration));
   const places = placesFrom(world, ready, mine.craft, 'MEL', 5); assert.ok(places.length); assert.ok(places.every(({ a }) => mine.plan.trip('MEL', a.iata).ms > 0));
-  assert.equal(aircraftToTry(world, { ...ready, fleet: [] }).length, world.leases.offers.length);
+  assert.equal(aircraftToTry(world, { ...ready, fleet: [] }).length, world.founding.firstTypes.length);
+});
+test('the first four aircraft are off the market, and an older airline that has one keeps it on the same terms', () => {
+  const before = start(), [offer] = world.leases.offers, ids = world.leases.offers.map((o) => o.id), older = bringForward(leaseAircraft(before, offer, 'VH-OLD', now, world.leases), world), [plane] = older.fleet, month = now + 30 * DAY;
+  for (const save of [before, older]) for (const at of [now, now + 90 * DAY]) assert.ok(usedOn(world, save, at).every((x) => !ids.includes(x.id) && x.type && x.came));
+  assert.equal(act(before, now, world, 'orders', (_, copy, out) => takeUsed(world, copy, out, { id: offer.id, finance: 'lease', years: 5, letters: 'NEW' }, now)).problem.kind, 'gone');
+  assert.ok(isUsableSave(JSON.parse(JSON.stringify(older)), 1, world)); assert.equal(plane.weekly, offer.weekly); assert.equal(leaseEnd(world, plane), now + offer.years * yearMs(world)); assert.equal(craftOf(world, plane).seats, offer.seats);
+  const back = act(advance(older, month, world), month, world, 'orders', (_, copy, out) => giveUp(world, copy, out, plane.id, month)); assert.equal(back.problem, undefined); assert.equal(back.save.fleet.length, 0); assert.ok(usedOn(world, back.save, month).every((x) => x.id !== offer.id));
+});
+test('a new airline finds cheap aircraft near home on the ordinary market', () => {
+  const at = (iata) => world.airports.find((a) => a.iata === iata), all = usedOn(world, start(), now), cheap = all.filter((x) => distanceKm(at('MEL'), at(x.at), world.astronomy) <= 2000 && x.weekly * world.leases.depositWeeks < world.economy.startingCash / 10);
+  assert.ok(cheap.length >= 5, `${cheap.length}`); for (const type of world.founding.firstTypes) assert.ok(all.some((x) => x.type === type), type);
 });

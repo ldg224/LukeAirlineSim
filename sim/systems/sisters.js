@@ -84,7 +84,7 @@ export function cantMove(world, save, id, now) {
 function letGo(world, save, id, now) {
   const no = cantMove(world, save, id, now); if (no) return { problem: no }; const plane = save.fleet.find((a) => a.id === id), { maintenance: m } = save, care = m.planes[id], log = (m.log ?? []).filter((x) => x.aircraft === id);
   save.fleet = save.fleet.filter((a) => a !== plane); save.timetables = save.timetables.filter((t) => t.aircraft !== id); save.drafts = save.drafts.filter((d) => d.aircraft !== id); save.queued = save.queued.filter((t) => t.aircraft !== id);
-  delete m.planes[id]; if (m.log) m.log = m.log.filter((x) => x.aircraft !== id); if (m.spares) m.spares = m.spares.filter((x) => (x.aircraft ?? x) !== id); if (plane.offer) save.orders.taken = [...save.orders.taken, plane.offer]; return { moved: structuredClone({ plane, care, log }) };
+  delete m.planes[id]; if (m.log) m.log = m.log.filter((x) => x.aircraft !== id); if (m.spares) m.spares = m.spares.filter((x) => (x.aircraft ?? x) !== id); return { moved: structuredClone({ plane, care, log }) };
 }
 // Puts it in the other. It gets that airline's next id, and a new registration only if the old one is taken there.
 function takeIn(world, save, { plane: { number: _, ...plane }, care, log }) {

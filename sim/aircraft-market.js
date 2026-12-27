@@ -3,7 +3,7 @@ import { equipmentOf, equipmentPrice } from './equipment.js';
 import { curve, find } from './cabin.js';
 import { chance } from './chance.js';
 import { quoteFitting, storeAfter } from './fitting.js';
-import { offersLeft, typeFacts, typeOf } from './fleet.js';
+import { typeFacts, typeOf } from './fleet.js';
 const DAY = 24 * 60 * 60 * 1000;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n)), hundreds = (n) => Math.round(n / 100) * 100;
 export const yearMs = (world) => world.orders.yearDays * DAY;
@@ -49,15 +49,14 @@ function listed(world, seed, day) {
   }
   kept = { world, seed, day, list }; return list;
 }
-// Every used aircraft for sale or lease now, with its price and what it is like. The first four listings the game ever had are still there until they are leased.
+// Every used aircraft for sale or lease now, with its price and what it is like.
 export function usedOn(world, save, at) {
   const day = Math.floor(at / DAY), taken = new Set(save.orders.taken);
-  const first = offersLeft(save, world.leases).map((o) => ({ id: o.id, offer: o, type: o.type, built: during(world, o.built), hours: o.hours, cycles: o.cycles, engines: o.engines, at: o.at, lessor: world.orders.lessors[world.leases.offers.indexOf(o)], checkedAt: null, until: null }));
-  return [...first, ...listed(world, save.seed, day).filter((x) => !taken.has(x.id))].map((x) => priced(world, x, at));
+  return listed(world, save.seed, day).filter((x) => !taken.has(x.id)).map((x) => priced(world, x, at));
 }
 function priced(world, x, at) {
   const facts = typeFacts(world, x.type), years = ageOf(world, x.built, at), cycle = world.orders.heavyCheck[facts.body], checkedAt = x.checkedAt ?? at - (years % cycle) * yearMs(world), condition = conditionOf(world, facts.body, years, ageOf(world, checkedAt, at)), value = valueOf(world, x.type, years, condition);
-  return { ...x, checkedAt, facts, years, condition, value, weekly: x.offer ? x.offer.weekly : rentOf(world, x.type, value, years), checkDue: checkedAt + cycle * yearMs(world) };
+  return { ...x, checkedAt, facts, years, condition, value, weekly: rentOf(world, x.type, value, years), checkDue: checkedAt + cycle * yearMs(world) };
 }
 // The three ways to lease a used aircraft: short and dear, or long and cheap with a bigger deposit.
 export const usedTerms = (world, x) => world.orders.leaseUsed.terms.map((t) => { const weekly = hundreds(x.weekly * t.times); return { ...t, weekly, deposit: weekly * t.depositWeeks }; });

@@ -4,6 +4,7 @@ import { airportPeople, marketFor } from './demand.js';
 import { airportWeekly } from './costs.js';
 import { gatesAt, holderOf } from './gates.js';
 import { needsSlot } from './slots.js';
+import { typeFacts } from './fleet.js';
 
 // Codes made from the letters of a name that no airline has, best first. kind is 'iata' or 'icao'.
 export function codesFor(world, name, kind) {
@@ -18,7 +19,7 @@ const kept = new WeakMap(), longest = (a) => Math.max(0, ...a.runways.map((r) =>
 // Airports ranked by how many routes a new airline could fill with its first aircraft. Every route is looked at, so it is worked out once.
 export function homesIn(world) {
   if (kept.has(world.airports)) return kept.get(world.airports);
-  const { homes: rules } = world.founding, [first] = world.leases.offers, busy = world.airports.filter((a) => longest(a) >= first.runwayM).map((a) => ({ a, ...airportPeople(world, a) })).sort((x, y) => y.people - x.people), seats = rules.flightsAWeek * first.seats;
+  const { homes: rules } = world.founding, first = typeFacts(world, world.founding.firstTypes[0]), busy = world.airports.filter((a) => longest(a) >= first.runwayM).map((a) => ({ a, ...airportPeople(world, a) })).sort((x, y) => y.people - x.people), seats = rules.flightsAWeek * first.seats;
   const list = busy.slice(0, rules.busiest).map(({ a, people, known, domestic }) => {
     let routes = 0, room = 0;
     for (const { a: b } of busy) {

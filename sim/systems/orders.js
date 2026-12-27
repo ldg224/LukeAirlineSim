@@ -61,17 +61,17 @@ export function orderNew(world, save, out, ask, now) {
   });
   return { made, quote };
 }
-// A listing as the aircraft it would become. The first four keep the seats and running facts that were written for them.
-export const planeFrom = (x) => ({ ...(x.offer ? { offer: x.id } : { type: x.type, came: x.came }), built: x.built, checkedAt: x.checkedAt, hours: x.hours, cycles: x.cycles, engines: x.engines });
+// A listing as the aircraft it would become.
+export const planeFrom = (x) => ({ type: x.type, came: x.came, built: x.built, checkedAt: x.checkedAt, hours: x.hours, cycles: x.cycles, engines: x.engines });
 // Leases or buys one used aircraft. ask is { id, finance, years, letters }.
 export function takeUsed(world, save, out, { id, finance, years, letters }, now) {
   const x = usedOn(world, save, now).find((u) => u.id === id); if (!x) return { problem: { kind: 'gone' } };
   const term = usedTerms(world, x).find((t) => t.years === years), wrong = checkRegistration(world, save, letters); if (wrong) return { problem: { kind: 'letters', text: wrong } }; if (finance !== 'buy' && !term) return { problem: { kind: 'order' } };
   const due = finance === 'buy' ? x.value : term.deposit; if (!out.canPay(due)) return { problem: { kind: 'cash', short: due - save.cash } };
   const own = planeFrom(x);
-  if (finance === 'buy' && x.came) { const { id: _, ...cabin } = structuredClone(find(world.cabin.starts, x.came)); own.cabin = cabin; }
+  if (finance === 'buy') { const { id: _, ...cabin } = structuredClone(find(world.cabin.starts, x.came)); own.cabin = cabin; }
   const plane = join(save, { ...own, registration: prefixOf(world, save) + letters, leasedAt: now, at: x.at, ...(finance === 'buy' ? { weekly: 0, deposit: 0, bought: { price: x.value } } : { weekly: term.weekly, deposit: term.deposit, lease: { until: Math.round(now + years * yearMs(world)), years, lessor: x.lessor } }) });
-  save.orders.taken = x.offer ? save.orders.taken : [...save.orders.taken, x.id]; out.pay(finance === 'buy' ? 'aircraft-bought' : 'deposits', due, { aircraft: plane.id }); return { plane };
+  save.orders.taken = [...save.orders.taken, x.id]; out.pay(finance === 'buy' ? 'aircraft-bought' : 'deposits', due, { aircraft: plane.id }); return { plane };
 }
 // Leases or buys several listings together, or none of them. They get the next free registrations.
 export function takeSeveral(world, save, out, { ids, finance, years }, now) {
@@ -83,7 +83,7 @@ export function takeSeveral(world, save, out, { ids, finance, years }, now) {
 export function giveUp(world, save, out, planeId, now) {
   const plane = save.fleet.find((a) => a.id === planeId), leaving = leavingOf(world, save, plane, now); if (leaving.flying) return { problem: { kind: 'flying' } };
   if (leaving.amount < 0 && !out.canPay(-leaving.amount)) return { problem: { kind: 'cash', short: -leaving.amount - save.cash } };
-  save.fleet = save.fleet.filter((a) => a !== plane); if (plane.offer) save.orders.taken = [...save.orders.taken, plane.offer];
+  save.fleet = save.fleet.filter((a) => a !== plane);
   if (leaving.kind === 'sell') out.receive('aircraft-sold', leaving.amount, { aircraft: plane.id, registration: plane.registration, cost: plane.bought.price, boughtAt: plane.leasedAt });
   else if (leaving.amount >= 0) out.receive('deposits-back', leaving.amount, { registration: plane.registration, deposit: plane.deposit }); else out.pay('leases', -leaving.amount, { registration: plane.registration, deposit: plane.deposit });
   return { leaving };
