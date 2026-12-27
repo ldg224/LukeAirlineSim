@@ -12,8 +12,8 @@ export function flight(from, to) {
   return { long, at(t) { const s = r0 + bend * t * long, u = (from.w / (2 * far)) * (Math.cosh(r0) * Math.tanh(s) - Math.sinh(r0)); return { x: from.x + u * dx, y: from.y + u * dy, w: (from.w * Math.cosh(r0)) / Math.cosh(s) }; } };
 }
 
-// covered: how much of the right and bottom something lies over. paint(ctx, view) draws on top of the ground. press(x, y, reach) is told of a press that didn't move, and gives true if something was there. point(x, y, reach) is told where a mouse is, and gives true if it can be pressed. small is for a map inside a page: the page still scrolls past it until it has been used.
-export function createView(host, { settings, label, small = false, whole, wholeName, wholeIcon = 'locate-fixed', covered = () => ({ right: 0, bottom: 0 }), paint, press = () => false, point = () => false, key = () => false, creditAt }) {
+// covered: how much of the right and bottom something lies over. paint(ctx, view) draws on top of the ground. press(x, y, reach) is told of a press that didn't move, and gives true if something was there. point(x, y, reach) is told where a mouse is, and gives true if it can be pressed. keep() may give a point on screen for the plus button to zoom towards, so it doesn't end in empty sea. small is for a map inside a page: the page still scrolls past it until it has been used.
+export function createView(host, { settings, label, small = false, whole, wholeName, wholeIcon = 'locate-fixed', covered = () => ({ right: 0, bottom: 0 }), paint, press = () => false, point = () => false, key = () => false, keep = () => null, creditAt }) {
   const map = settings.map, rules = map.moves, ground = sharedGround(settings), view = { x: map.widthPx / 2, y: map.heightPx / 2, k: 0, width: 0, height: 0, ratio: 1 };
   host.insertAdjacentHTML('beforeend', `<canvas class="map-pad ${small ? 'is-small' : ''}" tabindex="0" role="application" aria-label="${esc(label)}"></canvas>
     <div class="map-buttons ${small ? 'is-small' : ''}"><button type="button" data-do="in" aria-label="Zoom In" title="Zoom In">${icon('add')}</button><button type="button" data-do="out" aria-label="Zoom Out" title="Zoom Out">${icon('minus')}</button><button type="button" data-do="whole" aria-label="${wholeName}" title="${wholeName}">${icon(wholeIcon)}</button></div>${creditAt ? '' : '<p class="map-credit"></p>'}`);
@@ -61,6 +61,7 @@ export function createView(host, { settings, label, small = false, whole, wholeN
   function zoomBy(times, px = (view.width - (covered().right ?? 0)) / 2, py = (view.height - (covered().bottom ?? 0)) / 2) {
     const k = clamp((goal?.k ?? view.k) * times, smallest(), largest()); trip = drift = null; use(); goal = { k, px, py, at: under(px, py) }; draw();
   }
+  const closer = () => { const p = goal ? { x: goal.px, y: goal.py } : keep(); zoomBy(map.zoomStep, p?.x, p?.y); };
   function flyTo(to) {
     goal = drift = null; const k = clamp(to.k ?? view.k, smallest(), largest()), end = { k, ...held({ x: to.x, y: to.y, k }) }, path = flight({ x: view.x, y: view.y, w: view.width / view.k }, { ...end, w: view.width / k });
     trip = { to: end, path, began: performance.now(), lasts: lessMotion() || to.now ? 0 : clamp(path.long * rules.flyMs, rules.flyLeastMs, rules.flyMostMs) }; draw();
@@ -106,11 +107,11 @@ export function createView(host, { settings, label, small = false, whole, wholeN
   pad.addEventListener('keydown', (e) => {
     pad.classList.remove('by-pointer'); if (e.ctrlKey || e.metaKey || e.altKey) return; const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (by) { const from = trip?.to ?? view; use(); flyTo({ x: from.x + (by[0] * view.width * map.panShare) / view.k, y: from.y + (by[1] * view.height * map.panShare) / view.k }); }
-    else if (e.key === '+' || e.key === '=') zoomBy(map.zoomStep); else if (e.key === '-') zoomBy(1 / map.zoomStep); else if (e.key === 'Home') whole(); else if (!key(e)) return; e.preventDefault();
+    else if (e.key === '+' || e.key === '=') closer(); else if (e.key === '-') zoomBy(1 / map.zoomStep); else if (e.key === 'Home') whole(); else if (!key(e)) return; e.preventDefault();
   });
   pad.addEventListener('blur', () => pad.classList.remove('by-pointer'));
   const away = (e) => { if (!host.contains(e.target)) use(false); }; if (small) document.addEventListener('pointerdown', away);
-  buttons.addEventListener('click', (e) => { const what = e.target.closest('button')?.dataset.do; if (what === 'whole') whole(); else if (what) zoomBy(what === 'in' ? map.zoomStep : 1 / map.zoomStep); });
+  buttons.addEventListener('click', (e) => { const what = e.target.closest('button')?.dataset.do; if (what === 'whole') whole(); else if (what === 'in') closer(); else if (what) zoomBy(1 / map.zoomStep); });
   const watcher = new ResizeObserver(() => {
     const first = !view.width, width = host.clientWidth, height = host.clientHeight; if (!width || !height) return; const ratio = Math.min(map.ground.sharpest, Math.max(1, devicePixelRatio)); Object.assign(view, { width, height, ratio });
     pad.width = Math.round(width * ratio); pad.height = Math.round(height * ratio); unsure = true; if (first) { look(); sized(true); } else sized(false); cancelAnimationFrame(frame); show(performance.now());

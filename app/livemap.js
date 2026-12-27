@@ -8,7 +8,7 @@ import { createView } from './map-view.js';
 // open is a page a press on nothing in particular leads to. It is told where the map is, if it has been moved.
 export function createLiveMap(host, { settings }, { open } = {}) {
   const rules = settings.liveMap, map = settings.map, to = projection(map), frame = frameOf(map), stamps = createStamps(map); let last = null, middle = null, own = false, showing = '', planes = [], pointed = null;
-  const view = createView(host, { settings, small: true, wholeName: 'Show Everything', wholeIcon: 'maximize', label: 'Map', whole: () => { own = false; view.flyTo(fitted()); }, paint, press, point }), now = view.view, { screen } = view;
+  const view = createView(host, { settings, small: true, wholeName: 'Show Everything', wholeIcon: 'maximize', label: 'Map', whole: () => { own = false; view.flyTo(fitted()); }, paint, press, point, keep }), now = view.view, { screen } = view;
   const flat = (a) => ({ x: to.x(to.unwrap(a.lon)), y: to.y(a.lat) }), along = (a, b, t) => { const p = flat(a), q = flat(b); return { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t - Math.hypot(q.x - p.x, q.y - p.y) * rules.bow * t * (1 - t) }; };
 
   // Close enough to fill the space, but never so close that one airport fills the map.
@@ -40,6 +40,8 @@ export function createLiveMap(host, { settings }, { open } = {}) {
     const f = planeAt(px, py, reach); if (f) { location.hash = f.href; return true; } if (!open) return false;
     location.hash = own ? `${open}/-/${[to.lat(now.y), to.lon(now.x), now.width / (now.k * to.perDeg)].map((n) => n.toFixed(2)).join()}` : open; return true;
   }
+  // Plus goes in on the airport closest to the middle.
+  function keep() { if (!last) return null; const mid = { x: now.width / 2, y: now.height / 2 }, on = last.places.map((a) => screen(flat(a))).filter((p) => p.x > 0 && p.y > 0 && p.x < now.width && p.y < now.height); return closest(on, mid.x, mid.y, Infinity) ?? null; }
   function point(px, py, reach) { const f = planeAt(px, py, reach), a = !f && last ? last.places.find((x) => { const p = screen(flat(x)); return Math.hypot(p.x - px, p.y - py) < reach; }) : null; if (pointed !== (f?.name ?? null)) { pointed = f?.name ?? null; view.draw(); } view.pad.title = f ? f.name : a ? (a.name && a.iata !== a.name ? `${placeName(a)}, ${a.iata}` : a.iata) : ''; return Boolean(f || (open && px >= 0)); }
 
   // Going back to everything is only offered once the map has been moved.

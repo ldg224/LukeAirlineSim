@@ -4,7 +4,7 @@
 :root {
   color-scheme: light;
   --font: "Onest", "Segoe UI", system-ui, sans-serif; --font-head: "Outfit", "Onest", "Segoe UI", sans-serif;
-  --text-xs: .78rem; --text-s: .85rem; --text-note: .875rem; --text-m: .9375rem; --text-l: 1.0625rem; --text-xl: 1.3125rem; --text-xxl: 2rem; --text-hero: 2.375rem; --text-base-phone: 1rem; --text-code: 1rem; --text-beside: .9375rem; --text-airline: 1.125rem; --text-tab: .72rem; --text-bar: .85rem;
+  --text-xs: .78rem; --text-s: .85rem; --text-note: .875rem; --text-m: .9375rem; --text-l: 1.0625rem; --text-xl: 1.3125rem; --text-xxl: 2rem; --text-hero: 2.375rem; --text-base-phone: 1rem; --text-code: 1rem; --text-beside: .9375rem; --text-airline: 1.125rem; --text-tab: .72rem; --text-credit: .66rem; --text-bar: .85rem;
   --regular: 450; --medium: 500; --bold: 600; --strong: 650; --heavy: 700; --head: 700;
   --leading: 1.45; --leading-tight: 1.25; --measure: 62ch; --snug: -.02em; --close: -.01em;
   --s1: .25rem; --s2: .5rem; --s3: .75rem; --s4: 1rem; --s5: 1.25rem; --s6: 1.625rem; --s7: 2.75rem; --s8: 4.5rem;

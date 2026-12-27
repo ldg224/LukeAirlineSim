@@ -47,7 +47,7 @@ export function createMap(host, { settings, astro, airports, home, onSelect, onH
   const byCode = new Map(spots.map((s) => [s.airport.iata, s])), spotOf = (iata) => byCode.get(iata), homeSpot = spotOf(home.iata), stamps = createStamps(map);
   let selected = homeSpot, hovered = null, flying = [], planes = [], track = null, fitTo = null, routes = [], night = null, reach = null, placed = [], placedAt = 0, stale = true;
 
-  const view = createView(host, { settings, covered, creditAt, wholeName: 'Go to Home Airport', label: 'Map of airports. Arrow keys move it, plus and minus zoom, Home returns to your home airport. Use the airport search to choose an airport.', whole: goHome, paint, press, point }), { screen } = view, now = view.view, redraw = () => { stale = true; view.draw(); };
+  const view = createView(host, { settings, covered, creditAt, wholeName: 'Go to Home Airport', label: 'Map of airports. Arrow keys move it, plus and minus zoom, Home returns to your home airport. Use the airport search to choose an airport.', whole: goHome, paint, press, point, keep: () => (routes.length ? nearest(spots.filter((s) => !s.hidden).map(screen).filter((p) => p.x > 0 && p.y > 0 && p.x < now.width && p.y < now.height), now.width / 2, now.height / 2, Infinity) : null) }), { screen } = view, now = view.view, redraw = () => { stale = true; view.draw(); };
   function goHome() { onHome(); view.flyTo({ x: homeSpot.x, y: homeSpot.y, k: Math.max(now.k, now.width / (map.startSpanDeg * to.perDeg)) }); }
 
   const isUnder = (p, { left, top }, edge = map.labelPaddingPx) => Boolean(left) && p.x < left + edge && p.y > top - edge;

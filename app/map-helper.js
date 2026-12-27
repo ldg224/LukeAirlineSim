@@ -34,7 +34,7 @@ export function createHelper(send) {
   function work() {
     if (!painter || !colours || waiting) return; let done = false;
     for (const one of [...want]) {
-      const plain = one.plain || one.z < rules.from || Date.now() < badUntil, piece = plain ? null : pieceOf(one), key = piece && keyOf(piece), had = key && pieces.get(key);
+      const plain = one.plain || one.z < rules.from || !rules.source || Date.now() < badUntil, piece = plain ? null : pieceOf(one), key = piece && keyOf(piece), had = key && pieces.get(key);
       if (plain || had !== undefined) { want.splice(want.indexOf(one), 1); if (had) { pieces.delete(key); pieces.set(key, had); } put(one, had); done = true; break; }
       if (!coming.has(key) && coming.size < rules.atOnce) get(piece, key);
       // The coastline stands in while the piece is on its way.

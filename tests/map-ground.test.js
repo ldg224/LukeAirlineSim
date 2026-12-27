@@ -5,6 +5,7 @@ import { json, text, world } from './load.js';
 import { AREA, LINE, POINT, readTile } from '../app/map-tile.js';
 import { ruleFor, sortPiece, widthAt } from '../app/map-paint.js';
 import { frameOf } from '../app/map-ground.js';
+import { createHelper } from '../app/map-helper.js';
 import { flight } from '../app/map-view.js';
 import { ownName, projection, shortName } from '../app/map.js';
 import { flatX, flatY } from '../app/gatemap.js';
@@ -52,4 +53,14 @@ test('close in, the four airports around Melbourne stand clearly apart, and each
 test('gliding from one place to another starts and ends where it should, and rises to see the way', () => {
   for (const [from, to] of [[{ x: 0, y: 0, w: 1 }, { x: 500, y: 200, w: 2 }], [{ x: 3, y: 4, w: 10 }, { x: 3, y: 4, w: 1 }], [{ x: 0, y: 0, w: 50 }, { x: 10, y: 0, w: 50 }]]) { const road = flight(from, to), near = (p, q) => { for (const k of ['x', 'y', 'w']) assert.ok(Math.abs(p[k] - q[k]) < 1e-6 * Math.max(1, Math.abs(q[k])), `${k} ${p[k]} ${q[k]}`); }; near(road.at(0), from); near(road.at(1), to); assert.ok(road.long > 0); }
   assert.ok(flight({ x: 0, y: 0, w: 1 }, { x: 500, y: 0, w: 1 }).at(1 / 2).w > 100);
+});
+test('with no address in the settings, or nobody answering, the plain coastline is drawn', async () => {
+  const kept = [globalThis.fetch, globalThis.OffscreenCanvas, globalThis.Path2D], asked = [], pen = new Proxy({}, { get: () => () => pen, set: () => true });
+  globalThis.OffscreenCanvas = class { getContext() { return pen; } }; globalThis.Path2D = Pen; globalThis.fetch = async (url) => { asked.push(url); if (String(url).startsWith('https:')) throw new Error('no internet'); return { ok: true, json: async () => json(url) }; };
+  try {
+    for (const source of [undefined, map.ground.source]) {
+      asked.length = 0; const given = [], hear = createHelper((square) => given.push(square)); hear({ start: { style: map.ground.drawing, outline: 'assets/map/outline.json', frame: frameOf(map), dots: 1, rules: { ...map.ground, source } } }); hear({ colours: Object.fromEntries(map.ground.colours.map((c) => [c, 'x'])), paint: 1 });
+      hear({ want: [{ key: 'a', z: 10, i: 924, j: 628, px: 512, plain: false, bare: true }] }); for (let n = 0; n < 100 && !given.length; n++) await new Promise((done) => { setTimeout(done, 10); }); assert.ok(given.length, 'drawn'); assert.equal(given[0].real, false); assert.equal(asked.some((url) => String(url).startsWith('https:')), Boolean(source));
+    }
+  } finally { [globalThis.fetch, globalThis.OffscreenCanvas, globalThis.Path2D] = kept; }
 });
