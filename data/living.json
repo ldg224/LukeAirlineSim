@@ -51,7 +51,7 @@
   "leastShare": 0.4, "boldShare": 0.4, "longestWait": 56
  },
  "offers": {
-  "about": "Nobody looks into every aircraft on the list: each round an airline looks at a type it likes with the luck of looksLiked, and at any other with that of looksOther. What it offers for one each week is between firstShare and boldShare more of what it thinks the aircraft would bring in, the more the bolder it is, and up to eitherWay more or less by luck. It never offers so much that what is left is under leavesTimes the listed rent of a new one of that type, or more than spendShare of what it can spare for the deposit. What it can spare is its cash beyond keepsTimes its deposits, less for a bold one. At the listed rent it takes an aircraft that leaves it at least leastTimes the rent",
-  "looksLiked": 0.9, "looksOther": 0.3, "firstShare": 0.12, "boldShare": 0.25, "eitherWay": 0.15, "leavesTimes": 8, "spendShare": 0.35, "keepsTimes": 1.4, "leastTimes": 0.5
+  "about": "Nobody looks into every aircraft on the list: each round an airline looks at a type it likes with the luck of looksLiked, and at any other with that of looksOther. What it offers for one each week is between firstShare and boldShare more of what it thinks the aircraft would bring in, the more the bolder it is, and up to eitherWay more or less by luck. It never offers so much that what is left is under leavesTimes the listed rent of a new one of that type, less for a bold airline and more for a careful one by boldLeaves, or more than spendShare of what it can spare for the deposit. What it can spare is its cash beyond keepsTimes its deposits, less for a bold one. At the listed rent it takes an aircraft that leaves it at least leastTimes the rent",
+  "looksLiked": 0.9, "looksOther": 0.3, "firstShare": 0.12, "boldShare": 0.25, "eitherWay": 0.15, "leavesTimes": 8, "boldLeaves": 1, "spendShare": 0.35, "keepsTimes": 1.4, "leastTimes": 0.5
  }
 }

@@ -4,14 +4,13 @@ import { curve } from './cabin.js';
 import { roomFor, usualRate } from './cargo.js';
 import { DAY, WEEK } from './clock.js';
 import { airportWeekly, flightCosts } from './costs.js';
-import { airportOf, headCharges } from './demand.js';
+import { airportOf, headCharges, marketFor } from './demand.js';
 import { upkeepTimes } from './engines.js';
 import { craftOf, typeFacts } from './fleet.js';
 import { perKg } from './fuel.js';
 import { flightHours } from './geo.js';
 import { fuelFor } from './ground.js';
 import { hourlyUpkeep } from './maintenance.js';
-import { marketsFrom } from './markets.js';
 import { contractTurn, crewOn, flyingPay, handledSeats, pilotsOn, ratingOf, tierOf } from './personnel.js';
 import { wantedShares } from './seating.js';
 import { cabinEffect, newProfile, routeHours, usualTimes, workShare } from './service.js';
@@ -24,8 +23,9 @@ const once = (world, name, make) => { const mine = all(world); return (mine[name
 
 // Every route some airline flies today, which is where they can fly: { n, id, ends, nations, km, people, abroad, runwayM, fare }. people is both ways in a week and fare is the usual one, of both ways.
 export const routesOf = (world) => once(world, 'routes', () => {
-  const nation = (a) => world.rights.countryFor[a.country] ?? a.country, runway = (a) => Math.max(0, ...a.runways.map((r) => r.lengthM ?? 0)), [home] = world.airports, list = marketsFrom(world, home.iata, null).filter((x) => x.market.peopleAWeek > 0).sort((x, y) => (x.id < y.id ? -1 : 1));
-  const routes = list.map(({ id, market }, n) => { const ends = id.split('-').map((x) => airportOf(world, x)); return { n, id, ends: ends.map((x) => x.iata), nations: ends.map(nation), km: market.km, people: market.peopleAWeek, today: market.rivalFlightsAWeek, abroad: market.abroad, runwayM: Math.min(...ends.map(runway)), hours: routeHours(world, ...id.split('-')), work: workShare(world, ...id.split('-')), market }; });
+  const nation = (a) => world.rights.countryFor[a.country] ?? a.country, runway = (a) => Math.max(0, ...a.runways.map((r) => r.lengthM ?? 0)), routes = world.livingRoutes.routes.split(' ').map((id, n) => {
+    const ends = id.split('-').map((x) => airportOf(world, x)), market = marketFor(world, ...ends); return { n, id, ends: ends.map((x) => x.iata), nations: ends.map(nation), km: market.km, people: market.peopleAWeek, today: market.rivalFlightsAWeek, abroad: market.abroad, runwayM: Math.min(...ends.map(runway)), hours: routeHours(world, ...id.split('-')), work: workShare(world, ...id.split('-')), market };
+  });
   const from = new Map(); for (const r of routes) for (const x of r.ends) from.set(x, [...(from.get(x) ?? []), r]); for (const some of from.values()) some.sort((x, y) => y.people - x.people || x.n - y.n);
   return { routes, from, byId: new Map(routes.map((r) => [r.id, r])) };
 });
@@ -46,7 +46,7 @@ export const kindOf = (world, plane) => keep(world, 'kind', [plane.type, plane.c
   for (const c of craft.cabins) { seats.set(c.class, (seats.get(c.class) ?? 0) + c.seats); comfort.set(c.class, c.extraComfort ?? 0); }
   const landings = new Map(), { economy: { costTimes }, maintenance: { shares } } = world, airports = (to, km) => flightCosts(world, craft, { from: to, to, km, abroad: false, hours: 0, leavesAt: 0 }, 0).airports, [any] = world.airports, still = airports(any, 0);
   const perHour = new Map(), crewFor = (hours) => { const n = pilotsOn(world, hours); if (!perHour.has(n)) perHour.set(n, flyingPay(world, {}, craft, body, hours) / hours); return perHour.get(n) * hours; }, upkeepHour = hourlyUpkeep(world, craft);
-  return { flights: [], routes: keep(world, 'cabins', plane.cabin ? JSON.stringify(plane.cabin) : plane.came, () => ({})), ground: contractTurn(world, handledSeats(craft)), upkeepHour, everydayHour: upkeepHour * shares.everyday, crewFor, wayKm: airports(any, 1) - still, landing: (iata) => { if (!landings.has(iata)) landings.set(iata, airports(airportOf(world, iata), 0)); return landings.get(iata); }, fuel: (km) => fuelFor(world, craft, km) * costTimes.fuel,
+  return { flights: [], parts: {}, routes: keep(world, 'cabins', plane.cabin ? JSON.stringify(plane.cabin) : plane.came, () => ({})), ground: contractTurn(world, handledSeats(craft)), upkeepHour, everydayHour: upkeepHour * shares.everyday, crewFor, wayKm: airports(any, 1) - still, landing: (iata) => { if (!landings.has(iata)) landings.set(iata, airports(airportOf(world, iata), 0)); return landings.get(iata); }, fuel: (km) => fuelFor(world, craft, km) * costTimes.fuel,
     key: `${plane.type} ${plane.cabin ? JSON.stringify(plane.cabin) : plane.came} ${body.engines}`, type: plane.type, body: facts.body, plane: body, craft, seats: craft.seats, rangeKm: craft.rangeKm ?? facts.rangeKm, runwayM: facts.runwayM, classes: world.cabin.classes.filter((c) => seats.has(c.id)).map((c) => ({ id: c.id, seats: seats.get(c.id), comfort: comfort.get(c.id) })) };
 });
 export const reaches = (world, kind, r) => r.km <= kind.rangeKm / world.airlines.rules.rangeSpareTimes && r.runwayM >= kind.runwayM;
@@ -65,30 +65,32 @@ export const enginesHour = (world, kind, built, at) => kind.upkeepHour * (upkeep
 // What one passenger in one class adds besides the fare, with one style of service, and how many usual fares that class pays. worth is how much more or less people would pay for that service than for the usual one.
 const profileOf = (world, style) => keep(world, 'style', style, () => newProfile(world, 1, style, style));
 // The game's own answer for one class on a flight of some hours, with this share of people flying for work. It changes at whole steps of the day's service and runs straight between them, so it is worked out at both ends of a short stretch of hours and read off in between.
-// The figures come with a meal for everyone and with none, because an aircraft may not have room for them all: { net, worth, meals }, each [with, without].
+// The figures come with a meal for everyone and with none, because an aircraft may not have room for them all.
 const partFor = (world, style, id, screens, wifi, hours, work) => {
   const share = world.economy.costTimes.service, at = { hours, work, screens, wifi: wifi !== 'none' }, [all, none] = [1, 0].map((covered) => cabinEffect(world, profileOf(world, style), id, { ...at, covered })), net = (e) => e.sold + e.fees - (e.food + e.other) * share;
-  return [net(all), net(none), all.worth, none.worth, all.meals];
+  return { net: net(all), bare: net(none), worth: all.worth, plain: none.worth, meals: all.meals };
 };
-const partOn = (world, r, style, { craft: { screens, wifi } }, id) => (keep(world, 'parts', `${style} ${id} ${screens} ${wifi}`, () => [])[r.n] ??= readPart(world, r, style, screens, wifi, id));
+// Every cabin with the same screens and wifi shares these, so each kind keeps its own way to them.
+const partsOf = (world, style, kind) => (kind.parts[style] ??= kind.classes.map((c) => keep(world, 'parts', `${style} ${c.id} ${kind.craft.screens} ${kind.craft.wifi}`, () => [])));
 function readPart(world, r, style, screens, wifi, id) {
   const { stretchHours, justUnder } = world.living.costs, { hours, work } = r, n = Math.floor(hours / stretchHours), from = n * stretchHours, to = from + stretchHours - justUnder;
   const ends = keep(world, 'class', `${n} ${style} ${id} ${screens} ${wifi}`, () => [from, to].map((h) => [0, 1].map((w) => partFor(world, style, id, screens, wifi, h, w)))), along = (hours - from) / (to - from);
-  return ends[0][0].map((_, i) => { const [a, b] = ends.map(([rest, every]) => rest[i] + (every[i] - rest[i]) * work); return a + (b - a) * along; });
+  const read = (what) => { const [a, b] = ends.map(([rest, every]) => rest[what] + (every[what] - rest[what]) * work); return a + (b - a) * along; }; return { net: read('net'), bare: read('bare'), worth: read('worth'), plain: read('plain'), meals: read('meals') };
 }
 // What each class brings in for one passenger besides the fare, and what its service is worth to them, once the meals there is room for are shared out.
 function serviceOn(world, r, style, kind) {
-  const parts = kind.classes.map((c) => partOn(world, r, style, kind, c.id)), meals = add(parts, (p) => p.at(-1) * kind.classes[parts.indexOf(p)].seats), covered = meals > kind.craft.meals ? kind.craft.meals / meals : 1;
-  return parts.map(([net, bare, worth, plain]) => ({ net: bare + (net - bare) * covered, worth: plain + (worth - plain) * covered }));
+  const { screens, wifi } = kind.craft, parts = partsOf(world, style, kind).map((known, i) => (known[r.n] ??= readPart(world, r, style, screens, wifi, kind.classes[i].id))); let meals = 0; for (let i = 0; i < parts.length; i++) meals += parts[i].meals * kind.classes[i].seats; const covered = meals > kind.craft.meals ? kind.craft.meals / meals : 1;
+  return parts.map(({ net, bare, worth, plain }) => ({ net: bare + (net - bare) * covered, worth: plain + (worth - plain) * covered }));
 }
-const sharesOn = (world, r) => (once(world, 'shares', () => [])[r.n] ??= new Map(wantedShares(world, ...r.ends).map((x) => [x.id, x.share])));
+// What is the same for every cabin on a route: how many people want each class, what it costs beside the lowest one, and how much a better seat is worth there.
+const classFacts = (world, r) => (once(world, 'classFacts', () => [])[r.n] ??= { shares: new Map(wantedShares(world, ...r.ends).map((x) => [x.id, x.share])), times: new Map(world.cabin.classes.map((c) => [c.id, usualTimes(world, c.id, ...r.ends)])), seat: curve(world.cabinFares.seatWorth, r.hours) });
 
 // The classes of one kind of aircraft on one route: { id, seats, share, times, net }. share is the part of the people choosing this flight who want that class. Anyone whose class it doesn't have takes the next one back, as in cabinsOn (sim/seating.js),
 // and so do some of those who find a class worth less than another for what it costs. worth is how much lower the fare feels for what the airline gives.
 export const classesOn = (world, kind, r, style) => ((kind.routes[style] ??= [])[r.n] ??= classesFor(world, kind, r, style));
 function classesFor(world, kind, r, style) {
-  const shares = sharesOn(world, r), mine = serviceOn(world, r, style, kind), theirs = style === world.service.usual ? mine : serviceOn(world, r, world.service.usual, kind), seat = curve(world.cabinFares.seatWorth, r.hours);
-  const list = kind.classes.map((c, i) => ({ ...c, times: usualTimes(world, c.id, ...r.ends), net: mine[i].net, worth: mine[i].worth - theirs[i].worth + c.comfort * seat * world.service.cabins[c.id].careTimes })), here = new Map(list.map((c) => [c.id, c])), worth = add(list, (c) => c.seats * c.worth) / add(list, (c) => c.seats * c.times);
+  const { shares, times, seat } = classFacts(world, r), mine = serviceOn(world, r, style, kind), theirs = style === world.service.usual ? mine : serviceOn(world, r, world.service.usual, kind);
+  const list = kind.classes.map((c, i) => ({ ...c, times: times.get(c.id), net: mine[i].net, worth: mine[i].worth - theirs[i].worth + c.comfort * seat * world.service.cabins[c.id].careTimes })), here = new Map(list.map((c) => [c.id, c])), worth = add(list, (c) => c.seats * c.worth) / add(list, (c) => c.seats * c.times);
   const { classes, movesShare } = world.cabinFares, fare = usualFare(world, r, 0), feels = (price, more) => Math.max(price - more, price * world.demand.leastFeltShare), usual = feels(fare, worth); let waiting = 0;
   for (const { id } of world.cabin.classes) { const c = here.get(id), wanted = (shares.get(id) ?? 0) + waiting; if (!c) { waiting = wanted; continue; } c.share = Math.max(0, wanted * (usual / (feels(fare * c.times, c.worth) / c.times)) ** classes[id].power); waiting = (wanted - c.share) * movesShare; }
   if (list.length === 1 && list[0].id === world.cabin.classes.at(-1).id) list[0].share = 1;
