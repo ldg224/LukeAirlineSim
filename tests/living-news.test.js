@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { world } from './load.js';
 import { bringForward, foundAirline } from '../sim/airline.js';
-import { DAY, WEEK, mondayOf } from '../sim/clock.js';
+import { DAY, WEEK, mondayOf, momentOf } from '../sim/clock.js';
 import { airportOf } from '../sim/demand.js';
 import { worldFor } from '../sim/faces.js';
 import { advance } from '../sim/live.js';
@@ -36,6 +36,12 @@ test('an aircraft that goes to work, moves or is given back is never a story, an
 test('an order is one story however many aircraft, and says when they come', () => {
   const say = (count) => text(withMoves([{ kind: 'ordered', type, day, aircraft: count, arrives: day + 60 }])).find((s) => s.airline === a), [three, one] = [say(3), say(1)]; assert.match(three.headline, /Three/); assert.match(three.text[0], /three new .+s\. The first one arrives on 1 March\.$/); assert.match(one.text[0], /one new .+[^s]\. It arrives on 1 March\.$/);
 });
+test('orders from a real run are told as they were made: who, how many of which, and the day the first one comes', () => {
+  const ordered = later.living.moves.filter((m) => m.kind === 'ordered'), told = Array.from({ length: 5 }, (_, back) => othersNews(after, later, monday - back * WEEK.length, { ...fmt, date: (ms) => String(ms) })).flat().filter((s) => s.name === 'ordered'); assert.ok(ordered.length && told.length, `${ordered.length} orders, ${told.length} told`);
+  const { zone } = airportOf(world, 'MEL'); for (const s of told) { const m = ordered.find((x) => x.airline === s.airline && x.day === s.day); assert.ok(m); assert.equal(s.words.count, rules.numbers[m.aircraft]); assert.ok(s.words.arrives.includes(String(momentOf(m.arrives, 0, zone)))); assert.equal(s.words.types.endsWith('s'), m.aircraft > 1); }
+  const written = Array.from({ length: 5 }, (_, back) => storiesIn(after, later, START + 5 * WEEK.length * DAY, back, fmt)).flat().filter((s) => s.id.includes(':ordered:')); assert.ok(written.length); for (const s of written) assert.ok(!/undefined|NaN|\{/.test(`${s.headline} ${s.text.join(' ')}`), s.headline);
+});
+test('a move of a kind the News has never seen, or without a reason, never stops the page', () => { for (const kind of ['something-new', 'started', 'closed', 'trouble', 'fare-up', 'fare-down', 'left', 'ordered', 'opened', 'retired']) assert.deepEqual(read(withMoves([{ kind, route: 'MEL-SYD', aircraft: 1, arrives: day, type }], { routes: [{ id: 'MEL-SYD' }] })).map((s) => s.name), kind === 'ordered' ? ['ordered'] : [], kind); });
 test('an airline that starts later had its licence all along, and has its first aircraft', () => {
   const late = later.living.began + 12, on_ = mondayOf(late), [s] = othersNews(after, withMoves([move('started', 'first-day', {}, { day: late }), move('aircraft', 'x', {}, { day: late, type, registration })]), on_, fmt).filter((x) => x.name === 'started-first-day'); assert.equal(s.words.waited, '12 days'); assert.match(s.words.firstPlane, /ATR/);
 });

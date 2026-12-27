@@ -13,9 +13,10 @@ export const withA = (name) => `${VOWEL.test(name) ? 'an' : 'a'} ${name}`;
 const whose = (name) => `${name}${name.endsWith('s') ? "'" : "'s"}`;
 const inRow = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0]);
 const byKey = (list, key) => Map.groupBy(list, key);
-// Of the moves of one day, the ones that are news: { airline, kind, day, routes, name, facts, ... }. The rest are in Route Changes. An airline that drops routes is only news where the player flies too. mine are the player's routes.
-function happenings(moves, mine) {
-  const all = [];
+// Of the moves of one day, the ones that are news: { airline, kind, day, routes, name, facts, ... }. An order has its type, how many aircraft and the day the first one arrives. The rest are in Route Changes. An airline that drops routes is only news where the player flies too. mine are the player's routes.
+// Not every move has a reason, so one without is read as having an empty one. What it is called then has no words, and it is left out.
+function happenings(happened, mine) {
+  const all = [], moves = happened.map((m) => ({ ...m, because: { ...m.because, id: m.because?.id ?? '', facts: m.because?.facts ?? {} } }));
   for (const m of moves) if (['closed', 'started', 'trouble'].includes(m.kind)) { const with_ = m.kind === 'started' && moves.find((x) => x.kind === 'aircraft' && x.airline === m.airline); all.push({ ...m, ...(with_ ? { type: with_.type } : {}), name: `${m.kind}-${m.because.id}`, facts: m.because.facts, routes: [] }); }
   for (const m of moves) if (m.kind === 'ordered') all.push({ ...m, name: m.kind, facts: {}, routes: [] });
   for (const list of byKey(moves.filter((m) => m.kind === 'fare-up' || m.kind === 'fare-down'), (m) => `${m.airline} ${m.kind} ${m.because.id} ${m.because.facts.by}`).values()) { const [m] = list, { facts, id } = m.because; all.push({ ...m, name: `${m.kind}-${id}${facts.by === YOU ? `-${YOU}` : ''}`, facts, routes: list.map((x) => x.route).sort((x, y) => mine.has(y) - mine.has(x)) }); }
