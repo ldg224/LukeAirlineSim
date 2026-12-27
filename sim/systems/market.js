@@ -1,5 +1,6 @@
 // The Used Market after The Great Reset, from the player's side: taking an aircraft, making offers and selling your own, and what happens to the list each midnight. The rules every airline shares are in sim/market.js. What this can plug into is listed at the top of sim/systems.js.
 // An airline from before the reset has no save.market, and buys the way it always did (sim/systems/orders.js and auctions.js).
+import { hasNoSeats } from '../cabin-care.js';
 import { forSale, leaseEnd, leavingOf, pricesNow, stateOf, yearMs } from '../aircraft-market.js';
 import { airlineOf } from '../airlines.js';
 import { find } from '../cabin.js';
@@ -120,7 +121,7 @@ export function dropOffer(save, id) { save.market.offers = save.market.offers.fi
 
 // Why one of the player's aircraft can't go on the list, or null.
 export function cantSell(world, save, plane) {
-  if (!plane.bought) return 'leased'; if (forSale(save, plane.id)) return 'selling'; if (plane.goesBack) return 'leaving'; if (save.maintenance?.planes[plane.id]?.bare) return 'bare';
+  if (!plane.bought) return 'leased'; if (forSale(save, plane.id)) return 'selling'; if (plane.goesBack) return 'leaving'; if (save.maintenance?.planes[plane.id]?.bare) return 'bare'; if (hasNoSeats(save, plane.id)) return 'seats';
   return save.timetables.some((t) => t.aircraft === plane.id && t.legs.length) || save.flights.some((f) => f.aircraft === plane.id && !f.landed) ? 'busy' : null;
 }
 export function sellOne(world, save, planeId, now) {

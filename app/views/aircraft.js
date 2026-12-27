@@ -1,5 +1,6 @@
 // Fleet Overview: every aircraft, which are free and when, and changes to many at once. #aircraft/<id> opens one, in aircraft-one.js.
 import { esc, icon, pageHead, pill, placeName } from '../dom.js';
+import { hasNoSeats } from '../../sim/cabin-care.js';
 import { airportOf } from '../../sim/demand.js';
 import { craftOf, typeOf } from '../../sim/fleet.js';
 import { act } from '../../sim/live.js';
@@ -62,7 +63,7 @@ function showList(root, ctx) {
   const tick = (x) => (x.id === null ? '' : `<label class="fo-tick"><input type="checkbox" data-tick="${x.id}" ${ticked.has(x.id) ? 'checked' : ''} aria-label="Choose ${esc(x.plane.registration)}"></label>`), hours = (x) => (x.hours ? `${fmt.one(x.hours)} h` : '-'), rent = (x) => (x.held === 'own' ? 'Owned' : fmt.money(x.plane.weekly));
   const name = (x, more = '') => { const words = `${x.id === null ? pictureOfType(world, x.plane.type, 'fo-pic') : pictureOfPlane(world, save, x.plane, 'fo-pic')}<span><b>${esc(x.plane.registration)}</b>${x.plane.number ? `<small>${esc(x.plane.number)}</small>` : ''}${more}</span>`; return x.id === null ? `<span class="fo-name">${words}</span>` : `<a class="fo-name" href="#aircraft/${x.id}">${words}</a>`; };
   // Where it is and what it is doing. Only a free aircraft has a tag, so the tag still means something in a long list.
-  const place = (x) => `<span class="fo-now ${x.flying ? 'is-up' : ''}">${x.flying ? 'Flying to ' : ''}${esc(city(x.at))}${x.state === 'now' ? ` ${pill(names.now, 'is-good')}` : x.state === 'bare' ? ` ${pill(names.bare, 'is-warn')}` : ''}</span>${['now', 'bare'].includes(x.state) ? '' : `<small>${names[x.state]}${x.when ? `, ${x.state === 'coming' ? 'Arrives' : 'From'} ${x.when}${x.freeIn && x.freeIn !== x.at ? ` in ${esc(city(x.freeIn))}` : ''}` : ''}</small>`}`;
+  const place = (x) => `<span class="fo-now ${x.flying ? 'is-up' : ''}">${x.flying ? 'Flying to ' : ''}${esc(city(x.at))}${x.id !== null && hasNoSeats(save, x.id) ? ` ${pill(world.cabinCare.noSeats, 'is-warn')}` : x.state === 'now' ? ` ${pill(names.now, 'is-good')}` : x.state === 'bare' ? ` ${pill(names.bare, 'is-warn')}` : ''}</span>${['now', 'bare'].includes(x.state) ? '' : `<small>${names[x.state]}${x.when ? `, ${x.state === 'coming' ? 'Arrives' : 'From'} ${x.when}${x.freeIn && x.freeIn !== x.at ? ` in ${esc(city(x.freeIn))}` : ''}` : ''}</small>`}`;
   function drawRows() {
     const list = shown(), groups = new Map(), of = { none: () => '', type: picks.type[1], place: picks.place[1], group: picks.group[1] }[view.by]; for (const x of list) groups.set(of(x), [...(groups.get(of(x)) ?? []), x]);
     const can = list.filter((x) => x.id !== null), all = can.length && can.every((x) => ticked.has(x.id)), parts = [...groups].sort(([a], [b]) => a.localeCompare(b)), head = (key, some) => `<b>${esc(key)}</b> <span class="dim">${fmt.count(some.length, 'Aircraft', 'Aircraft')}</span>`;

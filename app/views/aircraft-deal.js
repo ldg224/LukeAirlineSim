@@ -9,7 +9,7 @@ import { cantSell, keepIt, leaveLater, sellOne, today } from '../../sim/systems/
 import { giveUp } from '../../sim/systems/orders.js';
 import { planeOf } from '../plane.js';
 
-const NO = { leased: '', busy: 'Stop its week in Schedules first, and let its last flights land.', bare: 'It has no engines. Put a set on it first, under Engines & Equipment.', leaving: 'It is already leaving your airline.', selling: 'It is already for sale.', cash: 'There isn’t enough cash for that.', landed: 'It has just landed. Try again.', flying: 'It has just taken off. Try again.' };
+const NO = { leased: '', busy: 'Stop its week in Schedules first, and let its last flights land.', bare: 'It has no engines. Put a set on it first, under Engines & Equipment.', seats: 'It has no seats. Fit a cabin first, on the Cabin tab.', leaving: 'It is already leaving your airline.', selling: 'It is already for sale.', cash: 'There isn’t enough cash for that.', landed: 'It has just landed. Try again.', flying: 'It has just taken off. Try again.' };
 
 export function showDeal(box, ctx, plane) {
   const { world, save, fmt, home } = ctx, { market: rules, orders, leases } = world, now = () => ctx.now(), id = plane.id, date = (ms) => fmt.date(ms, home.zone), row = (name, value) => `<tr><th scope="row">${name}</th><td>${value}</td></tr>`, facts = (rows) => `<table class="facts"><tbody>${rows.join('')}</tbody></table>`, night = (day) => `${fmt.weekday(startOfDay(world, save, day - 1), home.zone)} night`;

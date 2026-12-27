@@ -1,4 +1,5 @@
 // Checks, hangars, workshops and spare engines. What this can plug into is listed at the top of sim/systems.js.
+import { cleaned } from '../cabin-care.js';
 import { DAY } from '../clock.js';
 import { find } from '../cabin.js';
 import { paint, typeFacts, typeOf } from '../fleet.js';
@@ -113,7 +114,7 @@ function book(world, save, plane, at, out) {
 }
 function finish(world, save, plane, r, at, out) {
   const { job } = r, mine = save.maintenance, reset = () => ({ at: job.until, hours: r.hours, cycles: r.cycles }); r.job = null; const { id } = world.maintenance.engines.inspection;
-  if (job.kind === id) r.inspect = reset(); else if (job.kind !== 'repair') { r.small = reset(); if (r.apart && job.kind !== 'small') r.inspect = reset(); if (job.kind !== 'small') r.medium = reset(); if (job.kind === 'big') plane.checkedAt = job.until; }
+  if (job.kind === id) r.inspect = reset(); else if (job.kind !== 'repair') { cleaned(save, plane.id); r.small = reset(); if (r.apart && job.kind !== 'small') r.inspect = reset(); if (job.kind !== 'small') r.medium = reset(); if (job.kind === 'big') plane.checkedAt = job.until; }
   mine.log = [{ at: job.until, paidAt: at, aircraft: plane.id, registration: plane.registration, kind: job.kind, name: job.name, cost: job.cost }, ...mine.log].slice(0, world.maintenance.keepLog);
   if (job.kind === 'medium' || job.kind === 'big') { paint(plane); out.tell('checked', { check: job.kind, registration: plane.registration, name: job.name, cost: job.cost }); }
 }

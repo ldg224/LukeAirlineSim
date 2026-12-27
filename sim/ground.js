@@ -9,15 +9,18 @@ function along(x, points) {
   return p + ((q - p) * (x - a)) / (b - a);
 }
 
-// craft: { seats, aisles, passengerDoors, holdDoors }. flight: { hoursLanded, hoursNext, fuelKg, abroad, foodTimes }. foodTimes is how much is loaded compared with usual.
-function jobMinutes(rules, craft, { hoursLanded, hoursNext, fuelKg, abroad, foodTimes = 1 }) {
+// How many times as long a cabin takes to clean after a flight of so many hours as after a short one.
+export function cleanTimesAfter({ numbers: n }, hours) { return along(hours, [[n.shortHours.value, 1], [n.longHours.value, n.cleanLong.value / n.cleanShort.value]]); }
+
+// craft: { seats, aisles, passengerDoors, holdDoors }. flight: { hoursLanded, hoursNext, fuelKg, abroad, foodTimes }. foodTimes is how much is loaded compared with usual, and cleanTimes how long the cleaning takes beside that.
+function jobMinutes(rules, craft, { hoursLanded, hoursNext, fuelKg, abroad, foodTimes = 1, cleanTimes = 1 }) {
   const n = Object.fromEntries(Object.entries(rules.numbers).map(([name, x]) => [name, x.value])), people = craft.seats, wide = craft.aisles > 1, queues = wide ? n.queuesOnTwoAisles : craft.passengerDoors;
   const bags = (people * n.bagsAPassenger) / craft.holdDoors, boxes = Math.ceil((people * n.bagsAPassenger) / n.bagsAContainer) / craft.holdDoors;
   const trolleys = people * along(hoursNext, [[n.shortHours, n.trolleysShort], [n.longHours, n.trolleysLong], [n.longestHours, n.trolleysLongest]]) * foodTimes;
   // A freighter has one loader for one aisle's width of deck and two for a wide one.
   const pallets = n.bagSetUp + (Math.ceil((craft.m3 ?? 0) / n.m3APallet) * n.minutesAPallet) / craft.aisles;
   return { freightOff: pallets, freightOn: pallets, shut: n.closeDoors, open: n.open, off: people / n.offPerQueue / queues,
-    clean: people * along(hoursLanded, [[n.shortHours, n.cleanShort], [n.longHours, n.cleanLong]]),
+    clean: people * n.cleanShort * cleanTimesAfter(rules, hoursLanded) * cleanTimes,
     food: (trolleys * n.minutesATrolley) / (wide ? n.trucksOnTwoAisles : 1),
     fuel: fuelKg ? n.fuelSetUp + fuelKg / n.fuelKgALitre / (n.fuelPerAisle * craft.aisles) : 0,
     water: n.waterSetUp + people * n.waterAndToilets,
@@ -38,8 +41,8 @@ export function groundJobs(rules, craft, flight) {
 }
 
 // The same, for one aircraft between two flights of known length. Rounded up, so timetables keep to tidy times.
-export function groundTime(world, craft, landed, next, foodTimes) {
-  const { exact, jobs } = groundJobs(world.turnaround, craft, { hoursLanded: landed.ms / HOUR, hoursNext: next.ms / HOUR, fuelKg: fuelFor(world, craft, next.km), abroad: landed.abroad || next.abroad, foodTimes }), step = world.flying.stepMinutes;
+export function groundTime(world, craft, landed, next, foodTimes, cleanTimes) {
+  const { exact, jobs } = groundJobs(world.turnaround, craft, { hoursLanded: landed.ms / HOUR, hoursNext: next.ms / HOUR, fuelKg: fuelFor(world, craft, next.km), abroad: landed.abroad || next.abroad, foodTimes, cleanTimes }), step = world.flying.stepMinutes;
   return { minutes: Math.ceil(exact / step) * step, jobs };
 }
 export const fuelFor = (world, craft, km) => craft.fuelKgPerKm * (km + world.aircraftRunning.fuelExtraKm);

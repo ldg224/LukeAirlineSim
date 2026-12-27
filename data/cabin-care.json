@@ -1,0 +1,31 @@
+{
+  "about": "How cabins are cleaned between flights, how clean they are and how worn their seats are. clean goes from 0 to 1, where 1 is spotless. wear goes from 0, new, to 1, worn out",
+  "estimate": ["cleaning", "eachFlight", "start", "used", "cleanComfort", "wearComfort", "comfortStep", "faultTimes", "resaleByWear"],
+  "cleaning": [
+    { "id": "quick", "name": "Quick", "line": "A fast tidy. It costs less and takes less time, but dirt builds up and seats wear out sooner.", "takes": 0.6, "aSeat": -0.35, "settles": 0.65, "seatYears": 2.5 },
+    { "id": "usual", "name": "Usual", "line": "What most airlines do. The cabin stays as clean as people expect.", "takes": 1, "aSeat": 0, "settles": 0.8, "seatYears": 3 },
+    { "id": "thorough", "name": "Thorough", "line": "Every seat and table, every time. It costs more and takes longer, but people feel it and seats last longer.", "takes": 2, "aSeat": 0.5, "settles": 0.95, "seatYears": 3.6 }
+  ],
+  "aboutCleaning": "takes is how many times the usual cleaning time (data/turnaround.json). aSeat is dollars more or less than usual for each seat after a short flight, and goes up with the cleaning time after a longer one. settles is how clean the cabin stays in the end. seatYears is how long seats last in an aircraft that flies the usual hours for its size (hoursAYear in data/orders.json)",
+  "usual": "usual",
+  "byStyle": { "bare": "quick", "low": "quick", "everyday": "usual", "full": "thorough", "best": "thorough" },
+  "wearNames": [[0.1, "New"], [0.35, "Lightly Worn"], [0.65, "Half Worn"], [0.99, "Well Worn"], [1, "Worn Out"]],
+  "aboutWearNames": "What wear is called, up to each figure",
+  "noSeats": "No Seats",
+  "wearWarns": 0.8,
+  "cleanWarns": 0.7,
+  "soonYears": 0.1,
+  "aboutWarns": "Seats and cabins past these are marked on the aircraft's page",
+  "eachFlight": 0.07,
+  "aboutEachFlight": "How much of the way to where it settles the cabin goes with each flight. About 40 flights take it nearly all of the way. A check or a new cabin makes it spotless",
+  "start": { "about": "Aircraft from before cabins got dirty. Each has its own wear, so a fleet never wears out all at once, and it is close enough to half worn that nobody feels a difference on the day. stored is for seats that were already in storage", "clean": 0.8, "wear": [0.36, 0.55], "stored": 0.5 },
+  "used": { "about": "How worn the seats of a used aircraft are, once it is older than its seats last", "wear": [0.15, 0.95] },
+  "cleanComfort": [[0.5, -0.6], [0.65, -0.3], [0.8, 0], [0.95, 0.4], [1, 0.5]],
+  "wearComfort": [[0, 0.3], [0.5, 0], [1, -0.7]],
+  "aboutComfort": "Comfort points, as a better seat gives (extraComfort in a cabin). What people feel moves in steps, so flights on sale are only worked out again when it has changed by this much",
+  "comfortStep": 0.1,
+  "faultTimes": [[0.65, 1.1], [0.8, 1], [0.95, 0.9]],
+  "aboutFaultTimes": "How many times as fast an aircraft wears between its checks, by how clean it is kept",
+  "resaleByWear": [[0, 1.5], [0.5, 1], [1, 0.4]],
+  "aboutResale": "How many times the usual price stored seats sell for (resaleShare in data/refits.json)"
+}

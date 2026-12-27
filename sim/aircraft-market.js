@@ -2,7 +2,8 @@
 import { equipmentOf, equipmentPrice } from './equipment.js';
 import { curve, find } from './cabin.js';
 import { chance } from './chance.js';
-import { quoteFitting, storeAfter } from './fitting.js';
+import { missingWorth } from './cabin-care.js';
+import { quoteFitting, storeAfter, wearAfter } from './fitting.js';
 import { typeFacts, typeOf } from './fleet.js';
 import { isLiving } from './living.js';
 import { levelOf, newAt, slotsFrom, startOfDay } from './market.js';
@@ -85,7 +86,7 @@ export const rentOver = (world, weekly, years) => Math.round((weekly * years * y
 export function newQuote(world, { type, count, finance, years, design, winglets = false, tanks = 0, level = null }, store = []) {
   const rules = world.orders, [, off = 0] = rules.discounts.filter(([from]) => count >= from).at(-1) ?? [], listPrice = marketOf(world, type).newPrice, usual = hundreds(listPrice * (1 - off)), now = level === null ? null : newAt(world, type, usual, level), price = level === null ? listPrice : newAt(world, type, listPrice, level).price, each = now?.price ?? usual;
   const weekly = finance === 'lease' ? now?.weekly ?? rentOf(world, type, each, 0, curve(rules.leaseNew.byYears, years)) : 0, deposit = weekly * (now ? world.market.rent : rules.leaseNew).depositWeeks, cabins = []; let leaves = store;
-  for (let i = 0; design && i < count; i++) { const job = quoteFitting(world, leaves, null, design, {}); cabins.push(job); leaves = storeAfter(leaves, job); }
+  for (let i = 0; design && i < count; i++) { const job = quoteFitting(world, leaves, null, design, {}); cabins.push({ ...job, wear: wearAfter(leaves, job, 0) }); leaves = storeAfter(leaves, job); }
   const add = (value) => cabins.reduce((n, job) => n + value(job), 0), fitting = add((job) => job.total), equipment = equipmentPrice(world, type, equipmentOf({}), { winglets, tanks }).cost;
   return { price, off, each, weekly, deposit, cabins, leaves, fitting, equipment, saved: add((job) => job.saved), stored: add((job) => job.seats.reduce((n, s) => n + s.stored, 0)), dueNow: ((weekly ? deposit : each) + equipment) * count + fitting, whole: weekly ? rentOver(world, weekly, years) : 0 };
 }
@@ -107,8 +108,8 @@ export function leavingOf(world, save, plane, at) {
   const rules = world.orders, facts = typeFacts(world, plane.type ?? world.leases.offers.find((o) => o.id === plane.offer).type), flying = save.flights.some((f) => f.aircraft === plane.id && f.left && !f.landed), state = stateOf(world, plane, at);
   const base = { ...state, flying, booked: save.flights.filter((f) => f.aircraft === plane.id && f.seats && !f.left).length };
   // Never more than was paid for it, or a big order at a lower price could be sold on for a profit.
-  // Engines are counted by their own age. bought.engines is what they added to the price.
-  if (plane.bought) { const care = save.maintenance?.planes[plane.id], own = care?.out?.set ?? care?.set, adds = own || care?.bare ? enginesAdd(world, facts.type, state.years, own ? ageOf(world, own.built, at) : null) : 0, value = Math.min(valueOf(world, facts.type, state.years, state.condition), plane.bought.price - (plane.bought.engines ?? 0)) + adds; return { ...base, kind: 'sell', value, amount: hundreds(value * rules.sellingShare) }; }
+  // Engines are counted by their own age. bought.engines is what they added to the price. Seats that were taken out come off it.
+  if (plane.bought) { const care = save.maintenance?.planes[plane.id], own = care?.out?.set ?? care?.set, adds = own || care?.bare ? enginesAdd(world, facts.type, state.years, own ? ageOf(world, own.built, at) : null) : 0, value = Math.min(valueOf(world, facts.type, state.years, state.condition), plane.bought.price - (plane.bought.engines ?? 0)) + adds, gone = missingWorth(world, save, plane.id); return { ...base, kind: 'sell', value: Math.max(0, value - gone), amount: Math.max(0, hundreds(value * rules.sellingShare) - gone) }; }
   // A rent that is set again every year only ties the airline for the first one.
   const until = plane.lease?.yearly ? plane.leasedAt + plane.lease.years * yearMs(world) : leaseEnd(world, plane), weeksLeft = Math.max(0, Math.ceil((until - at) / weekMs(world))), fee = Math.min(weeksLeft, rules.breakWeeks) * plane.weekly;
   return { ...base, kind: 'return', until, weeksLeft, fee, amount: plane.deposit - fee };
