@@ -1,4 +1,4 @@
-// The menu: the player's favourite pages, then every page in folders that open and close, all from data/menu.json. On a phone the folders are tabs along the bottom, and each opens a sheet.
+// The menu: the pages always in view, the player's favourites, then every other page in folders that open and close, all from data/menu.json. On a phone the folders are tabs along the bottom, and each opens a sheet.
 import { esc, icon } from './dom.js';
 import { pagesIn } from './pages.js';
 import { readText, writeText } from './store.js';
@@ -33,12 +33,14 @@ export function drawMenu(nav, options, kept = null) {
   const mover = (x, step, word, off) => `<button type="button" class="like is-${step < 0 ? 'up' : 'down'}" data-move="${step}" data-of="${esc(x.page)}" aria-label="Move ${esc(x.title ?? x.name)} ${word}" ${off ? 'disabled' : ''}>${icon('chevron-right')}</button>`;
   const favourites = `<section class="likes" aria-label="Favourites"><header><b>Favourites</b><button type="button" data-choose aria-pressed="${choosing}">${choosing ? 'Done' : 'Choose'}</button></header>
     ${liked.length ? `<ul class="liked">${liked.map((x, i) => `<li>${link(x, x.title ?? x.name, x.page === page)}${choosing ? `${mover(x, -1, 'up', !i)}${mover(x, 1, 'down', i === liked.length - 1)}${heart(x)}` : ''}</li>`).join('')}</ul>` : ''}${choosing && !liked.length ? '<p>Open a folder and press the heart beside a page to keep it here.</p>' : ''}</section>`;
-  const sheet = (x) => `${button(x, kept?.open.has(x.folder) ?? false, '')}<div class="sheet" id="${id(x)}">${x.top ?? ''}${list(x.holds, x.tab)}</div>`;
+  // The favourites come after the single pages and before the first folder.
+  const withFavourites = (items) => { const at = items.findIndex((x) => x.holds); return `${list(items.slice(0, at), false)}${favourites}${list(items.slice(at), false)}`; };
+  const sheet = (x) => `${button(x, kept?.open.has(x.folder) ?? false, '')}<div class="sheet" id="${id(x)}">${x.tab ? list(x.holds, true) : withFavourites(x.holds)}</div>`;
 
   if (isPhone) {
-    const tabs = [...menu.filter((x) => x.tab), { folder: 'more', name: 'More', icon: 'menu', top: favourites, holds: menu.filter((x) => !x.tab) }];
+    const tabs = [...menu.filter((x) => x.tab), { folder: 'more', name: 'More', icon: 'menu', holds: menu.filter((x) => !x.tab) }];
     nav.innerHTML = `<ul class="tabs-bar">${tabs.map((x) => `<li>${x.holds ? sheet(x) : link(x)}</li>`).join('')}</ul><div class="menu-veil"></div>`;
-  } else nav.innerHTML = `<div class="menu-list">${liked.length || choosing ? favourites : ''}${list(menu.filter((x) => !x.end), false)}${liked.length || choosing ? '' : favourites}</div>${list(menu.filter((x) => x.end), false)}`;
+  } else nav.innerHTML = `<div class="menu-list">${withFavourites(menu.filter((x) => !x.end))}</div>${list(menu.filter((x) => x.end), false)}`;
 
   // On a short window, folders inside a folder start closed when they would push the last one out of view. The one with this page in it stays open.
   if (!isPhone && !kept) {

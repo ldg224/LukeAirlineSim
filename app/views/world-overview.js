@@ -31,7 +31,7 @@ function page(root, ctx, sisters) {
     ${card('Most Flown Aircraft', 'How many of each type fly here.', top(types).map(([t, n], i) => row(i + 1, `<a href="#manufacturers/${t}">${esc(typeOf(world, t)?.name ?? t)}</a>`, fmt.whole(n), save.fleet.some((a) => a.type === t))))}</div>`;
 
   // One ranking, by whichever measure is chosen. The player's own line stays in sight when it is further down.
-  const share = (v) => fmt.percent(v), shown = { filled: share, onTime: share }, moves = (m) => (m === null ? '' : m === 'new' ? 'New' : m ? `${icon('chevron-right')}${m > 0 ? 'Up' : 'Down'} ${fmt.whole(Math.abs(m))}` : 'Same');
+  const share = (v) => fmt.percent(v), shown = { filled: share, onTime: share }, moves = (m) => { if (m === null) return ''; if (m === 'new') return 'New'; const n = fmt.whole(Math.abs(m)); return m ? `${icon('arrow-right')}<span><span class="only-read">${m > 0 ? 'Up' : 'Down'} </span>${n}</span>` : `${icon('minus')}<span><span class="only-read">No change, </span>${n}</span>`; };
   const box = root.querySelector('[data-ranking]');
   function draw() {
     const list = rankingOf(world, save, ctx.now(), by, sisters), me = list.find((x) => x.own), top = list[0]?.value || 1, value = shown[by] ?? ((v) => fmt.whole(v)), part = list.slice(0, most), [, note] = measures[by];
