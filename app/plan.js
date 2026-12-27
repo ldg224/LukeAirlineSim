@@ -52,9 +52,9 @@ function drawDeck({ deck, craft: aircraft, front, rear, rearStartM, freeM }, pla
   const view = upright ? [box[1], box[0], box[1 + 2], box[2]] : box;
   return `<svg class="plan${upright ? ' is-upright' : ''}" viewBox="${view.join(' ')}" role="img" aria-label="${esc(label)}">${out.join('')}</svg>`;
 }
-// One toilet and food space on its own, to scale, for choosing between them. longestM keeps every choice at the same scale.
+// One toilet and food space on its own, to scale, for choosing between them. No space is a dividing wall with floor either side. longestM keeps every choice at the same scale.
 export function drawSpace(space, aircraft, catalog, drawing, longestM) {
   const n = (v) => (v * drawing.unitsPerM).toFixed(1), rect = (x, y, w, h, extra) => `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" ${extra}`, wide = aircraft.cabinWidthM;
   const parts = (space?.blocks ?? []).map((b) => { const y = b.side === 'right' ? wide - b.widthM : b.side === 'left' ? 0 : (wide - b.widthM) / 2, size = Math.min(b.lengthM, b.widthM, drawing.iconM); return `<g class="block block-${esc(b.kind)}">${rect(b.atM, y, b.lengthM, b.widthM, `rx="${n(drawing.gapM * 2)}"/>`)}<use href="assets/icons.svg#${esc(catalog.blockIcons[b.kind])}" x="${n(b.atM + (b.lengthM - size) / 2)}" y="${n(y + (b.widthM - size) / 2)}" width="${n(size)}" height="${n(size)}"/></g>`; }).join('');
-  return `<svg class="plan cb-space" viewBox="0 0 ${n(longestM)} ${n(wide)}" aria-hidden="true">${rect(0, 0, space?.lengthM ?? catalog.dividerM, wide, 'class="floor"/>')}${parts}</svg>`;
+  return `<svg class="plan cb-space" viewBox="0 0 ${n(longestM)} ${n(wide)}" aria-hidden="true">${rect(0, 0, space?.lengthM ?? longestM, wide, 'class="floor"/>')}${space ? parts : rect((longestM - drawing.armM) / 2, 0, drawing.armM, wide, 'class="divider"/>')}</svg>`;
 }

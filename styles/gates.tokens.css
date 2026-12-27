@@ -1,0 +1,2 @@
+/* Sizes for an airport's gates. Colours are always in tokens.css. */
+:root { --gate-map-h: 34rem; --gates-row: 2.75rem; --gates-box: 28rem; --gate-dot: .8125rem; --gate-press: 1.375rem; --gate-by: 1.1875rem; --gate-ring-w: 1.5px; --gate-over: .3; --gate-turn: 45deg; --gate-map-phone: 24rem; }
