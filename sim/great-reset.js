@@ -6,8 +6,9 @@ import { airportOf } from './demand.js';
 import { typeFacts } from './fleet.js';
 import { distanceKm } from './geo.js';
 import { isLiving } from './living.js';
+import { withA } from './living-news.js';
 
-const VOWEL = /^[aeiou]/i, WORD = /\{(\w+)\}/g;
+const WORD = /\{(\w+)\}/g;
 const fill = (text, words) => text.replace(WORD, (_, key) => words[key]);
 // Each paragraph with its words filled in. One with a word that has nothing to say is left out.
 const written = (text, words) => text.filter((t) => [...t.matchAll(WORD)].every(([, key]) => words[key])).map((t) => fill(t, words));
@@ -36,7 +37,7 @@ const WORDS = {
   back: (world, { type }) => plane(world, type),
 };
 export const KINDS = Object.keys(WORDS);
-const plane = (world, type) => { const { name } = typeFacts(world, type), isVowel = VOWEL.test(name); return { plane: `${isVowel ? 'an' : 'a'} ${name}`, Plane: `${isVowel ? 'An' : 'A'} ${name}` }; };
+const plane = (world, type) => { const it = withA(typeFacts(world, type).name); return { plane: it, Plane: it[0].toUpperCase() + it.slice(1) }; };
 // Every story so far, in the shape sim/newsroom.js gives its own.
 export function resetStories(world, save, fmt) {
   if (!wasThere(world, save)) return []; const { desk, at, first, later } = world.greatReset, story = (id, when, { headline, text, photo }, words) => ({ id, at: when, airline: null, own: false, near: false, routes: [], desk, picture: { photo }, headline: fill(headline, words), text: written(text, words) });

@@ -5,6 +5,7 @@ import { daysGone } from './days.js';
 import { airportOf, isAbroad } from './demand.js';
 import { periodsOf, profitAndLoss } from './finance.js';
 import { distanceKm } from './geo.js';
+import { isLiving } from './living.js';
 import { wordsFor } from './systems.js';
 
 const zoneOf = (world, save) => airportOf(world, save.airline.home).zone, dayStart = (ms) => Math.floor(ms / DAY) * DAY;
@@ -54,7 +55,8 @@ export function timeline(world, save) {
 export function news(world, save, now) {
   const zone = zoneOf(world, save), today = mondayOf(localAt(now, zone).day), first = mondayOf(localAt(save.foundedAt, zone).day), mine = new Set(save.routes.map((r) => r.id)), dated = timeline(world, save), size = WEEK.length;
   return Array.from({ length: Math.min(world.story.newsWeeks, (today - first) / size + 1) }, (_, i) => today - i * size).map((monday) => {
-    const { opened, closed, sales } = changesIn(world, save, monday), by = (list, kind) => { const all = new Map(); for (const x of list) all.set(x.airline, [...(all.get(x.airline) ?? []), x.route]); return [...all].map(([airline, routes]) => ({ airline, kind, routes, near: routes.some((r) => mine.has(r)) })); };
+    // Before The Great Reset everybody changed their timetable on a Monday. Since then, a week's changes are those of all its days.
+    const { opened, closed, sales } = changesIn(world, save, isLiving(save) ? monday + size - 1 : monday), by = (list, kind) => { const all = new Map(); for (const x of list) all.set(x.airline, [...(all.get(x.airline) ?? []), x.route]); return [...all].map(([airline, routes]) => ({ airline, kind, routes, near: routes.some((r) => mine.has(r)) })); };
     const items = [...by(opened, 'opened'), ...by(closed, 'closed'), ...sales.map((x) => ({ ...x, kind: 'sale', routes: [], near: false }))];
     return { monday, own: dated.filter((x) => mondayOf(localAt(x.at, zone).day) === monday), items: items.sort((a, b) => b.near - a.near || b.routes.length - a.routes.length || (a.airline < b.airline ? -1 : 1)) };
   });
