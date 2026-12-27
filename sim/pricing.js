@@ -1,7 +1,7 @@
 // What the Pricing page shows and tries out: fares for each cabin, route and date, and what a change would do.
 import { mondayOf, DAY, WEEK } from './clock.js';
 import { airportOf } from './demand.js';
-import { airlineFares, marketOf, hoursLeftAt } from './live.js';
+import { airlineFares, marketOf, marketToday, hoursLeftAt } from './live.js';
 import { weekByRoute, weekProfit, flownRoutes } from './routes.js';
 import { seasonOn, holidaysOn } from './seasons.js';
 import { cabinPercent, cabinFare } from './seating.js';
@@ -73,7 +73,7 @@ export function filledBy(rows, kind) { const list = rows.flatMap((r) => r.cabins
 
 // The weeks ahead and how many more or fewer people fly in each, on the airline's own routes. Bigger routes count for more.
 export function weeksAhead(world, save, now, many, routes = save.routes.map((r) => r.id)) {
-  const first = mondayOf(Math.floor(now / DAY)), pairs = routes.map((id) => id.split('-')), size = pairs.map((p) => marketOf(world, ...p).peopleAWeek), all = add(size, (x) => x);
+  const first = mondayOf(Math.floor(now / DAY)), pairs = routes.map((id) => id.split('-')), size = pairs.map((p) => marketToday(world, save, ...p).peopleAWeek), all = add(size, (x) => x);
   return Array.from({ length: many }, (_, w) => {
     const monday = first + w * WEEK.length, days = WEEK.map((_, i) => monday + i), times = all ? pairs.reduce((sum, p, i) => sum + (size[i] / all) * (add(days, (d) => seasonOn(world, ...p, d)) / days.length), 0) : 1;
     return { monday, times, special: save.pricing.dates.filter((d) => d.from <= days.at(-1) && d.until >= monday) };

@@ -6,8 +6,8 @@ import './slow-pace.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { airlinesAt, airlinesIn, airlinesOn, fleetOf, flightsOn, networkOf, weekOf } from '../sim/airlines.js';
 import { DAY, WEEK } from '../sim/clock.js';
-import { airportOf, routeId } from '../sim/demand.js';
-import { act, advance, marketAt, marketOf, planFor, startWeek } from '../sim/live.js';
+import { airportOf, isGuess, rivalFlights, routeId } from '../sim/demand.js';
+import { act, advance, marketAt, marketOf, marketToday, planFor, startWeek } from '../sim/live.js';
 import { takeNow } from '../sim/systems/market.js';
 import { fillWeek } from '../sim/timetable.js';
 import { airlinesNow, isLiving, onlyThoseIn, planesOf } from '../sim/living.js';
@@ -19,12 +19,16 @@ import { paintsOf } from '../sim/living-paint.js';
 import { movesOn, planesAt, slotsTaken, tableOf, timesAt } from '../sim/living-views.js';
 import { limitNow, limitRoom, limitedOn, settleSlots, slotCost } from '../sim/living-limits.js';
 import { boxRoom, boxesADay, slotPrice, slotsLeft } from '../sim/slots.js';
+import { marketsFrom, pickMarkets, whoFlies } from '../sim/markets.js';
+import { placesFrom } from '../sim/routes.js';
 import { wantedAWeek } from '../sim/cargo.js';
 import { gatesAt, holderOf, rentOf } from '../sim/gates.js';
 import { gatesWeek } from '../sim/living-gates.js';
 import { newSister } from '../sim/systems/sisters.js';
 import { rivals } from '../sim/systems/rivals.js';
 import { shopsOf } from '../sim/maintenance.js';
+import { bestWeek } from '../sim/first-aircraft.js';
+import { usedOn } from '../sim/aircraft-market.js';
 import { worldFor } from '../sim/faces.js';
 import { limitFor, usedBy } from '../sim/rights.js';
 import { pack, unpack } from '../app/pack.js';
@@ -101,6 +105,14 @@ test('no aircraft is in two places at once, and every turn at an airport is one 
 test('the player finds the others there as they are, and only the people who are back', () => {
   const id = [...weekOf(after, later, living.day).routes].sort((a, b) => b[1].length - a[1].length)[0][0], [from, to] = id.split('-'), then = marketAt(world, begin(world), from, to, later.advancedTo, living.day), now = marketAt(after, later, from, to, later.advancedTo, living.day), r = routeCalled(world, id);
   assert.ok(now.peopleAWeek < then.peopleAWeek); assert.ok(now.peopleAWeek > 0); assert.ok(now.rivalFlightsAWeek > 0); assert.equal(now.fare(airportOf(world, from), START), then.fare(airportOf(world, from), START)); assert.equal(routeId(from, to), r.id);
+});
+test('every page counts the rivals who really fly a route, and none on the first day', () => {
+  const list = marketsFrom(after, later, 'MEL', null), day = living.day; let busy = 0;
+  for (const x of list) { const on = airlinesOn(after, later, x.id, day), n = on.reduce((sum, r) => sum + 2 * r.flights, 0); busy += n > 0; assert.equal(rivalFlights(x.market), n, x.id); assert.equal(x.market.flown, n > 0); assert.ok(!isGuess(x.market)); if (!n) assert.equal(x.market.seatsFilled, null, x.id); else assert.ok(x.market.seatsFilled === null || (x.market.seatsFilled >= 0 && x.market.seatsFilled <= 1)); }
+  assert.ok(busy > 50); const top = pickMarkets(list, { show: 'all', allowed: false, sort: 'flights', down: true }, later.advancedTo).map((x) => rivalFlights(x.market)); assert.deepEqual(top, [...top].sort((a, b) => b - a));
+  assert.ok(marketsFrom(after, first, 'MEL', null).every((x) => rivalFlights(x.market) === airlinesOn(after, first, x.id, first.living.day).reduce((sum, r) => sum + 2 * r.flights, 0)));
+  const { craft } = planFor(after, { type: 'a320neo', id: 1 }, later); for (const { a, market } of placesFrom(after, later, craft, 'MEL', 40)) { assert.deepEqual([rivalFlights(market), market.peopleAWeek], [rivalFlights(marketToday(after, later, 'MEL', a.iata)), marketToday(after, later, 'MEL', a.iata).peopleAWeek]); assert.equal(whoFlies(after, later, airportOf(after, 'MEL'), a, later.advancedTo, 28).rivals.reduce((sum, r) => sum + r.flights, 0), rivalFlights(market)); }
+  const old = begin(world); assert.equal(marketToday(world, old, 'MEL', 'SYD'), marketOf(world, 'MEL', 'SYD'));
 });
 test('Monday brings a table of everyone, and every move has its reason', () => {
   const table = tableOf(after, later); assert.equal(table.length, ids.length + 1); assert.deepEqual(table.map((x) => x.place), table.map((_, i) => i + 1)); assert.ok(table.some((x) => x.airline === 'you')); assert.ok(table.some((x) => x.was && x.was !== x.place));
@@ -192,3 +204,8 @@ test('on Monday the player hears who joined and who left their routes for good t
   assert.deepEqual(tell(noon(monday)), [['joined', airline], ['left', gone]]); assert.deepEqual(tell(noon(monday + 1)), []);
 });
 test('the airlines are saved in far fewer letters, and come back the same', () => { assert.deepEqual(unpack(pack(later, 1)).living, sent(living)); assert.ok(pack({ living }, 1).length < JSON.stringify({ living }).length * 0.6); });
+
+test('few people being back after the reset does not take first aircraft suggestions away', () => {
+  const far = bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'DRW', colour: '#07402f' }, START, after), after);
+  assert.ok(usedOn(after, far, START).slice(0, 6).some((x) => bestWeek(after, far, x, START)));
+});

@@ -3,8 +3,9 @@ import { backTo, esc, icon, listMore, pill, placeName, pageHead } from '../dom.j
 import { bindPicker, searchAirports } from '../picker.js';
 import { ALSO, withOthers } from '../sister-note.js';
 import { named } from '../tail.js';
-import { airportOf, airportPeople, rivalFlights } from '../../sim/demand.js';
-import { marketOf } from '../../sim/live.js';
+import { airportOf, airportPeople, isGuess, rivalFlights } from '../../sim/demand.js';
+import { marketToday } from '../../sim/live.js';
+import { isLiving } from '../../sim/living.js';
 import { limitFor } from '../../sim/rights.js';
 import { workShare } from '../../sim/service.js';
 import { WEEK, DAY } from '../../sim/clock.js';
@@ -15,7 +16,7 @@ export const needs = ['markets'];
 export const styles = ['market-overview.tokens', 'market-overview'];
 
 const SHOW = [['all', 'All'], ['home', 'Domestic'], ['abroad', 'International'], ['quiet', 'Nobody Flies']];
-// Far too many pairs of airports have no flights to list them all, so that choice needs a place to start from.
+// Far too many pairs of airports have no flights to list them all, so that choice needs a place to start from. Where the airlines run themselves, Everywhere is the routes people know, and many have nobody on them.
 const UNFLOWN = 'quiet';
 const COLUMNS = [['route', 'Route'], ['km', 'Distance'], ['people', 'Passengers a Week'], ['flights', 'Rival Flights a Week'], ['filled', 'Seats Filled'], ['fare', 'Usual Fare'], ['mine', 'Your Share']];
 // How the player left the list. It lasts while the game is open, so coming back from a route finds the same place.
@@ -30,7 +31,7 @@ const unitOf = (limit) => ({ seats: ['seat', 'seats'], flights: ['flight', 'flig
 const refused = { 'between-foreign-countries': 'Your airline may only sell flights to and from its own country, not between two others.', 'no-international-airport': 'One of these airports takes no overseas flights.', other: 'The agreement between the two countries does not allow this route.' };
 
 function showList(root, ctx) {
-  const { world, save, fmt, home, isPhone } = ctx, now = ctx.now(), { rows } = world.markets, shares = myShares(world, save, now, world.settings.ui.lookBackDays);
+  const { world, save, fmt, home, isPhone } = ctx, now = ctx.now(), living = isLiving(save), { rows } = world.markets, shares = myShares(world, save, now, world.settings.ui.lookBackDays);
   if (view?.home !== home.iata) view = { home: home.iata, from: home.iata, show: 'all', allowed: true, sort: 'people', down: true, many: rows };
   root.innerHTML = `<div class="page">${pageHead('Market Overview', 'Every route people fly in the region, and how well the airlines on it are doing.')}
     <section class="card market-list"><div class="market-tools">
@@ -40,16 +41,16 @@ function showList(root, ctx) {
   const $ = (s) => root.querySelector(s), box = $('#market-from'), wide = (n, most) => `--v:${most ? n / most : 0}`;
 
   function draw() {
-    const all = marketsFrom(world, home.iata, view.from), list = pickMarkets(all, view, now, shares), shown = list.slice(0, view.many), most = Math.max(...list.map((x) => x.market.peopleAWeek)), from = view.from && airportOf(world, view.from);
+    const all = marketsFrom(world, save, home.iata, view.from), list = pickMarkets(all, view, now, shares), shown = list.slice(0, view.many), most = Math.max(...list.map((x) => x.market.peopleAWeek)), from = view.from && airportOf(world, view.from);
     box.value = from ? placeName(from) : ''; box.placeholder = from ? placeName(from) : 'Any Airport'; $('[data-anywhere]').textContent = from ? 'Everywhere' : `From ${placeName(home)}`; $('[data-allowed]').checked = view.allowed;
-    for (const b of root.querySelectorAll('[data-show]')) { b.setAttribute('aria-pressed', b.dataset.show === view.show); b.hidden = !from && b.dataset.show === UNFLOWN; }
+    for (const b of root.querySelectorAll('[data-show]')) { b.setAttribute('aria-pressed', b.dataset.show === view.show); b.hidden = !from && !living && b.dataset.show === UNFLOWN; }
     const name = (x) => (from ? esc(placeName(x.b)) : `${esc(placeName(x.a))} to ${esc(placeName(x.b))}`), link = (x) => `<a class="row-button" href="#market-overview/${x.a.iata}-${x.b.iata}">${name(x)}</a>`, place = (x) => [x.b.iata, x.b.country === home.country ? '' : esc(world.region.countries[x.b.country])].filter(Boolean).join(', ');
-    const guess = (m) => (m.source === 'official' ? '' : '<abbr title="Estimate">est.</abbr>'), mine = (x) => (shares.get(x.id) ? `<b>${fmt.percent(shares.get(x.id))}</b>` : x.limit.allowed ? '<span class="dim">-</span>' : pill('Not Allowed', 'is-bad')), bar = (x) => `<span class="meter"><i style="${wide(x.market.peopleAWeek, most)}"></i></span>`;
+    const guess = (m) => (isGuess(m) ? '<abbr title="Estimate">est.</abbr>' : ''), mine = (x) => (shares.get(x.id) ? `<b>${fmt.percent(shares.get(x.id))}</b>` : x.limit.allowed ? '<span class="dim">-</span>' : pill('Not Allowed', 'is-bad')), bar = (x) => `<span class="meter"><i style="${wide(x.market.peopleAWeek, most)}"></i></span>`;
     const sorter = `<div class="field market-sort"><label for="market-sort">Sort By</label><select id="market-sort">${COLUMNS.map(([key, label]) => `<option value="${key}" ${key === view.sort ? 'selected' : ''}>${label}</option>`).join('')}</select></div>`, nights = (m) => (rivalFlights(m) ? fmt.whole(rivalFlights(m)) : 'None');
     $('[data-list]').innerHTML = !list.length ? `<p class="empty"><b>No Routes to Show</b>${view.allowed ? 'Try another airport, or include routes you may not fly.' : 'Try another airport or another kind of route.'}</p>` : `${isPhone()
       ? `${sorter}<ul class="near-phone">${shown.map((x) => `<li><span class="chip">${x.b.iata}</span><div>${link(x)}<small>${fmt.km(x.market.km)}, ${rivalFlights(x.market) ? fmt.count(rivalFlights(x.market), 'Rival Flight', 'Rival Flights') : 'Nobody Flies It'}</small>${bar(x)}</div><div><b>${fmt.whole(Math.round(x.market.peopleAWeek))}</b>${guess(x.market)}<small>${x.limit.allowed ? (shares.get(x.id) ? `You Carry ${fmt.percent(shares.get(x.id))}` : `${fmt.money(x.market.fare(x.a, now))} Fare`) : 'Not Allowed'}</small></div></li>`).join('')}</ul>`
       : `<table class="route-list market-table"><thead><tr>${COLUMNS.map(([key, label], i) => `<th scope="col" class="${i ? 'num' : ''} ${key === 'people' ? 'is-people' : ''}" aria-sort="${key !== view.sort ? 'none' : view.down ? 'descending' : 'ascending'}"><button type="button" data-sort="${key}">${label}${icon('chevron-right')}</button></th>`).join('')}</tr></thead><tbody>${shown.map((x) => `<tr><td>${link(x)}<small>${place(x)}</small></td><td class="num">${fmt.km(x.market.km)}</td><td class="num is-people">${bar(x)}<b>${fmt.whole(Math.round(x.market.peopleAWeek))}</b>${guess(x.market)}</td><td class="num">${nights(x.market)}</td><td class="num">${x.market.seatsFilled ? fmt.percent(x.market.seatsFilled) : '<span class="dim">-</span>'}</td><td class="num">${fmt.money(x.market.fare(x.a, now))}</td><td class="num">${mine(x)}</td></tr>`).join('')}</tbody></table>`}
-      ${listMore(fmt, shown.length, list.length)}<p class="hint market-note">Passengers count both ways. "est." is our estimate, the rest are published.${isPhone() ? '' : ' Seats Filled is only known where it is published, and fares are estimates.'}</p>`;
+      ${listMore(fmt, shown.length, list.length)}<p class="hint market-note">${living ? `Passengers count both ways, and more come back once somebody flies a route.${isPhone() ? '' : ' Seats Filled is what the other airlines sold last week, and fares are estimates.'}` : `Passengers count both ways. "est." is our estimate, the rest are published.${isPhone() ? '' : ' Seats Filled is only known where it is published, and fares are estimates.'}`}</p>`;
   }
   const change = (next) => { view = { ...view, ...next }; draw(); };
   bindPicker(box, $('#market-from-list'), { find: (text) => searchAirports(world, text), nothing: 'No airport found. Try a city or an airport code.', onPick: (x) => { change({ from: x.value.iata, many: rows }); box.blur(); } });
@@ -58,7 +59,7 @@ function showList(root, ctx) {
   function onClick(e) {
     const t = e.target.closest('button'), d = t?.dataset; if (!d) return;
     if (d.show) change({ show: d.show, many: rows });
-    else if (d.anywhere !== undefined) change({ from: view.from ? null : home.iata, many: rows, show: view.from && view.show === UNFLOWN ? SHOW[0][0] : view.show });
+    else if (d.anywhere !== undefined) change({ from: view.from ? null : home.iata, many: rows, show: view.from && !living && view.show === UNFLOWN ? SHOW[0][0] : view.show });
     else if (d.more !== undefined) { const at = view.many; change({ many: view.many + rows }); root.querySelectorAll('[data-list] a')[at]?.focus({ preventScroll: true }); }
     else if (d.sort) { change(d.sort === view.sort ? { down: !view.down } : { sort: d.sort, down: d.sort !== 'route' }); $(`[data-sort="${d.sort}"]`).focus({ preventScroll: true }); }
   }
@@ -72,9 +73,9 @@ function showMarket(root, ctx, pair) {
   drawMarket(root, ctx, pair, []); return withOthers(ctx, (all) => { const here = all.filter((s) => s.routes.some((r) => pair.every((c) => r.ends.includes(c)))); if (here.length) drawMarket(root, ctx, pair, here); });
 }
 function drawMarket(root, ctx, pair, others) {
-  const { world, save, fmt, fig, home } = ctx, now = ctx.now(), ends = pair[1] === home.iata ? [pair[1], pair[0]] : pair, [A, B] = ends.map((c) => airportOf(world, c)), market = marketOf(world, ...ends), limit = limitFor(world, home.country, A, B), { lookBackDays } = world.settings.ui;
+  const { world, save, fmt, fig, home } = ctx, now = ctx.now(), ends = pair[1] === home.iata ? [pair[1], pair[0]] : pair, [A, B] = ends.map((c) => airportOf(world, c)), market = marketToday(world, save, ...ends), limit = limitFor(world, home.country, A, B), { lookBackDays } = world.settings.ui;
   const cityA = esc(placeName(A)), cityB = esc(placeName(B)), who = whoFlies(world, save, A, B, now, lookBackDays, others), crafts = craftsFor(world, save, A, B), days = peopleByDay(world, market), busiest = Math.max(...days.map((d) => d.people)), dayName = (d) => fmt.dayName((refMonday(now) + WEEK.indexOf(d)) * DAY, 'UTC');
-  const guess = market.source === 'official' ? '' : ', Estimate', flights = rivalFlights(market), fares = [market.fare(A, now), market.fare(B, now)], left = limit.allowed && !limit.unlimited ? limitLeft(world, save, limit) : null, parts = market.abroad ? 'International' : `Inside ${esc(world.region.countries[A.country])}`;
+  const guess = isGuess(market) ? ', Estimate' : '', flights = rivalFlights(market), fares = [market.fare(A, now), market.fare(B, now)], left = limit.allowed && !limit.unlimited ? limitLeft(world, save, limit) : null, parts = market.abroad ? 'International' : `Inside ${esc(world.region.countries[A.country])}`;
   const rights = !limit.allowed ? refused[limit.why] ?? refused.other : limit.unlimited ? (market.abroad ? 'No limit on flights between the two countries.' : 'No limit on flights.') : `${fmt.count(left, ...unitOf(limit))} a week left between the two countries${limit.source === 'estimate' ? ', our estimate' : ''}.`;
   const carriers = [...(who.share || who.flights ? [{ airline: save.airline, share: who.share, flights: who.flights }] : []), ...who.rivals];
   const strip = [['Passengers a Week', fig(fmt.whole(Math.round(market.peopleAWeek))), `Both Ways${guess}`], ['Rival Flights a Week', fig(fmt.whole(flights)), flights ? `Both Ways${market.flightsKnown ? '' : ', Estimate'}` : 'Nobody Flies It'], ...(market.seatsFilled ? [['Seats Filled', fig(fmt.percent(market.seatsFilled)), 'On Rival Flights']] : []), ['Usual Fare', fig(fmt.money(fares[0])), fares[0] === fares[1] ? 'One Way, Estimate' : `${fmt.money(fares[1])} From ${cityB}, Estimate`], ['Flying for Work', fig(fmt.percent(workShare(world, ...ends))), 'Estimate']];

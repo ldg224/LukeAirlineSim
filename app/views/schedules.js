@@ -9,7 +9,7 @@ import { weekNote } from '../sister-note.js';
 import { craftCard, crewOf, fixButtons, flightBox, placeBox, queuedOf, startDate, waitingWeek, weekOf } from '../planner.js';
 import { MINUTE, DAY, WEEK, localAt, weekday } from '../../sim/clock.js';
 import { airportOf, routeId } from '../../sim/demand.js';
-import { homeZone, marketOf, startDates, planFor, startOf } from '../../sim/live.js';
+import { homeZone, marketToday, startDates, planFor, startOf } from '../../sim/live.js';
 import { routeChecks, weekProblems } from '../../sim/routes.js';
 import { hoursByDay, numbersTaken, refMonday } from '../../sim/timetable.js';
 import { copyDay, copyWeek, exchangeFlights, faresFor, ideasFor, labelsIn, noteOf, setNote, shiftWeek, tripsIn, tryExchange, timeFor, tripLegs, weekFacts, weekResult, withTrip } from '../../sim/schedule.js';
@@ -177,7 +177,7 @@ function showWeek(root, ctx, id) {
     $('.sc-next').hidden = full; $('[data-trip-days]').innerHTML = WEEK.map((d) => `<button type="button" data-trip-day="${d}" aria-label="${fullDay(d)}" aria-pressed="${days.includes(d)}">${d.slice(0, 2)}</button>`).join('');
     if (!stops.length) { trip = null; $('[data-trip]').innerHTML = '<p class="hint">Choose the first stop to see when it fits and what it would make.</p>' + ideaList(); return; }
     trip ??= plotTrip(list);
-    $('[data-trip]').innerHTML = `<ul class="sc-legs">${list.slice(1).map((to, i) => { const go = plan().trip(list[i], to), m = marketOf(world, list[i], to); return `<li><span>${esc(city(list[i]))} to ${esc(city(to))}</span><small>${fmt.lasts(go.ms)}, ${fmt.whole(Math.round(m.peopleAWeek))} Passengers a Week</small></li>`; }).join('')}</ul>
+    $('[data-trip]').innerHTML = `<ul class="sc-legs">${list.slice(1).map((to, i) => { const go = plan().trip(list[i], to), m = marketToday(world, ctx.save, list[i], to); return `<li><span>${esc(city(list[i]))} to ${esc(city(to))}</span><small>${fmt.lasts(go.ms)}, ${fmt.whole(Math.round(m.peopleAWeek))} Passengers a Week</small></li>`; }).join('')}</ul>
       ${trip.why ? `<p class="problem-box">${icon('circle-alert')}<span>${trip.why}</span></p>` : `<p class="verdict">${icon('check')}<span>Leaves ${esc(city(from))} at ${clock(trip.at)} and is back at ${trip.back}. <b class="${trip.adds < 0 ? 'bad' : 'good'}">${effect(trip.adds)}</b></span></p>`}<p class="actions"><button type="button" class="button" data-add ${trip.why ? 'disabled' : ''}>${icon('add')}Add Trip</button></p>`;
   }
   function ideaList() {

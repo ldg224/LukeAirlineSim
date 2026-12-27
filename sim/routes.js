@@ -15,7 +15,7 @@ import { limitFor, usedBy } from './rights.js';
 import { limitNow } from './living-limits.js';
 import { swayOf, problemsWith } from './systems.js';
 import { dayOf, daysBefore } from './summary.js';
-import { planFor, marketOf, marketAt, numberFare, fareFor, spentOn, startOf, weeksWith as servedWeeks, longEnough, homeZone } from './live.js';
+import { planFor, marketOf, marketAt, marketToday, numberFare, fareFor, spentOn, startOf, weeksWith as servedWeeks, longEnough, homeZone } from './live.js';
 import { firstPlanes } from './fleet.js';
 
 const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0);
@@ -197,7 +197,7 @@ export function whoCarries(world, save, id, week, fares, now) {
     return { airline, own: false, flights: 2 * r.flights, seats: 2 * r.flights * r.seats, passengers: (1 - share) * r.share, cabins: Object.fromEntries([...new Set(kinds)].map((kind) => [kind, Math.round(usual * r.fareTimes * usualTimes(world, kind, ...ends))])) };
   });
   // The player's other airlines, and what is left for the computer airlines, by how strongly each pulls people.
-  const there = save.sisters?.others.filter((s) => s.routes[id]) ?? [], pulls = there.map((s) => pullOf(world, s.routes[id], a, usual)), alone = marketOf(world, ...ends).rivalFlightsAWeek, every = alone + add(pulls, (v) => v);
+  const there = save.sisters?.others.filter((s) => s.routes[id]) ?? [], pulls = there.map((s) => pullOf(world, s.routes[id], a, usual)), alone = marketToday(world, save, ...ends).rivalFlightsAWeek, every = alone + add(pulls, (v) => v);
   const yours = there.map(({ routes: { [id]: x }, ...airline }, i) => ({ airline, own: false, yours: true, flights: x.flights, seats: x.seats, passengers: ((1 - share) * pulls[i]) / every, cabins: x.cabins ?? { [last]: x.fares[a] } }));
   for (const x of there.length ? others : []) x.passengers *= alone / every; const all = [...mine, ...[...yours, ...others].sort((x, y) => y.passengers - x.passengers)], seats = add(all, (x) => x.seats);
   return all.map((x) => ({ ...x, room: seats ? x.seats / seats : 0 }));
@@ -209,9 +209,10 @@ export const groundAfter = (plan, f, next) => { const work = plan.ground(f, next
 // The seats an aircraft sells in a week with one trip there and back every day.
 export const dailySeats = (craft) => 2 * craft.seats * WEEK.length;
 // Places an aircraft could fly to from here, with the most passengers first. quiet means too few people for it to fill up.
-export function placesFrom(world, save, craft, from, most) {
+// find is which figures to go by: today's unless said otherwise.
+export function placesFrom(world, save, craft, from, most, find = marketToday) {
   const here = airportOf(world, from), home = airportOf(world, save.airline.home).country, hasRoom = (limit) => limit.allowed && (limit.unlimited || limit.left + limit.over >= usedBy(limit, craft, 1));
-  return world.airports.filter((a) => a !== here && longEnough(a, craft) && hasRoom(limitNow(world, save, limitFor(world, home, here, a)))).map((a) => ({ a, market: marketOf(world, from, a.iata) })).filter((x) => x.market.km <= craft.rangeKm).sort((x, y) => y.market.peopleAWeek - x.market.peopleAWeek).slice(0, most).map((x) => ({ ...x, quiet: x.market.peopleAWeek < dailySeats(craft) * world.flying.quiet.seatsTimes }));
+  return world.airports.filter((a) => a !== here && longEnough(a, craft) && hasRoom(limitNow(world, save, limitFor(world, home, here, a)))).map((a) => ({ a, market: find(world, save, from, a.iata) })).filter((x) => x.market.km <= craft.rangeKm).sort((x, y) => y.market.peopleAWeek - x.market.peopleAWeek).slice(0, most).map((x) => ({ ...x, quiet: x.market.peopleAWeek < dailySeats(craft) * world.flying.quiet.seatsTimes }));
 }
 // The aircraft a player can try a route with: their own, or a few they could start with while they have none. plan is how each one flies.
 export function aircraftToTry(world, save) {
