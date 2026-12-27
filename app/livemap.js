@@ -8,7 +8,7 @@ export function createLiveMap(host, { settings, outline }) {
   const svg = host.querySelector('svg'), world = host.querySelector('[data-world]'), over = host.querySelector('[data-over]');
   let last = null;
 
-  // places: airports to show, the home first. routes: pairs of airports. flying: { from, to, share } with how far along each flight is.
+  // places: airports to show, the home first. routes: pairs of airports. flying: { from, to, share } with how far along each flight is, and { href, name } when pressing it opens something.
   function draw(next = last) {
     last = next;
     const width = host.clientWidth, height = host.clientHeight;
@@ -29,9 +29,11 @@ export function createLiveMap(host, { settings, outline }) {
       if (spot) taken.push(spot);
       return spot ? `<text x="${spot.x}" y="${spot.y}">${esc(a.iata)}</text>` : '';
     });
-    const craft = flying.map(({ from, to: end, share }) => {
+    const craft = flying.map(({ from, to: end, share, href, name }) => {
       const p = along(from, end, share), q = along(from, end, Math.min(1, share + rules.aheadShare));
-      return `<path class="craft" transform="translate(${p.x} ${p.y}) rotate(${(Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI})" d="${rules.craft}"/>`;
+      const plane = `<path class="craft" transform="translate(${p.x} ${p.y}) rotate(${(Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI})" d="${rules.craft}"/>`;
+      // A press near enough counts. The keyboard has the same flights in the lists.
+      return href ? `<a href="${esc(href)}" tabindex="-1"><title>${esc(name)}</title><circle class="craft-press" cx="${p.x}" cy="${p.y}" r="${rules.pressPx}"/>${plane}</a>` : plane;
     });
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`); svg.setAttribute('aria-label', label);
     world.setAttribute('transform', `translate(${width / 2 - ((left + right) / 2) * k} ${height / 2 - ((top + bottom) / 2) * k}) scale(${k})`);
