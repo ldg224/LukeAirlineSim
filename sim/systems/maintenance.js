@@ -97,7 +97,7 @@ export function stopsOf(world, save, plane, from, until, visit = recordOf(save, 
 export const soldUntil = (world, save, at) => save.onSaleUntil ?? at + windowMs(world);
 export const weekOf = (world, save, plane, at) => { const t = save.timetables.find((x) => x.aircraft === plane.id); if (!t?.legs.length) return { hours: 0, cycles: 0 }; const list = flightsBetween(planFor(world, plane, save), t.legs, Math.max(at, t.since), Math.max(at, t.since) + world.leases.rentEveryDays * DAY); return { hours: list.reduce((n, f) => n + f.hours, 0), cycles: list.length }; };
 // Which check comes next, if one is close enough to look for a time.
-export function nextCheck(world, save, plane, at) { const shares = sharesOf(world, save, plane, at), from = 1 - ruleOf(world, save, 'early', plane).share; return kindsOf(world, save, plane).find((kind) => shares[kind] >= from) ?? null; }
+export function nextCheck(world, save, plane, at) { if (recordOf(save, plane)?.bare) return null; const shares = sharesOf(world, save, plane, at), from = 1 - ruleOf(world, save, 'early', plane).share; return kindsOf(world, save, plane).find((kind) => shares[kind] >= from) ?? null; }
 function search(world, save, plane, kind, at, only, strict) {
   const long = hoursFor(world, save, plane, kind) * (world.maintenance.callOut.takes[kind] ?? 1), sold = soldUntil(world, save, at);
   return planCheck(world, save, plane, kind, stopsOf(world, save, plane, at, sold + world.maintenance.planDays * DAY + 2 * long * 60 * MINUTE), sold, only, strict);

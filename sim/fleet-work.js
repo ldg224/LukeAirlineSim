@@ -6,7 +6,7 @@ import { leaseEnd, rentOf, stateOf, usedTerms, valueOf, yearMs } from './aircraf
 import { typeOf } from './fleet.js';
 import { equipmentFor, equipmentOf, equipmentPrice, isUsableEquipment } from './equipment.js';
 import { checkRegistration } from './systems/orders.js';
-import { storedMake, swapEngines } from './engine-visits.js';
+import { cantTouch, storedMake, swapEngines } from './engine-visits.js';
 import { enginePrice, makesFor } from './maintenance.js';
 
 const flownBy = (save, plane) => save.flights.filter((f) => f.aircraft === plane.id && !f.landed);
@@ -17,7 +17,7 @@ export function availabilityOf(world, save, plane, now) {
   const left = flownBy(save, plane).sort((a, b) => a.leavesAt - b.leavesAt), last = left.at(-1), care = save.maintenance?.planes[plane.id], work = [care?.job, care?.visit], at = last?.to ?? plane.at;
   if (save.timetables.some((t) => t.aircraft === plane.id && t.legs.some((x) => x.days.length))) return { state: 'working', at, freeAt: null };
   const freeAt = Math.max(now, last?.landsAt ?? 0, plane.readyAt ?? 0, ...work.map((job) => (job && job.startsAt <= now ? job.until : 0)));
-  return { state: freeAt <= now ? 'now' : freeAt <= now + world.fleetWork.soonDays * DAY ? 'soon' : 'later', at, freeAt };
+  return { state: care?.bare ? 'bare' : freeAt <= now ? 'now' : freeAt <= now + world.fleetWork.soonDays * DAY ? 'soon' : 'later', at, freeAt };
 }
 
 // A longer lease: the new end, rent and deposit, all worked out before it is signed.
@@ -44,7 +44,7 @@ export function ferry(world, save, out, planeId, to, now) {
 export function refitQuote(world, save, plane, ask, now) {
   const type = typeOf(world, plane), was = equipmentOf(plane), more = equipmentPrice(world, type, was, ask), swap = ask.engines !== plane.engines && ask.engines !== undefined, stored = swap && Boolean(storedMake(world, save, plane, ask.engines, now));
   const engines = swap && !stored ? enginePrice(world, type) : 0, days = Math.max(more.days, swap ? world.maintenance.engines.swapDays : 0), known = save.flights.find((f) => f.aircraft === plane.id && f.known && !f.landed), startsAt = known?.landsAt ?? now, cost = more.cost + engines;
-  const why = !days ? 'same' : swap && !plane.bought ? 'leased' : plane.readyAt > now ? 'busy' : cost && cost > save.cash ? 'cash' : null;
+  const stop = swap ? cantTouch(world, save, plane, now) : plane.readyAt > now ? 'busy' : null, why = !days ? 'same' : stop ?? (cost && cost > save.cash ? 'cash' : null);
   return { swap, stored, engines, equipment: more.cost, cost, days, readyAt: startsAt + days * DAY, why };
 }
 export function refit(world, save, out, planeId, ask, now) {

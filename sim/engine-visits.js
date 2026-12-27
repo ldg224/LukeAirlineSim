@@ -80,7 +80,7 @@ function putOn(world, save, plane, set, from) {
 const freeFrom = (save, plane, now) => save.flights.find((f) => f.aircraft === plane.id && f.known && !f.landed)?.landsAt ?? now;
 export function fitSet(world, save, out, planeId, setId, now) {
   const plane = save.fleet.find((a) => a.id === planeId), set = spareSets(save).find((s) => s.id === setId), why = cantTouch(world, save, plane, now) ?? (!set || !fitsOn(world, set, plane) ? 'gone' : !isReady(set, now) ? 'coming' : null); if (why) return { problem: { kind: why } };
-  unstore(save, set); const readyAt = putOn(world, save, plane, set, freeFrom(save, plane, now)); note(world, plane, { at: now, kind: 'engines-on', years: Math.round(ageOfSet(world, set, now)) }); return { readyAt };
+  unstore(save, set); const readyAt = putOn(world, save, plane, set, freeFrom(save, plane, now)); note(world, plane, { at: now, kind: 'engines-on', years: Math.floor(ageOfSet(world, set, now)) }); return { readyAt };
 }
 // Another make of engine: a stored set of it if there is one, or else a new one.
 export const storedMake = (world, save, plane, make, now) => spareSets(save).filter((s) => s.make === make && fitsOn(world, s, plane) && isReady(s, now)).sort((a, b) => usedOf(world, a, now) - usedOf(world, b, now) || a.id - b.id)[0] ?? null;

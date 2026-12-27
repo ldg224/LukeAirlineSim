@@ -6,7 +6,7 @@ import { cameOf, craftOf, typeOf } from './fleet.js';
 import { conditionOf, leavingOf, marketOf, newQuote, stateOf, valueOf, yearMs } from './aircraft-market.js';
 import { bookedBy, planFor } from './live.js';
 import { flightsBetween } from './timetable.js';
-import { barredBy, hangarOf, shopsOf, bodyOf, checkCost, dueAt, familyOfType, faultChance, healthOf, hoursFor, placesFor, recordOf, ruleOf } from './maintenance.js';
+import { barredBy, goesLike, kindsOf, hangarOf, shopsOf, bodyOf, checkCost, dueAt, familyOfType, faultChance, healthOf, hoursFor, placesFor, recordOf, ruleOf } from './maintenance.js';
 import { soldUntil, stopsOf, weekOf } from './systems/maintenance.js';
 
 const without = (save, plane) => ({ ...save, maintenance: { ...save.maintenance, planes: { ...save.maintenance.planes, [plane.id]: { ...recordOf(save, plane), job: null } } } });
@@ -55,7 +55,7 @@ export function baysBetween(world, save, from, until) {
 // Spares: aircraft with no week, waiting at one airport to fly for another that breaks down.
 export const spareOf = (save, id) => save.maintenance.spares.find((s) => s.aircraft === id) ?? null;
 export function setSpare(save, planeId, iata) {
-  const mine = save.maintenance; if (iata && save.timetables.some((t) => t.aircraft === planeId && t.legs.length)) return { problem: { kind: 'week' } };
+  const mine = save.maintenance; if (iata && save.timetables.some((t) => t.aircraft === planeId && t.legs.length)) return { problem: { kind: 'week' } }; if (iata && mine.planes[planeId]?.bare) return { problem: { kind: 'bare' } };
   mine.spares = [...mine.spares.filter((s) => s.aircraft !== planeId), ...(iata ? [{ aircraft: planeId, iata }] : [])]; return {};
 }
 // Would this rule let one aircraft fly for another?
@@ -84,7 +84,7 @@ export function monthOf(world, save, plane, now) {
 // Three ways on with an aircraft over the next few years: keep it as it is, give it a big check now, or give it up for a new one on lease. Fuel, crew and everyday upkeep are the same each way, so they are left out.
 export function waysOn(world, save, plane, now) {
   const rules = world.maintenance, { years } = rules.compare, type = typeOf(world, plane), body = bodyOf(world, plane), week = weekOf(world, save, plane, now), weeks = (years * yearMs(world)) / (world.leases.rentEveryDays * DAY), a = { hours: week.hours * weeks, cycles: week.cycles * weeks, days: (years * yearMs(world)) / DAY }, state = stateOf(world, plane, now), half = now + (years * yearMs(world)) / 2, end = now + years * yearMs(world), cycle = world.orders.heavyCheck[body];
-  const checks = (p) => ['small', 'medium'].reduce((n, kind) => { const l = rules.limits[body][kind]; return n + Math.max(a.hours / l.hours, a.cycles / l.cycles, a.days / l.days) * checkCost(world, save, p, kind, half); }, 0), grounds = rules.faults.kinds.filter((k) => k.grounds).reduce((n, k) => n + k.share, 0);
+  const checks = (p) => kindsOf(world, save, p).filter((kind) => kind !== 'big').reduce((n, kind) => { const l = rules.limits[body][goesLike(world, kind)]; return n + Math.max(a.hours / l.hours, a.cycles / l.cycles, a.days / l.days) * checkCost(world, save, p, kind, half); }, 0), grounds = rules.faults.kinds.filter((k) => k.grounds).reduce((n, k) => n + k.share, 0);
   const faults = (p, health) => { const n = a.cycles * faultChance(world, health); return { faults: n, repairs: n * grounds * checkCost(world, save, p, 'small', half) * rules.faults.repairShare * rules.callOut.price.small }; };
   const loses = (p, checkedAt) => (p.bought ? valueOf(world, type, state.years, state.condition) - valueOf(world, type, state.years + years, conditionOf(world, body, state.years + years, (end - checkedAt) / yearMs(world))) : p.weekly * weeks), holding = plane.bought ? 'Value It Loses' : 'Rent', sum = (lines) => lines.reduce((n, l) => n + Math.round(l.amount), 0);
   const way = (id, lines, x) => ({ id, lines: lines.map((l) => ({ ...l, amount: Math.round(l.amount) })), total: sum(lines), faults: x.faults });

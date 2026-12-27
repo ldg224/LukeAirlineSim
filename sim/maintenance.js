@@ -17,7 +17,7 @@ export const ruleOf = (world, save, key, plane = null) => find(world.maintenance
 
 // Engines are inspected as part of the small check, or apart from it on an aircraft where the player asks for that. An inspection goes by the small check's rules: the same hours, places and airport rules.
 export const kindsOf = (world, save, plane) => (recordOf(save, plane)?.apart ? [...KINDS, world.maintenance.engines.inspection.id] : KINDS);
-const goesLike = (world, kind) => (kind === world.maintenance.engines.inspection.id ? 'small' : kind);
+export const goesLike = (world, kind) => (kind === world.maintenance.engines.inspection.id ? 'small' : kind);
 export const checkNamed = (world, kind) => { const { checks, engines } = world.maintenance; return checks[kind] ?? (kind === engines.inspection.id ? engines.inspection : kind === ENGINES ? { ...engines.visit, name: engines.visit.job } : null); };
 // What part of a small check's time and price is left when the inspection is done apart from it.
 function partOf(world, save, plane, kind) {
