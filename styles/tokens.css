@@ -78,7 +78,7 @@
   --menu-bg: #111b19; --menu-ink: #c6d4d0; --menu-dim: #93a5a0; --menu-on: #17392f; --menu-on-ink: #8ce8cf; --menu-hover: #192624; --menu-shade: rgb(0 0 0 / .35); --logo: #eef5f3; --fly-out: #1f6a59; --fly-back: #1a4238; --fly-ink: #eef4f1; --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239fb2a9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --main: #2bc09c; --main-ink: #04211a; --bright: #2bc09c; --band-1: #10231f; --band-2: #132d27; --band-3: #174137; --band-4: #1d6354;
 }
 /* The satellite picture is dark in both themes. */
-.is-satellite { --map-dot: #ffffff; --map-dot-out: #93a1b5; --map-halo: rgb(6 14 26 / .85); --map-label: #ffffff; --map-label-out: #b3bfce; --map-night: rgb(3 8 18 / .46); }
+.is-satellite { --sea: #101e36; --map-dot: #ffffff; --map-dot-out: #93a1b5; --map-halo: rgb(6 14 26 / .85); --map-label: #ffffff; --map-label-out: #b3bfce; --map-night: rgb(3 8 18 / .46); }
 /* Parts of the Service page that change with their own width. */
 :root[data-size="tablet"][data-layout="laptop"] { --sv-lengths: 2; --route-map-w: 15rem; --ends-gap: 4rem; --ends-text: 1.5rem; --week-label: 4rem; --day-fare: "money" auto "tank" auto / 1fr; --day-fare-x: 0; }
 @container scale (max-width: 52rem) { .stop { --sv-stop-name: none; --sv-stop-code: inline; } }
