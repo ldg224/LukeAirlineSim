@@ -1,7 +1,7 @@
 // The big map: airports, routes, night, how far an aircraft reaches, and aircraft in the air, over the ground every map shares (app/map-view.js).
 // It only draws. Distances and the Sun come from sim/geo.js.
 import { frameOf } from './map-ground.js';
-import { createStamps, writer } from './map-marks.js';
+import { createLogos, createStamps, writer } from './map-marks.js';
 import { createView } from './map-view.js';
 import { pointAt, duskLatitude } from '../sim/geo.js';
 
@@ -44,7 +44,7 @@ export function createMap(host, { settings, astro, airports, home, onSelect, onH
   const spots = airports.map((airport) => ({ airport, x: to.x(to.unwrap(airport.lon)), y: to.y(airport.lat), name: shortName(airport), own: ownName(airport), small: airport.size === SIZES.at(-1), inReach: true, hidden: false }));
   // Labels go to the biggest airports first, and to those in reach before those that are not.
   const byImportance = (a, b) => SIZES.indexOf(a.airport.size) - SIZES.indexOf(b.airport.size) || b.inReach - a.inReach || longest(b.airport) - longest(a.airport);
-  const byCode = new Map(spots.map((s) => [s.airport.iata, s])), spotOf = (iata) => byCode.get(iata), homeSpot = spotOf(home.iata), stamps = createStamps(map);
+  const byCode = new Map(spots.map((s) => [s.airport.iata, s])), spotOf = (iata) => byCode.get(iata), homeSpot = spotOf(home.iata), stamps = createStamps(map), logos = createLogos(map, () => view.draw());
   let selected = homeSpot, hovered = null, over = null, flying = [], xs = [], ys = [], turns = [], tags = [], track = null, swell = 0, following = null, ticking = 0, movedAt = 0, pace = 0, fitTo = null, routes = [], night = null, reach = null, placed = [], placedAt = 0, stale = true;
 
   const view = createView(host, { settings, covered: measure, creditAt, wholeName: 'Go to Home Airport', label: 'Map of airports. Arrow keys move it, plus and minus zoom, Home returns to your home airport. Use the airport search to choose an airport.', whole: goHome, paint, press, point, hold, onHand, keep: () => (routes.length ? nearest(spots.filter((s) => !s.hidden).map(screen).filter((p) => p.x > 0 && p.y > 0 && p.x < now.width && p.y < now.height), now.width / 2, now.height / 2, Infinity) : null) }), { screen, covered } = view, now = view.view, redraw = () => { stale = true; view.draw(); };
@@ -62,10 +62,12 @@ export function createMap(host, { settings, astro, airports, home, onSelect, onH
     view.flyTo(end);
   }
 
+  // What floats on the map, as it was when the names were last placed.
+  let boxes = []; const isCovered = (b) => boxes.some((f) => b.left < f.right && b.left + b.w > f.left && b.top < f.bottom && b.top + b.h > f.top);
   // Which names there is room for, and on which side of their dots. Worked out a few times a second while the map moves, and drawn every time.
   function layOut({ ctx, close, names, zoom }) {
-    const phone = document.documentElement.dataset.layout === 'phone', at = host.getBoundingClientRect(), boxes = [view.buttons, ...floats()].map((el) => el.getBoundingClientRect()).filter((r) => r.width).map((r) => ({ left: r.left - at.left, right: r.right - at.left, top: r.top - at.top, bottom: r.bottom - at.top })), pen = writer(ctx, map, now.colours);
-    const taken = [], used = new Set(), free = (b, room = 0) => b.left >= 0 && b.left + b.w <= now.width && b.top >= 0 && b.top + b.h <= now.height && !boxes.some((f) => b.left < f.right && b.left + b.w > f.left && b.top < f.bottom && b.top + b.h > f.top) && !taken.some((t) => b.left - room < t.left + t.w && t.left - room < b.left + b.w && b.top - room < t.top + t.h && t.top - room < b.top + b.h);
+    const phone = document.documentElement.dataset.layout === 'phone', at = host.getBoundingClientRect(); boxes = [view.buttons, ...floats()].map((el) => el.getBoundingClientRect()).filter((r) => r.width).map((r) => ({ left: r.left - at.left, right: r.right - at.left, top: r.top - at.top, bottom: r.bottom - at.top })); const pen = writer(ctx, map, now.colours);
+    const taken = [], used = new Set(), free = (b, room = 0) => b.left >= 0 && b.left + b.w <= now.width && b.top >= 0 && b.top + b.h <= now.height && !isCovered(b) && !taken.some((t) => b.left - room < t.left + t.w && t.left - room < b.left + b.w && b.top - room < t.top + t.h && t.top - room < b.top + b.h);
     const most = phone ? map.phoneLabels : map.maxLabels, out = [], isBig = (s) => s === homeSpot || s === selected, isPinned = (s) => isBig(s) || s === hovered;
     let first = true; for (const s of new Set([homeSpot, selected, hovered, ...spots])) {
       if (first && !isPinned(s)) { first = false; taken.push(...tags); }
@@ -104,17 +106,22 @@ export function createMap(host, { settings, astro, airports, home, onSelect, onH
     const { x, y, k, width, height } = now; let done = false; Object.assign(now, making.view); try { while (!done && NOW() < until) ({ done } = making.work.next()); } finally { Object.assign(now, { x, y, k, width, height }); }
     if (done) { spare = shown?.canvas ?? null; shown = making; making = null; } return done;
   }
-  function slide(ctx, colours, close, moving, at) {
-    const { width, height, ratio } = now; if (!shown) was = { x: now.x, y: now.y }; if (!shown || shown.ratio !== ratio || shown.colours !== colours || shown.forWidth !== width || shown.forHeight !== height) { making = begin(at, colours, close); drawOn(Infinity); Object.assign(shown, { forWidth: width, forHeight: height }); }
-    const lies = () => { const { view: v } = shown, by = now.k / v.k, w = v.width * by, h = v.height * by, x = width / 2 + (v.x - now.x) * now.k - w / 2, y = height / 2 + (v.y - now.y) * now.k - h / 2; return { by, w, h, x, y, room: Math.min(-x / width, -y / height, (x + w) / width - 1, (y + h) / height - 1) }; }, { by, room } = lies();
-    if (!making && (dirty || room < sheet.share * sheet.early || at - shown.at > stepMs() || (moving ? Math.abs(Math.log(by)) > sheet.stretch : by !== 1))) making = begin(at, colours, close);
-    was = { x: now.x, y: now.y }; if (making) { Object.assign(making, { forWidth: width, forHeight: height }); drawOn(NOW() + sheet.sliceMs); view.draw(); }
-    // The same size as when it was drawn, it lies exactly on the screen's own dots, so it stays sharp.
-    const s = lies(), snap = (n) => (s.by === 1 ? Math.round(n * ratio) / ratio : n); ctx.drawImage(shown.canvas, snap(s.x), snap(s.y), s.w, s.h);
+  // How the sheet that shows lies on the map now, and how much of it is left past the nearest edge.
+  function lies() { const { view: v } = shown, { width, height } = now, by = now.k / v.k, w = v.width * by, h = v.height * by, x = width / 2 + (v.x - now.x) * now.k - w / 2, y = height / 2 + (v.y - now.y) * now.k - h / 2; return { by, w, h, x, y, room: Math.min(-x / width, -y / height, (x + w) / width - 1, (y + h) / height - 1) }; }
+  // Keeps a sheet ready: a little of the next one on each frame, or all of it at once if it must show now.
+  function prepare(colours, close, moving, at, must) {
+    const { width, height, ratio } = now; if (shown && [shown.ratio !== ratio, shown.colours !== colours, shown.forWidth !== width, shown.forHeight !== height].some(Boolean)) shown = making = null;
+    const { by, room } = shown ? lies() : { by: 1, room: 0 }, begins = () => { making = Object.assign(begin(at, colours, close), { forWidth: width, forHeight: height }); }; if (!shown && !making) was = { x: now.x, y: now.y };
+    if (!making && (!shown || dirty || room < sheet.share * sheet.early || at - shown.at > stepMs() || (moving ? Math.abs(Math.log(by)) > sheet.stretch : by !== 1))) begins();
+    was = { x: now.x, y: now.y }; if (making) { drawOn(must && !shown ? Infinity : NOW() + sheet.sliceMs); view.draw(); }
   }
-  function paint(ctx, { colours, zoom, names, moving, now: at, width, height }) {
-    now.colours = colours; few = fewDots(); const close = zoom >= map.namesFrom; if (flying.length) advance(at);
-    if (inSight().length > sheet.from) slide(ctx, colours, close, moving, at); else { shown = making = null; for (const _ of overlay(ctx, colours, close, width, height, true)); }
+  // The same size as when it was drawn, it lies exactly on the screen's own dots, so it stays sharp.
+  function lay(ctx) { const { ratio } = now, { by, x, y, w, h } = lies(), snap = (n) => (by === 1 ? Math.round(n * ratio) / ratio : n); ctx.drawImage(shown.canvas, snap(x), snap(y), w, h); }
+  function paint(ctx, { colours, zoom, names, moving, recredited, now: at, width, height }) {
+    now.colours = colours; stale ||= recredited; few = fewDots(); const close = zoom >= map.namesFrom; if (flying.length) advance(at);
+    // A sheet is begun while there are still few enough to draw straight on, so it is ready by the time it is needed.
+    const count = inSight().length, full = count > sheet.from; if (full || (moving && count > sheet.from / 2)) prepare(colours, close, moving, at, full); else shown = making = null;
+    if (full) lay(ctx); else for (const _ of overlay(ctx, colours, close, width, height, true));
     if (aloft) tagPlanes(ctx, width, height); else tags = [];
     const key = () => [now.x, now.y, now.k, names.length, close, tags.length && Math.floor(at / map.moves.renameMs)].join(); if (stale || at - placedAt > map.moves.labelMs || !moving) { if (stale || placed.at !== key()) { placed = layOut({ ctx, close, names, zoom }); placed.at = key(); } placedAt = at; stale = false; }
     const pen = writer(ctx, map, colours); for (const n of placed) { const p = screen(n); pen.write(n.text, p.x + n.dx, p.y, n); }
@@ -138,11 +145,11 @@ export function createMap(host, { settings, astro, airports, home, onSelect, onH
     const h = screen(homeSpot); disc(ctx, h, dots.home + 2 * dots.edge, colours['map-halo']); disc(ctx, h, dots.home, colours.accent); disc(ctx, h, dots.core, colours['accent-ink']);
     drawTrack(ctx, colours, px); yield; yield* drawPlanes(ctx, colours, px, width, height, NOW(), straight);
   }
-  // An airline's own colour, made lighter where the ground is dark, the way its badge is. Without one it is the player's. A browser that can't work it out keeps the plain colour.
+  // An airline's own colour, made lighter where the ground is dark. All of them go up by the same rule, so two that differ still do. Without one it is the player's. A browser that can't work it out keeps the plain colour.
   // Kept as a plain hex colour, which a canvas reads far quicker, and the same one seen through.
   const test = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
   function shade(colour) {
-    const { colours } = now, had = (colours.shades ??= new Map()), key = colour ?? ''; if (!had.has(key)) { test.fillStyle = colour ?? colours.live; if (colour) test.fillStyle = `oklch(from ${colour} max(l, ${colours.value('plane-light')}) c h)`; test.fillRect(0, 0, 1, 1); const solid = `#${[...test.getImageData(0, 0, 1, 1).data].slice(0, -1).map((v) => v.toString(2 ** (2 * 2)).padStart(2, '0')).join('')}`; had.set(key, { solid, clear: `${solid}00` }); } return had.get(key);
+    const { colours } = now, had = (colours.shades ??= new Map()), key = colour ?? ''; if (!had.has(key)) { test.fillStyle = colour ?? colours.live; if (colour) test.fillStyle = `oklch(from ${colour} calc(${colours.value('plane-light')} + (1 - ${colours.value('plane-light')}) * l) c h)`; test.fillRect(0, 0, 1, 1); const solid = `#${[...test.getImageData(0, 0, 1, 1).data].slice(0, -1).map((v) => v.toString(2 ** (2 * 2)).padStart(2, '0')).join('')}`; had.set(key, { solid, clear: `${solid}00` }); } return had.get(key);
   }
   // Where an aircraft is now. share is how far along it is, or gives it when asked.
   const shareOf = (f) => (typeof f.share === 'function' ? f.share() : f.share), spotNow = (f) => along(f.a, f.b, shareOf(f));
@@ -184,10 +191,11 @@ export function createMap(host, { settings, astro, airports, home, onSelect, onH
     tags = []; const { looks } = aloft, all = aloft.seen.length <= planeSize.labelsUpTo; if (!all && !over && !track) return; const pen = writer(ctx, map, now.colours), h = map.labelPx, gap = map.labelPaddingPx, seen = planesNow().filter(({ f }) => all || f.id === over || f.id === track?.id).filter((p) => p.x > 0 && p.y > 0 && p.x < width && p.y < height);
     // The home's name, and any other that has to stay, comes first.
     const held = placed.filter((n) => n.look === 'pinned').map((n) => { const q = screen(n), w = pen.width(n.text, n.look); return { left: q.x + n.dx - (n.align === 'left' ? 0 : w), top: q.y - h / 2, w, h }; });
+    const near = (b, o) => b.left - gap / 2 < o.left + o.w && o.left < b.left + b.w + gap / 2 && b.top < o.top + o.h && o.top < b.top + b.h;
     for (const p of [...seen].reverse().sort((a, b) => (b.f.id === over) - (a.f.id === over) || (b.f.id === track?.id) - (a.f.id === track?.id))) {
-      const { f } = p, must = f.id === over || f.id === track?.id; if (!f.tag || f.dim || !(all || must)) continue; const lines = f.id === over && f.more ? [f.tag, ...f.more] : [f.tag], w = Math.max(...lines.map((s, i) => pen.width(s, i ? 'airport' : 'flight'))), off = looks.get(f.key).px + gap / 2;
-      const box = [1, -1].map((side) => ({ side, left: side > 0 ? p.x + off : p.x - off - w, top: p.y - h / 2, w, h: h * lines.length })).find((b) => b.left > 0 && b.left + w < width && b.top > 0 && b.top + b.h < height && (must || ![...tags, ...held].some((o) => b.left < o.left + o.w && o.left < b.left + b.w && b.top < o.top + o.h && o.top < b.top + b.h))); if (!box) continue;
-      tags.push(box); lines.forEach((s, i) => pen.write(s, box.side > 0 ? box.left : box.left + w, p.y + h * i, { look: i ? 'airport' : 'flight', align: box.side > 0 ? 'left' : 'right' }));
+      const { f } = p, must = f.id === over || f.id === track?.id; if (!f.tag || f.dim || !(all || must)) continue; const lines = f.id === over && f.more ? [f.tag, ...f.more] : [f.tag], logo = logos.of(now.ratio, f.logo, h, now.colours['map-halo']), before = logo ? h + gap / 2 : 0, w = before + Math.max(...lines.map((s, i) => pen.width(s, i ? 'airport' : 'flight'))), off = looks.get(f.key).px + gap / 2;
+      const box = [1, -1].map((side) => ({ left: side > 0 ? p.x + off : p.x - off - w, top: p.y - h / 2, w, h: h * lines.length })).find((b) => b.left > 0 && b.left + w < width && b.top > 0 && b.top + b.h < height && !isCovered(b) && (must || ![...tags, ...held].some((o) => near(b, o)))); if (!box) continue;
+      tags.push(box); if (logo) logos.put(ctx, logo, box.left + h / 2, p.y, now.ratio); lines.forEach((s, i) => pen.write(s, box.left + before, p.y + h * i, { look: i ? 'airport' : 'flight' }));
     }
   }
   // One flight's line: solid as far as it has come, and from there two thin edges with nothing between them.
@@ -249,7 +257,7 @@ export function createMap(host, { settings, astro, airports, home, onSelect, onH
       // A label goes on the side its routes don't leave from, so the lines don't run through it.
       for (const s of spots) s.side = list.reduce((sum, r) => sum + (r.from === s.airport.iata ? spotOf(r.to).x - s.x : r.to === s.airport.iata ? spotOf(r.from).x - s.x : 0), 0) > 0 ? -1 : 1; routes = list.map(ends); dirty = true; redraw();
     },
-    // Aircraft in the air: { id, from, to, share, lasts, shape, colour }. id is what onPlane is told. share is how far along it is, or gives it when asked, and lasts is how long the flight takes, so the map knows how fast it moves. shape comes from app/plane-shape.js, and without a colour it is the player's. tag is written beside it, and more under that when it is pointed at. trail always shows the way it came, dim draws it faint, and big a little bigger than the others. The last is drawn on top.
+    // Aircraft in the air: { id, from, to, share, lasts, shape, colour }. id is what onPlane is told. share is how far along it is, or gives it when asked, and lasts is how long the flight takes, so the map knows how fast it moves. shape comes from app/plane-shape.js, and without a colour it is the player's. tag is written beside it, after the picture at logo if there is one, and more under that when it is pointed at. trail always shows the way it came, dim draws it faint, and big a little bigger than the others. The last is drawn on top.
     setFlying(list) { flying = list.map((f) => ({ ...ends(f), key: `${f.shape.id} ${f.colour} ${f.big}` })); pace = Math.max(0, ...flying.map((f) => (f.lasts ? Math.hypot(f.b.x - f.a.x, f.b.y - f.a.y) / f.lasts : 0))); [xs, ys, turns] = [0, 1, 2].map(() => new Float64Array(flying.length)); movedAt = -Infinity; change(); },
     // The line of one flight: { id, from, to, share, halfPx, everyPx, colour }, or null for none.
     setTrack(next) { track = next && ends(next); change(); },

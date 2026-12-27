@@ -1,5 +1,5 @@
 // The airline's own network on a map: thicker grey lines have more flights a week, and only aircraft in the air are teal.
-import { esc, icon, pageHead, placeName } from '../dom.js';
+import { esc, icon, pageHead, placeName, spaced } from '../dom.js';
 import { createMap } from '../map.js';
 import { planeShape } from '../plane-shape.js';
 import { airportOf } from '../../sim/demand.js';
@@ -43,7 +43,7 @@ export function show(root, ctx) {
   const inAir = () => {
     const now = ctx.now(), list = flyingHere(), line = list.find((f) => f.id === followed); if (followed && !line) { followed = null; draw(); }
     map.setTrack(line ? { id: line.id, from: line.from, to: line.to, share: () => shareFlown(line, ctx.now()), ...rules.track } : null);
-    map.setFlying(list.map((f) => ({ id: f.id, from: f.from, to: f.to, share: () => shareFlown(f, ctx.now()), lasts: f.landsAt - f.leavesAt, shape: shapeOf(f.aircraft), tag: `${save.airline.iata}${f.number}` })));
+    map.setFlying(list.map((f) => ({ id: f.id, from: f.from, to: f.to, share: () => shareFlown(f, ctx.now()), lasts: f.landsAt - f.leavesAt, shape: shapeOf(f.aircraft), tag: spaced(`${save.airline.iata}${f.number}`) })));
   };
   function choose(iata, back) { chosen = net.airports.some((a) => a.iata === iata) ? iata : null; map.select(iata ?? home.iata, { move: Boolean(iata) }); draw(); if (back) (side.querySelector(`[data-airport="${back}"]`) ?? side.querySelector('button'))?.focus({ preventScroll: true }); }
   side.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.airport) choose(b.dataset.airport, b.dataset.airport); else choose(null, chosen); };

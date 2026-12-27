@@ -30,6 +30,21 @@ export function createStamps(map) {
   };
 }
 
+// Airlines' logos, with round corners and the same edge as the letters beside them. Each is fetched once and drawn once for each size, and again() is told when one has come.
+export function createLogos(map, again) {
+  const { corner } = map.logo, pictures = new Map(), kept = new Map();
+  const picture = (url) => { if (!pictures.has(url)) { const img = new Image(); pictures.set(url, img); img.onload = again; img.src = url; } return pictures.get(url); };
+  return {
+    // The logo at that size, or nothing until it is here.
+    of(ratio, url, px, edge) {
+      if (!url) return null; const img = picture(url), key = [url, ratio, px, edge].join(); if (!img.complete || !img.naturalWidth) return null; if (kept.has(key)) return kept.get(key);
+      const halo = map.haloPx / 2, side = Math.ceil((px + 2 * halo) * ratio), canvas = Object.assign(document.createElement('canvas'), { width: side, height: side }), pen = canvas.getContext('2d'), k = Math.min(px / img.naturalWidth, px / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k; pen.setTransform(ratio, 0, 0, ratio, side / 2, side / 2); pen.imageSmoothingQuality = 'high';
+      pen.beginPath(); pen.roundRect(-w / 2, -h / 2, w, h, px * corner); pen.lineWidth = map.haloPx; pen.strokeStyle = edge; pen.stroke(); pen.clip(); pen.drawImage(img, -w / 2, -h / 2, w, h); kept.set(key, canvas); return canvas;
+    },
+    put(ctx, logo, x, y, ratio) { const side = logo.width / ratio, snap = (n) => Math.round((n - side / 2) * ratio) / ratio; ctx.drawImage(logo, snap(x), snap(y), side, side); },
+  };
+}
+
 // Writes names with an edge round the letters, so they can be read over anything.
 const widths = new Map();
 export function writer(ctx, map, colours) {

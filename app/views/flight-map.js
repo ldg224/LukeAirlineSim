@@ -1,13 +1,14 @@
 // Flight Map: the map is the page, with its tools floating on it. Every airline's aircraft in the air right now, moving, each in its airline's colour. Airlines can be switched off one by one. Choose an aircraft to see where it is going and how far it has come.
-import { esc, flightNumber, icon, pill, placeName } from '../dom.js';
+import { esc, flightNumber, icon, pill, placeName, spaced } from '../dom.js';
 import { browser } from '../browser.js';
-import { named } from '../tail.js';
+import { logoOf, named } from '../tail.js';
 import { createMap, placeKeeper, readPlace } from '../map.js';
 import { pictureOfPlane, pictureOfType } from '../aircraft-picture.js';
 import { planeShape } from '../plane-shape.js';
-import { airlineOf, airlinesIn, typeOf } from '../../sim/airlines.js';
+import { airlineOf, typeOf } from '../../sim/airlines.js';
 import { airportOf } from '../../sim/demand.js';
 import { distanceKm } from '../../sim/geo.js';
+import { airlinesNow } from '../../sim/living.js';
 import { MINUTE } from '../../sim/clock.js';
 import { planesOf } from '../../sim/rival-planes.js';
 import { heightNow, inTheAir, shareFlown } from '../../sim/sky.js';
@@ -20,8 +21,10 @@ const YOU = 'you', plain = (s) => String(s ?? '').normalize('NFD').replace(/\p{M
 
 export function show(root, ctx, focus = null, at = '') {
   const { world, save, fmt, home, isPhone } = ctx, { settings, flightMap: rules } = world, city = (iata) => esc(placeName(airportOf(world, iata))), flown = (f) => (f.airline ? airlineOf(world, f.airline) : save.airline), lineOf = (f) => f.airline ?? YOU;
-  const from = readPlace(at), every = [YOU, ...airlinesIn(world).map((x) => x.id)]; let list = [], find = '', chosen = focus && focus !== '-' ? decodeURIComponent(focus) : null, following = false, hide = false, most = rules.rows, waiting = 0, off = new Set();
-  try { off = new Set(JSON.parse(browser.read(rules.keptAs) ?? '[]').filter((id) => every.includes(id))); } catch { /* everything starts switched on */ }
+  const from = readPlace(at), every = () => [YOU, ...airlinesNow(world, save)]; let list = [], find = '', chosen = focus && focus !== '-' ? decodeURIComponent(focus) : null, following = false, hide = false, most = rules.rows, waiting = 0, lit = { all: true, except: new Set() };
+  // Which airlines show: all of them except some, or none except some. An airline that joins later goes by the same rule, so only yours stays only yours.
+  try { const kept = JSON.parse(browser.read(rules.keptAs)); if (kept) lit = { all: Boolean(kept.all), except: new Set(kept.except) }; } catch { /* everything starts switched on */ }
+  const isLit = (id) => lit.all !== lit.except.has(id), allLit = () => every().every(isLit);
   root.innerHTML = `<div class="map-page sky"><h1 class="only-read">Flight Map</h1><div class="map"><div class="map-host"></div></div>
     <div class="map-over"><div class="map-tools"><div class="map-row"><div class="picker search">${icon('search')}<input type="search" id="sky-find" autocomplete="off" spellcheck="false" placeholder="Flight, Airline, Airport or Aircraft" aria-label="Find flights in the air"></div><button type="button" class="button" data-lines aria-expanded="false" aria-controls="sky-lines">Airlines</button></div>
         <div class="map-row"><button type="button" class="map-note sky-yours" data-yours></button><div class="segment" role="group" aria-label="Map style"><button type="button" data-view="map">Map</button><button type="button" data-view="satellite">Satellite</button></div><label class="map-note tick" data-hiding hidden><input type="checkbox" data-hide><span>Hide the Rest</span></label></div>
@@ -42,7 +45,7 @@ export function show(root, ctx, focus = null, at = '') {
   const words = (f) => { const x = flown(f), ends = [f.from, f.to].map((c) => airportOf(world, c)); return plain(`${f.number} ${f.number.slice(2)} ${x.name} ${x.iata} ${x.icao} ${ends.map((a) => `${a.iata} ${placeName(a)} ${a.name}`).join(' ')} ${typeOf(world, f.type).name} ${regOf(f)}`); };
   // Every word typed has to start a word of the flight's number, airline, airports or aircraft, so T7 never finds JT 719. Digits may come after letters, so 320 finds an A320.
   const starts = (text, w) => { for (let i = text.indexOf(w); i >= 0; i = text.indexOf(w, i + 1)) if (!i || /[^a-z\d]/.test(text[i - 1]) || (/\d/.test(w[0]) && /[a-z]/.test(text[i - 1]))) return true; return false; };
-  const isOn = (f) => !off.has(lineOf(f)), asked = () => plain(find).split(/\s+/).filter(Boolean), fits = (f) => isOn(f) && asked().every((w) => starts(words(f), w));
+  const isOn = (f) => isLit(lineOf(f)), asked = () => plain(find).split(/\s+/).filter(Boolean), fits = (f) => isOn(f) && asked().every((w) => starts(words(f), w));
   let shown = new Set();
   const flight = () => list.find((f) => f.id === chosen);
 
@@ -52,7 +55,7 @@ export function show(root, ctx, focus = null, at = '') {
   function send() {
     const f = flight(), now = () => ctx.now(), rank = (x) => (x.id === chosen ? 2 : x.airline ? (shown.has(x.id) ? 0 : -1) : 1), yours = list.filter((x) => !x.airline).length <= rules.trailsUpTo;
     map.setTrack(f ? { id: f.id, from: f.from, to: f.to, share: () => shareFlown(f, now()), colour: f.airline ? flown(f).colour : null, ...rules.track } : null);
-    map.setFlying(list.filter((x) => isOn(x) && (!hide || !find.trim() || shown.has(x.id))).sort((p, q) => rank(p) - rank(q)).map((x) => ({ id: x.id, from: x.from, to: x.to, share: () => shareFlown(x, now()), lasts: x.landsAt - x.leavesAt, shape: planeShape(world, x.type), colour: x.airline ? flown(x).colour : null, big: !x.airline || x.id === chosen, trail: !x.airline && yours, dim: x.id !== chosen && !shown.has(x.id), tag: x.number.replace(/^(..)/, '$1 '), more: [flown(x).name, `${x.from} to ${x.to}`, typeOf(world, x.type).name] })));
+    map.setFlying(list.filter((x) => isOn(x) && (!hide || !find.trim() || shown.has(x.id))).sort((p, q) => rank(p) - rank(q)).map((x) => ({ id: x.id, from: x.from, to: x.to, share: () => shareFlown(x, now()), lasts: x.landsAt - x.leavesAt, shape: planeShape(world, x.type), colour: x.airline ? flown(x).colour : null, big: !x.airline || x.id === chosen, trail: !x.airline && yours, dim: x.id !== chosen && !shown.has(x.id), tag: spaced(x.number), logo: logoOf(flown(x)), more: [flown(x).name, `${x.from} to ${x.to}`, typeOf(world, x.type).name] })));
   }
   const landing = (f, now, before, after = '') => (f.landsAt - now < MINUTE ? 'Landing Now' : `${before}${fmt.lasts(f.landsAt - now)}${after}`);
   // What changes by the second in a flight's panel.
@@ -67,17 +70,17 @@ export function show(root, ctx, focus = null, at = '') {
   // The airlines to switch on and off: yours, and then whoever has the most in the air. Each has an aircraft in the colour it is drawn in.
   function drawLines() {
     if (lines.hidden) return; const flying = new Map(); for (const f of list) flying.set(lineOf(f), (flying.get(lineOf(f)) ?? 0) + 1); const count = (id) => flying.get(id) ?? 0, of = (id) => (id === YOU ? save.airline : airlineOf(world, id)), { path, half } = planeShape(world, rules.keyType);
-    const rows = [YOU, ...every.slice(1).sort((a, b) => count(b) - count(a) || of(a).name.localeCompare(of(b).name))], top = lines.scrollTop;
-    redo(lines.querySelector('ul'), rows.map((id) => { const x = of(id); return `<li><label class="tick"><input type="checkbox" data-line="${esc(id)}" ${off.has(id) ? '' : 'checked'}>${named(x)}</label><button type="button" class="text-button" data-only="${esc(id)}" aria-label="Show only ${esc(x.name)}">Only</button><span class="sky-many ${id === YOU ? 'is-you' : ''}" style="--c:${esc(x.colour)}">${count(id) ? fmt.whole(count(id)) : '<span class="dim">0</span>'}<svg viewBox="${[-half, -half, 2 * half, 2 * half].join(' ')}" aria-hidden="true"><path d="${path}"/></svg></span></li>`; }).join('')); lines.scrollTop = top;
-    const on = every.filter((id) => !off.has(id)), press = (s, yes) => lines.querySelector(`.segment ${s}`).setAttribute('aria-pressed', String(yes)); press('[data-all]', !off.size); press('[data-none]', !on.length); press('[data-only]', on.length === 1 && on[0] === YOU);
+    const ids = every(), rows = [YOU, ...ids.slice(1).sort((a, b) => count(b) - count(a) || of(a).name.localeCompare(of(b).name))], top = lines.scrollTop;
+    redo(lines.querySelector('ul'), rows.map((id) => { const x = of(id); return `<li><label class="tick"><input type="checkbox" data-line="${esc(id)}" ${isLit(id) ? 'checked' : ''}>${named(x)}</label><button type="button" class="text-button" data-only="${esc(id)}" aria-label="Show only ${esc(x.name)}">Only</button><span class="sky-many ${id === YOU ? 'is-you' : ''}" style="--c:${esc(x.colour)}">${count(id) ? fmt.whole(count(id)) : '<span class="dim">0</span>'}<svg viewBox="${[-half, -half, 2 * half, 2 * half].join(' ')}" aria-hidden="true"><path d="${path}"/></svg></span></li>`; }).join('')); lines.scrollTop = top;
+    const on = ids.filter(isLit), press = (s, yes) => lines.querySelector(`.segment ${s}`).setAttribute('aria-pressed', String(yes)); press('[data-all]', on.length === ids.length); press('[data-none]', !on.length); press('[data-only]', on.length === 1 && on[0] === YOU);
   }
-  function switchTo(next) { off = next; browser.write(rules.keptAs, off.size ? JSON.stringify([...off]) : null); const f = flight(); if (f && !isOn(f)) { chosen = null; following = false; } sift(); keepAddress(); }
+  function switchTo(all, except = []) { lit = { all, except: new Set(except) }; browser.write(rules.keptAs, all && !lit.except.size ? null : JSON.stringify({ all, except: [...lit.except] })); const f = flight(); if (f && !isOn(f)) { chosen = null; following = false; } sift(); keepAddress(); }
   function openLines(open) { lines.hidden = !open; $('[data-lines]').setAttribute('aria-expanded', String(open)); drawLines(); map.refresh(); }
 
   // The soonest to land comes first.
   function draw() {
     const f = flight(), now = ctx.now(), all = list.filter((x) => shown.has(x.id)).sort((p, q) => p.landsAt - q.landsAt), on = list.filter(isOn), mine = on.filter((x) => !x.airline).length;
-    $('[data-count]').textContent = `${on.length === list.length ? fmt.whole(list.length) : `${fmt.whole(on.length)} of ${fmt.whole(list.length)}`} in the Air`; $('[data-yours]').textContent = mine ? `Find Yours: ${fmt.whole(mine)}` : 'None of Yours Flying'; $('[data-yours]').hidden = off.has(YOU); $('[data-yours]').disabled = !mine; $('[data-lines]').classList.toggle('is-on', off.size > 0);
+    $('[data-count]').textContent = `${on.length === list.length ? fmt.whole(list.length) : `${fmt.whole(on.length)} of ${fmt.whole(list.length)}`} in the Air`; $('[data-yours]').textContent = mine ? `Find Yours: ${fmt.whole(mine)}` : 'None of Yours Flying'; $('[data-yours]').hidden = !isLit(YOU); $('[data-yours]').disabled = !mine; $('[data-lines]').classList.toggle('is-on', !allLit());
     const opened = panel.hidden && f; panel.hidden = !f;
     if (f) {
       const zone = (iata) => (utc ? 'UTC' : airportOf(world, iata).zone), time = (ms, iata) => `<b>${fmt.time(ms, zone(iata))}</b><small>${fmt.day(ms, zone(iata))}</small>`, reg = regOf(f), late = f.lateMinutes >= world.flying.lateAfterMinutes, plane = f.airline ? null : save.fleet.find((a) => a.registration === reg), guess = '<abbr title="Estimate">est.</abbr>', tile = (name, body) => `<div><dt>${name}</dt><dd>${body}</dd></div>`;
@@ -91,7 +94,7 @@ export function show(root, ctx, focus = null, at = '') {
     }
     $('[data-heading]').textContent = find.trim() ? fmt.count(all.length, 'Flight', 'Flights') : 'Next to Land';
     redo($('[data-list]'), `${all.length ? `<ul class="net-side-list sky-list">${all.slice(0, most).map((x) => `<li><button type="button" data-flight="${esc(x.id)}" ${x.id === chosen ? 'aria-current="true"' : ''}><span><b>${flightNumber(x.number)}</b><small>${named(flown(x))}</small></span><span><b>${x.from} to ${x.to}</b><small>${landing(x, now, 'Lands in ')}</small></span></button></li>`).join('')}</ul>${all.length > most ? '<p class="list-more"><button type="button" class="button" data-more>Show More</button></p>' : ''}`
-        : `<p class="empty">${find.trim() ? '<b>No Flight Found</b>Nothing in the air matches. Try an airline, a city or a flight number.' : off.size ? '<b>Nobody to Show</b>None of the airlines switched on have an aircraft in the air.' : '<b>Nobody in the Air</b>Aircraft show here once they take off.'}${off.size ? '<button type="button" class="button" data-all>Show All Airlines</button>' : ''}</p>`}`);
+        : `<p class="empty">${find.trim() ? '<b>No Flight Found</b>Nothing in the air matches. Try an airline, a city or a flight number.' : !allLit() ? '<b>Nobody to Show</b>None of the airlines switched on have an aircraft in the air.' : '<b>Nobody in the Air</b>Aircraft show here once they take off.'}${!allLit() ? '<button type="button" class="button" data-all>Show All Airlines</button>' : ''}</p>`}`);
     drawLines(); send(); tell();
   }
   function stay(on) { if (following === on) return; following = on; const f = flight(), b = panel.querySelector('[data-follow]'); if (b) { b.setAttribute('aria-pressed', String(on)); b.lastChild.textContent = on ? 'Stop Following' : 'Follow'; } map.follow(on ? { id: f.id, from: f.from, to: f.to, share: () => shareFlown(f, ctx.now()) } : null, on); }
@@ -104,7 +107,7 @@ export function show(root, ctx, focus = null, at = '') {
   function drawView() { map.setSatellite(satellite); root.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.view === 'satellite') === satellite))); }
   $('#sky-find').addEventListener('input', (e) => search(e.target.value));
   $('[data-hide]').addEventListener('change', (e) => { hide = e.target.checked; send(); });
-  lines.addEventListener('change', (e) => { const id = e.target.dataset.line, next = new Set(off); if (!id) return; if (e.target.checked) next.delete(id); else next.add(id); switchTo(next); });
+  lines.addEventListener('change', (e) => { const id = e.target.dataset.line; if (!id) return; const except = new Set(lit.except); if (e.target.checked === lit.all) except.delete(id); else except.add(id); switchTo(lit.all, except); });
   root.firstElementChild.addEventListener('click', (e) => {
     const d = e.target.closest('button')?.dataset; if (!d) return;
     if (d.flight) choose(d.flight, true); else if (d.close !== undefined) close(); else if (d.more !== undefined) { most += rules.rows; draw(); }
@@ -112,7 +115,7 @@ export function show(root, ctx, focus = null, at = '') {
     else if (d.follow !== undefined) stay(!following);
     else if (d.view) { satellite = d.view === 'satellite'; drawView(); }
     else if (d.lines !== undefined) openLines(lines.hidden);
-    else if (d.all !== undefined) switchTo(new Set()); else if (d.none !== undefined) switchTo(new Set(every)); else if (d.only) switchTo(new Set(every.filter((id) => id !== d.only)));
+    else if (d.all !== undefined) switchTo(true); else if (d.none !== undefined) switchTo(false); else if (d.only) switchTo(false, [d.only]);
     else if (d.yours !== undefined) { const mine = list.filter((x) => !x.airline); if (lines.contains(document.activeElement) || isPhone()) openLines(false); if (mine.length === 1) choose(mine[0].id, true); else map.seeAll(mine.map((x) => ({ from: x.from, to: x.to, share: shareFlown(x, ctx.now()) })), rules.nearDeg); }
   });
   // Escape closes the flight first, then whichever list is open.

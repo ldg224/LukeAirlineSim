@@ -50,4 +50,4 @@ export const nothingYet = (title, text) => `<section class="card"><header class=
 // Under a long list: Show More, and how many are showing. Nothing once they all are.
 export const listMore = (fmt, shown, all, value = '') => (all > shown ? `<p class="list-more"><button type="button" class="button" data-more="${value}">Show More</button><span class="dim">${fmt.whole(shown)} of ${fmt.whole(all)}</span></p>` : '');
 // A flight number as people write it: two letters for the airline, a space, then the figures.
-export const flightNumber = (number) => esc(number).replace(/(^|, )(..)(?=\d)/g, '$1$2 ');
+export const spaced = (number) => String(number).replace(/(^|, )(..)(?=\d)/g, '$1$2 '), flightNumber = (number) => spaced(esc(number));

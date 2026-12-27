@@ -18,7 +18,7 @@ export function createView(host, { settings, label, small = false, whole, wholeN
   host.insertAdjacentHTML('beforeend', `<canvas class="map-pad ${small ? 'is-small' : ''}" tabindex="0" role="application" aria-label="${esc(label)}"></canvas>
     <div class="map-buttons ${small ? 'is-small' : ''}"><button type="button" data-do="in" aria-label="Zoom In" title="Zoom In">${icon('add')}</button><button type="button" data-do="out" aria-label="Zoom Out" title="Zoom Out">${icon('minus')}</button><button type="button" data-do="whole" aria-label="${wholeName}" title="${wholeName}">${icon(wholeIcon)}</button></div>${creditAt ? '' : '<p class="map-credit"></p>'}`);
   const pad = host.querySelector('.map-pad'), ctx = pad.getContext('2d', { alpha: false }), buttons = host.querySelector('.map-buttons'), button = (name) => buttons.querySelector(`[data-do="${name}"]`);
-  let frame = 0, quiet = 0, goal = null, trip = null, drift = null, last = 0, slack = 0, photo = false, asPhoto = false, used = !small, woken = !small, colours = {}, credit = null, limits = null, unsure = true, was = '';
+  let frame = 0, quiet = 0, goal = null, trip = null, drift = null, last = 0, slack = 0, photo = false, asPhoto = false, used = !small, woken = !small, colours = {}, credit = null, recredited = false, limits = null, unsure = true, was = '';
   // The page's own colours and letters, read again when the look changes between light and dark.
   function look() { const css = getComputedStyle(host), said = {}, root = getComputedStyle(document.documentElement), read = (from, names) => Object.fromEntries(names.map((name) => [name, from.getPropertyValue(`--${name}`).trim()])); colours = { ...read(css, map.colours), font: css.fontFamily, value: (name) => (said[name] ??= css.getPropertyValue(`--${name}`).trim()) }; ground.colour(read(root, map.ground.colours)); unsure = true; draw(); }
 
@@ -48,7 +48,7 @@ export function createView(host, { settings, label, small = false, whole, wholeN
     }
     // Something being followed stays in the middle, unless a hand is on the map.
     const middle = trip || touches.size ? null : hold(view); if (middle) Object.assign(view, middle);
-    settle(); choosePhoto(); const { width, height, ratio } = view; me.seen = ground.draw(ctx, view, { photo: asPhoto, close: woken }); ctx.setTransform(ratio, 0, 0, ratio, 0, 0); paint(ctx, { ...view, colours, zoom: zoomOf(view.k), names: me.seen.names, moving: Boolean(goal || trip || drift || touches.size), now, width, height });
+    settle(); choosePhoto(); const { width, height, ratio } = view; me.seen = ground.draw(ctx, view, { photo: asPhoto, close: woken }); ctx.setTransform(ratio, 0, 0, ratio, 0, 0); paint(ctx, { ...view, colours, zoom: zoomOf(view.k), names: me.seen.names, moving: Boolean(goal || trip || drift || touches.size), recredited, now, width, height }); recredited = false;
     button('in').disabled = view.k >= largest(); button('out').disabled = view.k <= smallest(); sayCredit();
     const at = [view.x, view.y, view.k].join(), changed = at !== was; was = at; if (changed || unsure) { unsure = false; rest(); } if (goal || trip || drift) draw(); else last = 0; if (changed) moved?.();
   }
@@ -60,6 +60,8 @@ export function createView(host, { settings, label, small = false, whole, wholeN
   function sayCredit() {
     const now = me.seen.photo ? 'photo' : me.seen.detailed ? 'detail' : asPhoto ? 'picture' : 'coast', paused = photo && ground.noPhotos(); if (credit === `${now} ${paused}`) return; credit = `${now} ${paused}`; const { satellite } = settings, link = ({ who, url }) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(who)}</a>`;
     const at = creditAt?.() ?? host.querySelector('.map-credit'); at.innerHTML = (now === 'photo' ? `<a class="map-logo" href="${esc(satellite.home)}" target="_blank" rel="noopener"><img src="${esc(satellite.logo)}" alt="${esc(satellite.name)}"></a>` : paused ? `<span>${esc(map.paused)}</span> ` : '') + map.credits[now].map(link).join(' '); at.hidden = !at.innerHTML;
+    // What stands on it moves up or down with it.
+    recredited = true; draw();
   }
 
   function zoomBy(times, px = (view.width - (covered().right ?? 0)) / 2, py = (view.height - (covered().bottom ?? 0)) / 2) {
