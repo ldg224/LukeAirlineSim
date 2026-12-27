@@ -19,6 +19,7 @@
   {"id": "refits", "name": "Cabin Refits"},
   {"id": "seats", "name": "Seats"},
   {"id": "cabin-refund", "name": "Cabin Price Refund"},
+  {"id": "route-opening", "name": "Route Opening Fees"},
   {"id": "aircraft-bought", "name": "Aircraft Bought"},
   {"id": "aircraft-sold", "name": "Aircraft Sold"},
   {"id": "deposits", "name": "Aircraft Deposits"},

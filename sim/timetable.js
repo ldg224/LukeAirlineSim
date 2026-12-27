@@ -42,7 +42,7 @@ function flightOn(plan, legs, leg, day, always = false, done = new Map()) {
   if (!always && !leg.days.includes(weekday(day))) return null;
   const { ms, from, to, km, abroad, hours } = plan.trip(leg.from, leg.to), before = leg.follows === null ? null : legs.find((x) => x.n === leg.follows), first = before && onceOn(plan, legs, before, day - leg.shift, always, done);
   const leavesAt = first ? first.landsAt + (plan.ground(before, leg).minutes + before.extra) * MINUTE : momentOf(day, timeOn(leg, weekday(day)), from.zone);
-  return { leg, n: leg.n, day, from: leg.from, to: leg.to, km, abroad, hours, leavesAt, landsAt: leavesAt + ms, zones: [from.zone, to.zone] };
+  return { leg, n: leg.n, day, from: leg.from, to: leg.to, km, abroad, hours, leavesAt, landsAt: leavesAt + ms + (leg.pad ?? 0) * MINUTE, zones: [from.zone, to.zone] };
 }
 // The same, worked out once: every flight of a day waits for the one before it, so the first would be asked for again and again.
 function onceOn(plan, legs, leg, day, always, done) {
@@ -162,7 +162,7 @@ export const partnerOf = (legs, leg) => legs.find((x) => x !== leg && goTogether
 export const numbered = (legs, name) => legs.map((x) => ({ ...x, n: name(x.n), follows: x.follows === null ? null : name(x.follows), with: name(partnerOf(legs, x)?.n ?? null) }));
 
 // Hours in the air on each day of the week, Monday first.
-export const hoursByDay = (plan, legs) => WEEK.map((d) => legs.filter((x) => x.days.includes(d)).reduce((sum, x) => sum + plan.trip(x.from, x.to).hours, 0));
+export const hoursByDay = (plan, legs) => WEEK.map((d) => legs.filter((x) => x.days.includes(d)).reduce((sum, x) => sum + plan.trip(x.from, x.to).hours + (x.pad ?? 0) / 60, 0));
 // The days one flight flies, changed together with the flight the other way.
 export function setDays(legs, leg, days) {
   const other = partnerOf(legs, leg), by = !other ? 0 : other.follows === leg.n ? other.shift : leg.follows === other.n ? -leg.shift : 0;
