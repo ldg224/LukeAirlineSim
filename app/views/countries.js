@@ -1,11 +1,11 @@
 // Every country and territory in the game, and a page for each: its people, its airports, the airlines based there and where they fly. #countries/FJ opens one, and its states and cities have pages of their own.
-import { esc, icon, pill, placeName, pageHead } from '../dom.js';
+import { backTo, esc, icon, pill, placeName, pageHead } from '../dom.js';
 import { named } from '../tail.js';
 import { createLiveMap } from '../livemap.js';
 import { airportOf } from '../../sim/demand.js';
 import { airlinesIn, fleetOf, networkOf } from '../../sim/airlines.js';
 import { busyness } from '../../sim/boards.js';
-import { landTabs, showCities, showCity, showRegion, showRegions } from './country-places.js';
+import { showCities, showCity, showRegion, showRegions } from './country-places.js';
 import { cityOf, regionsIn } from '../../sim/places.js';
 import { localAt } from '../../sim/clock.js';
 
@@ -24,7 +24,7 @@ export function show(root, ctx, code, part, id) {
   const land = lands.find((c) => c.code === code), none = '<span class="dim">-</span>', income = (c) => (c.incomeUsd ? `US$${fmt.whole(c.incomeUsd)}` : none);
   if (land && part === 'city' && cityOf(world, id)?.country === land.code) return showCity(root, ctx, land, cityOf(world, id), busy);
   const region = part === 'region' ? regionsIn(world, land?.code).find((r) => r.code === id) : null; if (land && region) return showRegion(root, ctx, land, region, busy);
-  if (land && part === 'cities') return showCities(root, ctx, land); if (land && part === 'regions') return showRegions(root, ctx, land, busy);
+  if (land && part === 'cities') return showCities(root, ctx, land, landTop(ctx, land, { busy, income }, 'cities')); if (land && part === 'regions') return showRegions(root, ctx, land, busy, landTop(ctx, land, { busy, income }, 'regions'));
   return land ? showOne(root, ctx, land, { busy, today, lands, none, income }) : showAll(root, ctx, lands, none, income);
 }
 
@@ -48,16 +48,22 @@ function showAll(root, { fmt, home, isPhone, ...ctx }, lands, none, income) {
   ctx.relayout = draw; draw();
 }
 
+// The top of a country's page, the same on each of its three parts.
+function landTop({ world, fmt, fig, home }, land, { busy, income }, open) {
+  const overseas = add(land.airports, (a) => add([...busy.get(a.iata)?.places ?? []], ([to, n]) => (airportOf(world, to).country === land.code ? 0 : n))), fact = (name, value, note = '') => `<div><dt>${name}</dt><dd>${value}</dd>${note ? `<p>${note}</p>` : ''}</div>`;
+  return `<section class="card port-top"><header>${backTo('#countries', 'Countries')}<div><p class="port-code">${fig(land.code)}</p><div><h1>${esc(land.name)}</h1><p>Capital: ${esc(land.capital)}</p></div></div>${home.country === land.code ? `<div class="port-now">${pill('Home')}</div>` : ''}</header>
+      <dl class="port-facts">${fact('People', fmt.whole(land.people), `In ${land.peopleYear}`)}${fact('Income a Person', income(land), land.incomeUsd ? `In ${land.incomeYear}` : 'Not Published')}${fact('Airports in Use', fmt.whole(land.flown), land.flown < land.airports.length ? `${fmt.whole(land.airports.length)} in All` : '')}${fact('Flights a Week', land.flights ? fmt.whole(land.flights) : 'None', !land.flights ? '' : overseas ? `Leaving, ${fmt.whole(overseas)} to Other Countries` : 'Leaving, None to Other Countries')}</dl>
+    <nav class="port-tabs" aria-label="${esc(land.name)}">${[['', 'Overview'], ['regions', 'States &amp; Regions'], ['cities', 'Cities']].map(([key, name]) => `<a href="#countries/${land.code}${key && `/${key}`}" ${key === open ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</nav></section>`;
+}
+
 function showOne(root, ctx, land, { busy, today, lands, none, income }) {
   const { world, save, fmt, fig, home } = ctx, page = world.airportPages, own = home.country === land.code; let most = page.placesShown;
   const airports = land.airports.map((a) => ({ a, b: busy.get(a.iata) })).sort((p, q) => (q.b?.flights ?? 0) - (p.b?.flights ?? 0) || placeName(p.a).localeCompare(placeName(q.a)));
   const abroad = new Map(); for (const { b } of airports) for (const [to, n] of b?.places ?? []) { const c = airportOf(world, to).country; abroad.set(c, (abroad.get(c) ?? 0) + n); }
-  const partners = [...abroad].filter(([c]) => c !== land.code).sort((p, q) => q[1] - p[1]), top = partners[0]?.[1], overseas = add(partners, ([, n]) => n);
+  const partners = [...abroad].filter(([c]) => c !== land.code).sort((p, q) => q[1] - p[1]), top = partners[0]?.[1];
   const airlines = land.based.map((x) => { const net = networkOf(world, save, x.id, today); return { x, routes: net.length, flights: 2 * add(net, (r) => r.flights), craft: add(fleetOf(world, save, x.id, today), (f) => f.aircraft) }; }).sort((p, q) => q.flights - p.flights);
   if (own) airlines.unshift({ x: save.airline, own, routes: save.routes.length, flights: add(save.timetables, (t) => add(t.legs, (l) => l.days.length)), craft: save.fleet.length });
-  const fact = (name, value, note = '') => `<div><dt>${name}</dt><dd>${value}</dd>${note ? `<p>${note}</p>` : ''}</div>`;
-  root.innerHTML = `<div class="page">${landTabs(land, '')}<section class="card port-top"><header><div><p class="port-code">${fig(land.code)}</p><div><h1>${esc(land.name)}</h1><p>Capital: ${esc(land.capital)}</p></div></div>${own ? `<div class="port-now">${pill('Home')}</div>` : ''}</header>
-      <dl class="port-facts">${fact('People', fmt.whole(land.people), `In ${land.peopleYear}`)}${fact('Income a Person', income(land), land.incomeUsd ? `In ${land.incomeYear}` : 'Not published')}${fact('Airports in Use', fmt.whole(land.flown), land.flown < land.airports.length ? `${fmt.whole(land.airports.length)} in all` : '')}${fact('Flights a Week', land.flights ? fmt.whole(land.flights) : 'None', !land.flights ? '' : overseas ? `Leaving, ${fmt.whole(overseas)} to other countries` : 'Leaving, none to other countries')}</dl></section>
+  root.innerHTML = `<div class="page">${landTop(ctx, land, { busy, income }, '')}
     <div class="pair"><section class="card"><header class="card-head"><h2>Airports</h2></header><div data-airports></div></section><section class="card port-map"><header class="card-head"><h2>Map</h2></header><div class="live-map"></div></section></div>
     <div class="pair"><section class="card"><header class="card-head"><h2>Airlines Based Here</h2></header>${airlines.length ? `<ul class="near-phone port-based">${airlines.map(({ x, routes, flights, craft, own: mine }) => `<li class="${mine ? 'is-own' : ''}"><div><b>${named(x)}</b><small>${fmt.count(craft, 'Aircraft', 'Aircraft')}, ${fmt.count(routes, 'Route', 'Routes')}</small></div><div><b>${fmt.whole(flights)}</b><small>Flights a Week, Both Ways</small></div></li>`).join('')}</ul>` : '<p class="empty"><b>No Airline Is Based Here</b>The ones that fly here come from other countries.</p>'}</section>
     <section class="card"><header class="card-head"><h2>Flights to Other Countries</h2></header>${partners.length ? `<ul class="port-partners">${partners.slice(0, page.placesShown).map(([c, n]) => `<li><a href="#countries/${c}">${esc(lands.find((l) => l.code === c).name)}</a><span class="port-share"><i style="--v:${n / top}"></i></span><b>${fmt.whole(n)}</b></li>`).join('')}</ul>` : '<p class="empty"><b>No Flights to Other Countries</b>Every flight here stays in the country.</p>'}</section></div></div>`;

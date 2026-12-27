@@ -1,6 +1,6 @@
 /* Every maker, as tall as it needs to be */
 .make-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s5); padding: var(--s4) var(--card-x); } .make-tools .picker { flex: 0 1 var(--make-find); } .make-tools input[type="search"] { width: 100%; }
-.makers { columns: var(--make-card); column-gap: var(--gap); } .maker { break-inside: avoid; margin-bottom: var(--gap); } .maker .card-head > p { color: var(--ink-dim); font-size: var(--text-note); } .maker table { table-layout: fixed; width: 100%; } .maker .num { width: var(--make-num); } .maker td small { display: block; color: var(--ink-dim); font-size: var(--text-s); } .maker tbody tr:not(.make-family):hover { background: var(--sunk); }
+.makers { columns: var(--make-card); column-gap: var(--gap); } .maker { break-inside: avoid; margin-bottom: var(--gap); } .maker .card-head > p { color: var(--ink-dim); font-size: var(--text-note); } .maker table { table-layout: fixed; width: 100%; } .maker .num { width: var(--make-num); } .maker td small { display: block; white-space: nowrap; color: var(--ink-dim); font-size: var(--text-s); } .maker tbody tr:not(.make-family):hover { background: var(--sunk); }
 .make-family th { padding-top: var(--s4); padding-bottom: var(--s2); color: var(--heading); font-size: var(--text-note); font-weight: var(--bold); } .make-family th span { margin-left: var(--s2); color: var(--ink-dim); font-weight: var(--regular); } .make-none { padding-top: var(--card-y); }
 
 /* One type */

@@ -1,6 +1,6 @@
 // One flight: how full it is, what it makes, how it sold, and what its aircraft does before and after.
 import { tripRows } from '../meets.js';
-import { esc, icon, pill, placeName } from '../dom.js';
+import { backTo, esc, pill, placeName } from '../dom.js';
 import { STATES, FLAGS } from './operating-flights.js';
 import { droppedLine } from '../week.js';
 import { MINUTE } from '../../sim/clock.js';
@@ -24,7 +24,7 @@ export function showFlight(root, ctx, { id }) {
     const timing = gone ? `Cancelled: ${esc(f.why)}. ${f.sold ? `${fmt.count(f.sold, 'passenger was', 'passengers were')} moved to another flight.` : f.freight ? 'Its freight went with someone else.' : 'Nobody had booked.'}` : state === 'landed' || state === 'air' ? `${isLate(world, f) ? `${fmt.count(f.lateMinutes, 'minute', 'minutes')} late${f.why ? `: ${esc(f.why)}` : ''}.` : 'On time.'} ${state === 'air' ? `Lands in ${fmt.lastsFull(lands - now)}.` : ''}` : f.known && f.lateMinutes ? `Leaves ${fmt.count(f.lateMinutes, 'minute', 'minutes')} after its planned time.` : `Leaves in ${fmt.lastsFull(leaves - now)}.`;
     const each = (x, signed) => (f.seats && out.sold ? `<td class="num net-each">${signed ? fmt.change(Math.round(x / out.sold)) : fmt.money(Math.round(Math.abs(x) / out.sold))}</td>` : '<td></td>'), row = ([kind, x]) => `<tr><th scope="row">${esc(name(kind))}</th>${each(x)}<td class="num">${fmt.money(Math.abs(x))}</td></tr>`, line = (label, x, cls = '') => `<tr class="${cls}"><th scope="row">${label}</th>${each(x, cls.includes('is-end'))}<td class="num ${x < 0 ? 'bad' : ''}">${cls.includes('is-end') ? fmt.change(x) : fmt.money(x)}</td></tr>`;
     root.innerHTML = `<div class="page">
-      <section class="card net-flight"><p class="crumb"><a href="#operating-flights">${icon('arrow-left')}Operating Flights</a></p>
+      <section class="card net-flight">${backTo('#operating-flights', 'Operating Flights')}
         <div class="net-title"><h1>${code} ${f.number}</h1>${pill(...STATES[state])}${flags.filter((flag) => FLAGS[flag]).map((flag) => pill(FLAGS[flag], flag === 'late' || flag === 'loss' ? 'is-bad' : 'is-warn')).join('')}</div>
         <div class="net-trip"><div><b>${time(leaves, f.from)}</b><span>${city(f.from)}</span><small>${f.from}</small>${leaves === f.plannedLeavesAt ? '' : `<small>Planned ${time(f.plannedLeavesAt, f.from)}</small>`}</div>
           <div class="net-track"><i class="${state === 'landed' ? 'is-done' : ''}">${state === 'air' ? `<u style="--v:${(now - leaves) / (lands - leaves)}"></u>` : ''}</i><small>${fmt.lasts(lands - leaves)}</small><small>${fmt.km(planKm(save, f))}</small></div>

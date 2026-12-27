@@ -1,11 +1,9 @@
 // The states, regions and cities of a country. #countries/AU/regions, #countries/AU/cities, #countries/AU/region/02 and #countries/AU/city/<number>.
-import { esc, icon, pageHead, placeName } from '../dom.js';
+import { backTo, esc, icon, listMore, placeName } from '../dom.js';
 import { createLiveMap } from '../livemap.js';
 import { citiesIn, regionName, regionsIn, serving } from '../../sim/places.js';
 
 const none = '<span class="dim">-</span>', plain = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').replace(/\u0111/g, 'd').toLowerCase();
-const crumbs = (list) => `<nav class="land-crumbs" aria-label="Where this is"><a href="#countries">Countries</a>${list.map(([href, name]) => `${icon('chevron-right')}<a href="${href}">${esc(name)}</a>`).join('')}</nav>`;
-export const landTabs = (land, open) => `${crumbs([])}<nav class="page-tabs" aria-label="${esc(land.name)}">${[['', 'Overview'], ['regions', 'States & Regions'], ['cities', 'Cities']].map(([key, name]) => `<a href="#countries/${land.code}${key && `/${key}`}" ${key === open ? 'aria-current="page"' : ''}>${esc(name)}</a>`).join('')}</nav>`;
 const cityLink = (c) => `<a class="row-button" href="#countries/${c.country}/city/${c.id}">${esc(c.name)}</a>`;
 const wide = (world) => ({ ...world, settings: { ...world.settings, liveMap: { ...world.settings.liveMap, ...world.airportPages.map } } });
 
@@ -31,16 +29,16 @@ const cityTable = (box, ctx, cities, withRegion) => {
     columns: [['name', 'City', cityLink], ...(withRegion ? [['area', 'State or Region', (x) => (x.area ? `<a href="#countries/${x.country}/region/${x.region.split('.')[1]}">${esc(x.area)}</a>` : none)]] : []), ['people', 'People', (x) => fmt.whole(x.people), true], ['zone', 'Local Time', (x) => fmt.time(ctx.now(), x.zone), false, true]] });
 };
 
-export function showCities(root, ctx, land) {
+export function showCities(root, ctx, land, top) {
   const cities = citiesIn(ctx.world, { country: land.code });
-  root.innerHTML = `<div class="page">${landTabs(land, 'cities')}${pageHead(`Cities in ${esc(land.name)}`, `${ctx.fmt.count(cities.length, 'town or city', 'towns and cities')}, leaving out suburbs and places under about 5,000 people.`)}<section class="card" data-cities></section>${credit}</div>`;
+  root.innerHTML = `<div class="page">${top}<section class="card"><header class="card-head"><div><h2>Cities</h2><p>${ctx.fmt.count(cities.length, 'town or city', 'towns and cities')}, leaving out suburbs and places under about 5,000 people.</p></div></header><div data-cities></div></section>${credit}</div>`;
   ctx.relayout = cityTable(root.querySelector('[data-cities]'), ctx, cities, true);
 }
 const credit = '<p class="hint">City names, positions and people from <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0). Counts are from different years.</p>';
 
-export function showRegions(root, ctx, land, busy) {
+export function showRegions(root, ctx, land, busy, top) {
   const { world, fmt } = ctx, rows = regionsIn(world, land.code).map((r) => ({ ...r, ports: r.airports.length, flights: r.airports.reduce((n, a) => n + (busy.get(a.iata)?.flights ?? 0), 0) }));
-  root.innerHTML = `<div class="page">${landTabs(land, 'regions')}${pageHead(`States and Regions of ${esc(land.name)}`, rows.length ? 'Choose one for its airports and cities.' : 'This one isn’t divided up.')}${rows.length ? `<section class="card" data-regions></section>${credit}` : ''}</div>`; if (!rows.length) return;
+  root.innerHTML = `<div class="page">${top}<section class="card"><header class="card-head"><div><h2>States and Regions</h2><p>${rows.length ? 'Choose one for its airports and cities.' : 'This one isn’t divided up.'}</p></div></header><div data-regions></div></section>${rows.length ? credit : ''}</div>`; if (!rows.length) return;
   const whole = (n) => (n ? fmt.whole(n) : none);
   ctx.relayout = table(root.querySelector('[data-regions]'), ctx, { rows, sort: 'flights', words: (x) => `${x.name} ${x.biggest?.name ?? ''}`, placeholder: 'State or Region', label: 'Find a State or Region', empty: '<b>None Found</b>Try another name.', side: { value: (x) => whole(x.flights), name: 'Flights a Week', under: (x) => fmt.count(x.ports, 'Airport', 'Airports') },
     columns: [['name', 'State or Region', (x) => `<a class="row-button" href="#countries/${land.code}/region/${x.code}">${esc(x.name)}</a>`], ['people', 'People in Its Cities', (x) => whole(x.people), true], ['cities', 'Cities', (x) => whole(x.cities), true], ['ports', 'Airports', (x) => whole(x.ports), true], ['flights', 'Flights a Week', (x) => whole(x.flights), true]] });
@@ -50,9 +48,9 @@ const airportRows = (fmt, list) => `<ul class="near-phone">${list.map(({ a, b, k
 
 export function showRegion(root, ctx, land, region, busy) {
   const { world, fmt } = ctx, cities = citiesIn(world, { region: region.key }), ports = region.airports.map((a) => ({ a, b: busy.get(a.iata) })).sort((p, q) => (q.b?.flights ?? 0) - (p.b?.flights ?? 0) || placeName(p.a).localeCompare(placeName(q.a))), fact = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`; let most = world.airportPages.placesShown;
-  root.innerHTML = `<div class="page">${crumbs([[`#countries/${land.code}`, land.name], [`#countries/${land.code}/regions`, 'States & Regions']])}<section class="card port-top"><header><div><div><h1>${esc(region.name)}</h1><p>${esc(land.name)}</p></div></div></header><dl class="port-facts">${fact('Airports', fmt.whole(ports.length))}${fact('Flights a Week', fmt.whole(ports.reduce((n, x) => n + (x.b?.flights ?? 0), 0)))}${fact('Cities', fmt.whole(cities.length))}${fact('People in Them', fmt.whole(region.people))}</dl></section>
+  root.innerHTML = `<div class="page"><section class="card port-top"><header>${backTo(`#countries/${land.code}/regions`, `States and Regions of ${esc(land.name)}`)}<div><div><h1>${esc(region.name)}</h1><p><a href="#countries/${land.code}">${esc(land.name)}</a></p></div></div></header><dl class="port-facts">${fact('Airports', fmt.whole(ports.length))}${fact('Flights a Week', fmt.whole(ports.reduce((n, x) => n + (x.b?.flights ?? 0), 0)))}${fact('Cities', fmt.whole(cities.length))}${fact('People in Them', fmt.whole(region.people))}</dl></section>
     <div class="pair"><section class="card"><header class="card-head"><h2>Airports</h2></header><div data-ports></div></section><section class="card port-map"><header class="card-head"><h2>Map</h2></header><div class="live-map"></div></section></div><section class="card"><header class="card-head"><h2>Cities</h2></header><div data-cities></div></section>${credit}</div>`;
-  const $ = (s) => root.querySelector(s), box = $('[data-ports]'), draw = () => { box.innerHTML = ports.length ? `${airportRows(fmt, ports.slice(0, most))}${ports.length > most ? `<p class="list-more"><button type="button" class="button" data-more>Show More</button><span class="dim">${fmt.whole(most)} of ${fmt.whole(ports.length)}</span></p>` : ''}` : '<p class="empty"><b>No Airport Here</b>People here use one in another state or region.</p>'; };
+  const $ = (s) => root.querySelector(s), box = $('[data-ports]'), draw = () => { box.innerHTML = ports.length ? `${airportRows(fmt, ports.slice(0, most))}${listMore(fmt, most, ports.length)}` : '<p class="empty"><b>No Airport Here</b>People here use one in another state or region.</p>'; };
   box.addEventListener('click', (e) => { if (e.target.closest('[data-more]')) { most += world.airportPages.rows; draw(); } }); draw(); ctx.relayout = cityTable($('[data-cities]'), ctx, cities, false);
   const spots = ports.length ? ports.slice(0, world.airportPages.mapPlaces).map((x) => x.a) : cities.slice(0, 1).map((c) => ({ ...c, iata: c.name })); if (!spots.length) { $('.port-map').remove(); return; }
   const map = createLiveMap($('.live-map'), wide(world)); map.draw({ places: spots, routes: [], flying: [], label: `Map of ${region.name}` }); return () => map.destroy();
@@ -60,7 +58,7 @@ export function showRegion(root, ctx, land, region, busy) {
 
 export function showCity(root, ctx, land, city, busy) {
   const { world, fmt } = ctx, near = serving(world, city), area = regionName(world, city.region), far = near[0].km > world.countryPages.servesKm, turn = (v, [plus, minus]) => `${fmt.one(Math.abs(v))}° ${v < 0 ? minus : plus}`, fact = (name, value, note = '') => `<div><dt>${name}</dt><dd>${value}</dd>${note ? `<p>${note}</p>` : ''}</div>`;
-  root.innerHTML = `<div class="page">${crumbs([[`#countries/${land.code}`, land.name], ...(area ? [[`#countries/${land.code}/region/${city.region.split('.')[1]}`, area]] : []), [`#countries/${land.code}/cities`, 'Cities']])}<section class="card port-top"><header><div><div><h1>${esc(city.name)}</h1><p>${[area, land.name].filter(Boolean).map(esc).join(', ')}</p></div></div></header>
+  root.innerHTML = `<div class="page"><section class="card port-top"><header>${backTo(`#countries/${land.code}/cities`, `Cities in ${esc(land.name)}`)}<div><div><h1>${esc(city.name)}</h1><p>${area ? `<a href="#countries/${land.code}/region/${city.region.split('.')[1]}">${esc(area)}</a>, ` : ''}<a href="#countries/${land.code}">${esc(land.name)}</a></p></div></div></header>
       <dl class="port-facts">${fact('People', fmt.whole(city.people))}${fact('Local Time', fmt.time(ctx.now(), city.zone), esc(city.zone.replaceAll('_', ' ')))}${fact('Position', turn(city.lat, ['N', 'S']), turn(city.lon, ['E', 'W']))}${fact('Closest Airport', near[0].airport.iata, `${fmt.km(near[0].km)} away`)}</dl></section>
     <div class="pair"><section class="card"><header class="card-head"><div><h2>Airports for This City</h2><p>${far ? `None within ${fmt.km(world.countryPages.servesKm)}, so this is the closest.` : `Within ${fmt.km(world.countryPages.servesKm)} in a straight line.`}</p></div></header>${airportRows(fmt, near.map(({ airport, km }) => ({ a: airport, b: busy.get(airport.iata), km })))}</section>
       <section class="card port-map"><header class="card-head"><h2>Map</h2></header><div class="live-map"></div></section></div>${credit}</div>`;
