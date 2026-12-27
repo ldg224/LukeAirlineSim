@@ -129,8 +129,10 @@ function orderSome(world, save, id, day) {
     const weekly = newRent(world, save, type); if (weekly > spare) continue;
     const plane = { type, trips: [], built: at, checkedAt: at, came: world.cabin.starts.find((s) => s.aircraft === type).id, engines: { make: world.aircraftMarket.types.find((t) => t.id === type).engines[0], built: at } }, worth = worthOf(world, save, id, plane, day)?.worth ?? 0; if (worth - weekly > (best ? best.worth - best.weekly : 0)) best = { type, weekly, worth };
   }
-  if (!best) return; const count = Math.min(mostOnOrder - have, Math.floor(1 + ((o.atOnce - 1) * me.bold) / 100 + luck(world, save, `${id}:${day}:count`)), Math.floor(spare / best.weekly));
-  for (let n = 0; n < count && waitFor(world, save, best.type, day) <= o.longestWait; n++) { const left = best.worth * o.nextTimes ** n - best.weekly; if (bad ? left > 0 : isEnough(world, me, best.type, left)) orderNew(world, save, { airline: id, type: best.type, day }); else return; }
+  if (!best) return; const due = [], count = Math.min(mostOnOrder - have, Math.floor(1 + ((o.atOnce - 1) * me.bold) / 100 + luck(world, save, `${id}:${day}:count`)), Math.floor(spare / best.weekly));
+  for (let n = 0; n < count && waitFor(world, save, best.type, day) <= o.longestWait; n++) { const left = best.worth * o.nextTimes ** n - best.weekly; if (!(bad ? left > 0 : isEnough(world, me, best.type, left))) break; due.push(orderNew(world, save, { airline: id, type: best.type, day }).dueDay); }
+  // One line for the whole order, with the day the first one comes.
+  if (due.length) move(save, day, { airline: id, kind: 'ordered', type: best.type, aircraft: due.length, arrives: due[0] });
 }
 
 // One sitting: fares first, then each aircraft that has nothing to do or has done badly for too long. Now and then a good one is looked at again too, and moved if somewhere else is a lot better.
