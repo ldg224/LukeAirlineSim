@@ -11,7 +11,7 @@
   ] },
   { "id": "route", "after": "leased", "stops": [
    { "go": "routes", "text": "Routes is where you choose the places you fly between." },
-   { "on": "routes", "find": "[data-places] a", "around": "table, ul, section", "text": "These are the busiest places your aircraft can reach. A busy route is easier to fill, but more airlines fly it." },
+   { "on": "routes", "find": "[data-cards] a", "around": "ol, section", "text": "These are the busiest places your aircraft can reach. A busy route is easier to fill, but more airlines fly it." },
     { "on": "routes/*", "find": ".demand", "see": true, "text": "This is how many people fly here each week. Win as many of them as you can." },
     { "on": "routes/*", "find": "[data-open]", "text": "Opening a route costs a small fee. Then you can add its flights." },
     { "on": "routes/*", "find": "[data-new]", "text": "A new flight goes there and back. You choose its time, days and aircraft." },
@@ -37,7 +37,7 @@
   ] },
   { "id": "abroad", "after": "route", "stops": [
    { "go": "routes", "text": "A flight to another country is opened the same way as your first route." },
-   { "on": "routes", "find": "[data-places] a", "around": "table, ul, section", "text": "Choose a place in another country." },
+   { "on": "routes", "find": "[data-cards] a", "around": "ol, section", "text": "Choose a place in another country." },
    { "on": "routes/*", "find": ".route-checks", "see": true, "text": "Look for Allowed to Fly. Some countries limit how many flights you can have." },
     { "on": "routes/*", "find": "[data-new]", "text": "Add a flight for an aircraft with time free.", "missing": "Open the route first, or lease another aircraft if none can fly it." },
     { "on": "routes/*", "find": "[data-nf-start]", "beside": ".new-flight", "text": "Check what it would earn, then start flying.", "missing": "Confirm the flight numbers first." }

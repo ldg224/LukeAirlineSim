@@ -214,6 +214,18 @@ export function placesFrom(world, save, craft, from, most, find = marketToday) {
   const here = airportOf(world, from), home = airportOf(world, save.airline.home).country, hasRoom = (limit) => limit.allowed && (limit.unlimited || limit.left + limit.over >= usedBy(limit, craft, 1));
   return world.airports.filter((a) => a !== here && longEnough(a, craft) && hasRoom(limitNow(world, save, limitFor(world, home, here, a)))).map((a) => ({ a, market: find(world, save, from, a.iata) })).filter((x) => x.market.km <= craft.rangeKm).sort((x, y) => y.market.peopleAWeek - x.market.peopleAWeek).slice(0, most).map((x) => ({ ...x, quiet: x.market.peopleAWeek < dailySeats(craft) * world.flying.quiet.seatsTimes }));
 }
+// Where a new route could go from an airport, with no aircraft chosen: every place at least one of them could fly to, with the most passengers first.
+// able is how many of the aircraft could: runways long enough at both ends, close enough, and room left under the flying rights.
+export function destinationsFrom(world, save, crafts, from) {
+  const here = airportOf(world, from), home = airportOf(world, save.airline.home).country, list = [];
+  for (const a of world.airports) {
+    if (a === here) continue;
+    const limit = limitNow(world, save, limitFor(world, home, here, a)); if (!limit.allowed) continue;
+    const { km } = marketOf(world, from, a.iata), able = crafts.filter((craft) => km <= craft.rangeKm && longEnough(here, craft) && longEnough(a, craft) && (limit.unlimited || limit.left + limit.over >= usedBy(limit, craft, 1))).length;
+    if (able) list.push({ a, able, market: marketToday(world, save, from, a.iata) });
+  }
+  return list.sort((x, y) => y.market.peopleAWeek - x.market.peopleAWeek);
+}
 // The aircraft a player can try a route with: their own, or a few they could start with while they have none. plan is how each one flies.
 export function aircraftToTry(world, save) {
   const planes = save.fleet.length ? save.fleet.map((a) => [String(a.id), a, a.registration]) : firstPlanes(world).map((p) => [p.type, p]);
