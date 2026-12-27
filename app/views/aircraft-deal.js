@@ -1,8 +1,9 @@
 // Two parts of an aircraft's own page after The Great Reset (app/views/aircraft-one.js): its lease or what it is worth, with handing it back and selling it, and the paint it came in.
-import { esc, pill } from '../dom.js';
+import { airportOf } from '../../sim/demand.js';
+import { esc, pill, placeName } from '../dom.js';
 import { forSale, leaseEnd, leavingOf } from '../../sim/aircraft-market.js';
 import { inOldPaint, typeOf } from '../../sim/fleet.js';
-import { paintJob, paintNow } from '../../sim/fleet-work.js';
+import { paintJob, paintNow, paintWaits, stopPainting } from '../../sim/fleet-work.js';
 import { closeOf, startOfDay } from '../../sim/market.js';
 import { liveryOf } from '../../sim/systems/brand.js';
 import { cantSell, keepIt, leaveLater, sellOne, today } from '../../sim/systems/market.js';
@@ -44,8 +45,14 @@ export function showDeal(box, ctx, plane) {
 
 // Nothing to say once an aircraft wears the airline's own paint. True if there was.
 export function showPaint(box, ctx, plane) {
-  const { world, save, fmt, home } = ctx; box.hidden = !inOldPaint(plane) || forSale(save, plane.id); if (box.hidden) return;
-  const { repaint } = world.market, livery = liveryOf(save, plane.id), ready = livery?.painted[planeOf(world, typeOf(world, plane))?.id], job = paintJob(world, save, plane, ctx.now()), stop = { busy: 'It is already being worked on, or a check starts in that time.', leaving: NO.leaving }[job.why] ?? '', lost = job.lost ? ` ${fmt.count(job.lost, 'flight', 'flights')} already on sale will be cancelled.` : '';
-  box.innerHTML = `<h2>Its Paint</h2><p>${ready ? 'It still has the paint it came in. Yours goes on free' : `${livery ? `${esc(livery.name)} has no painting for this type yet` : 'You have no livery yet'}, so it would be painted plain white. That is free`} with its next new cabin, or its next medium or big check.</p>${ready ? '' : '<p><a href="#brand">Liveries</a></p>'}<p class="dim">On its own it takes ${fmt.count(repaint.days, 'day', 'days')}, until ${fmt.day(job.readyAt, home.zone)}, ${fmt.time(job.readyAt, home.zone)}.${lost}</p><p class="problem" role="alert">${stop}</p><p class="actions"><button type="button" class="button" ${job.why ? 'disabled' : ''}>Paint It Now</button></p>`;
-  box.querySelector('button').onclick = () => { const done = ctx.act('market', (_, mine, out) => paintNow(world, mine, out, plane.id, ctx.now())); if (done.problem) { box.querySelector('.problem').textContent = 'That could not be done. Look at the page again.'; return; } ctx.notice(`${plane.registration} is being painted until ${fmt.day(done.answer.job.readyAt, home.zone)}.`); ctx.redraw(); };
+  const { world, save, fmt, home } = ctx; const waits = paintWaits(plane, ctx.now()), when = (ms) => `${fmt.day(ms, home.zone)}, ${fmt.time(ms, home.zone)}`; box.hidden = !waits && (!inOldPaint(plane) || forSale(save, plane.id)); if (box.hidden) return;
+  if (waits) {
+    box.innerHTML = `<h2>Its Paint</h2><p>Painting starts when it lands, ${when(plane.toPaint.startsAt)}, and ends ${fmt.time(plane.readyAt, home.zone)}.</p><p class="dim">You can cancel it until then. It keeps the paint it came in.</p><p class="problem" role="alert"></p><p class="actions"><button type="button" class="button">Cancel Painting</button></p>`;
+    box.querySelector('button').onclick = () => { const done = ctx.act('market', (_, mine, out) => stopPainting(mine, out, plane.id, ctx.now())); if (done.problem) { box.querySelector('.problem').textContent = 'The painting has already started.'; return; } ctx.notice(`${plane.registration} keeps the paint it came in.`); ctx.redraw(); }; return;
+  }
+  const { repaint } = world.market, livery = liveryOf(save, plane.id), ready = livery?.painted[planeOf(world, typeOf(world, plane))?.id], job = paintJob(world, save, plane, ctx.now()), stop = { busy: 'It is already being worked on, or a check starts in that time.', leaving: NO.leaving }[job.why] ?? '', { lost } = job;
+  const sure = `<div><h3>Are You Sure?</h3>${lost.length ? `<p>${lost.length > 1 ? 'These flights are' : 'This flight is'} already on sale and will be cancelled:</p><ul>${lost.map((f) => `<li>${esc(save.airline.iata)}${f.number}, ${esc(placeName(airportOf(world, f.from)))} to ${esc(placeName(airportOf(world, f.to)))}, ${when(f.plannedLeavesAt)}</li>`).join('')}</ul>` : '<p>No flights will be cancelled.</p>'}<p class="actions"><button type="button" class="button is-main" data-yes>Paint It</button><button type="button" class="button" data-no>Keep Its Paint</button></p></div>`;
+  box.innerHTML = `<h2>Its Paint</h2><p>${ready ? 'It still has the paint it came in. Yours goes on free' : `${livery ? `${esc(livery.name)} has no painting for this type yet` : 'You have no livery yet'}, so it would be painted plain white. That is free`} with its next new cabin, or its next medium or big check.</p>${ready ? '' : '<p><a href="#brand">Liveries</a></p>'}<p class="dim">On its own it takes ${fmt.count(repaint.minutes, 'minute', 'minutes')}, until ${when(job.readyAt)}.</p><p class="problem" role="alert">${stop}</p><p class="actions"><button type="button" class="button" data-ask ${job.why ? 'disabled' : ''}>Paint It Now</button></p>`;
+  const ask = (on) => { box.querySelector('.actions').outerHTML = on ? sure : '<p class="actions"><button type="button" class="button" data-ask>Paint It Now</button></p>'; box.querySelector(on ? '[data-no]' : '[data-ask]').focus(); };
+  box.onclick = (e) => { const d = e.target.closest('button')?.dataset; if (!d) return; if ('ask' in d) { ask(true); return; } if ('no' in d) { box.querySelector('h3').parentElement.className = 'actions'; ask(false); return; } if (!('yes' in d)) return; const done = ctx.act('market', (_, mine, out) => paintNow(world, mine, out, plane.id, ctx.now())); if (done.problem) { box.querySelector('.problem').textContent = 'That could not be done. Look at the page again.'; return; } ctx.notice(`${plane.registration} ${done.answer.job.startsAt > ctx.now() ? 'will be painted when it lands' : 'is being painted'}, until ${when(done.answer.job.readyAt)}.`); ctx.redraw(); };
 }

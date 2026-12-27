@@ -1,4 +1,5 @@
 // Reads the data files, and keeps the player's airline: in this browser, or only in their account when accounts are on (app/online).
+import { onlyThoseIn } from '../sim/living.js';
 import { dataNames } from '../sim/systems.js';
 import { browser, read } from './browser.js';
 export { browser, read };
@@ -10,7 +11,9 @@ export async function loadWorld() {
   const names = [...new Set(['menu', 'airports', 'region', 'aircraft', 'cabin', 'economy', 'founding', 'flying', 'astronomy', 'photos', 'credits', 'leases', 'registrations', 'checklist', 'bills', 'story', 'intro',
     'routes', 'routes-overseas', 'overseas-flown-today', 'flown-today', 'airport-traffic', 'airport-traffic-world', 'demand', 'appeal', 'bookings', 'fares', 'service', 'travellers', 'flight-costs', 'charges', 'curfews', 'lateness', 'aircraft-running', 'turnaround', 'chance', 'rights', 'connections', 'rights-estimates', 'international-airports', ...dataNames()])];
   const [settings, ...parts] = await Promise.all([read('config/settings.json'), ...names.map((n) => read(`data/${n}.json`))]);
-  return { settings, figures: await read(settings.figures), ...Object.fromEntries(names.map((n, i) => [camel(n), parts[i]])) };
+  const data = Object.fromEntries(names.map((n, i) => [camel(n), parts[i]]));
+  // A folder marked hidden in data/menu.json isn't in the game yet, so its pages can't be opened either.
+  return onlyThoseIn({ settings, figures: await read(settings.figures), ...data, menu: data.menu.filter((x) => !x.hidden) });
 }
 
 // takeOver gives some of the names the browser keeps things under to another store, so what they hold is never written in the browser.

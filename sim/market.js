@@ -1,5 +1,5 @@
 // The Used Market after The Great Reset. Every airline, the player's and the others, looks at the same short list and plays by the same rules. The figures are in data/market.json, and the first aircraft in data/reset.json.
-// save.market is { list, next, offers, results, first, slot, makers, short }. list is the aircraft for sale, offers the player's ({ listing, kind, amount, design }), results what the last rounds came to, first how many each airline took in the first week, slot how many places the makers have given away, makers the other airlines' orders, and short how many fewer will come back because some were brought early.
+// save.market is { list, next, offers, results, first, slot, lines, makers, short }. list is the aircraft for sale, offers the player's ({ listing, kind, amount, design }), results what the last rounds came to, first how many each airline took in the first week, slot how many places the makers have given away, makers the other airlines' orders, and short how many fewer will come back because some were brought early.
 // An aircraft on the list is { id, at, day, weekly, value, by, because, held, free } and everything an aircraft keeps when it changes hands: { registration, type, built, hours, cycles, checkedAt, engines: { make, built, hours, first }, came, cabin, livery, design, past }.
 //   weekly, value  the listed rent and price. They stay as they were on the day it went up for sale
 //   by             'you' and aircraft, its id in the fleet, when the player is selling it
@@ -134,14 +134,17 @@ export function closeOf(world, save, x, today) {
   let day = Math.max(today + 1, openFor(world, save, x), x.held?.until ?? 0); while (!closesOn(world, day)) day += 1; return day;
 }
 const inRound = (world, save, x, day) => day >= openFor(world, save, x) && !x.held;
-// Can an airline have it now, as listed? 'yours', 'held', 'offers' (it goes to the best offer, as every aircraft does for an airline that has had its one for the first week) or null when it can.
+// After getting a used aircraft, an airline waits before it can have another. The day it can again. What it takes in the first week, or what was held for it, doesn't count.
+export const waitsUntil = (world, save, airline) => (save.market.had?.[airline] ?? -Infinity) + world.market.rounds.restDays;
+// Can an airline have it now, as listed? 'yours', 'held', 'waits' (it had one too lately: an offer is fine again once it closes after the wait), 'offers' (it goes to the best offer, as every aircraft does for an airline that has had its one for the first week) or null when it can.
 export function cantTake(world, save, x, airline, day) {
   if (x.by && x.by === airline) return 'yours'; if (x.held && x.held.airline !== airline) return 'held'; const { firstWeek } = world.market;
-  if (isFirstWeek(world, save, day)) return (save.market.first[airline] ?? 0) >= firstWeek.most ? 'offers' : null; return x.held || x.free ? null : 'offers';
+  if (isFirstWeek(world, save, day)) return (save.market.first[airline] ?? 0) >= firstWeek.most ? 'offers' : null; if (x.held) return null; return (x.free ? day : closeOf(world, save, x, day)) < waitsUntil(world, save, airline) ? 'waits' : x.free ? null : 'offers';
 }
 // Every way an airline gets an aircraft ends here. It leaves the list, and in the first week it counts.
 export function handOver(world, save, x, airline, day) {
   takeOff(save, x.id); if (isFirstWeek(world, save, day)) save.market.first = { ...save.market.first, [airline]: (save.market.first[airline] ?? 0) + 1 };
+  else if (!x.held) save.market.had = { ...save.market.had, [airline]: day };
   for (const y of save.market.list) if (y.held?.airline === airline) y.held = null;
 }
 // For the airlines that run themselves: takes one as listed. The player's way is takeNow in sim/systems/market.js.
@@ -162,9 +165,9 @@ export function reasonOf(world, save, x) {
 // --- A round of offers ---
 // ask is where the others' offers come from. Works out who gets what: the highest offers beside what a new one of the type rents for go first, and an airline wins only so many a round. can says if the player could pay. Gives [{ listing, winner, offers }], where winner is { airline, kind, amount, level } or null.
 export function settle(world, save, day, can = () => true, ask = offersFrom) {
-  const { wins } = world.market.rounds, won = new Map(), all = save.market.list.filter((x) => inRound(world, save, x, day)).map((x) => {
-    const yours = save.market.offers.find((o) => o.listing === x.id), others = ask(world, save, x, day).filter((o) => o.weekly >= x.weekly).map((o) => ({ airline: o.airline, kind: 'lease', amount: o.weekly }));
-    return { listing: x, winner: null, offers: [...others, ...(yours && x.by !== YOU ? [{ airline: YOU, kind: yours.kind, amount: yours.amount, design: yours.design }] : [])].map((o) => ({ ...o, level: levelOfOffer(world, x, o), beside: (levelOfOffer(world, x, o) * x.weekly) / asNew(world, x.type), draw: luck(world, save, `${x.id}:${day}:${o.airline}`) })) };
+  const { wins } = world.market.rounds, won = new Map(), waits = (airline) => day < waitsUntil(world, save, airline), all = save.market.list.filter((x) => inRound(world, save, x, day)).map((x) => {
+    const yours = save.market.offers.find((o) => o.listing === x.id), others = ask(world, save, x, day).filter((o) => o.weekly >= x.weekly && !waits(o.airline)).map((o) => ({ airline: o.airline, kind: 'lease', amount: o.weekly }));
+    return { listing: x, winner: null, offers: [...others, ...(yours && x.by !== YOU && !waits(YOU) ? [{ airline: YOU, kind: yours.kind, amount: yours.amount, design: yours.design }] : [])].map((o) => ({ ...o, level: levelOfOffer(world, x, o), beside: (levelOfOffer(world, x, o) * x.weekly) / asNew(world, x.type), draw: luck(world, save, `${x.id}:${day}:${o.airline}`) })) };
   });
   for (const { of, offer } of all.flatMap((of) => of.offers.map((offer) => ({ of, offer }))).sort((a, b) => b.offer.beside - a.offer.beside || b.offer.draw - a.offer.draw || a.of.listing.id - b.of.listing.id)) {
     if (of.winner || (won.get(offer.airline) ?? 0) >= wins) continue; if (offer.airline === YOU && !can(of.listing, offer)) { of.short = true; continue; }
@@ -174,17 +177,17 @@ export function settle(world, save, day, can = () => true, ask = offersFrom) {
 }
 
 // --- New aircraft ---
-const slotDay = (world, save, slot) => { const { aWeek, afterDays } = world.market.makers; return save.living.began + afterDays + Math.floor((slot * WEEK.length) / aWeek); };
-const nextSlot = (world, save, day) => { let slot = save.market.slot; const least = day + world.market.makers.leastDays; if (slotDay(world, save, slot) < least) slot = Math.ceil(((least - save.living.began - world.market.makers.afterDays) * world.market.makers.aWeek) / WEEK.length); return slot; };
-// Days until the makers could hand over the next aircraft, or the one count places on.
-export const waitFor = (world, save, type, day, count = 1) => slotDay(world, save, nextSlot(world, save, day) + count - 1) - day;
-// The next places in the line: the day of each, and where the line stands once they are taken.
-export function slotsFrom(world, save, day, count) { const from = nextSlot(world, save, day); return { days: Array.from({ length: count }, (_, i) => slotDay(world, save, from + i)), slot: from + count }; }
+// Every airline has a line of its own with the maker of each type, by the same figures as the player (world.orders): a few are ready at once, then one comes every so many days.
+export const gapOf = ({ orders, aircraftTypes }, type) => orders.thenEveryDays[type] ?? orders.thenEveryDays[aircraftTypes.types.find((t) => t.id === type).body];
+function nextFrom(world, save, airline, type, day) { const gap = gapOf(world, type), line = Math.max(day, save.market.lines?.[airline]?.[type] ?? 0); return { dueDay: Math.max(day, Math.ceil(line - (world.orders.readyAtOnce - 1) * gap)), line: line + gap }; }
+// Days until the maker could hand over the next one of a type.
+export const waitFor = (world, save, airline, type, day) => nextFrom(world, save, airline, type, day).dueDay - day;
 export const onOrder = (save, airline) => (airline === YOU ? save.orders.waiting.length : save.market.makers.filter((m) => m.airline === airline).length);
 // For the airlines that run themselves. The player orders on the Order New page.
 export function orderNew(world, save, { airline, type, day }) {
-  const facts = typeOfId(world, type); if (facts.noLongerMade || facts.left) return { problem: 'type' }; if (onOrder(save, airline) >= world.market.makers.mostOnOrder) return { problem: 'most' };
-  const { days: [dueDay], slot } = slotsFrom(world, save, day, 1); save.market.slot = slot; save.market.makers = [...save.market.makers, { airline, type, dueDay, weekly: newRent(world, save, type) }]; return { dueDay };
+  const facts = typeOfId(world, type); if (facts.noLongerMade || facts.left) return { problem: 'type' };
+  const { dueDay, line } = nextFrom(world, save, airline, type, day), { lines = {} } = save.market; save.market.lines = { ...lines, [airline]: { ...lines[airline], [type]: line } };
+  save.market.makers = [...save.market.makers, { airline, type, dueDay, weekly: newRent(world, save, type) }]; return { dueDay };
 }
 export function brandNew(world, save, type, iata, day, name) {
   const at = startOfDay(world, save, day), { engines } = marketOf(world, type); return { registration: freshLetters(world, save, iata, name), type, built: at, hours: 0, cycles: 0, checkedAt: at, engines: { make: engines[0], built: at, hours: 0, first: true }, came: cabinsOf(world, type)[0].id, livery: null, past: [] };

@@ -28,7 +28,7 @@ function firstList(world, save, day) {
   for (const x of world.reset.aircraft) add(world, save, { ...x, built: ago(x.years), checkedAt: ago(x.sinceCheck), engines: { make: x.engines.make, built: ago(x.engines.years), hours: Math.round((x.hours * x.engines.years) / x.years), first: x.engines.first }, came: x.cabin, cabin: null, livery: x.was, past: [{ airline: x.was, until: now }] }, { at: x.at, day, because: { id: 'reset', facts: { airline: x.was } } });
 }
 function begin(world, save) {
-  const day = save.living.began, live = { ...save, market: { list: [], next: 1, offers: [], results: [], first: {}, slot: 0, makers: [], short: 0 } };
+  const day = save.living.began, live = { ...save, market: { list: [], next: 1, offers: [], results: [], first: {}, slot: 0, lines: {}, makers: [], short: 0 } };
   firstList(world, live, day); bringBack(world, live, { airline: YOU, home: save.airline.home, day }); live.market.short = 0; return live.market;
 }
 
@@ -103,14 +103,12 @@ export function closingSoon(world, save, now, days = WEEK.length / world.market.
   return save.market.list.flatMap((x) => { const offer = offerOn(save, x.id), last = closeOf(world, save, x, day); return (offer || x.by === YOU) && last <= day + days ? [{ listing: x, closes: startOfDay(world, save, last), offer }] : []; }).sort((a, b) => a.closes - b.closes);
 }
 
-// For ctx.act('market', ...). Takes an aircraft as listed. ask is { id, kind, design }: kind is 'lease' or 'buy', and design another cabin to fit straight away.
+// For ctx.act('market', ...). Takes an aircraft as listed. The player's offers that can't win any more, because of the wait after this one, go with it. ask is { id, kind, design }: kind is 'lease' or 'buy', and design another cabin to fit straight away.
 export function takeNow(world, save, out, { id, kind, design }, now) {
   const x = listingOf(save, id), day = today(world, save, now), no = x ? cantTake(world, save, x, YOU, day) : 'gone'; if (no) return { problem: { kind: no } };
   const amount = kind === 'buy' ? x.value : x.weekly, due = dueNow(world, { kind, amount }); if (!out.canPay(due)) return { problem: { kind: 'cash', short: due - save.cash } };
-  handOver(world, save, x, YOU, day); const { plane, fitted } = joins(world, save, out, x, { kind, amount, design }, now); return fitted === false ? { problem: { kind: 'cabin' } } : { plane };
+  handOver(world, save, x, YOU, day); save.market.offers = save.market.offers.filter((o) => cantTake(world, save, listingOf(save, o.listing), YOU, day) === 'offers'); const { plane, fitted } = joins(world, save, out, x, { kind, amount, design }, now); return fitted === false ? { problem: { kind: 'cabin' } } : { plane };
 }
-// Several that can be taken now, all leased as listed, or none of them.
-export function takeMany(world, save, out, ids, now) { const planes = []; for (const id of ids) { const done = takeNow(world, save, out, { id, kind: 'lease' }, now); if (done.problem) return done; planes.push(done.plane); } return { planes }; }
 // An offer waits for the round to close. A new one for the same aircraft takes the place of the old one, and it can't be less than what is listed.
 export function makeOffer(world, save, out, { id, kind, amount, design }, now) {
   const x = listingOf(save, id), no = x ? cantTake(world, save, x, YOU, today(world, save, now)) : 'gone'; if (no !== 'offers') return { problem: { kind: no ?? 'free' } };

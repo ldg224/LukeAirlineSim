@@ -1,7 +1,7 @@
 {
   "about": "Fitting a cabin to an aircraft, and what happens to the seats taken out. Every figure here is an estimate.",
-  "hoursBase": 24,
-  "hoursPerSeat": 0.5,
+  "hoursBase": 0.5,
+  "hoursPerSeat": 0.003,
   "resaleShare": 0.4,
   "why": "Cabin Being Fitted",
   "newSeats": { "about": "Seats that new ones are priced by, for the first four aircraft the game had. Only how many seats they have of each class is known, not which", "business": "recliner", "economy": "comfort" },

@@ -57,7 +57,7 @@ test('a third set of a make hired at once costs more', () => {
   const end = advance(save, now + 26 * DAY, world), costs = end.maintenance.log.filter((x) => x.kind === 'engines').map((x) => x.cost).sort((a, b) => a - b); assert.equal(costs.length, 3); assert.deepEqual(costs.slice(0, 2), [0, 0]); assert.ok(costs[2] > 0);
 });
 test('a visit close to a medium or big check is done in the same stay', () => {
-  const save = nearlyDue(fly(take(blank()), 1)), [plane] = save.fleet; plane.checkedAt = Math.round(now - world.orders.heavyCheck.narrow * yearMs(world) * 0.93); const end = advance(save, now + 60 * DAY, world), [visit] = end.maintenance.log.filter((x) => x.kind === 'engines'), big = end.maintenance.log.find((x) => x.kind === 'big');
+  const save = nearlyDue(fly(take(blank()), 1)), [plane] = save.fleet; plane.checkedAt = Math.round(now - world.orders.heavyCheck.narrow * yearMs(world) * 0.95); const end = advance(save, now + 60 * DAY, world), [visit] = end.maintenance.log.filter((x) => x.kind === 'engines'), big = end.maintenance.log.find((x) => x.kind === 'big');
   assert.ok(visit && big); assert.equal(visit.at, big.at); assert.equal(-visit.cost, visitCost(world, end.fleet[0]).hire, 'three weeks in the hangar, so nothing is hired'); assert.equal(record(end).set.hired, undefined); assert.equal(lost(end), 0);
 });
 test('stripping an aircraft fills storage, stops its checks, and never makes money', () => {
@@ -66,7 +66,7 @@ test('stripping an aircraft fills storage, stops its checks, and never makes mon
     assert.equal(record(bare).set, null); assert.equal(whole - leavingOf(world, bare, bare.fleet[0], now).value, setWorth(world, type, ageOfSet(world, set, now))); assert.ok(leavingOf(world, bare, bare.fleet[0], now).amount + setPays(world, set, now) < paid, 'both parts bring less than it cost');
     assert.ok(weekProblems(world, bare, { aircraft: 1, legs: fillWeek(planFor(world, bare.fleet[0], bare), 'MEL', 'HBA', new Set(), now) }, now).some((x) => x.title === 'No Engines') || bare.fleet[0].at !== 'MEL'); assert.equal(go(bare, (s, out) => ferry(world, s, out, 1, 'SYD', now)).problem.kind, 'bare');
     const later = advance(bare, now + 150 * DAY, world); assert.equal(later.maintenance.log.length, 0, 'nothing falls due'); assert.ok(isUsableSave(later, 1, world)); const shares = sharesOf(world, bare, bare.fleet[0], now), on = go(later, (s, out) => fitSet(world, s, out, 1, set.id, now + 150 * DAY), now + 150 * DAY); assert.equal(on.problem, undefined);
-    assert.equal(on.save.maintenance.engines.length, 0); assert.ok(Math.abs(sharesOf(world, on.save, on.save.fleet[0], now + 150 * DAY).small - shares.small) < 0.02, 'the time it stood does not count'); assert.equal(on.save.fleet[0].readyAt, now + 152 * DAY);
+    assert.equal(on.save.maintenance.engines.length, 0); assert.ok(Math.abs(sharesOf(world, on.save, on.save.fleet[0], now + 150 * DAY).small - shares.small) < 0.02, 'the time it stood does not count'); assert.equal(on.save.fleet[0].readyAt, now + 150 * DAY + world.maintenance.engines.swapHours * DAY / 24);
   }
 });
 test('an aircraft with a week, or with its engines away, can’t be stripped', () => {

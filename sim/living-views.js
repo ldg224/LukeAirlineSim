@@ -4,6 +4,7 @@ import { howItGoes } from './boards.js';
 import { boxRoom, boxesADay, needsSlot } from './slots.js';
 import { airportOf } from './demand.js';
 import { flightOn, kindOf, routeCalled, routesOf } from './living-costs.js';
+import { paintsOf } from './living-paint.js';
 import { WAYS, YOU, dayOf, fareOf, momentOn, routeOfTrip, skiesOf, yourFlights } from './living-skies.js';
 
 const add = (list, value) => { let sum = 0; for (const x of list) sum += value(x); return sum; };
@@ -69,10 +70,11 @@ export function planesAt(world, save, id, now) {
   const offset = (iata) => offsetAt(now, airportOf(world, iata).zone);
   // A late flight never leaves before the aircraft is back from the one before, and a trip whose first flight is cancelled isn't flown at all.
   const flownOn = (plane, day) => { const legs = numbered(world, save, id, plane, day), late = legs.map((leg) => howItGoes(world, save, { ...leg, days: WEEK }, day)); return legs.flatMap((leg, i) => { const first = i - (i % WAYS); return late.slice(first, first + WAYS).includes(null) ? [] : [{ number: leg.number, from: leg.from, to: leg.to, type: plane.type, leavesAt: day * DAY + (leg.leaves + late[i]) * MINUTE - offset(leg.from), minutes: leg.minutes }]; }); };
+  const paints = paintsOf(world, save, id);
   return save.living.airlines[id].planes.map((plane) => {
     const today = plane.base ? localAt(now, airportOf(world, plane.base).zone).day : 0, flights = []; if (plane.trips.length) for (let day = Math.max(today - 1, plane.readyAt); day <= today + 1; day++) for (const { minutes, ...f } of flownOn(plane, day)) { const leavesAt = Math.max(f.leavesAt, flights.at(-1)?.landsAt ?? 0); flights.push({ ...f, leavesAt, landsAt: leavesAt + minutes * MINUTE }); }
     const at = flights.findLastIndex((f) => f.leavesAt <= now), last = flights[at], flight = last && last.landsAt > now ? last : null;
-    return { registration: plane.registration, type: plane.type, builtAt: plane.built, hours: plane.hours, at: last?.to ?? plane.base ?? plane.at ?? null, flight, next: flights[at + 1] ?? null };
+    return { registration: plane.registration, type: plane.type, builtAt: plane.built, hours: plane.hours, at: last?.to ?? plane.base ?? plane.at ?? null, flight, next: flights[at + 1] ?? null, paint: paints.get(plane.registration) };
   });
 }
 
