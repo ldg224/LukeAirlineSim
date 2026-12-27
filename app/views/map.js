@@ -59,7 +59,7 @@ export function show(root, ctx, focus = null, at = '') {
   // An open list lies over the left of the map and the panel over the right. On a phone either one lies over the bottom.
   let foot = 0; const covered = () => (isPhone() ? { right: 0, bottom: panel.hidden ? (foot = $('.map-foot').offsetHeight || foot) : panel.offsetHeight } : { ...listOver(), right: panel.hidden ? 0 : panel.parentElement.clientWidth - panel.offsetLeft, bottom: 0 });
   const listOver = () => { const list = root.querySelector('.map-fold[open]'); return list ? { left: list.offsetLeft + list.offsetWidth, top: list.offsetTop } : {}; };
-  const map = createMap($('.map-host'), { settings, astro, airports: world.airports, home, onSelect: (a) => choose(a), onHome: () => {}, covered, over: () => root.querySelectorAll('.map-over > * > :not(.map-row), .map-row > *, .map-panel'), whole: true, from, creditAt: () => $('.map-credit'), onHover: point, onView: () => { point(null); waiting ||= setTimeout(() => { waiting = 0; drawTop(); keepAddress(); }, world.airportPages.topWaitMs); } });
+  const map = createMap($('.map-host'), { settings, astro, airports: world.airports, home, onSelect: (a) => choose(a), onHome: () => {}, covered, floats: () => root.querySelectorAll('.map-over > * > :not(.map-row), .map-row > *, .map-panel'), whole: true, from, creditAt: () => $('.map-credit'), onHover: point, onView: () => { point(null); waiting ||= setTimeout(() => { waiting = 0; drawTop(); keepAddress(); }, world.airportPages.topWaitMs); } });
   const keep = placeKeeper('map', from), keepAddress = () => keep(map, chosen?.iata);
   function point(a, at) {
     const card = $('.air-card'); card.hidden = !a; if (!a) return; const { runway } = facts.get(a.iata), n = flightsAt(a);

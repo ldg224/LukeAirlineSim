@@ -5,7 +5,8 @@ import { world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { leaseAircraft } from './first-four.js';
 import { craftOf, craftKey, typeOf } from '../sim/fleet.js';
-import { fittingFor, fitCabin, sellSeats, favour } from '../sim/systems/seats.js';
+import { fittingFor, fitCabin, freshCabin, sellSeats, favour, takeSeats, takingFor } from '../sim/systems/seats.js';
+import { careOf } from '../sim/cabin-care.js';
 import { addGroup, renameGroup, dropGroup, moveTo, groupOf, resultsOf } from '../sim/systems/sub-fleets.js';
 import { act, advance, startWeek, planFor, marketOf } from '../sim/live.js';
 import { fillWeek } from '../sim/timetable.js';
@@ -90,4 +91,18 @@ test('a few seats are suggested, each for a reason that is true', () => {
     for (const s of all) { assert.ok(by.price.price <= s.price); assert.ok(by.comfort.comfort >= s.comfort); assert.ok(sleep(by.sleep) >= sleep(s)); if (s.price < by.value.price) assert.ok(by.value.comfort >= s.comfort); }
   }
   for (const key of features) assert.ok(rules.features[key] && seats.some((s) => s[key]), key); for (const [key] of sorts) assert.ok(SORTS[key] || rules.ratings.some((r) => r.id === key), key);
+});
+test('both seat buttons work on every kind of aircraft: the first four, any other leased one, and an owned one', () => {
+  const kinds = [...offers.map((offer) => airline(offer)), ...[...new Set(starts.map((d) => d.aircraft))].flatMap((type) => { const came = starts.find((d) => d.aircraft === type).id, plane = { type, came, built: begun - 5 * 365 * DAY, hours: 9000, cycles: 5000, checkedAt: begun - DAY, engines: world.aircraftMarket.types.find((t) => t.id === type)?.engines[0] }; if (!plane.engines) return [];
+    return [{ lease: { until: begun + 6 * 365 * DAY } }, { bought: { price: 1 } }, { bought: { price: 1 }, cabin: copy(starts.find((d) => d.id === came)) }].map((how) => { const save = airline(); save.fleet = [{ ...save.fleet[0], offer: undefined, ...plane, ...how }]; return save; }); })];
+  for (const was of kinds) {
+    was.cash = 1e9; const save = bringForward(was, world), [plane] = save.fleet, craft = craftOf(world, plane), what = `${typeOf(world, plane)} ${plane.offer ?? (plane.cabin ? 'own cabin' : plane.lease ? 'leased' : 'bought')}`, design = freshCabin(world, plane); careOf(world, save, plane, begun).wear = 0.9;
+    const quote = fittingFor(world, save, plane, design, begun, true); assert.equal(quote.why, null, what); assert.ok(quote.total > 0 && quote.ms > 0, what);
+    const { save: next, problem } = act(save, begun, world, 'seats', (_, s, out) => fitCabin(world, s, out, plane.id, design, begun, true)); assert.equal(problem, undefined, what); assert.equal(save.cash - next.cash, quote.total, what);
+    const now = craftOf(world, next.fleet[0]); assert.deepEqual([now.seats, now.cabins.map((c) => [c.class, c.seats, c.extraComfort]), now.wifi], [craft.seats, craft.cabins.map((c) => [c.class, c.seats, c.extraComfort]), craft.wifi], `${what} has the same cabin`);
+    assert.equal(next.seats.planes[plane.id].wear, 0, what); assert.ok(isUsableSave(copy(next), 1, world), what);
+    // The seats of the first four still belong to their owner, so they stay in. Anyone else has paid for seats of their own.
+    const later = advance(next, next.fleet[0].readyAt + DAY, world), taking = takingFor(world, later, later.fleet[0], null, later.advancedTo); assert.equal(taking.why, plane.offer ? 'leased' : null, what);
+    if (!plane.offer) { const out = act(later, later.advancedTo, world, 'seats', (_, s, hand) => takeSeats(world, s, hand, plane.id, null, later.advancedTo)); assert.equal(out.problem, undefined, what); assert.equal(out.save.seats.store.reduce((n, x) => n + x.count, 0), craft.seats + (plane.cabin ? craft.seats : 0), what); }
+  }
 });
