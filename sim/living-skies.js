@@ -11,6 +11,7 @@ import { classesOn, enginesHour, flightOn, freightOn, fuelPrice, kindOf, officeF
 import { effectOn } from './service.js';
 import { limitOn, limitedOn } from './living-limits.js';
 import { usedBy } from './rights.js';
+import { needsSlot } from './slots.js';
 import { swayOf } from './systems.js';
 
 export const YOU = 'you', WAYS = 2;
@@ -42,12 +43,14 @@ export const routeOfTrip = (world, plane, trip) => routeCalled(world, routeId(pl
 export const flightsFor = (perDay) => perDay * WAYS * WEEK.length;
 
 // ---- Who is where ----
-// skies.on is route number > airline > { id, flights, kinds }, where kinds is each kind of aircraft it uses there and how many flights they make in a week. skies.used is how much of each limit between countries all of them use.
+// skies.on is route number > airline > { id, flights, kinds }, where kinds is each kind of aircraft it uses there and how many flights they make in a week. skies.used is how much of each limit between countries all of them use, and skies.moves how many landings and take-offs that need a slot each airport has in a day: { all, by: airline > how many }.
 const built = new WeakMap();
 export function skiesOf(world, save) {
   const { living } = save, known = built.get(living); if (known) return known;
-  const skies = { on: new Map(), used: new Map(), changes: 0 }; built.set(living, skies); for (const [id, a] of Object.entries(living.airlines)) for (const plane of a.planes) place(world, skies, id, plane, 1); return skies;
+  const skies = { on: new Map(), used: new Map(), moves: new Map(), changes: 0 }; built.set(living, skies); for (const [id, a] of Object.entries(living.airlines)) for (const plane of a.planes) place(world, skies, id, plane, 1); return skies;
 }
+// The ends of a route where every landing and take-off on it needs a slot.
+export const slotEnds = (world, r) => (r.slots ??= r.ends.filter((x) => needsSlot(world, x, r.abroad)));
 // What so many trips there and back a day take of a limit each week.
 export const takesOf = (limit, kind, perDay) => usedBy(limit, kind.craft, perDay * WEEK.length);
 // Puts an aircraft's trips on its routes, or with -1 takes them off.
@@ -56,6 +59,7 @@ export function place(world, skies, id, plane, times) {
   for (const trip of plane.trips) {
     const r = routeOfTrip(world, plane, trip), here = skies.on.get(r.n) ?? skies.on.set(r.n, new Map()).get(r.n), row = here.get(id) ?? here.set(id, { id, flights: 0, kinds: new Map() }).get(id), was = row.kinds.get(kind.key), flights = (was?.flights ?? 0) + times * flightsFor(trip.perDay);
     const limit = limitedOn(world, me, r); if (limit) skies.used.set(limit.group, (skies.used.get(limit.group) ?? 0) + times * takesOf(limit, kind, trip.perDay));
+    for (const iata of slotEnds(world, r)) { const m = skies.moves.get(iata) ?? skies.moves.set(iata, { all: 0, by: new Map() }).get(iata), n = times * WAYS * trip.perDay; m.all += n; m.by.set(id, (m.by.get(id) ?? 0) + n); }
     row.flights += times * flightsFor(trip.perDay); if (flights > 0) row.kinds.set(kind.key, { kind, flights }); else row.kinds.delete(kind.key);
     if (!row.kinds.size) here.delete(id); if (!here.size) skies.on.delete(r.n);
   }

@@ -5,8 +5,8 @@ import { airportWeekly } from './costs.js';
 import { airportOf } from './demand.js';
 import { enginesHour, kindOf, reaches, routesOf, weeklyFor } from './living-costs.js';
 import { newAt, newRent, onOrder, orderNew, putUp, rentAgain, startOfDay, waitFor } from './market.js';
-import { aboutAirline, backOn, badBoss, costOf, fareOf, flightsFor, flyingOf, isThere, luck, mayFly, momentOn, othersOn, place, routeOfTrip, skiesOf, tripHours, weekOn, yearsOld, takesOf } from './living-skies.js';
-import { limitRoom, limitedOn } from './living-limits.js';
+import { WAYS, aboutAirline, backOn, badBoss, costOf, fareOf, flightsFor, flyingOf, isThere, luck, mayFly, momentOn, othersOn, place, routeOfTrip, skiesOf, tripHours, weekOn, slotEnds, takesOf, yearsOld } from './living-skies.js';
+import { limitRoom, limitedOn, settleSlots, slotRoom, slotsWeekly } from './living-limits.js';
 
 const add = (list, value) => { let sum = 0; for (const x of list) sum += value(x); return sum; }, clamp = (n, from, until) => Math.min(until, Math.max(from, n));
 // How wrong an airline is about a route for now: 1 is right, 1.25 thinks it a quarter better than it is.
@@ -46,13 +46,14 @@ export function bestDay(world, save, id, plane, day) {
     const seen = choicesFor(world, me, kind, base).map((c) => ({ ...c, n: 0, had: 0, next: null, view: null, cost: 0 })); let left = room, made = 0;
     const worth = (c) => {
       const view = (c.view ??= viewOf(world, save, id, c.r, day)), flights = flightsFor(c.n + 1); c.cost ||= costOf(world, kind, c.r, plane.engines.built, at, engines);
-      const all = weekOn(world, { ...view, kinds: [...view.kinds, { kind, flights }] }).made - view.now - flights * c.cost; return { all, more: (all - c.had) * view.eye - (c.n || places.has(c.to) ? 0 : airportWeekly(world, airportOf(world, c.to))) };
+      const all = weekOn(world, { ...view, kinds: [...view.kinds, { kind, flights }] }).made - view.now - flights * c.cost; return { all, more: (all - c.had) * view.eye - (c.n || places.has(c.to) ? 0 : airportWeekly(world, airportOf(world, c.to))) - slotEnds(world, c.r).reduce((sum, iata) => sum + slotsWeekly(world, save, id, iata, had(iata), WAYS), 0) };
     };
-    // What this week would take of each limit between countries so far.
-    const taken = new Map(), fits = ({ limit }) => !limit || (taken.get(limit.group) ?? 0) + takesOf(limit, kind, 1) <= limitRoom(world, save, limit);
+    // What this week would take so far of each limit between countries, and of the slots at each airport.
+    const taken = new Map(), had = (x) => taken.get(x) ?? 0, take = (x, n) => taken.set(x, had(x) + n), rooms = new Map(), roomAt = (iata) => { if (!rooms.has(iata)) rooms.set(iata, slotRoom(world, save, iata)); return rooms.get(iata); };
+    const fits = ({ limit, r }) => (!limit || had(limit.group) + takesOf(limit, kind, 1) <= limitRoom(world, save, limit)) && slotEnds(world, r).every((iata) => had(iata) + WAYS <= roomAt(iata));
     while (left > 0) {
       let top = null; for (const c of seen) { if ((c.hours > left && !(left === room && c.hours <= longestHours)) || !fits(c)) continue; c.next ??= worth(c); if (c.next.more > 0 && (!top || c.next.more / c.hours > top.next.more / top.hours)) top = c; }
-      if (!top) break; made += top.next.more; top.had = top.next.all; top.n += 1; top.next = null; left -= top.hours; if (top.limit) taken.set(top.limit.group, (taken.get(top.limit.group) ?? 0) + takesOf(top.limit, kind, 1));
+      if (!top) break; made += top.next.more; top.had = top.next.all; top.n += 1; top.next = null; left -= top.hours; if (top.limit) take(top.limit.group, takesOf(top.limit, kind, 1)); for (const iata of slotEnds(world, top.r)) take(iata, WAYS);
     }
     if (made > (best?.made ?? 0)) best = { made, base, trips: seen.filter((c) => c.n).map(({ to, n }) => ({ to, perDay: n })) };
   }
@@ -92,6 +93,7 @@ export function giveWeek(world, save, id, plane, best, day, why) {
   for (const [r, n] of now) if (!isThere(skies, r, id)) { if (!mine.routes[r.id] || !had.has(r)) mine.routes[r.id] = { fare: firstFare(world, me, othersOn(world, save, r, id, day)), since: day, number: nextNumber(world, mine) }; if (!had.has(r)) tell('opened', r); } else if (n > (had.get(r) ?? 0)) tell('more', r);
   place(world, skies, id, plane, 1);
   for (const [r, n] of had) if (!isThere(skies, r, id)) { delete mine.routes[r.id]; tell('left', r); } else if (n > (now.get(r) ?? 0)) tell('fewer', r);
+  settleSlots(world, save, id);
 }
 // The lowest flight numbers nobody at the airline uses. A route keeps room for as many flights as it may ever have.
 function nextNumber(world, mine) { const { firstNumber, numbersApart } = world.living.work, used = new Set(Object.values(mine.routes).map((x) => x.number)); let n = firstNumber; while (used.has(n)) n += numbersApart; return n; }

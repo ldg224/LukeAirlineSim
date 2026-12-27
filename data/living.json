@@ -42,6 +42,10 @@
   "about": "An airline sits down to work on sittings days of the week, the last of them only with the luck of thirdShare. An aircraft has done badly after patientWeeks poor weeks, and one more for every boldPerWeek points its airline is less than bold. A week is poor when it leaves less than poorShare of the rent. One settled for settledDays is looked at again with the luck of againShare, and moved if somewhere else makes betterTimes as much. No more than mostMoved are moved at one sitting. Flight numbers start at firstNumber, and each route has numbersApart to itself",
   "sittings": 3, "thirdShare": 0.5, "patientWeeks": 2, "boldPerWeek": 40, "poorShare": 0.25, "settledDays": 56, "againShare": 0.12, "betterTimes": 1.25, "mostMoved": 3, "firstNumber": 100, "numbersApart": 40
  },
+ "slots": {
+  "about": "At airports that need slots, the airlines fill up to fillsShare of a day, because nobody wants the middle of the night. When one plans, it spreads the price of a slot over overWeeks",
+  "fillsShare": 0.9, "overWeeks": 52
+ },
  "leaving": {
   "about": "When its year is up, an airline gives an aircraft back that is older than oldestYears, or up to premiumYears younger for one with better service",
   "oldestYears": 27, "premiumYears": 9
