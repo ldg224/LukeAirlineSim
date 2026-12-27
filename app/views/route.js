@@ -10,8 +10,9 @@ import { craftCard, fixButtons, flightBox, placeBox, startDate, waitingWeek, wee
 import { slotsFor } from '../../sim/slots.js';
 import { MINUTE, DAY, WEEK, weekday, localAt, minutesOf } from '../../sim/clock.js';
 import { airportOf, rivalFlights, routeId } from '../../sim/demand.js';
-import { numbersTaken, settle, refMonday, hoursByDay } from '../../sim/timetable.js';
+import { nextNumbers, settle, refMonday, hoursByDay } from '../../sim/timetable.js';
 import { tripAt, roomFor, fillAround } from '../../sim/placing.js';
+import { numbersFor, outNumber, pairProblem } from '../../sim/network.js';
 import { airlineFares, planFor, marketOf, startOf, fareOn, hoursLeftAt, homeZone } from '../../sim/live.js';
 import { workShare, profileOn } from '../../sim/service.js';
 import { limitFor, wayForward } from '../../sim/rights.js';
@@ -35,7 +36,8 @@ export function showRoute(root, ctx, id) {
   // Something the player changed and has not started yet.
   const changed = () => isChanged(save, draft, { [key]: { ends, fares: usual } });
   function keepDraft() { save.drafts = [...save.drafts.filter((d) => d.aircraft !== plane.id), ...(changed() ? [{ aircraft: plane.id, legs: draft.legs, fares: draft.fares }] : [])]; ctx.keep(); }
-  const usedNumbers = () => numbersTaken(save, draft);
+  // The flight numbers are chosen before the time: the next free pair, unless the player picks one. asked is the number out they want, and after is where the next free one is looked for.
+  let asked = null, after; const numbers = () => numbersFor(world, save, draft, key), usedNumbers = () => numbers().taken, outNow = () => asked ?? nextNumbers(world, usedNumbers(), after)[0], wrongNumber = () => (asked === null ? null : pairProblem(world, save, draft, numbers(), asked));
 
   const none = !fleet.length, places = (a) => (a === home ? 'Your Home Base' : save.stations.some((s) => s.iata === a.iata) ? 'You Fly Here' : 'New Airport');
   root.innerHTML = `<div class="page">
@@ -48,7 +50,7 @@ export function showRoute(root, ctx, id) {
     <div><dt>Usual Fare</dt><dd>${fig(fmt.money(usual[0]))}</dd><p>One Way, Estimate</p></div>
     <div><dt>Flight Time</dt><dd data-flight-time></dd><p>${fmt.km(market.km)}</p></div></dl>
   ${none ? `<section class="card"><header class="card-head"><h2>A Week of Flights</h2></header><p class="empty">${limitFor(world, home.country, A, B).allowed ? `<b>You Need an Aircraft First</b>Lease one that can fly ${fmt.km(market.km)}, then plan its week here. Look in the menu under Fleet, in Fleet Overview.` : '<b>Your Airline Can\'t Fly This Route</b>Choose one that starts or ends in your own country.'}</p></section>` : `<section class="card"><header class="card-head week-head"><div><h2>A Week of Flights</h2><ul class="key"></ul></div><div class="week-tools"><button class="button" type="button" data-clear>${icon('trash')}Clear the Week</button></div></header>
-    <div class="crafts" role="group" aria-label="Aircraft"></div><div data-empty></div><div class="segment day-tabs" role="group" aria-label="Day">${WEEK.map((d) => `<button type="button" data-tab="${d}">${d[0]}<span class="only-read">${fullDay(d).slice(1)}</span></button>`).join('')}</div><div class="phone-fare"></div><ul class="hop-list"></ul><div class="next-trip"></div>
+    <div class="crafts" role="group" aria-label="Aircraft"></div><div class="week-numbers" role="group" aria-label="Flight Numbers">${[0, 1].map((i) => `<div class="field"><label for="number${i}">${i ? 'Flight Number Back' : 'Flight Number Out'}</label><span><b>${esc(code)}</b><input id="number${i}" data-number="${i}" inputmode="numeric" autocomplete="off" maxlength="${String(rules.numbers.highest).length}" aria-describedby="number-says"></span></div>`).join('')}<div class="again"></div><p id="number-says" role="status"></p></div><div data-empty></div><div class="segment day-tabs" role="group" aria-label="Day">${WEEK.map((d) => `<button type="button" data-tab="${d}">${d[0]}<span class="only-read">${fullDay(d).slice(1)}</span></button>`).join('')}</div><div class="phone-fare"></div><ul class="hop-list"></ul><div class="next-trip"></div>
     <div class="week has-fares"></div><div data-clash></div></section>
   <div class="thirds"><section class="card"><header class="card-head"><h2>${esc(cheapest.name)} Fares</h2><label class="tick"><input type="checkbox" data-same>Same Both Ways</label></header><p class="follow"><button type="button" class="as-link" data-follow hidden>Follow the Airline's Fare</button></p><p class="follow own-fares"></p><div class="fares">${[0, 1].map((i) => { const low = Math.round((usual[i] * world.fares.lowestPercent) / 100), high = Math.round((usual[i] * world.fares.highestPercent) / 100), mark = ((usual[i] - low) / (high - low)) * 100; return `<div class="fare"><label for="fare${i}">${esc(placeName(i ? B : A))} to ${esc(placeName(i ? A : B))}<small data-against="${i}"></small></label><output class="price" data-price="${i}"></output><div class="rail"><input type="range" id="fare${i}" data-fare="${i}" min="${low}" max="${high}"><u style="left:${mark}%"></u><span style="left:${mark}%">Usual Fare</span></div></div>`; }).join('')}</div></section>
     <section class="card"><header class="card-head"><div><h2>Why Passengers Choose You</h2><p>About ${fmt.percent(workShare(world, ...ends))} fly for work, the rest for holidays and family.</p></div></header><dl class="reasons"></dl><div class="cabin-fill"></div></section>
@@ -139,7 +141,16 @@ export function showRoute(root, ctx, id) {
 
   // A flight there and back, shown in outline before it is added. With the pointer on the week it follows the pointer; otherwise it waits in the next gap.
   let spot = null, ghost = null, landing = new Set(), drag = null; const tried = new Map(), money = (v) => fmt.money(Math.round(v / 1000) * 1000);
-  function tryAt(at) { const k = `${at.row}:${at.minutes}:${at.lead}`; if (!tried.has(k)) tried.set(k, tripAt(world, save, draft, ends, key, usedNumbers(), at, now)); return tried.get(k); }
+  function drawNumbers() {
+    const bad = wrongNumber(), out = asked === null || bad?.why !== 'range' ? outNumber(outNow()) : null, { again } = numbers(), box = $('.week-numbers'), says = $('#number-says'); box.hidden = !draft.legs.length && Boolean(cannot(plane));
+    for (const input of all('[data-number]')) { if (input !== document.activeElement) input.value = out === null ? '' : out + Number(input.dataset.number); input.setAttribute('aria-invalid', String(Boolean(bad))); }
+    $('.again').innerHTML = again.filter((n) => n !== out).map((n) => `<button type="button" class="button" data-again="${n}">Use ${esc(code)} ${n} and ${n + 1} Again</button>`).join('');
+    says.classList.toggle('bad', Boolean(bad)); says.textContent = bad ? numberWrong(bad) : `${code} ${out} goes to ${city(B.iata)} and ${code} ${out + 1} comes back. Now choose a time below.`; const fill = $('[data-fill]'); if (fill) fill.disabled = Boolean(bad);
+  }
+  const numberWrong = ({ why, n, leg }) => (why === 'used' ? `${code} ${n} is taken. It flies from ${city(leg.from)} to ${city(leg.to)}.` : why === 'empty' ? 'That number is kept for flights without passengers.' : `Choose a number from ${rules.numbers.lowest} to ${rules.numbers.highest}.`);
+  // What the numbers change: the outline of the next flight, and what waits under a phone's day.
+  function choose(n) { asked = n; tried.clear(); drawNumbers(); drawGhost(); drawNext(); }
+  function tryAt(at) { if (wrongNumber()) return { why: 'number' }; const k = `${at.row}:${at.minutes}:${at.lead}`; if (!tried.has(k)) tried.set(k, tripAt(world, save, draft, ends, key, usedNumbers(), at, now, outNow())); return tried.get(k); }
   // The first gap of a day, straight after its last flight, if both ways still fit before the night.
   function waiting(row) {
     const last = week.filter((f) => f.row === row).at(-1), minutes = last ? last.start + (last.landsAt - last.leavesAt) / MINUTE + last.long : minutesOf(rules.fill.from); if (minutes >= allDay) return null;
@@ -148,7 +159,7 @@ export function showRoute(root, ctx, id) {
   }
   const effect = (trip) => (Math.abs(trip.adds) < 1000 / 2 ? 'Changes Little' : `${trip.adds > 0 ? 'Adds' : 'Loses'} About ${money(Math.abs(trip.adds))} a Week${draft.legs.length ? '' : ', Rent Included'}`), daysOf = ({ days }) => (days.length === WEEK.length ? 'Every Day' : 2 * days.length > WEEK.length ? `Not ${WEEK.filter((d) => !days.includes(d)).map(fullDay).join(' or ')}` : days.map(fullDay).join(', '));
   function reason({ why, problem: p, where }) {
-    const say = { away: () => `The Aircraft Is in ${city(where)} Then`, room: () => 'No Room for Both Ways Here', closed: () => `${city(p.where)} Is Closed ${p.hours.from} to ${p.hours.until}`, full: () => 'Too Full to Catch Up After a Delay', limit: () => 'No More Flights Allowed on This Route', range: () => 'Too Far for This Aircraft', runway: () => 'Runway Too Short for This Aircraft', rights: () => 'Not Allowed to Fly Here', start: () => `Can't Get Here From ${city(plane.at)}`, money: () => 'Nothing New Can Start While You Owe Money', other: () => p.title, soon: () => 'No Room for Both Ways Here', stuck: () => 'No Room for Both Ways Here' };
+    const say = { number: () => 'Choose a Free Flight Number First', away: () => `The Aircraft Is in ${city(where)} Then`, room: () => 'No Room for Both Ways Here', closed: () => `${city(p.where)} Is Closed ${p.hours.from} to ${p.hours.until}`, full: () => 'Too Full to Catch Up After a Delay', limit: () => 'No More Flights Allowed on This Route', range: () => 'Too Far for This Aircraft', runway: () => 'Runway Too Short for This Aircraft', rights: () => 'Not Allowed to Fly Here', start: () => `Can't Get Here From ${city(plane.at)}`, money: () => 'Nothing New Can Start While You Owe Money', other: () => p.title, soon: () => 'No Room for Both Ways Here', stuck: () => 'No Room for Both Ways Here' };
     return say[why]();
   }
   function drawGhost() {
@@ -169,12 +180,12 @@ export function showRoute(root, ctx, id) {
   }
   // On a phone the next flight there and back waits under the day's list.
   function drawNext() {
-    const row = WEEK.indexOf(today), box = $('.next-trip'), at = ctx.isPhone() && !problems.length ? waiting(row) : null, trip = at && tryAt(at).trip; box.innerHTML = ''; if (!trip) { if (ctx.isPhone() && draft.legs.length && !problems.length) box.innerHTML = '<p class="dim">No Room for Another Flight There and Back</p>'; return; }
+    const row = WEEK.indexOf(today), box = $('.next-trip'), at = ctx.isPhone() && !problems.length ? waiting(row) : null, trip = at && tryAt(at).trip; box.innerHTML = ''; if (!trip) { if (ctx.isPhone() && (draft.legs.length || wrongNumber()) && !problems.length) box.innerHTML = `<p class="dim">${wrongNumber() ? 'Choose a Free Flight Number First' : 'No Room for Another Flight There and Back'}</p>`; return; }
     ghost = { trip }; const [out, back] = [trip.first, trip.second].map((n) => layOut(trip.legs).find((f) => f.n === n && f.row === row));
     if (out && back) box.innerHTML = `<button type="button" data-add><i></i><span><b>${fmt.time(out.leavesAt, out.zones[0])} to ${esc(city(out.to))}, Back at ${fmt.time(back.landsAt, back.zones[1])}</b><small>${effect(trip)}, ${daysOf(trip)}</small></span>${icon('add')}</button>`;
   }
   function addGhost() {
-    if (!ghost) return; const { trip } = ghost; landing = new Set([trip.first, trip.second]); spot = null; draft.legs = trip.legs; wiped.delete(plane.id); keepDraft(); steady(draw); landing = new Set();
+    if (!ghost) return; const { trip } = ghost; after = outNumber(trip.first); asked = null; landing = new Set([trip.first, trip.second]); spot = null; draft.legs = trip.legs; wiped.delete(plane.id); keepDraft(); steady(draw); landing = new Set();
   }
   // Which day and time the pointer is at. The flight out goes with its middle there if it fits.
   function spotOf(e) {
@@ -266,7 +277,7 @@ export function showRoute(root, ctx, id) {
     const active = document.activeElement, inPop = Boolean(active?.closest?.('.pop')), keepFocus = active && root.contains(active) ? [...active.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `[${a.name}="${a.value}"]`).join('') : '';
     tried.clear(); lay(); drawCrafts(); problems = draft.legs.length ? weekProblems(world, save, draft, now) : [];
     drawWeek(); $('[data-clash]').innerHTML = problems.length ? `<p class="problem-box clash">${icon('circle-alert')}<span>${problemText(ctx, plane, problems, elsewhere)}</span></p>${fixes.html(problems)}` : draft.legs.some((x) => x.days.length) || runs(plane) ? (changed() ? starts.html() : waits.html()) : '';
-    drawMoney(); drawPop(); drawGhost(); drawNext();
+    drawMoney(); drawPop(); drawNumbers(); drawGhost(); drawNext();
     if (keepFocus) { const again = (inPop ? $('.pop') : root).querySelector(keepFocus); if (again && again !== document.activeElement) again.focus({ preventScroll: true }); }
   }
   // Keeps the week where it is on the screen when the box above it goes away.
@@ -276,7 +287,7 @@ export function showRoute(root, ctx, id) {
   function start() { if (starts.holds()) { $('.begin [data-back-out]').focus({ preventScroll: true }); return; } if (beginWeek(ctx, plane, draft, starts.from)) ctx.redraw(); else draw(); }
   const close = () => { open = null; };
   function fill() {
-    const { legs, short } = fillAround(world, save, plane.id, ends, usedNumbers(), now); steady(() => change(legs));
+    const { legs, short } = fillAround(world, save, plane.id, ends, usedNumbers(), now, outNow()); asked = null; steady(() => change(legs));
     if (short.length) ctx.notice(`Some flights were left out, because no slot was free at ${short.map((x) => airportOf(world, x).city).join(' or ')}.`);
   }
   function onClick(e) {
@@ -284,7 +295,7 @@ export function showRoute(root, ctx, id) {
     const b = e.target.closest('button'), d = b?.dataset ?? {}, at = b || open || ctx.isPhone() ? null : spotOf(e);
     // A click adds what is shown there. A finger can't point first, so a tap elsewhere moves the outline and a tap on it adds it.
     if (at) { if (finger ? ghost?.row === at.row && at.minutes >= ghost.from && at.minutes < ghost.until : spot) addGhost(); else { spot = at; drawGhost(); } }
-    else if (d.craft) { plane = save.fleet.find((a) => String(a.id) === d.craft); close(); spot = null; shown = null; take(); starts.reset(); draw(); } else if (d.crafts !== undefined) { everyCraft = !everyCraft; drawCrafts(); }
+    else if (d.again) choose(Number(d.again)); else if (d.craft) { asked = null; plane = save.fleet.find((a) => String(a.id) === d.craft); close(); spot = null; shown = null; take(); starts.reset(); draw(); } else if (d.crafts !== undefined) { everyCraft = !everyCraft; drawCrafts(); }
     else if (d.hop) { open = { kind: 'flight', n: Number(d.hop), day: d.on }; draw(); } else if (d.turn) { open = { kind: 'turn', n: Number(d.turn), day: d.on }; draw(); }
     else if (d.fareDay) { open = open?.kind === 'fare' && open.day === d.fareDay ? null : { kind: 'fare', day: d.fareDay }; draw(); } else if (d.sameDay !== undefined) { setDay(open.day, base()); keepDraft(); draw(); $('[data-one]').focus({ preventScroll: true }); }
     else if (d.shut !== undefined) { close(); draw(); } else if (fixes.press(d) || starts.press(d) || waits.press(d) || (open && box.press(d, open, close))) return;
@@ -295,13 +306,13 @@ export function showRoute(root, ctx, id) {
     else if (open && !e.target.closest('.pop, .forecast, .fares')) { close(); draw(); }
   }
   function onChange(e) {
-    const t = e.target; if (starts.changed(t) || (open && box.changed(t, open))) return;
+    const t = e.target; if (t.matches('[data-number]')) { const out = outNumber(outNow()); if (wrongNumber()?.why !== 'range') t.value = out + Number(t.dataset.number); return; } if (starts.changed(t) || (open && box.changed(t, open))) return;
     if (t.matches('[data-fare]')) { keepDraft(); drawMoney(); } else if (t.matches('[data-one]')) { keepDraft(); draw(); }
   }
   const same = $('[data-same]'); if (same) same.checked = Math.abs(fares().fares[0] / usual[0] - fares().fares[1] / usual[1]) * 100 < 1;
   // The other direction keeps the same distance from its own usual fare, because the two can differ overseas.
   const match = (i) => { const v = fares().fares, other = 1 - i; v[other] = Math.round((v[i] / usual[i]) * usual[other]); };
-  function onInput(e) { const i = e.target.dataset.fare; if (i !== undefined) { fares().fares[i] = Number(e.target.value); if (same.checked) match(Number(i)); holdDays(); drawMoney(); } else if (e.target.matches('[data-one]')) { const t = e.target, d = open.day, v = Number(t.value), pop = $('.pop'), back = pop.querySelector('[data-back-fare]'); setDay(d, v); drawMoney(); t.style.setProperty('--v', (v - lowest) / (highest - lowest)); pop.querySelector('.price').textContent = fmt.money(v); pop.querySelector('label small').textContent = dayNote(d); pop.querySelector('.hint').textContent = dayHint(d); if (back) back.textContent = fmt.money(fareOn(fares(), B.iata, d)); } else if (e.target === same && same.checked) { match(0); holdDays(); keepDraft(); draw(); } }
+  function onInput(e) { if (e.target.matches('[data-number]')) { const text = e.target.value.trim(); choose(/^\d+$/.test(text) ? Number(text) : NaN); return; } const i = e.target.dataset.fare; if (i !== undefined) { fares().fares[i] = Number(e.target.value); if (same.checked) match(Number(i)); holdDays(); drawMoney(); } else if (e.target.matches('[data-one]')) { const t = e.target, d = open.day, v = Number(t.value), pop = $('.pop'), back = pop.querySelector('[data-back-fare]'); setDay(d, v); drawMoney(); t.style.setProperty('--v', (v - lowest) / (highest - lowest)); pop.querySelector('.price').textContent = fmt.money(v); pop.querySelector('label small').textContent = dayNote(d); pop.querySelector('.hint').textContent = dayHint(d); if (back) back.textContent = fmt.money(fareOn(fares(), B.iata, d)); } else if (e.target === same && same.checked) { match(0); holdDays(); keepDraft(); draw(); } }
   const onKey = (e) => { if (e.key === 'Escape' && open) { const was = open; close(); draw(); $(`${ctx.isPhone() && was.kind === 'fare' ? '.phone-fare ' : ''}${opener(was)}`)?.focus({ preventScroll: true }); } };
   // Dragging a flight sideways moves it and everything that waits for it. It stops where the week would no longer work.
   let dropped = false, finger = false;
