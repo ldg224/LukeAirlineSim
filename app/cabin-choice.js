@@ -13,8 +13,8 @@ export function addDesign({ world, save, keep }, from, name = from.name) {
   save.cabins.push(design); keep(); return design;
 }
 
-// Your own designs for a type, then the ready layouts, each as [key, design]. Any that doesn't fit is left out.
-export const cabinsFor = (ctx, type) => { const fits = ([, d]) => !ctx.planOf(d).problems.length; return { mine: ctx.save.cabins.filter((d) => d.aircraft === type).map((d) => [`mine-${d.id}`, d]).filter(fits), ready: layoutsOf(ctx, type).map((s) => [s.id, s]).filter(fits) }; };
+// Your own designs for a type, then the ready layouts, each as [key, design]. One that doesn't fit is left out, and so is a layout that belongs to another airline.
+export const cabinsFor = (ctx, type) => { const fits = ([, d]) => !ctx.planOf(d).problems.length; return { mine: ctx.save.cabins.filter((d) => d.aircraft === type).map((d) => [`mine-${d.id}`, d]).filter(fits), ready: layoutsOf(ctx, type).filter((s) => !s.like).map((s) => [s.id, s]).filter(fits) }; };
 // What was chosen in the builder for a trip, once.
 export function pickedFor(trip) { const key = picked.get(trip); picked.delete(trip); return key; }
 export const chooseFor = (trip, design) => { fresh.delete(design.id); picked.set(trip, `mine-${design.id}`); };
