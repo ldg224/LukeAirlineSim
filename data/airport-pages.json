@@ -7,6 +7,7 @@
  "placesShown": 8,
  "refreshMs": 30000,
  "board": { "before": 0.5, "after": 24 },
+ "townsShown": 5,
  "nearbyKm": 200,
  "nearbyShown": 6,
  "mapPlaces": 12,
