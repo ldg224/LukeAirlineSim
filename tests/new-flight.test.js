@@ -5,7 +5,7 @@ import { WEEK } from '../sim/clock.js';
 import { foundAirline, isUsableSave } from '../sim/airline.js';
 import { leaseAircraft } from './first-four.js';
 import { airportOf, routeId } from '../sim/demand.js';
-import { marketOf, planFor, startWeek } from '../sim/live.js';
+import { marketOf, planFor, startWeek, setRouteFares } from '../sim/live.js';
 import { flightsBetween, refMonday } from '../sim/timetable.js';
 import { isOpen, openRoute, planesFor, flightsOnRoute, planTrip, blockedDays, legsWith } from '../sim/new-flight.js';
 
@@ -42,4 +42,11 @@ test('a day the aircraft is already flying is shown as taken', () => {
   assert.deepEqual(Object.keys(blockedDays(world, save, trip(save, { out: 103, back: 104 }), now)), ['Tue']);
   const moved = planTrip(world, save, trip(save, { at: 15 * 60, replaces: { out: 101, back: 102 } }), usual, now);
   assert.equal(moved.legs.length, 2); assert.deepEqual(moved.problems, []);
+});
+test('fares on a route can be changed without touching the week', () => {
+  let save = airline(); const plan = planTrip(world, save, trip(save), usual, now);
+  save = startWeek(save, { aircraft: save.fleet[0].id, legs: plan.legs, fares: plan.fares }, now, world).save;
+  const fares = usual.fares.map((v) => Math.round(v * 1.2)), next = setRouteFares(save, id, { ends, fares }, now, world).save;
+  assert.deepEqual(next.routes.find((r) => r.id === id).fares, fares); assert.deepEqual(next.timetables, save.timetables);
+  assert.ok(next.flights.filter((f) => !f.left && f.seats).some((f) => f.fare > usual.fares[0]) || next.flights.every((f) => !f.fare)); assert.ok(isUsableSave(next, 1, world));
 });

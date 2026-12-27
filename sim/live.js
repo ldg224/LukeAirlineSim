@@ -430,16 +430,24 @@ export function startWeek(before, week, clock, world, ask = false) {
 }
 // A flight number that is free again starts without the fare its last flight had.
 function forgetFares(save) { const { flights } = save.pricing ?? {}; if (!flights || !Object.keys(flights).length) return; const taken = numbersTaken(save); save.pricing = { ...save.pricing, flights: Object.fromEntries(Object.entries(flights).filter(([n]) => taken.has(Number(n)))) }; }
+// A route has a fare of its own once it costs something else than the airline's.
+function priced(world, save, now, { byDay, own, ...r }, { byDay: days, ...x }) { const next = r.ends.map((iata) => fareOn(x, iata)), mine = next.join() === r.fares?.join() ? own : next.join() !== airlineFares(world, save, r.ends, now).join(); return ({ ...r, fares: next, ...(mine && { own: true }), ...(days && Object.keys(days).length ? { byDay: { ...days } } : {}) }); }
+// New fares on a route, without changing anyone's week. Whoever has booked keeps the fare they paid.
+export function setRouteFares(before, id, fares, clock, world) {
+  const now = Math.max(clock, before.advancedTo), save = copy(world, advance(before, now, world)), was = outline(save);
+  save.routes = save.routes.map((r) => (r.id === id ? priced(world, save, now, r, fares) : r));
+  const others = save.flights.filter((f) => f.seats && waiting(f) && f.route === id);
+  others.forEach((f) => sellAgain(world, save, f, now)); setWants(world, save, others, now, true);
+  forgetFares(save); tellChanges(world, save, now, was); return { save };
+}
 function layWeek(world, save, { aircraft, legs, fares, from, later = false, fair = false, ask = false }, now, kept = new Map()) {
   const plane = planeOf(save, aircraft), start = legs.length ? startOf(world, save, plane, legs, now, from) : { cut: startOf(world, save, plane, legs, now, from).cut };
   if (start.problem) return start;
   const going = save.flights.filter((f) => f.aircraft === aircraft && !f.left && f.plannedLeavesAt >= start.cut), held = new Map(going.map((f) => [f.id, { ...bookedBy(world, f, now), onSaleAt: f.onSaleAt }]));
   save.flights = save.flights.filter((f) => !going.includes(f)); for (const [id, x] of kept) if (!held.has(id)) held.set(id, x);
-  // A route has a fare of its own once it costs something else than the airline's.
-  const priced = ({ byDay, own, ...r }, { byDay: days, ...x }) => { const next = r.ends.map((iata) => fareOn(x, iata)), mine = next.join() === r.fares?.join() ? own : next.join() !== airlineFares(world, save, r.ends, now).join(); return ({ ...r, fares: next, ...(mine && { own: true }), ...(days && Object.keys(days).length ? { byDay: { ...days } } : {}) }); };
-  save.routes = save.routes.map((r) => (fares[r.id] ? priced(r, fares[r.id]) : r));
+  save.routes = save.routes.map((r) => (fares[r.id] ? priced(world, save, now, r, fares[r.id]) : r));
   for (const x of legs) {
-    const id = routeId(x.from, x.to); if (!save.routes.some((r) => r.id === id)) save.routes = [...save.routes, priced({ id, ends: fares[id].ends, openedAt: now }, fares[id])];
+    const id = routeId(x.from, x.to); if (!save.routes.some((r) => r.id === id)) save.routes = [...save.routes, priced(world, save, now, { id, ends: fares[id].ends, openedAt: now }, fares[id])];
     for (const iata of [x.from, x.to]) if (!save.stations.some((p) => p.iata === iata)) save.stations.push({ iata, openedAt: now });
   }
   save.queued = save.queued.filter((q) => q.aircraft !== aircraft);

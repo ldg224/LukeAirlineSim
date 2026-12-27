@@ -126,7 +126,7 @@ function forecastOn(world, save, all, route, id, now, real = false, planned = {}
       if (some) by[last.id] += some; const people = add(Object.values(by), (x) => x), one = { plane: f.plane, craft, number: f.n, from, to, km: f.km, abroad: f.abroad, hours: f.hours, leavesAt: f.leavesAt, day: f.day, by };
       for (const c of rows[i]) { const all = (cabins[c.id] ??= { seats: 0, sold: 0, asked: 0, tickets: 0 }); all.seats += c.seats; all.asked += share.asked[i] * c.share; all.sold += by[c.id]; all.tickets += tickets(c); }
       const full = flightMoney(world, save, one, people, add(rows[i], tickets)), empty = flightMoney(world, save, one, 0, 0), d = days[day];
-      into(made, full.made); into(sums, full.spent); const by_ = (flightsBy[f.n] ??= { flights: 0, sold: 0, seats: 0, takings: 0 }); by_.flights += 1; by_.sold += people; by_.seats += craft.seats; by_.takings += total(full.made); sold += people; fixed += total(empty.spent) - total(empty.made); d.flights += 1; d.seats += craft.seats; d.sold += people; d.asked += share.asked[i];
+      into(made, full.made); into(sums, full.spent); const by_ = (flightsBy[f.n] ??= { flights: 0, sold: 0, seats: 0, profit: 0 }); by_.flights += 1; by_.sold += people; by_.seats += craft.seats; by_.profit += total(full.made) - total(full.spent); sold += people; fixed += total(empty.spent) - total(empty.made); d.flights += 1; d.seats += craft.seats; d.sold += people; d.asked += share.asked[i];
     });
   }
   // Flights with freight only: no passengers, but everything else a flight makes and costs.
