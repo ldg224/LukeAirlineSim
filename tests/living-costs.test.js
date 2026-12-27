@@ -35,8 +35,8 @@ test('seats fill as they do for the player over a week of busy and quiet days', 
   for (const want of [10, 60, 100, 130, 150, 170, 200, 300, 700]) { const game = WEEK.reduce((sum, d) => sum + likelySold(world, 150, want * world.demand.weekdayTimes[d]), 0) / WEEK.length; close(filled(world, 150, want), game, 0.6, `${want} people for 150 seats`); }
 });
 test('freight pays the same when the same number of flights share it, and fares are the usual ones', () => {
-  for (const { kind, r } of pairs) {
-    const game = gameFreight(world, save, { craft: kind.craft, from: r.ends[0], to: r.ends[1], km: r.km }, 50), theirs = r.today / 2; close(freightOn(world, kind, r, 50, 1 + theirs), game.sales - game.handling, 0.01, `${kind.key} on ${r.id}`);
+  for (const [i, { kind, r }] of pairs.entries()) { const some = Math.round((kind.seats * (i % 5)) / 4);
+    const game = gameFreight(world, save, { craft: kind.craft, from: r.ends[0], to: r.ends[1], km: r.km }, some), theirs = r.today / 2; close(freightOn(world, kind, r, some, 1 + theirs), game.sales - game.handling, 0.01, `${kind.key} on ${r.id}`);
     const m = marketOf(world, ...r.ends); close(usualFare(world, r, START), r.ends.reduce((sum, x) => sum + m.fare(airportOf(world, x), START), 0) / 2, 0.01, r.id);
   }
 });

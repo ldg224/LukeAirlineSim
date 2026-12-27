@@ -1,8 +1,49 @@
 {
- "about": "The airlines that run themselves, after The Great Reset. on decides whether a new airline starts in that world. An airline already playing stays in the world it started in, whatever this says.",
+ "about": "The airlines that run themselves, after The Great Reset. on decides whether a new airline starts in that world. An airline already playing stays in the world it started in, whatever this says. Everything here is our own estimate, tried out over two years of the new world before the user agreed to it.",
+ "estimate": ["everything"],
  "on": false,
  "costs": {
   "about": "How finely a week is looked at when working out how many seats sell: each day of the week with spreadSteps kinds of luck, and an answer kept for spreadPoints steps up to spreadMost people for each seat. Service is worked out at both ends of each stretch of stretchHours, stopping justUnder the next one",
   "spreadSteps": 8, "spreadPoints": 80, "spreadMost": 4, "stretchHours": 0.25, "justUnder": 0.000001
+ },
+ "dials": {
+  "about": "What makes an airline itself, each from 0 to 100: how boldly it grows, how cheap it likes to be, how good its service is and how gladly it deals with others. An airline without dials of its own has the usual ones for its kind, up to half of spread either way. The first style whose dial is at least from is the service it gives",
+  "byKind": {
+   "full": { "bold": 45, "cheap": 25, "premium": 80, "friendly": 55 },
+   "value": { "bold": 55, "cheap": 50, "premium": 50, "friendly": 60 },
+   "lowCost": { "bold": 80, "cheap": 92, "premium": 15, "friendly": 25 },
+   "regional": { "bold": 35, "cheap": 40, "premium": 45, "friendly": 80 }
+  },
+  "spread": 30,
+  "styles": [{ "dial": "cheap", "from": 78, "style": "low" }, { "dial": "premium", "from": 72, "style": "full" }]
+ },
+ "start": {
+  "about": "The airlines near the player start with it. The ones further away join one at a time, every joinEveryDays. An aircraft flies from readyFrom days after an airline gets it, or up to readyWithin days later",
+  "joinEveryDays": 4, "readyFrom": 1, "readyWithin": 3
+ },
+ "keep": { "about": "How many weekly tables and how many days of moves are kept", "tables": 8, "movesDays": 28 },
+ "people": {
+  "about": "How the passengers come back, little by little. On the first day a route has as many as startPeople a week would be to the power of startPower, and never more than today. Each week somebody flies there, wakeAWeek of those still at home come back, in full from fullFlights a week. Without flights it is driftAWeek. Shares are kept as whole numbers out of outOf. triesOthers is how many of the people who find one airline full try another. The player's flights go back on sale when the others there change by more than noticePercent",
+  "startPeople": 600, "startPower": 0.5, "wakeAWeek": 0.03, "driftAWeek": 0.01, "fullFlights": 14, "outOf": 10000, "triesOthers": 0.6, "noticePercent": 10
+ },
+ "day": {
+  "about": "How long an aircraft can be kept busy in a day, by its size. One trip there and back may be longer than that, up to longestHours. The first flight leaves from from, up to spreadMinutes later",
+  "hours": { "turboprop": 15, "regional": 15, "narrow": 15, "wide": 21 }, "longestHours": 24, "from": "06:00", "spreadMinutes": 90
+ },
+ "look": {
+  "about": "What an airline looks at when it plans an aircraft's day: the busiest routes from its home, and from one more of its airports for every planesForBase aircraft, but never more than basesAtOnce airports at a time. Nobody knows for sure how many people want a route, so each airline is wrong about it by up to misjudgePercent either way, and thinks again every misjudgeDays. An aircraft of a type it flies already, or likes, is worth a little more to it. staysHome are the kinds that never fly to another country",
+  "routes": 40, "planesForBase": 3, "basesAtOnce": 4, "misjudgePercent": 25, "misjudgeDays": 28, "likedTimes": 1.1, "hasTimes": 1.1, "staysHome": ["regional"]
+ },
+ "fares": {
+  "about": "All in percent of the usual fare. A new route starts at 100, dialPercent more for each point an airline is more premium than cheap, or up to undercutPercent under the lowest fare there if its cheap dial is at least undercutsFrom, but never under leastFirst. Once a week, flights more than fullPercent full go up by stepPercent, and up to boldPercent more for a bold airline, and those less than emptyPercent full go down by as much. An airline whose cheap and bold dials come to more than matchesFrom goes under anyone cheaper than lowerTimes its own fare while less than worriedPercent of its seats sell, down to leastMatched. Fares stay between least and most. Only a change of newsPercent or more is worth telling",
+  "dialPercent": 0.1, "undercutsFrom": 50, "undercutPercent": 4, "leastFirst": 70, "fullPercent": 92, "stepPercent": 2, "boldPercent": 4, "emptyPercent": 62, "worriedPercent": 78, "lowerTimes": 0.97, "matchesFrom": 90, "leastMatched": 60, "least": 50, "most": 180, "newsPercent": 8
+ },
+ "work": {
+  "about": "An airline sits down to work on sittings days of the week, the last of them only with the luck of thirdShare. An aircraft has done badly after patientWeeks poor weeks, and one more for every boldPerWeek points its airline is less than bold. A week is poor when it leaves less than poorShare of the rent. One settled for settledDays is looked at again with the luck of againShare, and moved if somewhere else makes betterTimes as much. No more than mostMoved are moved at one sitting. Flight numbers start at firstNumber, and each route has numbersApart to itself",
+  "sittings": 3, "thirdShare": 0.5, "patientWeeks": 2, "boldPerWeek": 40, "poorShare": 0.25, "settledDays": 56, "againShare": 0.12, "betterTimes": 1.25, "mostMoved": 3, "firstNumber": 100, "numbersApart": 40
+ },
+ "offers": {
+  "about": "Nobody looks into every aircraft on the list: each round an airline looks at a type it likes with the luck of looksLiked, and at any other with that of looksOther. What it offers for one each week is between firstShare and boldShare more of what it thinks the aircraft would bring in, the more the bolder it is, and up to eitherWay more or less by luck. It never offers more than leaves it worthTimes as much, or more than spendShare of what it can spare for the deposit. What it can spare is its cash beyond keepsTimes its deposits, less for a bold one. At the listed rent it takes an aircraft that leaves it at least leastTimes the rent",
+  "looksLiked": 0.9, "looksOther": 0.3, "firstShare": 0.12, "boldShare": 0.25, "eitherWay": 0.15, "worthTimes": 1.3, "spendShare": 0.35, "keepsTimes": 1.4, "leastTimes": 0.5
  }
 }

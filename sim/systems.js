@@ -21,6 +21,8 @@
 //   notices   (world, save, now) => [{ title, text, page }] the player should fix.
 //   owns      (world, save, now) => [{ bill, cost, at, kind, name, aircraft }] for everything bought that can be sold again. bill is what it was paid as, kind is how it loses value in data/accounts.json. When it is sold,
 //             give out.receive the details { cost, boughtAt } so the accounts know what was made on it.
+//   sells     the Used Market's own functions, for the airlines that run themselves: { listed, putUp, orderNew, waitFor, bringBack, takeListed, levelOf, newRent }. Only one part has it.
+//   copy      (mine) => its part of the save, for a part that copies it itself, just before it changes anything in it.
 //   tells     { kind: (world, save, note, fmt) => ({ title, text, page }) }: the words for each message it sends with out.tell(kind, details).
 //
 // save is a working copy: change it freely inside daily, left, landed and changed, and nowhere else. Never use a clock or Math.random: use the time given and

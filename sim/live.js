@@ -219,7 +219,7 @@ function tidy(world, save, until) {
 
 const copy = (world, save) => {
   const next = { ...save, onSaleUntil: save.onSaleUntil ?? save.advancedTo + windowMs(world), fleet: structuredClone(save.fleet), stations: save.stations.map((x) => ({ ...x })), flights: save.flights.map((f) => ({ ...f })), ledger: [...save.ledger], milestones: { ...save.milestones }, notes: [...(save.notes ?? [])], cancelled: [...(save.cancelled ?? [])], queued: [...(save.queued ?? [])], books: { ...save.books } };
-  for (const [id] of systems()) if (save[id] !== undefined) next[id] = structuredClone(save[id]);
+  for (const [id, s] of systems()) if (save[id] !== undefined) next[id] = (s.copy ?? structuredClone)(save[id]);
   return next;
 };
 
