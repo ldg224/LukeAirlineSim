@@ -26,6 +26,10 @@ export function aboutAirline(world, id) {
   const about = { id, home: x.home, kind: x.kind, nations: new Set(x.nations.map(nation)), bases, types: new Set(x.types), ...dials, style: styles.find((s) => dials[s.dial] >= s.from)?.style ?? world.service.usual };
   known.set(id, about); return about;
 }
+// Whether an airline has a bad boss just now. Each one's turns begin on days of its own.
+export function badBoss(world, save, id, day) {
+  const { bossDays, bossShare, safeDays } = world.living.trouble, turn = Math.floor((day - save.living.began + bossDays * luck(world, save, `${id}:turns`)) / bossDays); return day - (save.living.airlines[id]?.since ?? day) >= safeDays && luck(world, save, `${id}:${turn}:boss`) < bossShare;
+}
 const abroadToo = (world, me) => !world.living.look.staysHome.includes(me.kind);
 export const mayFly = (world, me, r) => (r.abroad ? abroadToo(world, me) && r.nations.some((n) => me.nations.has(n)) : me.nations.has(r.nations[0]));
 
