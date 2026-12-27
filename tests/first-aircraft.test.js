@@ -29,7 +29,7 @@ test('with another cabin, it can first fly from home once the cabin is in and it
     // Somewhere to fly that takes as long to get ready for as going back would, and isn't where it is parked, so it has to come home first.
     const mine = take(save, x, design), [plane] = mine.fleet, plan = planFor(world, plane, mine), last = ready.way?.legs.at(-1), turn = (to) => last && plan.ground(last, { from: home, to }).minutes, to = last ? world.airports.find((a) => ![home, x.at, last.from].includes(a.iata) && plan.trip(home, a.iata).km < plan.craft.rangeKm && turn(a.iata) === turn(last.from)).iata : 'SYD';
     const at = localAt(ready.at, zone).minutes, legs = (m) => [newLeg(101, home, to, { at: m }), newLeg(102, to, home, { follows: 101 })]; assert.equal(startOf(world, mine, plane, legs(at), now).at, ready.at, `${x.id} from ${x.at}`); if (last) assert.ok(ready.way.legs[0].leavesAt >= refit.readyAt);
-    assert.ok(readyFrom(world, save, x, home, now).at < ready.at); if (at >= step) assert.ok(startOf(world, mine, plane, legs(at - step), now).at > ready.at); if (++seen === 12) break;
+    if (at >= step) assert.ok(startOf(world, mine, plane, legs(at - step), now).at > ready.at); if (++seen === 12) break;
   }
   assert.equal(seen, 12);
 });

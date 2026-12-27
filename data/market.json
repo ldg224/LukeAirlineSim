@@ -10,7 +10,7 @@
   "rent": { "about": "A rent is set for some years, and then again at that day's price. It never goes up. The level is the middle of the last winning offers, each beside what a new one of its type is listed for", "years": 1, "depositWeeks": 12, "levelFrom": 12, "leastLevel": 1 },
   "worth": { "about": "A used aircraft is never listed for more than a new one less this share for each year of its age. Without it, a nearly new one of a type that keeps its price well costs as much as a new one", "lessAYear": 0.03 },
   "sellerFee": 0.05,
-  "repaint": { "about": "Days it takes to paint an aircraft in the airline's own colours when nothing else is being done to it, and what its passengers are told if a flight can't wait", "days": 2, "why": "Being Painted" },
+  "repaint": { "about": "Minutes it takes to paint an aircraft in the airline's own colours when nothing else is being done to it, and what its passengers are told if a flight can't wait", "minutes": 5, "why": "Being Painted" },
   "goesBack": { "about": "What passengers are told when their aircraft is going back to its owner, or has been sold", "why": "Aircraft Leaving" },
   "keepResults": 40,
   "rowsShown": 12,

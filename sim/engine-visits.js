@@ -57,7 +57,7 @@ export function finishVisit(world, save, plane, at, out) {
   if (cost < 0) out.receive('maintenance', -cost, { aircraft: plane.id }); out.tell('engines-away', { registration, until: backAt, how, cost });
 }
 // An aircraft that leaves takes its own engines with it. A spare that was filling in goes back to storage.
-export function keepSpare(world, save, r, registration, at) { if (r?.out?.spare) store(save, r.set, { was: registration, readyAt: at + rulesOf(world).swapDays * DAY }); }
+export function keepSpare(world, save, r, registration, at) { if (r?.out?.spare) store(save, r.set, { was: registration, readyAt: at + rulesOf(world).swapHours * HOUR }); }
 
 // What the player does. Why nothing can be done to an aircraft's engines now, or null.
 export function cantTouch(world, save, plane, now) {
@@ -67,13 +67,13 @@ export const hasWeek = (save, plane) => [...save.timetables, ...save.queued].som
 // Takes the engines off an aircraft the player owns and has no week for. Flights already sold still go first. It stays where it is, with nothing falling due, until engines go back on.
 export function strip(world, save, out, planeId, now) {
   const plane = save.fleet.find((a) => a.id === planeId), mine = save.maintenance, r = recordOf(save, plane), why = r.bare ? 'bare' : cantTouch(world, save, plane, now) ?? (hasWeek(save, plane) ? 'week' : null); if (why) return { problem: { kind: why } };
-  const from = Math.max(now, ...save.flights.filter((f) => f.aircraft === planeId && !f.landed).map((f) => f.landsAt)), readyAt = from + rulesOf(world).swapDays * DAY; store(save, { ...r.set, first: false }, { readyAt, was: plane.registration });
+  const from = Math.max(now, ...save.flights.filter((f) => f.aircraft === planeId && !f.landed).map((f) => f.landsAt)), readyAt = from + rulesOf(world).swapHours * HOUR; store(save, { ...r.set, first: false }, { readyAt, was: plane.registration });
   r.set = null; r.bare = from; r.job = null; delete r.visit; mine.spares = mine.spares.filter((s) => s.aircraft !== planeId); note(world, plane, { at: now, kind: 'stripped' }); return { readyAt };
 }
 const note = (world, plane, entry) => { plane.log = [entry, ...(plane.log ?? [])].slice(0, world.fleetWork.keepLog); };
 // Puts a set on, and the one that was there into storage. The time an aircraft stood without engines doesn't count towards its checks.
 function putOn(world, save, plane, set, from) {
-  const r = recordOf(save, plane), readyAt = Math.max(plane.readyAt ?? 0, from + rulesOf(world).swapDays * DAY); if (r.set) store(save, { ...r.set, first: false }, { readyAt, was: plane.registration });
+  const r = recordOf(save, plane), readyAt = Math.max(plane.readyAt ?? 0, from + rulesOf(world).swapHours * HOUR); if (r.set) store(save, { ...r.set, first: false }, { readyAt, was: plane.registration });
   if (r.bare) { const stood = Math.max(0, from - r.bare); for (const x of [r.small, r.medium, r.inspect]) if (x) x.at += stood; plane.checkedAt = stateOf(world, plane, from).checkedAt + stood; delete r.bare; }
   r.set = { ...onto(set), first: false }; delete r.visit; if (plane.engines) plane.engines = set.make; plane.readyAt = readyAt; return readyAt;
 }

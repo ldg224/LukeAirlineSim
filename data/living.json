@@ -20,7 +20,7 @@
  },
  "start": {
   "about": "The airlines near the player start with it. The ones further away join one at a time, every joinEveryDays. An aircraft flies from readyFrom days after an airline gets it, or up to readyWithin days later",
-  "joinEveryDays": 4, "readyFrom": 1, "readyWithin": 3
+  "joinEveryDays": 4, "readyFrom": 1, "readyWithin": 1
  },
  "keep": { "about": "How many weekly tables and how many days of moves are kept", "tables": 8, "movesDays": 28 },
  "people": {

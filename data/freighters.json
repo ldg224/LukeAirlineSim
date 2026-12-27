@@ -1,12 +1,12 @@
 {
- "about": "Aircraft that can be turned into freighters. Only the ones with a freighter picture by Norebbo. m3 is all the room for freight, main deck and under the floor together. payloadKg is the most freight it can carry. price is what the work costs in Australian dollars and days is how long it takes. An aircraft that isn't listed can't be converted. offered says if the player can convert aircraft at all: it stays false until a freighter can fly and earn",
+ "about": "Aircraft that can be turned into freighters. Only the ones with a freighter picture by Norebbo. m3 is all the room for freight, main deck and under the floor together. payloadKg is the most freight it can carry. price is what the work costs in Australian dollars and hours is how long it takes. An aircraft that isn't listed can't be converted. offered says if the player can convert aircraft at all: it stays false until a freighter can fly and earn",
  "offered": true,
  "types": {
-  "a321-200": {"m3": 208, "payloadKg": 27900, "price": 9400000, "days": 12},
-  "b737-800": {"m3": 185.2, "payloadKg": 23900, "price": 6500000, "days": 12},
-  "b767-300er": {"m3": 445.2, "payloadKg": 56500, "price": 22600000, "days": 16},
-  "a330-200": {"m3": 453, "payloadKg": 60000, "price": 27500000, "days": 16},
-  "b747-400": {"m3": 710.7, "payloadKg": 113700, "price": 38000000, "days": 20}
+  "a321-200": {"m3": 208, "payloadKg": 27900, "price": 9400000, "hours": 4},
+  "b737-800": {"m3": 185.2, "payloadKg": 23900, "price": 6500000, "hours": 4},
+  "b767-300er": {"m3": 445.2, "payloadKg": 56500, "price": 22600000, "hours": 5},
+  "a330-200": {"m3": 453, "payloadKg": 60000, "price": 27500000, "hours": 5},
+  "b747-400": {"m3": 710.7, "payloadKg": 113700, "price": 38000000, "hours": 5}
  },
- "estimate": ["price", "days"]
+ "estimate": ["price", "hours"]
 }

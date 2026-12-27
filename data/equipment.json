@@ -2,7 +2,7 @@
   "about": "Winglets and extra fuel tanks an airline can add. Fuel savings and tank sizes are near published figures. Prices, days and the range each tank adds are estimates. Prices are in Australian dollars.",
   "winglets": {
     "about": "saves is the share of fuel saved, and range grows to match",
-    "days": 5,
+    "hours": 1,
     "types": {
       "b737-300": { "name": "Blended Winglets", "saves": 0.03, "price": 1150000 },
       "b737-500": { "name": "Blended Winglets", "saves": 0.03, "price": 1150000 },
@@ -19,7 +19,7 @@
   },
   "tanks": {
     "about": "Extra tanks in the hold. Each makes the aircraft heavier, so it burns a little more on every flight",
-    "days": 3, "price": 650000, "burns": 0.003, "emptyKg": 400,
+    "hours": 1, "price": 650000, "burns": 0.003, "emptyKg": 400,
     "types": {
       "a319-100": { "most": 2, "litres": 2992, "rangeKm": 420 },
       "a320-200": { "most": 2, "litres": 2992, "rangeKm": 380 },
@@ -28,5 +28,5 @@
     }
   },
   "why": "Being Refitted",
-  "estimate": ["price", "days", "rangeKm", "burns"]
+  "estimate": ["price", "hours", "rangeKm", "burns"]
 }
