@@ -1,6 +1,7 @@
 // Every aircraft's week, one line each. #schedules/<aircraft id> is one of them: its whole week, and tools that change all of it at once.
 // One flight opens the same box as on its route's page. Its fares are on that page only.
-import { backTo, esc, icon, nothingYet, pageHead, pill, placeName } from '../dom.js';
+import { backTo, esc, icon, nothingYet, pill, placeName } from '../dom.js';
+import { tabbedHead } from '../page-tabs.js';
 import { chooseButton, pickAllRow, pickRow } from '../choosing.js';
 import { bindPicker, searchAirports } from '../picker.js';
 import { droppedLine, allDay, axis, beginWeek, busyTimes, emptyFirst, isChanged, layOutWeek, pieces, place, problemText, refused, share, staffLine } from '../week.js';
@@ -41,7 +42,7 @@ function showList(root, ctx) {
     const state = wrong ? 'look' : draft && running ? 'changed' : waits ? 'waits' : running ? 'flying' : legs.length ? 'draft' : 'empty'; return { waits, plane, plan, legs, running, state, wrong, facts: legs.length ? weekFacts(plan, legs, begun) : { flights: 0, hours: 0, hoursADay: 0, share: 0, idle: 0 }, note: noteOf(save, plane.id), pilots: legs.some((x) => x.days.length) ? crewOf(ctx, plane.id, legs).pilots : 0, week: legs.length ? layOutWeek(plan, legs, begun, zone) : [], to: codes(legs, home.iata) };
   });
   const flying = rows.filter((x) => x.running), sum = (of) => flying.reduce((all, x) => all + of(x), 0), mean = (of) => (flying.length ? sum(of) / flying.length : 0);
-  root.innerHTML = `<div class="page">${pageHead('Schedules', rows.length ? 'What each aircraft does all week. Choose one to change its whole week at once.' : '')}
+  root.innerHTML = `<div class="page">${tabbedHead(ctx, 'Schedules', rows.length ? 'What each aircraft does all week. Choose one to change its whole week at once.' : '')}
     ${rows.length ? `<dl class="card strip sc-strip"><div><dt>Aircraft Flying</dt><dd>${fig(fmt.whole(flying.length))}</dd><p>of ${fmt.whole(rows.length)}</p></div><div><dt>Flights a Week</dt><dd>${fig(fmt.whole(sum((x) => x.facts.flights)))}</dd><p>With Passengers</p></div><div><dt>Hours in the Air</dt><dd>${fig(fmt.whole(Math.round(mean((x) => x.facts.hoursADay))))}</dd><p>A Day for Each Aircraft</p></div><div><dt>Time in the Air</dt><dd>${fig(fmt.percent(mean((x) => x.facts.share)))}</dd><p>of the Whole Week</p></div></dl>
     <section class="card"><div class="net-tools sc-tools"><div class="segment net-kinds" role="group" aria-label="Aircraft to show"></div><div class="field is-find"><div class="picker search">${icon('search')}<input type="search" data-find placeholder="Aircraft or City" aria-label="Find an aircraft or city" autocomplete="off" spellcheck="false"></div></div>
       ${[['group', GROUPS, 'Groups'], ['sort', SORTS, 'Order']].map(([key, names, label]) => `<span class="choose"><select data-set="${key}" aria-label="${label}">${Object.entries(names).map(([value, name]) => `<option value="${value}" ${view[key] === value ? 'selected' : ''}>${name}</option>`).join('')}</select>${icon('chevron-right')}</span>`).join('')}<button type="button" class="button" data-panel></button>${chooseButton}</div><div class="sc-panel" hidden></div><div class="sc-views"></div><div class="sc-panel" data-many hidden></div><div data-weeks></div></section>

@@ -1,6 +1,7 @@
 // Slot Holdings: the slots the airline has at each busy airport, which ones no flight uses, and every half hour of the week with how many are left.
 // #slot-holdings/SYD opens on one airport.
-import { esc, icon, pill, placeName, pageHead } from '../dom.js';
+import { esc, icon, pill, placeName } from '../dom.js';
+import { tabbedHead } from '../page-tabs.js';
 import { MINUTE, WEEK } from '../../sim/clock.js';
 import { airportOf } from '../../sim/demand.js';
 import { daysSince } from '../../sim/live.js';
@@ -57,7 +58,7 @@ export function show(root, ctx, id) {
   function draw() {
     const use = slotsInUse(world, ctx.save, ctx.now()), list = ctx.save.slots.list, held = new Set(list.map((s) => s.at)), flown = served(), first = [...places].sort((a, b) => held.has(b) - held.has(a) || flown.has(b) - flown.has(a) || (placeName(airportOf(world, a)) < placeName(airportOf(world, b)) ? -1 : 1)); view.at ??= first[0];
     const at = view.at, a = slotAirport(world, at), guess = a.guessed?.includes('perHour'), focus = document.activeElement?.closest?.('[data-cell], [data-on], [data-day], #slot-at'), again = focus && (focus.id ? `#${focus.id}` : [...focus.attributes].filter((x) => x.name.startsWith('data-')).map((x) => `[${x.name}="${x.value}"]`).join(''));
-    root.innerHTML = `<div class="page ca-page">${pageHead('Slot Holdings', `Permission to land or take off at a busy airport. Flights get theirs when you start a week, and the first ${fmt.whole(rules.newAirline.freeADay)} a day at each airport are free.`)}
+    root.innerHTML = `<div class="page ca-page">${tabbedHead(ctx, 'Slot Holdings', `Permission to land or take off at a busy airport. Flights get theirs when you start a week, and the first ${fmt.whole(rules.newAirline.freeADay)} a day at each airport are free.`)}
       ${strip([['Slots a Week', fig(fmt.whole(list.length)), `At ${fmt.count(held.size, 'Airport', 'Airports')}`], ['Used by Flights', fig(list.length ? fmt.percent(use.used.size / list.length) : fmt.percent(0)), `${fmt.whole(use.used.size)} of ${fmt.whole(list.length)}`], ['Not Used', fig(fmt.whole(use.spare.length)), `${fmt.whole(list.filter((x) => x.risk).length)} at Risk`], ['Price Today', fig(fmt.money(sum(list, priceNow))), 'To Get Them All Again']])}
       ${yours(use)}
       ${block(`Times at ${city(at)}`, `<p class="slot-about">${a.needs === 'all' ? 'Every flight needs a slot.' : 'Only flights to and from other countries need a slot.'} ${guess ? 'About ' : ''}${fmt.whole(a.perHour)} flights an hour${guess ? ' (estimate)' : ''}. Times are local. Prices and what is left are estimates.</p>${grid(at)}<div class="net-key slot-key"><span class="is-open">Slots Left</span><span class="is-few">${fmt.whole(rules.few)} or Fewer</span><span class="is-full">Full</span><span class="is-shut">Closed</span><span class="is-mine">Yours</span></div>${panel(at)}`, '', `<label class="choose"><span class="only-read">Airport</span><select id="slot-at">${first.map((x) => `<option value="${x}" ${x === at ? 'selected' : ''}>${city(x)} (${x})</option>`).join('')}</select>${icon('chevron-right')}</label>`)}</div>`;

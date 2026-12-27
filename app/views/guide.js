@@ -9,7 +9,7 @@ const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 // Puts the game's own figures into the text: {money:economy.startingCash}.
 export const fill = (world, fmt, text) => text.replace(/\{(\w+):([\w.]+)\}/g, (_, look, path) => { const value = path.split('.').reduce((x, key) => x?.[key], world); return look === 'money' ? fmt.money(value) : look === 'percent' ? fmt.percent(value) : look === 'cents' ? fmt.cents(value) : fmt.whole(value); });
 // Where a page is in the menu: ["Commercial", "Pricing"].
-export function trail(menu, page, above = []) { for (const x of menu) { if (x.page === page) return [...above, x.name]; const found = x.holds && trail(x.holds, page, [...above, x.name]); if (found) return found; } return null; }
+export function trail(menu, page, above = []) { for (const x of menu) { const tab = x.tabs?.find((t) => t.page === page); if (tab) return [...above, x.name, ...(tab.hidden ? [] : [tab.name])]; if (x.page === page) return [...above, x.name]; const found = x.holds && trail(x.holds, page, [...above, x.name]); if (found) return found; } return null; }
 
 export function show(root, ctx, id) {
   const { world, fmt, isPhone } = ctx, groups = world.guide.groups.map((g) => ({ ...g, topics: g.topics.filter((t) => !t.pages.length || t.pages.some((p) => p === 'settings' || trail(world.menu, p))).map((t) => (isLiving(ctx.save) ? { ...t, ...t.afterReset } : t)) })), all = groups.flatMap((g) => g.topics), chosen = all.find((t) => t.id === id), topic = chosen ?? all[0], words = (s) => esc(fill(world, fmt, s)), where = topic.pages.map((p) => trail(world.menu.items ?? world.menu, p)).filter(Boolean), next = all[all.indexOf(topic) + 1], head = isPhone() ? 'h1' : 'h2';
