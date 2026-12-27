@@ -5,7 +5,7 @@ export function drawPlan(plan, design, aircraft, catalog, drawing, options = {})
   // A two-deck aircraft is drawn as two plans, with the main deck first.
   return plan.decks.filter((d) => d.front).map((d) => (plan.decks.length > 1 ? `<div class="plan-deck" style="--long:${d.craft.bodyLengthM / Math.max(...plan.decks.map((x) => x.craft.bodyLengthM))}"><b>${esc(catalog.deckNames[d.deck])}</b>${drawDeck(d, plan, design, catalog, drawing, { ...options, label: `${options.label ?? 'Seat plan'}, ${catalog.deckNames[d.deck]}` })}</div>` : drawDeck(d, plan, design, catalog, drawing, options))).join('');
 }
-function drawDeck({ deck, craft: aircraft, front, rear, rearStartM, freeM }, plan, design, catalog, drawing, { upright = false, selected = null, detail = true, label = 'Seat plan' } = {}) {
+function drawDeck({ deck, craft: aircraft, front, rear, freeM }, plan, design, catalog, drawing, { upright = false, selected = null, detail = true, label = 'Seat plan' } = {}) {
   const U = drawing.unitsPerM, n = (v) => (v * U).toFixed(1);
   const wall = (aircraft.bodyWidthM - aircraft.cabinWidthM) / 2;
   const L = aircraft.bodyLengthM, W = aircraft.bodyWidthM, M = drawing.marginM;
@@ -18,7 +18,7 @@ function drawDeck({ deck, craft: aircraft, front, rear, rearStartM, freeM }, pla
   const tail = (W * (1 - aircraft.tailWidthShare)) / 2;
   const { noseM: N, tailM: T } = aircraft, half = W / 2, tip = half * aircraft.noseBlunt, bend = T * aircraft.tailBlunt;
   const hull = `M${pt(0, half)} C${pt(0, half - tip)} ${pt(N / 2, 0)} ${pt(N, 0)} L${pt(L - T, 0)} C${pt(L - T + bend, 0)} ${pt(L - bend / 2, tail)} ${pt(L, tail)} Q${pt(L + tail / 2 / 2, half)} ${pt(L, W - tail)} C${pt(L - bend / 2, W - tail)} ${pt(L - T + bend, W)} ${pt(L - T, W)} L${pt(N, W)} C${pt(N / 2, W)} ${pt(0, half + tip)} ${pt(0, half)}Z`;
-  const out = [`<path class="hull" d="${hull}"/>`, rect(inX(0), wall, aircraft.cabinLengthM, aircraft.cabinWidthM, 'class="floor"/>')];
+  const out = [`<path class="hull" d="${hull}"/>`, rect(inX(0), wall, aircraft.cabinLengthM, aircraft.cabinWidthM, 'class="floor"/>'), `<path class="hull" style="fill:none" d="${hull}"/>`];
 
   const block = (b, zoneX) => {
     const y = b.side === 'right' ? aircraft.cabinWidthM - b.widthM : b.side === 'left' ? 0 : (aircraft.cabinWidthM - b.widthM) / 2;
@@ -27,10 +27,10 @@ function drawDeck({ deck, craft: aircraft, front, rear, rearStartM, freeM }, pla
     const mark = `<use href="assets/icons.svg#${esc(catalog.blockIcons[b.kind])}" x="${n(upright ? cy : cx)}" y="${n(upright ? cx : cy)}" width="${n(size)}" height="${n(size)}"/>`;
     return `<g class="block block-${esc(b.kind)}">${rect(x, inY(y), b.lengthM, b.widthM, `><title>${esc(name)}</title></rect>`, drawing.gapM * 2)}${detail ? mark : ''}</g>`;
   };
-  out.push(...front.blocks.map((b) => block(b, 0)), ...rear.blocks.map((b) => block(b, rearStartM)), ...plan.middles.filter((m) => m.deck === deck).flatMap((m) => m.space.blocks.map((b) => block(b, m.startM))));
+  out.push(...front.blocks.map((b) => block(b, 0)), ...rear.blocks.map((b) => block(b, rear.startM)), ...plan.middles.filter((m) => m.deck === deck).flatMap((m) => m.space.blocks.map((b) => block(b, m.startM))));
   plan.dividers.filter((d) => d.deck === deck).forEach((d) => out.push(rect(inX(d.xM), wall, drawing.armM, aircraft.cabinWidthM, 'class="divider"/>')));
-  const openings = [...aircraft.doors.map((d) => [d, drawing.doorWidthM, 'door', 'Door']), ...aircraft.exits.map((e) => [e, drawing.exitWidthM, 'exit', 'Overwing Exit'])];
-  openings.forEach(([o, width, kind, name]) => [0, W - drawing.exitDepthM].forEach((y) => out.push(rect(inX(o.atM), y, width, drawing.exitDepthM, `class="${kind}"><title>${name}</title></rect>`))));
+  const openings = [...aircraft.doors.map((d) => [d, d.widthM, 'door', 'Door']), ...aircraft.exits.map((e) => [e, drawing.exitWidthM, 'exit', 'Overwing Exit'])];
+  openings.forEach(([o, width, kind, name]) => [['left', 0], ['right', W - drawing.exitDepthM]].filter(([side]) => !o.side || o.side === side).forEach(([, y]) => out.push(rect(inX(o.atM), y, width, drawing.exitDepthM, `class="${kind}"><title>${name}</title></rect>`))));
 
   design.cabins.forEach((cabin, i) => {
     if ((cabin.deck ?? 0) !== deck) return;

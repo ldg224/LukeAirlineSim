@@ -59,25 +59,66 @@ export const endsOf = (design, deck = 0) => (deck ? design.upper : design);
 const spacesOf = (design, catalog) => [design, ...(design.upper ? [design.upper] : [])].flatMap((d) => [find(catalog.front, d.front), find(catalog.rear, d.rear)]).concat(design.cabins.filter((c, i) => c.before && firstOn(design, i) !== i).map((c) => find(catalog.between, c.before)));
 const firstOn = (design, i) => design.cabins.findIndex((c) => (c.deck ?? 0) === (design.cabins[i].deck ?? 0));
 
+// A ready layout by its name. The earlier ones hold fewer or more seats than the one that took their place: they are never offered, and only aircraft that came with one still have it.
+export const layoutCalled = (catalog, id) => [...catalog.starts, ...catalog.earlier].find((s) => s.id === id);
+
+// The way in through each full-size door. A food space in the middle of a wide cabin leaves both sides clear, so only that may stand in line with one.
+const waysIn = (craft) => craft.doors.map((d) => ({ from: d.atM, to: d.atM + d.widthM, side: d.side, beside: d.beside, across: craft.aisles === 1 })).sort((a, b) => a.from - b.from);
+const sidesOf = (block) => (block.side === 'full' ? ['left', 'middle', 'right'] : [block.side]);
+// The first doorway that something from one point to another would block. room is how much it may overlap by.
+const blockedWay = (ways, side, from, to, room) => ways.find((w) => (side === 'middle' ? w.across : side === 'full' || !w.side || w.side === side) && Math.min(to, w.to) - Math.max(from, w.from) > room);
+
+// Toilets and food space as they stand on this aircraft. Where the usual arrangement would block a door, each part goes just before or after it, as the makers do. startM is the front of the space, or endM the back of a rear one.
+function standing(space, ways, catalog, { startM, endM }) {
+  const from = startM ?? endM - space.lengthM, easy = catalog.pitchStepM / 2, usual = { ...space, startM: from }; if (!space.blocks.some((b) => blockedWay(ways, b.side, from + b.atM, from + b.atM + b.lengthM, easy))) return usual;
+  const next = {}, forward = startM !== undefined, order = [...space.blocks].sort((a, b) => (forward ? a.atM - b.atM : b.atM + b.lengthM - a.atM - a.lengthM));
+  const blocks = order.map((b) => {
+    const sides = sidesOf(b); let at = forward ? Math.max(from + b.atM, ...sides.map((s) => next[s] ?? from)) : Math.min(...sides.map((s) => next[s] ?? from + b.atM + b.lengthM)) - b.lengthM;
+    for (let way; (way = blockedWay(ways, b.side, at, at + b.lengthM, easy));) at = forward ? way.to : way.from - b.lengthM;
+    // Behind the last door the big food space is at the very back, with room to work in front of it. The rest fills in from there.
+    for (const s of ['left', 'middle', 'right']) if (sides.includes(s)) next[s] = forward ? at + b.lengthM : at - (b.side === 'full' && s === 'middle' ? catalog.doorways.workM : 0); else if (!forward) next[s] ??= endM;
+    return { ...b, at };
+  });
+  const first = forward ? from : Math.min(...blocks.map((b) => b.at)), last = forward ? Math.max(from + space.lengthM, ...blocks.map((b) => b.at + b.lengthM)) : endM;
+  return { ...space, startM: first, lengthM: last - first, blocks: blocks.map(({ at, ...b }) => ({ ...b, atM: at - first })) };
+}
+
+// One deck laid out. clear keeps every doorway free. Without it nothing moves out of the way of a door, as before doors counted.
+function layDeck(design, deck, craft, ends, catalog, clear, exitRows = true) {
+  const rows = [], cabins = [], dividers = [], middles = [], easy = catalog.pitchStepM / 2, all = clear ? waysIn(craft) : [], ways = all.filter((w) => !w.beside);
+  const front = standing(find(catalog.front, ends.front), all, catalog, { startM: 0 }), rear = standing(find(catalog.rear, ends.rear), all, catalog, { endM: craft.cabinLengthM }), door = ways.findLast((w) => w.from < front.lengthM - easy);
+  // The front space ends with its door, or with whatever stands behind it.
+  let x = door ? Math.min(front.lengthM, Math.max(door.to, ...front.blocks.map((b) => b.atM + b.lengthM))) : front.lengthM, number = deck ? catalog.upperFirstRow : 1, before = false, rearStartM = rear.startM;
+  // No row goes in the last bit of floor between a door and the rear space.
+  for (let way; (way = ways.findLast((w) => w.from < rearStartM - easy && rearStartM - w.to < catalog.doorways.leastRowM));) rearStartM = way.from;
+  const crossed = ways.filter((w) => w.from < rearStartM - easy);
+  design.cabins.forEach((cabin, index) => {
+    if ((cabin.deck ?? 0) !== deck) return;
+    const seat = find(catalog.seats, cabin.seat), layout = find(catalog.layouts, cabin.layout), between = before && cabin.before ? find(catalog.between, cabin.before) : null;
+    if (between) { const space = standing(between, all, catalog, { startM: x }); middles.push({ deck, cabin: index, startM: x, space }); x += space.lengthM; }
+    else if (before) { for (let way; (way = blockedWay(all, 'full', x, x + catalog.dividerM, easy));) x = way.to; dividers.push({ deck, xM: x + catalog.dividerM / 2 }); x += catalog.dividerM; }
+    before = true; const startM = x, places = seatsInRow(layout, seat, craft);
+    // Legroom may reach into a doorway, but the seats start after it.
+    const past = (pitchM) => { const gap = pitchM - seat.depthM; for (let way; (way = crossed.find((w) => Math.min(x + pitchM, w.to) - Math.max(x + gap, w.from) > easy));) x = way.to - gap; };
+    for (let r = 0; r < cabin.rows; r++) {
+      past(cabin.pitchM); const exit = exitRows && craft.exits.some((e) => e.atM >= x && e.atM < x + cabin.pitchM), pitchM = exit ? Math.max(cabin.pitchM, craft.exitRowPitchM) : cabin.pitchM; if (exit) past(pitchM);
+      rows.push({ cabin: index, deck, number: number++, xM: x, pitchM, exit, seats: places }); x += pitchM;
+    }
+    cabins[index] = { startM, endM: x, seats: cabin.rows * places.length, seat, layout, deck };
+  });
+  return { rows, cabins, dividers, middles, deck: { deck, craft, front, rear, rearStartM, freeM: rearStartM - x } };
+}
+
+// The whole cabin. A design with doorsClear must leave every door free. One saved before that rule keeps all its seats: it is laid out clear of the doors when it fits that way, and just as it was when it doesn't (its deck then has blocked).
 export function planCabin(design, aircraft, catalog) {
-  const rows = [], cabins = [], dividers = [], middles = [], problems = [], decks = [];
+  const rows = [], cabins = [], dividers = [], middles = [], problems = [], decks = [], tooLong = (made) => made.deck.freeM < -catalog.pitchStepM / 2;
   for (const deck of decksOf(aircraft)) {
     const craft = deckOf(aircraft, deck), ends = endsOf(design, deck); if (!ends) { decks.push({ deck, craft, front: null, rear: null, rearStartM: craft.cabinLengthM, freeM: 0 }); continue; }
-    const front = find(catalog.front, ends.front), rear = find(catalog.rear, ends.rear); let x = front.lengthM, number = deck ? catalog.upperFirstRow : 1, before = false;
-    design.cabins.forEach((cabin, index) => {
-      if ((cabin.deck ?? 0) !== deck) return;
-      const seat = find(catalog.seats, cabin.seat), layout = find(catalog.layouts, cabin.layout), space = before && cabin.before ? find(catalog.between, cabin.before) : null;
-      if (space) { middles.push({ deck, cabin: index, startM: x, space }); x += space.lengthM; } else if (before) { dividers.push({ deck, xM: x + catalog.dividerM / 2 }); x += catalog.dividerM; }
-      before = true; const startM = x, places = seatsInRow(layout, seat, craft);
-      for (let r = 0; r < cabin.rows; r++) {
-        const exit = craft.exits.some((e) => e.atM >= x && e.atM < x + cabin.pitchM), pitchM = exit ? Math.max(cabin.pitchM, craft.exitRowPitchM) : cabin.pitchM;
-        rows.push({ cabin: index, deck, number: number++, xM: x, pitchM, exit, seats: places }); x += pitchM;
-      }
-      cabins[index] = { startM, endM: x, seats: cabin.rows * places.length, seat, layout, deck };
-      if (!layoutsFor(seat, craft, catalog).some((l) => l.id === cabin.layout)) problems.push({ kind: 'width', cabin: index });
-    });
-    const rearStartM = craft.cabinLengthM - rear.lengthM, freeM = rearStartM - x; if (freeM < -catalog.pitchStepM / 2) problems.unshift({ kind: 'length', byM: -freeM, deck });
-    decks.push({ deck, craft, front, rear, rearStartM, freeM });
+    let made = layDeck(design, deck, craft, ends, catalog, true);
+    if (tooLong(made) && !design.doorsClear) { const old = [true, false].map((exitRows) => layDeck(design, deck, craft, ends, catalog, false, exitRows)), fits = old.find((x) => !tooLong(x)); made = fits ?? old[1]; if (fits) made.deck.blocked = true; }
+    rows.push(...made.rows); dividers.push(...made.dividers); middles.push(...made.middles); decks.push(made.deck); made.cabins.forEach((c, i) => { cabins[i] = c; });
+    if (tooLong(made)) problems.unshift({ kind: 'length', byM: -made.deck.freeM, deck });
+    made.cabins.forEach((c, i) => { if (!layoutsFor(c.seat, craft, catalog).some((l) => l.id === c.layout.id)) problems.push({ kind: 'width', cabin: i }); });
   }
   const seats = sum(cabins.map((c) => c.seats)), spaces = spacesOf(design, catalog), total = (key) => sum(spaces.map((x) => x[key]));
   if (seats > aircraft.maxSeats) problems.push({ kind: 'seats', by: seats - aircraft.maxSeats });
@@ -179,9 +220,9 @@ export function shareRoom(design, aircraft, catalog, alone = false) {
 }
 // Neighbouring cabins that are the same in everything but where they stand, as one.
 export const joined = (design) => ({ ...design, cabins: design.cabins.reduce((list, c) => { const last = list.at(-1), same = last && ['class', 'seat', 'layout', 'deck', 'screens', 'power'].every((key) => last[key] === c[key]); if (same) last.rows += c.rows; else list.push({ ...c }); return list; }, []) });
-// Where one class is broken in two, the space between is moved to the nearest door, a few rows either way. The class keeps its rows.
+// Where one class is broken in two, the space between is moved to the nearest door, a few rows either way, wasting as little floor as it can. The class keeps its rows.
 function atDoors(design, aircraft, catalog) {
-  const away = (d, i) => { const { space, startM } = planCabin(d, aircraft, catalog).middles.find((m) => m.cabin === i), craft = deckOf(aircraft, d.cabins[i].deck); return Math.min(...[...craft.doors, ...craft.exits].map(({ atM }) => Math.max(0, startM - atM, atM - startM - space.lengthM))); };
+  const away = (d, i) => { const { space, startM } = planCabin(d, aircraft, catalog).middles.find((m) => m.cabin === i), craft = deckOf(aircraft, d.cabins[i].deck); return Math.min(...[...craft.doors, ...craft.exits].map(({ atM }) => Math.max(0, startM - atM, atM - startM - space.lengthM))) - planCabin(d, aircraft, catalog).decks[d.cabins[i].deck ?? 0].freeM; };
   return design.cabins.reduce((d, c, i) => {
     if (!c.before || d.cabins[i - 1].seat !== c.seat || d.cabins[i - 1].class !== c.class) return d; const { least, move } = catalog.spareRoom.breakRows[deckOf(aircraft, c.deck).body]; let best = d;
     for (let by = -move; by <= move; by++) { const made = { ...d, cabins: d.cabins.map((x, k) => (k === i ? { ...x, rows: x.rows - by } : k === i - 1 ? { ...x, rows: x.rows + by } : x)) }; if (made.cabins[i].rows >= least && made.cabins[i - 1].rows >= least && planCabin(made, aircraft, catalog).problems.length === 0 && away(made, i) < away(best, i) - catalog.pitchStepM) best = made; }

@@ -2,19 +2,29 @@
 import { DAY, HOUR, MINUTE, WEEK, localAt, mondayOf, offsetAt, weekday } from './clock.js';
 import { airlineOf, airlinesIn, fleetOf, flightsOn, networkOf, seatsIn, typeOf } from './airlines.js';
 import { howItGoes } from './boards.js';
-import { fillFloor, find, joined, planCabin, rowsThatFit } from './cabin.js';
+import { deckOf, fillFloor, find, joined, planCabin, rowsThatFit, spacesFor } from './cabin.js';
 import { chance } from './chance.js';
 import { airportOf } from './demand.js';
 
+// The same design with room for more rows in one cabin: legroom beyond the usual goes first, then the toilets and food spaces are swapped for shorter ones, whichever makes the most room, until the rows wanted fit.
+function withRoom(design, last, wanted, body, cat) {
+  const rows = (d) => rowsThatFit(d, last, body, cat), shorter = (list, id, craft) => { const now = find(list, id).lengthM; return spacesFor(list, craft).filter((x) => x.lengthM < now && x.toilets > 0).sort((a, b) => b.lengthM - a.lengthM)[0]; }; let best = design, most = rows(design); if (most >= wanted) return design;
+  const usual = { ...design, cabins: design.cabins.map((c, i) => (i === last ? c : { ...c, pitchM: Math.min(c.pitchM, Math.max(find(cat.seats, c.seat).minPitchM, find(cat.seats, c.seat).standardPitchM)) })) }; if (rows(usual) > most) { best = usual; most = rows(usual); }
+  for (let more = true; more && most < wanted;) {
+    more = false; const rear = shorter(cat.rear, best.rear, body), tries = [...best.cabins.flatMap((c, i) => { const x = c.before && shorter(cat.between, c.before, deckOf(body, c.deck ?? 0)); return x ? [{ ...best, cabins: best.cabins.with(i, { ...c, before: x.id }) }] : []; }), ...(rear ? [{ ...best, rear: rear.id }] : [])];
+    for (const d of tries) { const n = rows(d); if (n > most) { best = d; most = n; more = true; } }
+  }
+  return best;
+}
 // The layout an airline has in one of its aircraft: the ready-made one that suits its kind best, with rows added or taken out until it holds as many seats as the airline sells. Null when nobody has drawn that aircraft's cabin.
 export function cabinOf(world, airline, typeId) {
   const cat = world.cabin, body = world.aircraft.find((a) => a.id === typeId), choices = cat.starts.filter((s) => s.aircraft === typeId && (!s.like || s.like === airline.id)); if (!body || !choices.length) return null;
   const classes = (s) => joined(s).cabins.map((c) => c.class).join(), start = choices.find((s) => s.like) ?? world.airlines.kinds[airline.kind].cabins.map((want) => choices.find((s) => classes(s) === want)).find(Boolean) ?? choices[0];
-  const design = joined(start), sized = planCabin(design, body, cat).cabins.map((c) => c.seats), last = sized.indexOf(Math.max(...sized)), main = design.cabins[last], seat = find(cat.seats, main.seat), seats = seatsIn(world, airline, typeOf(world, typeId)), first = planCabin(design, body, cat), across = first.cabins[last].seats / main.rows, others = first.seats - first.cabins[last].seats;
+  let design = joined(start); const sized = planCabin(design, body, cat).cabins.map((c) => c.seats), last = sized.indexOf(Math.max(...sized)); let main = design.cabins[last]; const seat = find(cat.seats, main.seat), seats = seatsIn(world, airline, typeOf(world, typeId)), first = planCabin(design, body, cat), across = first.cabins[last].seats / main.rows, others = first.seats - first.cabins[last].seats;
   // The closest spacing decides how many rows can go in, then they spread out into the room that is left.
   const usual = main.pitchM, wanted = Math.max(1, Math.round((seats - others) / across)); let pitch = Math.max(usual, seat.minPitchM); main.pitchM = pitch; main.rows = wanted;
   while (rowsThatFit(design, last, body, cat) < wanted && pitch - cat.pitchStepM >= seat.minPitchM) main.pitchM = pitch = Number((pitch - cat.pitchStepM).toFixed(2));
-  main.rows = Math.min(wanted, rowsThatFit(design, last, body, cat));
+  design = withRoom(design, last, wanted, body, cat); main = design.cabins[last] = { ...design.cabins[last] }; main.rows = Math.min(wanted, rowsThatFit(design, last, body, cat));
   while (main.rows === wanted && pitch + cat.pitchStepM <= Math.max(usual, seat.standardPitchM ?? usual)) { main.pitchM = Number((pitch + cat.pitchStepM).toFixed(2)); if (rowsThatFit(design, last, body, cat) < wanted) { main.pitchM = pitch; break; } pitch = main.pitchM; }
   // Room left by the seats it doesn't have becomes toilets, food space and legroom.
   const filled = fillFloor(design, body, cat); return { design: filled, body, plan: planCabin(filled, body, cat) };
