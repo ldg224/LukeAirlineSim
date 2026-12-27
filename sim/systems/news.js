@@ -4,7 +4,7 @@ import { localAt } from '../clock.js';
 
 const within = (text, [least, most]) => text.trim().length >= least && text.trim().length <= most;
 export const news = {
-  data: ['news'],
+  data: ['news', 'living-news'],
   fill: (world, save, mine) => mine ?? { posts: [], next: 1, seen: save.advancedTo ?? save.foundedAt },
   usable: (world, mine) => Array.isArray(mine.posts) && Number.isFinite(mine.next) && Number.isFinite(mine.seen) && mine.posts.every((p) => typeof p.headline === 'string' && typeof p.body === 'string' && Number.isFinite(p.at) && (p.photo === null || typeof p.photo === 'string')),
 };

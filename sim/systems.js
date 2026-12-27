@@ -11,6 +11,7 @@
 //   changed   (world, save, what, out): what.kind is aircraft-joined, aircraft-left, week-started, week-stopped, route-opened, route-closed or cancelled.
 //   sway      (world, save, { from, to, day, at, craft }) => { pay, times }: dollars more a passenger would pay, and how many times likelier they are to choose us.
 //   market    (world, save, market, { from, to, at, day, normal }) => the route's market, changed. When normal is true, leave out anything that only happens on some dates. Asked for often, so remember what is slow to work out.
+//             A part that brings people of its own gives feeds, such as 1.02 for two in a hundred more. They are added once every part has had its say.
 //   fare      (world, save, route, from, day, fare) => the fare for one day.
 //   earns     (world, save, flight, sold) => { freight: 900 }, and costs (the same) => { crew: 700 }: money for one flight, both above zero.
 //   replaces  names of money the shared rules only estimate, and this part really works out: ['freight'].
@@ -52,13 +53,14 @@ import { rivals } from './systems/rivals.js';
 import { living } from './systems/living.js';
 import { sisters } from './systems/sisters.js';
 import { market } from './systems/market.js';
+import { greatReset } from './systems/great-reset.js';
 import { news } from './systems/news.js';
 import { inbox } from './systems/inbox.js';
 import { history } from './systems/history.js';
 
 // In the order they are asked. The ones that only report what happened come last.
 let list; const asked = new Map();
-export const systems = () => (list ??= Object.entries({ company, brand, orders, auctions, subFleets, seats, maintenance, personnel, gates, slots, loans, lounges, marketing, cargo, pricing, partnerships, alliance, ratings, rivals, living, sisters, market, news, inbox, history }));
+export const systems = () => (list ??= Object.entries({ company, brand, orders, auctions, subFleets, seats, maintenance, personnel, gates, slots, loans, lounges, marketing, cargo, pricing, partnerships, alliance, ratings, rivals, living, sisters, market, greatReset, news, inbox, history }));
 export function having(hook) { if (!asked.has(hook)) asked.set(hook, systems().filter(([, s]) => s[hook])); return asked.get(hook); }
 
 export const dataNames = () => having('data').flatMap(([, s]) => s.data);
@@ -79,7 +81,7 @@ export function swayOf(world, save, flight) {
 }
 // The same, one part at a time: [{ id, pay, times }], for showing why people choose a flight.
 export const swaysOf = (world, save, flight) => having('sway').map(([id, s]) => ({ id, pay: 0, times: 1, ...s.sway(world, save, flight) }));
-export const marketWith = (world, save, market, flight) => having('market').reduce((m, [, s]) => s.market(world, save, m, flight) ?? m, market);
+export function marketWith(world, save, market, flight) { const { feeds, ...all } = having('market').reduce((m, [, s]) => s.market(world, save, m, flight) ?? m, market); return feeds === undefined ? all : { ...all, peopleAWeek: all.peopleAWeek * feeds }; }
 export const fareWith = (world, save, route, from, day, fare) => having('fare').reduce((f, [, s]) => s.fare(world, save, route, from, day, f) ?? f, fare);
 export const isGrounded = (world, save, plane, flight) => having('grounded').some(([, s]) => s.grounded(world, save, plane, flight));
 // The first reason to cancel, or the latest time the aircraft is free.

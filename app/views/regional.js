@@ -4,6 +4,7 @@ import { named } from '../tail.js';
 import { dealParts } from '../deals.js';
 import { airlineOf, typeOf } from '../../sim/airlines.js';
 import { airportOf } from '../../sim/demand.js';
+import { isLiving } from '../../sim/living.js';
 import { flyingPrice, operatorsFor, regionalWeek, routesToFly } from '../../sim/partnerships.js';
 import { craftOf } from '../../sim/fleet.js';
 import { flightCosts, total } from '../../sim/costs.js';
@@ -17,12 +18,12 @@ export function show(root, ctx) {
   const { world, fmt } = ctx, { regional: rules, pay: prices, shown } = world.partnerships, part = dealParts(root, ctx, draw), { city, row } = part;
   const labelOf = (iata) => { const a = airportOf(world, iata); return `${a.city || a.name} (${iata})`; }, small = new Set(world.airlines.airlines.filter((a) => a.kind === 'regional').flatMap((a) => a.nations)), places = world.airports.filter((a) => small.has(a.country)).map((a) => a.iata).sort((a, b) => labelOf(a).localeCompare(labelOf(b)));
   if (kept?.founded !== ctx.save.foundedAt) kept = { founded: ctx.save.foundedAt, from: ctx.save.airline.home, to: '', airline: null, flights: rules.flights[rules.startFlights], generous: false, pay: prices.standard, ours: false, aircraft: null, route: null, find: '' };
-  const operators = () => (kept.from && kept.to && kept.from !== kept.to ? operatorsFor(world, kept.from, kept.to) : []), chosen = () => operators().find((x) => x.airline === kept.airline), ask = () => { const { airline, type } = chosen(), { from, to, flights, generous } = kept; return { kind: 'regional', airline, type, from, to, flights, pay: kept.pay, ...part.termDates(kept), ...(generous && { generous: true }) }; }, full = (w) => fmt.percent(w.load), says = (v) => `${fmt.whole(v)}% <small>of Usual</small>`;
+  const operators = () => (kept.from && kept.to && kept.from !== kept.to ? operatorsFor(world, kept.from, kept.to, ctx.save, part.day()) : []), chosen = () => operators().find((x) => x.airline === kept.airline), ask = () => { const { airline, type, registration } = chosen(), { from, to, flights, generous } = kept; return { kind: 'regional', airline, type, ...(registration && { registration }), from, to, flights, pay: kept.pay, ...part.termDates(kept), ...(generous && { generous: true }) }; }, full = (w) => fmt.percent(w.load), says = (v) => `${fmt.whole(v)}% <small>of Usual</small>`;
   // Flying for a bigger airline: one of our aircraft, and the routes they could give it.
   const plane = () => ctx.save.fleet.find((a) => a.id === kept.aircraft) ?? ctx.save.fleet[0], theirs = () => { const p = plane(); if (!p) return []; const craft = craftOf(world, p), text = kept.find.trim().toLowerCase(), day = part.day(); return world.airlines.airlines.flatMap((a) => routesToFly(world, ctx.save, a.id, craft, day).map((r) => ({ ...r, airline: a }))).filter((r) => !text || r.airline.name.toLowerCase().includes(text) || r.route.split('-').some((x) => labelOf(x).toLowerCase().includes(text))).sort((x, y) => y.flights - x.flights); }, keyOf = (r) => `${r.airline.id} ${r.route}`;
   const flyAsk = () => { const [airline, route] = kept.route.split(' '), [from, to] = route.split('-'); return { kind: 'flying', airline, aircraft: plane().id, from, to, flights: kept.flights, pay: kept.pay, ...part.termDates(kept) }; }, now = () => (kept.ours ? kept.route && plane() && flyAsk() : chosen() && ask());
   function picks() {
-    if (!kept.to || kept.from === kept.to) return '<p class="empty">Choose two different airports in one country.</p>'; const list = operators(); if (!list.length) return '<p class="empty">No small airline can fly this. It may be too far, too close, or need a longer runway.</p>'; if (!chosen()) kept.airline = list[0].airline;
+    if (!kept.to || kept.from === kept.to) return '<p class="empty">Choose two different airports in one country.</p>'; const list = operators(); if (!list.length) return `<p class="empty">${isLiving(ctx.save) ? 'No other airline has a small aircraft standing still that can fly this. Look again in a few days.' : 'No small airline can fly this. It may be too far, too close, or need a longer runway.'}</p>`; if (!chosen()) kept.airline = list[0].airline;
     return list.map((x) => `<label class="pa-pick"><input type="radio" name="pa-airline" value="${x.airline}" ${x.airline === kept.airline ? 'checked' : ''}><span><b>${named(airlineOf(world, x.airline))}</b><small>${esc(typeOf(world, x.type).name)}</small></span><small>${fmt.whole(x.seats)} Seats</small></label>`).join('');
   }
   function flyPicks() {

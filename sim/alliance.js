@@ -23,7 +23,7 @@ export function inviteChance(world, save, airline) {
   const parts = [{ name: 'How Keen They Are', points: airlineOf(world, airline).keen }, { name: 'New Alliance', points: -world.allianceRules.invitePoints }, { name: 'Your Image', points: Math.round((wholeImage(world, save) - world.marketing.usual) * world.allianceRules.points.image) }, { name: 'Members So Far', points: Math.min(world.allianceRules.points.newPlaceMost, allies(world, save).length * world.allianceRules.points.aircraft) }].filter((p) => p.points); return { percent: Math.round(limit(add(parts, (p) => p.points), world.partnerships.leastChance, world.partnerships.mostChance)), parts };
 }
 // Airlines in no alliance, the player's included.
-export const freeAirlines = (world, save) => { const mine = allies(world, save); return world.airlines.airlines.filter((a) => !allianceOf(world, a.id) && !mine.includes(a.id)); };
+export const freeAirlines = (world, save) => { const mine = allies(world, save), { living } = save; return world.airlines.airlines.filter((a) => (!living || living.airlines[a.id]) && !allianceOf(world, a.id) && !mine.includes(a.id)); };
 // Letters and numbers only, in capitals. One is made from the name when none is given: the first letter of each word, or the start of a single word.
 export function codeFor({ allianceRules: { codeLength: [least, most] } }, name, code = '') { const clean = (x) => x.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, most), given = clean(code), first = clean(name.split(/\s+/).map((w) => w.replace(/[^a-z0-9]/gi, '').slice(0, 1)).join('')); return given || (first.length >= least ? first : clean(name)); }
 // Whether another airline could still join: the player, the members and everyone invited all count.

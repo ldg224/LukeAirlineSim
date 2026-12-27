@@ -1,7 +1,13 @@
-{ "note": "The film that plays when an airline is started: one day of flying, from a night landing to sunset. Words in {} are filled in from the player's airline and the map.",
+{ "note": "The film that plays when an airline is started: one day of flying, from a night landing to sunset. afterReset is the film an airline in the new world gets instead: The Great Reset, in five photos. Words in {} are filled in from the player's airline and the map.",
   "shots": [
     { "photo": "night-landing", "line": "Every airline has a first day." },
     { "photo": "bass-strait", "line": "Yours starts in {home}." },
     { "photo": "murray-river", "line": "{airports} airports.\n{countries} countries and territories." },
     { "photo": "reef", "line": "Where you fly is up to you." },
-    { "photo": "jet-sunset", "line": "{cash} in the bank.\nNo aircraft yet." } ] }
+    { "photo": "jet-sunset", "line": "{cash} in the bank.\nNo aircraft yet." } ],
+  "afterReset": [
+    { "photo": "stored-boeings", "line": "In one month, ten airlines missed their rent." },
+    { "photo": "plane-at-dusk", "line": "So the owners came and took their planes back." },
+    { "photo": "old-727", "line": "They left fifty.\nMost weren't worth the fuel." },
+    { "photo": "empty-hall", "line": "Nobody has flown out of {home} in weeks." },
+    { "photo": "wagga-runway", "line": "You've got {cash}\nand first pick of what's left." } ] }

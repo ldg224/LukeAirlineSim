@@ -1,9 +1,11 @@
 // The film shown when an airline is started: real photos, moving slowly, with a line of words over each. The shots and their
-// words are in data/intro.json, the timings in styles/tokens.css. Skip ends it early.
+// words are in data/intro.json, the timings in styles/tokens.css. An airline that starts after The Great Reset gets a film of its own. Skip ends it early.
 import { esc, logo } from './dom.js';
 
+const shotsOf = ({ intro, living }) => (living.on ? intro.afterReset : intro.shots);
+
 // Fetches the photos while the player is still filling in the form, so the film never shows a half-loaded picture.
-export const loadFilm = ({ intro, photos }) => Promise.all(intro.shots.map(async ({ photo }) => { const img = new Image(); img.src = photos[photo].file; await img.decode(); return img; })).catch(() => null);
+export const loadFilm = (world) => Promise.all(shotsOf(world).map(async ({ photo }) => { const img = new Image(); img.src = world.photos[photo].file; await img.decode(); return img; })).catch(() => null);
 
 // Plays the film and leaves its last shot up, so the next effect can cover it. Gives back the film to take away, or nothing if it could not be shown.
 export async function playFilm(app, { world, loading, words, mostWaitMs }) {
@@ -12,7 +14,7 @@ export async function playFilm(app, { world, loading, words, mostWaitMs }) {
   try {
     const images = await Promise.race([loading, new Promise((r) => { setTimeout(r, mostWaitMs, null); })]);
     if (!images) return null;
-    const { shots } = world.intro, film = document.createElement('section'), fill = (line) => line.replace(/\{(\w+)\}/g, (_, key) => words[key]);
+    const shots = shotsOf(world), film = document.createElement('section'), fill = (line) => line.replace(/\{(\w+)\}/g, (_, key) => words[key]);
     film.className = 'film'; film.setAttribute('aria-label', 'Introduction'); film.style.setProperty('--shots', shots.length);
     film.innerHTML = `${shots.map(({ photo, line }, n) => { const p = world.photos[photo]; return `<figure style="--n:${n};--focus:${esc(p.focus)}"><p>${esc(fill(line))}</p><figcaption>${esc(p.shows)}. Photo: ${esc(p.by)}, ${esc(p.licence)}</figcaption></figure>`; }).join('')}${logo(world.settings.game.name)}<button type="button">Skip</button><i></i>`;
     film.querySelectorAll('figure').forEach((figure, n) => { images[n].alt = ''; figure.prepend(images[n]); });

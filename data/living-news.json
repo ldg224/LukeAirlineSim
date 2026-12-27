@@ -1,0 +1,81 @@
+{
+  "about": "What the News says about the other airlines after The Great Reset, and why, from save.living.moves. Only real news is told: fares, orders, airlines that start, close or run short of money, deals, and one that leaves a route of the player's. An aircraft that goes to work, moves or is given back is only in Route Changes (the user's rule). {words} are filled in. {place} is one route, or how many, and {where} says where in a sentence: from Perth to Broome, or on 3 routes with their names. stories go by what happened and why. big ones are always told. Of the rest, a day has up to nearADay on the player's routes and aDay of the others, with sameAWeek of one kind from the others, or what ofKind says, and never one airline twice in a week. They appear between the hours from and until of the day it happened. numbers are written out as far as they go. On Your Routes says the same reasons in fewer words (app/race.js)",
+  "estimate": ["nearADay", "aDay", "sameAWeek", "ofKind", "from", "until"],
+  "nearADay": 2,
+  "aDay": 1,
+  "sameAWeek": 2,
+  "ofKind": {"ordered": 3},
+  "from": 6,
+  "until": 20,
+  "numbers": ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"],
+  "big": ["closed-cannot-pay", "closed-losing-money", "started-new-owners", "trouble-cannot-pay", "rival-codeshare", "rival-host"],
+  "photos": {"closed-cannot-pay": "stored-boeings", "closed-losing-money": "stored-boeings"},
+  "stories": {
+    "closed-cannot-pay": {
+      "headlines": ["{airline} Has Gone Broke", "It's Over for {airline}"],
+      "leads": ["{airline} couldn't pay its bills, and has closed. It had owed money for {brokeWeeks}.", "After {brokeWeeks} of owing money, {airline} has run out of time. It couldn't pay its bills, and it has closed."],
+      "ends": ["{leftBehind}"] },
+    "closed-losing-money": {
+      "headlines": ["{airline} Gives Up", "{airline} Has Closed"],
+      "leads": ["{airline} went {emptyWeeks} without a single aircraft. Now it has closed."],
+      "ends": ["Nobody will miss a flight, as there weren't any."] },
+    "started-new-owners": {
+      "headlines": ["{airline} Is Back", "New Owners for {airline}"],
+      "leads": ["{airline} closed {ago} ago. New owners have bought the name, and they're starting again with {cash}."],
+      "ends": ["{firstPlane}"] },
+    "started-first-day": {
+      "headlines": ["{airline} Is Starting Up", "{airline} Finally Gets Going", "{airline} Makes a Start", "{airline} Is Ready to Go"],
+      "leads": ["{airline} has had its licence for {waited}, the same as everybody else. Now it's starting up in {home}.", "{airline} got its {cash} when everybody else did. It's only now getting going, from {home}."],
+      "ends": ["{firstPlane}"] },
+    "trouble-cannot-pay": {
+      "headlines": ["{airline} Is Behind on Its Bills", "{airline} Is Short of Money"],
+      "leads": ["{airline} owes more than it has. It's giving aircraft back, which saves on rent."],
+      "ends": ["It has {weeksLeft} to catch up. After that, it closes."] },
+    "fare-down-price-war": {
+      "headlines": ["{airline} Cuts Its Fares Again", "A Price War on {place}", "{airline} Goes Even Cheaper"],
+      "leads": ["{airline} has cut its fares again {where}.", "It's a price war {where}, and {airline} has just gone lower.", "Fares are down again {where}. This time it's {airline}."],
+      "ends": ["It can't be making much at that price. Passengers aren't complaining.", "Anyone else there has to go cheaper too, or lose passengers.", "Somebody has to stop first.", ""] },
+    "fare-down-undercut-you": {
+      "headlines": ["{airline} Answers Your Fares", "{airline} Takes You On"],
+      "leads": ["{airline} has cut its fares {where}, as yours were lower.", "Your fares were lower {where}. {airline} noticed, and has cut its own.", "{airline} was losing passengers to you {where}. Its fares are down from today."] },
+    "fare-down-undercut": {
+      "headlines": ["{airline} Takes On {other}", "Cheaper Seats on {place}", "{airline} Cuts Its Fares", "{airline} Goes After {other}", "Lower Fares on {place}"],
+      "leads": ["{airline} has cut its fares {where}, as {other} was cheaper.", "{other} had the lower fares {where}, so {airline} has cut its own.", "{airline} didn't like {other} being cheaper {where}. Its fares are down from today.", "{other} was cheaper {where}. {airline} has cut its fares to get those passengers back."],
+      "ends": ["", "Now it's up to {other}.", "Good news if you're the one buying the ticket.", ""] },
+    "fare-down-empty-flights": {
+      "headlines": ["{airline} Can't Fill Its Planes", "Empty Seats at {airline}", "Lower Fares on {place}"],
+      "leads": ["Too many seats were empty {where}, so {airline} has cut its fares there.", "{airline} has been carrying a lot of empty seats {where}. It's trying lower fares."],
+      "ends": ["It was selling {filled} of them."] },
+    "fare-up-full-flights": {
+      "headlines": ["{airline} Puts Its Fares Up", "Full Flights, Higher Fares at {airline}", "{airline} Wants More for {place}", "Fares Go Up at {airline}", "It's Getting Hard to Find a Seat on {airline}"],
+      "leads": ["{airline} sold {filled} of its seats {where}, so it's charging more.", "Flights are full {where}, and {airline} has put its fares up.", "From today it costs more to fly {where}. {airline} was selling {filled} of its seats at the old price.", "{airline} is close to full {where}. It sold {filled} of its seats, so the price has gone up."],
+      "ends": ["", "There may be room there for somebody else.", "It'll go on until somebody else turns up.", "Book early.", ""] },
+    "ordered": {
+      "headlines": ["{airline} Orders {Count} {types}", "{Count} New {types} for {airline}"],
+      "leads": ["{airline} has ordered {count} new {types}. {arrives}"] },
+    "left-losing-money": {
+      "headlines": ["{airline} Pulls Out of {place}", "{airline} Drops {place}"],
+      "leads": ["{airline} has stopped flying {where}, as it was losing money.", "{airline} was losing money {where}, and has given up on it."],
+      "ends": ["That's one fewer airline for you to beat there."] },
+    "left-better-elsewhere": {
+      "headlines": ["{airline} Pulls Out of {place}", "{airline} Drops {place}"],
+      "leads": ["{airline} has stopped flying {where}. It thinks it can do better somewhere else."],
+      "ends": ["That's one fewer airline for you to beat there."] },
+    "left-cannot-pay": {
+      "headlines": ["{airline} Drops {place}"],
+      "leads": ["{airline} has stopped flying {where}. It couldn't pay the rent on the aircraft it used there."],
+      "ends": ["That's one fewer airline for you to beat there."] },
+    "left-old-aircraft": {
+      "headlines": ["{airline} Drops {place}"],
+      "leads": ["{airline} has stopped flying {where}. The aircraft it used there was too old."],
+      "ends": ["That's one fewer airline for you to beat there."] },
+    "rival-codeshare": {
+      "headlines": ["{airline} Teams Up with {other}"],
+      "leads": ["{airline} and {other} have made a deal to sell seats on each other's flights."],
+      "ends": ["{airline} had asked {you} first."] },
+    "rival-host": {
+      "headlines": ["{airline} Will Use {others} Lounge", "{airline} and {other} Share a Lounge"],
+      "leads": ["{airlines} passengers will use {others} lounge in {city} from now on."],
+      "ends": ["{airline} had asked {you} first."] }
+  }
+}
