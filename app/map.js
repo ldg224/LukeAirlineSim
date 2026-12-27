@@ -139,10 +139,10 @@ export function createMap(host, { settings, astro, airports, home, onSelect, onH
     drawTrack(ctx, colours, px); yield; yield* drawPlanes(ctx, colours, px, width, height, NOW(), straight);
   }
   // An airline's own colour, made lighter where the ground is dark, the way its badge is. Without one it is the player's. A browser that can't work it out keeps the plain colour.
-  // Kept as plain red, green and blue, which a canvas reads far quicker.
+  // Kept as a plain hex colour, which a canvas reads far quicker, and the same one seen through.
   const test = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
   function shade(colour) {
-    const { colours } = now, had = (colours.shades ??= new Map()), key = colour ?? ''; if (!had.has(key)) { test.fillStyle = colour ?? colours.live; if (colour) test.fillStyle = `oklch(from ${colour} max(l, ${colours.value('plane-light')}) c h)`; test.fillRect(0, 0, 1, 1); const [r, g, b] = test.getImageData(0, 0, 1, 1).data; had.set(key, { solid: `rgb(${r}, ${g}, ${b})`, clear: `rgba(${r}, ${g}, ${b}, 0)` }); } return had.get(key);
+    const { colours } = now, had = (colours.shades ??= new Map()), key = colour ?? ''; if (!had.has(key)) { test.fillStyle = colour ?? colours.live; if (colour) test.fillStyle = `oklch(from ${colour} max(l, ${colours.value('plane-light')}) c h)`; test.fillRect(0, 0, 1, 1); const solid = `#${[...test.getImageData(0, 0, 1, 1).data].slice(0, -1).map((v) => v.toString(2 ** (2 * 2)).padStart(2, '0')).join('')}`; had.set(key, { solid, clear: `${solid}00` }); } return had.get(key);
   }
   // Where an aircraft is now. share is how far along it is, or gives it when asked.
   const shareOf = (f) => (typeof f.share === 'function' ? f.share() : f.share), spotNow = (f) => along(f.a, f.b, shareOf(f));

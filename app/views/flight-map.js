@@ -39,9 +39,10 @@ export function show(root, ctx, focus = null, at = '') {
   let regs = new Map();
   const regsOf = (id) => { if (!regs.has(id)) regs.set(id, new Map(planesOf(world, save, id, ctx.now()).filter((p) => p.flight).map((p) => [p.flight.number, p.registration]))); return regs.get(id); };
   const regOf = (f) => (f.airline ? regsOf(f.airline).get(f.number) : f.registration) ?? '';
-  const words = (f) => { const x = flown(f), ends = [f.from, f.to].map((c) => airportOf(world, c)); return plain(`${f.number} ${x.name} ${x.iata} ${x.icao} ${ends.map((a) => `${a.iata} ${placeName(a)} ${a.name}`).join(' ')} ${typeOf(world, f.type).name} ${regOf(f)}`); };
-  // Every word typed has to be somewhere in the flight's number, airline, airports or aircraft.
-  const isOn = (f) => !off.has(lineOf(f)), asked = () => plain(find).split(/\s+/).filter(Boolean), fits = (f) => isOn(f) && asked().every((w) => words(f).includes(w));
+  const words = (f) => { const x = flown(f), ends = [f.from, f.to].map((c) => airportOf(world, c)); return plain(`${f.number} ${f.number.slice(2)} ${x.name} ${x.iata} ${x.icao} ${ends.map((a) => `${a.iata} ${placeName(a)} ${a.name}`).join(' ')} ${typeOf(world, f.type).name} ${regOf(f)}`); };
+  // Every word typed has to start a word of the flight's number, airline, airports or aircraft, so T7 never finds JT 719. Digits may come after letters, so 320 finds an A320.
+  const starts = (text, w) => { for (let i = text.indexOf(w); i >= 0; i = text.indexOf(w, i + 1)) if (!i || /[^a-z\d]/.test(text[i - 1]) || (/\d/.test(w[0]) && /[a-z]/.test(text[i - 1]))) return true; return false; };
+  const isOn = (f) => !off.has(lineOf(f)), asked = () => plain(find).split(/\s+/).filter(Boolean), fits = (f) => isOn(f) && asked().every((w) => starts(words(f), w));
   let shown = new Set();
   const flight = () => list.find((f) => f.id === chosen);
 
@@ -53,10 +54,11 @@ export function show(root, ctx, focus = null, at = '') {
     map.setTrack(f ? { id: f.id, from: f.from, to: f.to, share: () => shareFlown(f, now()), colour: f.airline ? flown(f).colour : null, ...rules.track } : null);
     map.setFlying(list.filter((x) => isOn(x) && (!hide || !find.trim() || shown.has(x.id))).sort((p, q) => rank(p) - rank(q)).map((x) => ({ id: x.id, from: x.from, to: x.to, share: () => shareFlown(x, now()), lasts: x.landsAt - x.leavesAt, shape: planeShape(world, x.type), colour: x.airline ? flown(x).colour : null, big: !x.airline || x.id === chosen, trail: !x.airline && yours, dim: x.id !== chosen && !shown.has(x.id), tag: x.number.replace(/^(..)/, '$1 '), more: [flown(x).name, `${x.from} to ${x.to}`, typeOf(world, x.type).name] })));
   }
+  const landing = (f, now, before, after = '') => (f.landsAt - now < MINUTE ? 'Landing Now' : `${before}${fmt.lasts(f.landsAt - now)}${after}`);
   // What changes by the second in a flight's panel.
   function tell() {
     const f = flight(); if (!f) return; const now = ctx.now(), share = shareFlown(f, now), km = distanceKm(airportOf(world, f.from), airportOf(world, f.to), world.astronomy), { feet, kmh, way } = heightNow(world, f, now), say = (name, text) => { panel.querySelector(`[data-${name}]`).textContent = text; }, turn = map.headingOf(f.id);
-    panel.querySelector('.sky-bar').style.setProperty('--v', share); say('flown', `${fmt.km(km * share)} Flown`); say('left', `${fmt.km(km * (1 - share))}, ${fmt.lasts(f.landsAt - now)} to Go`);
+    panel.querySelector('.sky-bar').style.setProperty('--v', share); say('flown', `${fmt.km(km * share)} Flown`); say('left', landing(f, now, `${fmt.km(km * (1 - share))}, `, ' to Go'));
     say('feet', `${fmt.whole(feet)} ft`); say('way', way > 0 ? 'Climbing' : way < 0 ? 'Coming Down' : 'Level'); say('kmh', `${fmt.whole(Math.round(kmh))} km/h`); say('heading', turn === null ? '' : `${String(Math.round(turn) % 360).padStart(2 + 1, '0')}°`);
   }
   // Draws a box again without losing the keyboard's place in it.
@@ -88,7 +90,7 @@ export function show(root, ctx, focus = null, at = '') {
         <p class="sky-do"><button type="button" class="button" data-follow aria-pressed="${following}">${icon('locate-fixed')}${following ? 'Stop Following' : 'Follow'}</button>${f.airline ? '' : `<a class="button" href="#operating-flights/${encodeURIComponent(f.id)}">Open Flight</a>`}</p></div>`); if (opened) panel.scrollTop = 0;
     }
     $('[data-heading]').textContent = find.trim() ? fmt.count(all.length, 'Flight', 'Flights') : 'Next to Land';
-    redo($('[data-list]'), `${all.length ? `<ul class="net-side-list sky-list">${all.slice(0, most).map((x) => `<li><button type="button" data-flight="${esc(x.id)}" ${x.id === chosen ? 'aria-current="true"' : ''}><span><b>${flightNumber(x.number)}</b><small>${named(flown(x))}</small></span><span><b>${x.from} to ${x.to}</b><small>Lands in ${fmt.lasts(x.landsAt - now)}</small></span></button></li>`).join('')}</ul>${all.length > most ? '<p class="list-more"><button type="button" class="button" data-more>Show More</button></p>' : ''}`
+    redo($('[data-list]'), `${all.length ? `<ul class="net-side-list sky-list">${all.slice(0, most).map((x) => `<li><button type="button" data-flight="${esc(x.id)}" ${x.id === chosen ? 'aria-current="true"' : ''}><span><b>${flightNumber(x.number)}</b><small>${named(flown(x))}</small></span><span><b>${x.from} to ${x.to}</b><small>${landing(x, now, 'Lands in ')}</small></span></button></li>`).join('')}</ul>${all.length > most ? '<p class="list-more"><button type="button" class="button" data-more>Show More</button></p>' : ''}`
         : `<p class="empty">${find.trim() ? '<b>No Flight Found</b>Nothing in the air matches. Try an airline, a city or a flight number.' : off.size ? '<b>Nobody to Show</b>None of the airlines switched on have an aircraft in the air.' : '<b>Nobody in the Air</b>Aircraft show here once they take off.'}${off.size ? '<button type="button" class="button" data-all>Show All Airlines</button>' : ''}</p>`}`);
     drawLines(); send(); tell();
   }
