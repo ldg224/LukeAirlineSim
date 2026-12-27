@@ -11,7 +11,6 @@ import { fullLoadKm, loadLimit, personWeight } from '../../sim/payload.js';
 import { roomFor } from '../../sim/cargo.js';
 import { deliveriesOf, levelNow, marketOf, newQuote, readyNow, stillMade, typesNow } from '../../sim/aircraft-market.js';
 import { isLiving } from '../../sim/living.js';
-import { YOU, onOrder } from '../../sim/market.js';
 import { checkRegistration, nextLetters, orderNew } from '../../sim/systems/orders.js';
 
 const HOURS = 24;
@@ -30,15 +29,8 @@ export function show(root, ctx, id) {
 }
 // "3 ready now, then 1 every 12 days"
 function waitOf({ world, save, fmt, now }, type) {
-  // After The Great Reset the makers share out what they build, so there is one line for every type.
-  if (isLiving(save)) return `Next one ${fmt.date(deliveriesOf(world, save, type.id, 1, now()).days[0], ctxZone(world, save))}`;
   const ready = readyNow(world, save, type.id, now()), { days, gapDays } = deliveriesOf(world, save, type.id, 1, now()), every = `then 1 every ${gapDays < 1 ? fmt.count(gapDays * HOURS, 'hour', 'hours') : `${fmt.one(gapDays).replace(/\.0$/, '')} days`}`;
   return ready ? `${fmt.whole(ready)} ready now, ${every}` : `Next one ${fmt.date(days[0], ctxZone(world, save))}, ${every}`;
-}
-// Why no more can be ordered now, and when one can again, or nothing while there is room.
-function fullUntil({ world, save, fmt }) {
-  const { mostOnOrder } = world.market.makers, dues = save.orders.waiting.map((w) => w.dueAt).sort((a, b) => a - b); if (dues.length < mostOnOrder) return '';
-  return `You have ${fmt.whole(dues.length)} on order, the most an airline can have at once. You can order again from ${fmt.day(dues[dues.length - mostOnOrder], ctxZone(world, save))}.`;
 }
 const ctxZone = (world, save) => world.airports.find((a) => a.iata === save.airline.home).zone;
 
@@ -58,7 +50,7 @@ function showList(root, ctx, types) {
   const bars = (key) => { const [, value] = spans[key], [low, high] = ends[key], counts = Array(rules.bars).fill(0); for (const t of types) if (value(t) >= low && value(t) <= high) counts[Math.min(rules.bars - 1, Math.floor(((value(t) - low) / (high - low)) * rules.bars))]++; return `<span class="am-bars" aria-hidden="true">${counts.map((n) => `<i style="--v:${n / Math.max(...counts)}"></i>`).join('')}</span>`; };
   const slide = (key) => { const [name] = spans[key], [low, high] = ends[key]; return `<fieldset class="am-slide"><legend>${name}<b data-span="${key}"></b></legend>${bars(key)}<span class="am-two"><input type="range" data-least="${key}" aria-label="${name}, from" min="${low}" max="${high}" step="any" value="${asked.least[key] ?? low}"><input type="range" data-most="${key}" aria-label="${name}, to" min="${low}" max="${high}" step="any" value="${asked.most[key] ?? high}"></span></fieldset>`; };
   const makers = [...new Set(types.map((t) => t.maker))].sort((a, b) => a.localeCompare(b)), mine = save.routes.map((r) => [r.ends.join('-'), r.ends.map((x) => placeName(portOf(x))).join(' to ')]);
-  root.innerHTML = `<div class="page am">${pageHead('Order New', `Aircraft straight from their maker, with the cabin you choose already fitted.${isLiving(save) ? ` The makers hand over ${fmt.whole(world.market.makers.aWeek)} a week, shared by every airline. ${fullUntil(ctx) || `Each airline can have ${fmt.whole(world.market.makers.mostOnOrder)} on order at once.`}` : ''}`)}
+  root.innerHTML = `<div class="page am">${pageHead('Order New', `Aircraft straight from their maker, with the cabin you choose already fitted.`)}
     ${save.orders.waiting.length ? `<section class="card"><header class="card-head"><h2>On Order</h2></header><ul class="am-waiting">${[...save.orders.waiting].sort((a, b) => a.dueAt - b.dueAt).map((w) => `<li><b>${esc(w.registration)}</b><span>${esc(typeFacts(world, w.type).name)}</span><span>${fmt.date(w.dueAt, home.zone)}</span></li>`).join('')}</ul></section>` : ''}
     <section class="card am-fits"><h2>Check a Route</h2><div class="am-route">${mine.length ? `<p class="field"><label for="am-mine">Your Routes</label><select id="am-mine"><option value="">Choose One</option>${options(mine)}</select></p>` : ''}${airportBox('from', 'From', portOf(asked.from))}${airportBox('to', 'To', portOf(asked.to))}<p class="field"><label for="am-seats">Seats Needed</label><input id="am-seats" type="number" inputmode="numeric" min="1" placeholder="Any" value="${asked.seats ?? ''}"></p></div><p data-fit role="status"></p></section>
     <section class="card am-ask"><div class="picker search am-find">${icon('search')}<input type="search" data-words value="${esc(asked.words)}" placeholder="Aircraft, Family or Maker" aria-label="Find an aircraft" autocomplete="off"></div>
@@ -119,7 +111,7 @@ function showList(root, ctx, types) {
 
 function showType(root, ctx, type) {
   const { world, save, fmt, home, planOf } = ctx, rules = world.orders, facts = typeFacts(world, type.id), { engines } = marketOf(world, type.id), zone = home.zone, prefix = world.registrations.prefixes[home.country];
-  const living = isLiving(save), full = living ? fullUntil(ctx) : '', level = levelNow(world, save), room = living ? world.market.makers.mostOnOrder - onOrder(save, YOU) : rules.mostAtOnce, most = Math.max(1, Math.min(rules.mostAtOnce, room)), terms = living ? world.market.rent : rules.leaseNew, trip = `order-new/${type.id}`, back = pickedFor(trip), choices = cabinsFor(ctx, type.id), cabins = [...choices.mine, ...choices.ready], want = { finance: 'lease', years: rules.leaseNew.usual, engines: engines[0], count: 1, winglets: false, tanks: 0, letters: '', ...orders.get(type.id) }; orders.set(type.id, want); want.count = Math.min(want.count, most);
+  const living = isLiving(save), level = levelNow(world, save), most = rules.mostAtOnce, terms = living ? world.market.rent : rules.leaseNew, trip = `order-new/${type.id}`, back = pickedFor(trip), choices = cabinsFor(ctx, type.id), cabins = [...choices.mine, ...choices.ready], want = { finance: 'lease', years: rules.leaseNew.usual, engines: engines[0], count: 1, winglets: false, tanks: 0, letters: '', ...orders.get(type.id) }; orders.set(type.id, want); want.count = Math.min(want.count, most);
   // The order stays as it was while a cabin is designed for it. Only a cabin that is gone, or no longer fits, is chosen again.
   if (back) want.cabin = back; if (!cabins.some(([key]) => key === want.cabin)) want.cabin = cabins[0]?.[0];
   let letters = want.letters || nextLetters(world, save); const design = () => cabins.find(([key]) => key === want.cabin)[1], ask = () => ({ type: type.id, count: want.count, finance: want.finance, years: want.years, design: design(), engines: want.engines, winglets: want.winglets, tanks: want.tanks, letters, level });
@@ -139,7 +131,7 @@ function showType(root, ctx, type) {
     <section class="card am-step"><h2>Load and Range</h2><p class="dim">A full cabin and its bags always fit. On long flights the fuel weighs more, so less freight fits beside them.</p><div class="am-route">${['from', 'to'].map((key) => airportBox(key, key === 'from' ? 'From' : 'To', portOf(asked[key]))).join('')}</div><div data-load></div><p class="field"><label for="am-km">Distance <b data-km></b></label><input id="am-km" type="range" min="0" step="any" style="--v:0"></p><dl class="am-tiles" data-carry aria-live="polite"></dl><p class="hint">Weights are estimates.</p></section></div>
     <aside class="card am-sum"><h2>Your Order</h2><div class="field"><label for="count">How Many</label><div class="stepper"><button type="button" data-step="-1" aria-label="One fewer">${icon('minus')}</button><input id="count" type="number" min="1" max="${most}" value="${want.count}"><button type="button" data-step="1" aria-label="One more">${icon('add')}</button></div><small class="dim">${[...(living ? [`${fmt.whole(world.market.makers.mostOnOrder)} on order at once, at most`] : []), ...rules.discounts.filter(([from]) => from <= most).map(([from, off]) => `${fmt.whole(from)} or more: ${fmt.percent(off)} off`)].join('<br>')}</small></div>
       <div class="field"><label for="letters">First Registration</label><div class="reg"><span>${esc(prefix)}</span><input id="letters" maxlength="${world.registrations.letters}" autocomplete="off" spellcheck="false" value="${esc(letters)}" aria-describedby="am-problem"></div></div>
-      <table class="facts am-lines"><tbody data-lines></tbody></table><h3>Delivery</h3><ol class="am-days" data-days></ol><p class="problem" id="am-problem" role="alert"></p>${room < 1 ? `<p>${full}</p>` : ''}<button type="button" class="button is-main" data-go ${room < 1 ? 'hidden' : ''}></button><p class="hint" data-hint></p><p class="hint">Prices are estimates made from published lists and valuations.</p></aside></div></div>`;
+      <table class="facts am-lines"><tbody data-lines></tbody></table><h3>Delivery</h3><ol class="am-days" data-days></ol><p class="problem" id="am-problem" role="alert"></p><button type="button" class="button is-main" data-go></button><p class="hint" data-hint></p><p class="hint">Prices are estimates made from published lists and valuations.</p></aside></div></div>`;
   const $ = (s) => root.querySelector(s), problem = $('#am-problem');
   // The freight that still fits beside a full cabin at every distance. The line is flat until fuel starts to take weight from the load. The two airports are marked on it, past its end when they are too far apart.
   function drawLoad() {
@@ -172,7 +164,7 @@ function showType(root, ctx, type) {
   $('[data-go]').onclick = () => {
     const wrong = checkRegistration(world, save, letters); problem.textContent = wrong; box.setAttribute('aria-invalid', String(Boolean(wrong))); if (wrong) { box.focus(); return; }
     let made = null; const done = ctx.act('orders', (_, mine, out) => { const result = orderNew(world, mine, out, ask(), ctx.now()); made = result.made; return result; });
-    if (done.problem) { problem.textContent = done.problem.text ?? (done.problem.kind === 'cash' ? `You are ${fmt.money(done.problem.short)} short.` : done.problem.kind === 'most' ? full : 'This order could not be placed. Choose again, then try once more.'); return; }
+    if (done.problem) { problem.textContent = done.problem.text ?? (done.problem.kind === 'cash' ? `You are ${fmt.money(done.problem.short)} short.` : 'This order could not be placed. Choose again, then try once more.'); return; }
     want.count = 1; want.letters = ''; const here = made.filter((m) => !m.dueAt).length; ctx.notice(here === made.length ? `${made.map((m) => m.registration).join(', ')} ${here > 1 ? 'are' : 'is'} at ${placeName(home)}, ready to fly.` : `Ordered. ${here ? `${fmt.whole(here)} ready now, and the` : 'The'} rest arrive${here ? '' : 's'} by ${fmt.date(made.at(-1).dueAt, zone)}.`); ctx.go('#order-new');
   };
   root.querySelectorAll('[data-design]').forEach((b) => { b.onclick = () => openBuilder(ctx, trip, type.id, b.dataset.design, design()); });

@@ -2,15 +2,15 @@
   "about": "Checks, workshops, hangars and engines. shares say how the upkeep of an hour's flying is split: everyday is paid with each flight, and each check costs its share of the upkeep over the hours between two of them. Together they come to the same as the old estimate.",
   "shares": { "everyday": 0.75, "small": 0.05, "medium": 0.08, "big": 0.12 },
   "checks": {
-    "small": { "name": "Small Check", "real": "A Check", "text": "A quick look over the aircraft: oil, filters, brakes and tests." },
-    "medium": { "name": "Medium Check", "real": "C Check", "text": "Panels come off and every system is tested. It takes a couple of hours." },
-    "big": { "name": "Big Check", "real": "D Check", "text": "The aircraft is taken apart, inspected for rust and cracks, and put back together. It takes a few hours." }
+    "small": { "name": "Small Check", "real": "A Check", "text": "An overnight look over the aircraft: oil, filters, brakes and tests." },
+    "medium": { "name": "Medium Check", "real": "C Check", "text": "Panels come off and every system is tested. It takes days." },
+    "big": { "name": "Big Check", "real": "D Check", "text": "The aircraft is taken apart, inspected for rust and cracks, and put back together. It takes weeks." }
   },
   "limits": {
-    "turboprop": { "small": { "hours": 750, "cycles": 750, "days": 120, "takesHours": 0.5 }, "medium": { "hours": 8000, "cycles": 8000, "days": 730, "takesHours": 1.5 }, "big": { "takesHours": 3 } },
-    "regional": { "small": { "hours": 750, "cycles": 600, "days": 120, "takesHours": 0.5 }, "medium": { "hours": 7500, "cycles": 5000, "days": 730, "takesHours": 1.5 }, "big": { "takesHours": 3 } },
-    "narrow": { "small": { "hours": 750, "cycles": 750, "days": 120, "takesHours": 0.75 }, "medium": { "hours": 7500, "cycles": 5000, "days": 730, "takesHours": 2 }, "big": { "takesHours": 4 } },
-    "wide": { "small": { "hours": 900, "cycles": 350, "days": 90, "takesHours": 1 }, "medium": { "hours": 9000, "cycles": 3500, "days": 910, "takesHours": 2.5 }, "big": { "takesHours": 5 } }
+    "turboprop": { "small": { "hours": 600, "cycles": 400, "days": 90, "takesHours": 6 }, "medium": { "hours": 6400, "cycles": 6400, "days": 730, "takesHours": 84 }, "big": { "takesHours": 336 } },
+    "regional": { "small": { "hours": 600, "cycles": 320, "days": 90, "takesHours": 6 }, "medium": { "hours": 6000, "cycles": 4000, "days": 730, "takesHours": 84 }, "big": { "takesHours": 432 } },
+    "narrow": { "small": { "hours": 600, "cycles": 400, "days": 90, "takesHours": 6 }, "medium": { "hours": 6000, "cycles": 4000, "days": 730, "takesHours": 84 }, "big": { "takesHours": 504 } },
+    "wide": { "small": { "hours": 720, "cycles": 187, "days": 68, "takesHours": 7.5 }, "medium": { "hours": 7200, "cycles": 2800, "days": 910, "takesHours": 101 }, "big": { "takesHours": 672 } }
   },
   "ageing": { "about": "Checks cost this much more for each year from one age to another", "eachYear": 0.035, "from": 6, "until": 12 },
   "startsUsed": { "about": "The most of a check's time a used aircraft, or one from before this page existed, has already used", "share": 0.6 },

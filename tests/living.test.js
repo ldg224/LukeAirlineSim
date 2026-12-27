@@ -11,7 +11,7 @@ import { act, advance, marketAt, marketOf, planFor, startWeek } from '../sim/liv
 import { takeNow } from '../sim/systems/market.js';
 import { fillWeek } from '../sim/timetable.js';
 import { airlinesNow, isLiving, onlyThoseIn, planesOf } from '../sim/living.js';
-import { firstFare, letGo, sitDown } from '../sim/living-mind.js';
+import { giveWeek, firstFare, letGo, sitDown } from '../sim/living-mind.js';
 import { YOU, listed, startOfDay } from '../sim/market.js';
 import { kindOf, reaches, routeCalled, routesOf } from '../sim/living-costs.js';
 import { aboutAirline, backOn, badBoss, isMonday, mayFly, othersOn, routeOfTrip, skiesOf, tripHours } from '../sim/living-skies.js';
@@ -65,12 +65,12 @@ test('in the first week everyone takes one aircraft at most, at its listed rent,
 });
 test('airlines win aircraft with offers and order new ones, a few at a time, and nobody has an aircraft twice', () => {
   const all = ids.flatMap((id) => planesOf(after, later, id)); assert.equal(new Set([...all, ...listed(after, later)].map((x) => x.registration)).size, all.length + listed(after, later).length);
-  assert.ok(all.some((x) => x.built > START)); assert.ok(later.market.results.length > 10); for (const id of ids) assert.ok(later.market.makers.filter((m) => m.airline === id).length <= world.market.makers.mostOnOrder);
+  assert.ok(all.some((x) => x.built > START)); assert.ok(later.market.results.length > 10);
 });
 test('giving an aircraft back costs an airline what it would cost the player, and it goes on the Used Market with its past', () => {
   for (const [weeks, pays] of [[40, world.orders.breakWeeks], [5, 5], [0, 0]]) {
-    const save = sent(later), id = ids.find((x) => planesOf(after, save, x).some((p) => p.trips.length) && !Object.keys(save.living.airlines[x].slots ?? {}).length), mine = save.living.airlines[id], plane = mine.planes.find((p) => p.trips.length), { cash } = mine, day = living.day, gone = plane.trips.map((t) => routeOfTrip(world, plane, t).id); plane.until = day + weeks * WEEK.length;
-    letGo(after, save, id, plane, day, { id: 'losing-money', facts: {} }); assert.equal(mine.cash, cash + plane.deposit - pays * plane.weekly); assert.ok(!mine.planes.includes(plane)); const there = listed(after, save).find((x) => x.registration === plane.registration); assert.equal(there.past.at(-1).airline, id); assert.equal(there.because.id, 'losing-money'); assert.equal(there.at, plane.base);
+    const save = sent(later), id = ids.find((x) => planesOf(after, save, x).some((p) => p.trips.length)), mine = save.living.airlines[id], plane = mine.planes.find((p) => p.trips.length), day = living.day, gone = plane.trips.map((t) => routeOfTrip(world, plane, t).id); plane.until = day + weeks * WEEK.length; const week = structuredClone(save), before = week.living.airlines[id]; giveWeek(after, week, id, before.planes.find((p) => p.registration === plane.registration), { base: plane.base, trips: [] }, day, 'losing-money');
+    letGo(after, save, id, plane, day, { id: 'losing-money', facts: {} }); assert.equal(mine.cash, before.cash + plane.deposit - pays * plane.weekly); assert.ok(!mine.planes.includes(plane)); const there = listed(after, save).find((x) => x.registration === plane.registration); assert.equal(there.past.at(-1).airline, id); assert.equal(there.because.id, 'losing-money'); assert.equal(there.at, plane.base);
     for (const route of gone) assert.equal(Boolean(mine.routes[route]), Boolean(skiesOf(world, save).on.get(routeCalled(world, route).n)?.has(id)), route);
   }
 });
@@ -110,7 +110,7 @@ test('where everyone asks more than usual, a new airline starts a little under t
   const { fares } = after.living, me = { premium: 50, cheap: 50 }, at = (lowest, who = me) => firstFare(after, who, { lowest }); assert.equal(at(Infinity), 100); assert.equal(at(150), Math.round(150 * (1 - fares.followsPercent / 100))); assert.equal(at(101), 100); assert.equal(at(fares.most * 2), fares.most); assert.ok(at(80, { premium: 0, cheap: 100 }) < 80);
 });
 test('an airline orders only what is still made, in sizes it flies', () => {
-  const type = (id) => world.aircraftTypes.types.find((t) => t.id === id), { makers } = later.market; assert.ok(makers.length > 10);
+  const type = (id) => world.aircraftTypes.types.find((t) => t.id === id), makers = later.living.moves.filter((m) => m.kind === 'ordered'); assert.ok(makers.length > 5);
   for (const m of makers) { const t = type(m.type); assert.ok(!t.noLongerMade && !t.left, m.type); assert.ok([...aboutAirline(after, m.airline).types].some((x) => type(x).body === t.body), `${m.airline} ${m.type}`); }
 });
 test('an airline that owes money gives its worst aircraft back, and one that goes on owing it closes: its aircraft are for sale and its routes are free', () => {
@@ -152,7 +152,7 @@ test('every gate that can be rented is free on the first day, and the airlines r
 });
 test('an order for new aircraft is told once, with how many and when the first one comes', () => {
   const { moves, day } = later.living, orders = moves.filter((m) => m.kind === 'ordered'); assert.ok(orders.length); const coming = later.market.makers.filter((m) => m.dueDay > day);
-  assert.equal(new Set(orders.map((m) => `${m.airline} ${m.day} ${m.type}`)).size, orders.length); for (const m of orders) { assert.ok(m.aircraft >= 1 && m.aircraft <= world.market.makers.mostOnOrder); assert.ok(m.arrives > m.day); if (m.arrives > day) assert.ok(coming.some((x) => x.airline === m.airline && x.type === m.type && x.dueDay === m.arrives)); }
+  assert.equal(new Set(orders.map((m) => `${m.airline} ${m.day} ${m.type}`)).size, orders.length); for (const m of orders) { assert.ok(m.aircraft >= 1); assert.ok(m.arrives >= m.day); if (m.arrives > day) assert.ok(coming.some((x) => x.airline === m.airline && x.type === m.type && x.dueDay === m.arrives)); }
   assert.ok(movesOn(after, later).every((m) => m.kind !== 'ordered'));
 });
 

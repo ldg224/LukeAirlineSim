@@ -1,8 +1,8 @@
 // Work on aircraft used to take days. In a save from then, whatever is still running or booked gets today's times.
-import { HOUR, MINUTE } from './clock.js';
+import { DAY, HOUR, MINUTE } from './clock.js';
+import { YOU, gapOf } from './market.js';
 import { craftOf } from './fleet.js';
 import { isLiving } from './living.js';
-import { slotDay, startOfDay } from './market.js';
 import { distanceKm } from './geo.js';
 import { airportOf } from './demand.js';
 import { checkNamed, hoursFor, shopsOf } from './maintenance.js';
@@ -23,18 +23,20 @@ export function cutShort(world, save) {
   const now = save.advancedTo; let any = false;
   for (const plane of save.fleet) {
     const down = save.flights.filter((f) => f.aircraft === plane.id && f.left && !f.landed).reduce((at, f) => Math.max(at, f.landsAt), now), { repaint } = world.market, r = save.maintenance?.planes?.[plane.id];
-    if (!plane.goesBack && plane.readyAt > down + longest(world)) {
+    if (!plane.goesBack && plane.readyAt > down + longest(world) && ![r?.job, r?.visit].some((x) => x?.until >= plane.readyAt)) {
       const painting = plane.painting === plane.readyAt, began = plane.log?.find((x) => x.kind === (painting ? 'painted' : 'refitted'))?.at; plane.readyAt = Math.max(now, (began ? Math.min(began, down) : down) + (painting ? repaint.minutes * MINUTE : world.refits.hoursBase * 2 * HOUR)); if (painting) plane.painting = plane.readyAt; any = true;
     }
     const long = r?.job ? checkNow(world, save, plane, r.job) : null; if (long === null) continue;
     any = true; if (r.job.startsAt > now) { r.job = null; plane.readyAt = Math.max(plane.readyAt ?? 0, now); continue; }
     const until = Math.max(now, r.job.startsAt + long); r.job = { ...r.job, until, resumesAt: until }; plane.readyAt = Math.max(plane.readyAt ?? 0, until);
   }
-  // New aircraft ordered when the makers were slower have a day past the end of today's line. They come as soon as one ordered today could.
-  if (isLiving(save) && save.market) {
-    const soon = save.living.day + world.market.makers.leastDays, end = Math.max(soon, slotDay(world, save, save.market.slot)) + 1, late = startOfDay(world, save, end + 1), at = startOfDay(world, save, soon);
-    for (const w of save.orders?.waiting ?? []) if (w.dueAt >= late) w.dueAt = at;
-    save.market.makers = save.market.makers.map((m) => (m.dueDay > end ? { ...m, dueDay: soon } : m));
+  // New aircraft ordered while every airline shared one line with the makers come as if they had been ordered now, and never later than was promised.
+  if (isLiving(save) && save.market && !save.market.lines) {
+    const { readyAtOnce } = world.orders, lines = {}, { day } = save.living, next = (who, type) => { const mine = (lines[who] ??= {}), n = mine[type] ?? 0; mine[type] = n + 1; return Math.max(0, n + 1 - readyAtOnce) * gapOf(world, type); };
+    for (const w of save.orders?.waiting ?? []) w.dueAt = Math.min(w.dueAt, now + next(YOU, w.type) * DAY);
+    save.market.makers = save.market.makers.map((m) => ({ ...m, dueDay: Math.min(m.dueDay, day + Math.ceil(next(m.airline, m.type))) }));
+    const { [YOU]: yours = {}, ...theirs } = lines, ends = (all, from, unit) => Object.fromEntries(Object.entries(all).map(([type, n]) => [type, from + n * gapOf(world, type) * unit]));
+    if (save.orders) save.orders.line = { ...save.orders.line, ...ends(yours, now, DAY) }; save.market.lines = Object.fromEntries(Object.entries(theirs).map(([who, all]) => [who, ends(all, day, 1)]));
   }
   return any;
 }
