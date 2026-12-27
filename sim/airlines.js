@@ -1,5 +1,6 @@
 // The other airlines: which routes each one flies this week, how often, with what and for how much. All of it is worked out from the data, the save's seed
 // and the date, so nothing about them is kept in the save. Between them they fly as many flights as the real airlines do.
+import { changesNow, fleetNow, flightsNow, onRoute, wholeWeek } from './living-views.js';
 import { distanceKm, flightHours } from './geo.js';
 import { DAY, MINUTE, WEEK, minutesOf, mondayOf, offsetAt } from './clock.js';
 import { airportOf, isAbroad, leavingAppeal, marketFor, rivalFlights, routeId, yearlyPassengers } from './demand.js';
@@ -86,6 +87,7 @@ function weekAt(world, save, week) {
 
 // The percentage off everything an airline sells in one week, or 0.
 export function saleOf(world, save, id, week) {
+  if (save.living) return 0;
   const { sales } = weekAt(world, save, week);
   if (!sales.has(id)) { const { chance: odds, percentOff: { from, until }, stepPercent } = world.airlines.rules.sales, luck = (what) => chance(`${save.seed}:${what}:${id}:${week}`, world.chance); sales.set(id, luck('sale') < odds[airlineOf(world, id).kind] ? from + stepPercent * Math.floor(luck('off') * ((until - from) / stepPercent + 1)) : 0); }
   return sales.get(id);
@@ -104,6 +106,7 @@ function routeOf(world, save, id, week) {
 
 // Who flies one route in the week a day falls in. Quick enough for every flight to ask. flights, seats and passengers are for one direction in one week.
 export function airlinesOn(world, save, id, day) {
+  if (save.living) return onRoute(world, save, id);
   const week = weekNumber(day), { routes } = weekAt(world, save, week);
   if (!routes.has(id)) routes.set(id, routeOf(world, save, id, week));
   return routes.get(id);
@@ -111,12 +114,14 @@ export function airlinesOn(world, save, id, day) {
 // How much a route's sales pull people away in one week, as a share of the usual fare. A sale makes the other airlines cheaper than people are used to. It is measured
 // against a usual week, which has some sales in it too, so over time it takes nothing away.
 export function salePull(world, save, id, day) {
+  if (save.living) return 0;
   const week = weekNumber(day), { pulls } = weekAt(world, save, week);
   if (!pulls.has(id)) { const { chance: odds, percentOff, feltTimes } = world.airlines.rules.sales, usual = (percentOff.from + percentOff.until) / 2; pulls.set(id, feltTimes * add(airlinesOn(world, save, id, day), (x) => x.share * (saleOf(world, save, x.airline, week) - odds[airlineOf(world, x.airline).kind] * usual)) / 100); }
   return pulls.get(id);
 }
 // Every airline's routes that week. This is the whole world, so only pages use it.
 export function weekOf(world, save, day) {
+  if (save.living) return wholeWeek(world, save);
   const week = weekNumber(day), found = weekAt(world, save, week); if (found.whole) return found.whole;
   const routes = new Map(), airlines = new Map(airlinesIn(world).map((x) => [x.id, []]));
   for (const { id } of wanted(world)) { const list = airlinesOn(world, save, id, day); routes.set(id, list); for (const x of list) airlines.get(x.airline).push(x); }
@@ -128,6 +133,7 @@ export const airlinesAt = (world, save, iata, day) => [...weekOf(world, save, da
 
 // How many of each aircraft an airline needs to fly its week.
 export function fleetOf(world, save, id, day) {
+  if (save.living) return fleetNow(save, id);
   const { aircraftWeek, spareTimes } = world.airlines.rules, hours = new Map();
   for (const x of networkOf(world, save, id, day)) { const type = typeOf(world, x.type), [a, b] = x.route.split('-').map((c) => airportOf(world, c)); hours.set(x.type, (hours.get(x.type) ?? 0) + 2 * x.flights * (flightHours(distanceKm(a, b, world.astronomy), type, world.flying) + aircraftWeek[type.body].turnHours)); }
   return [...hours].map(([type, sum]) => ({ type, aircraft: Math.ceil((sum * spareTimes) / aircraftWeek[typeOf(world, type).body].hours) })).sort((a, b) => b.aircraft - a.aircraft);
@@ -135,6 +141,7 @@ export function fleetOf(world, save, id, day) {
 
 // What changed since the week before: routes opened and closed, and sales.
 export function changesIn(world, save, day) {
+  if (save.living) return changesNow(world, save, day);
   const now = weekOf(world, save, day), before = weekOf(world, save, day - WEEK.length), only = (a, b) => [...a.airlines].flatMap(([id, list]) => { const there = new Set(b.airlines.get(id).map((x) => x.route)); return list.filter((x) => !there.has(x.route)); });
   return { opened: only(now, before), closed: only(before, now), sales: [...now.sales].filter(([, off]) => off).map(([airline, percentOff]) => ({ airline, percentOff })) };
 }
@@ -163,6 +170,7 @@ const daysOf = (times) => WEEK.filter((_, d) => Math.floor(((d + 1) * times) / W
 
 // The week's flights on one route, both ways. leaves and lands are minutes on the clocks of the two places, counted from midnight where it starts, and minutes is how long it takes.
 export function flightsOn(world, save, id, day) {
+  if (save.living) return flightsNow(world, save, id, day);
   const { times } = weekAt(world, save, weekNumber(day)); if (!times.has(id)) times.set(id, timesOn(world, save, id, day)); return times.get(id);
 }
 function timesOn(world, save, id, day) {
