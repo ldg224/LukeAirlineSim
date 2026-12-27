@@ -7,6 +7,7 @@ import { foundAirline, bringForward } from '../sim/airline.js';
 import { airlineOf, airlinesIn, airlinesOn, whoHasCode } from '../sim/airlines.js';
 import { airlinesFor, worldFor } from '../sim/faces.js';
 import { onlyThoseIn } from '../sim/living.js';
+import { pictureOfTheirs } from '../app/aircraft-picture.js';
 import { named, tail } from '../app/tail.js';
 import { isPainted, paintedFor, wearsNow } from '../app/plane.js';
 
@@ -46,4 +47,9 @@ test("an aircraft shows the paint it came in until it is painted, and the player
   const save = { fleet: [], brand: { fleet: 1, own: {}, art: { a1: 'data:mine' }, liveries: [{ id: 1, name: 'First', painted: { 'a320-200': { picture: 'a1' } } }] } }, plane = { id: 1, type: 'a320-200', registration: 'VH-ABC' }, old = { ...world, planes: { ...world.planes, painted: { x: { 'a320-200': {} } } } };
   const now = (more) => wearsNow(old, save, { ...plane, ...more }); assert.match(now({}), /data:mine.*/); assert.match(now({ wears: 'x' }), /assets\/liveries\/x\/.*VH-ABC/); assert.doesNotMatch(now({ wears: null }), /data:mine|liveries/); assert.match(now({ wears: 'you', wearsDesign: 1 }), /data:mine/); assert.doesNotMatch(now({ wears: 'you', wearsDesign: 9 }), /data:mine/);
   assert.ok(isPainted(old, save, plane)); assert.ok(!isPainted(old, save, { ...plane, wears: 'x' }));
+});
+test('another airline\'s aircraft shows how far its new paint has come, and today\'s are plain white', () => {
+  const there = worldFor(world, after), x = airlineOf(there, 'bluegum'), type = 'a320-200', show = (step, was = null) => pictureOfTheirs(there, x, { type, registration: 'VH-ABC', paint: { step, was } }), old = Object.keys(world.planes.painted).find((id) => id !== x.id && world.planes.painted[id][type]);
+  assert.match(show('full'), /liveries\/bluegum\//); assert.ok(!show('full').includes('assets/planes/')); assert.match(show('tail'), /assets\/planes\/.*clipPath.*liveries\/bluegum\//); const stuck = show('sticker', old); assert.ok(stuck.includes(`liveries/${old}/`) && stuck.includes('logos/bluegum') && stuck.includes(x.name)); assert.match(show('sticker'), /assets\/planes\//);
+  for (const step of ['full', 'tail', 'sticker']) assert.ok(show(step).includes('VH-ABC')); assert.ok(!pictureOfTheirs(world, airlineOf(world, 'bluegum'), { type }).includes('liveries/'));
 });

@@ -1,7 +1,7 @@
 // Pictures of aircraft: one of the player's own, with its registration and its livery if it has one, or any type in plain white. A type that has left the game may have no drawing, and is a plain panel.
 // A page that uses this says needs: ['planes'] and styles: ['plane.tokens', 'plane', 'aircraft-picture']. look is the page's own class for it.
 import { esc } from './dom.js';
-import { isPainted, paintedFor, planeOf, wearsNow } from './plane.js';
+import { isPainted, paintedFor, paintedSoFar, planeOf, wearsNow } from './plane.js';
 import { typeOf } from '../sim/fleet.js';
 import { usedOn } from '../sim/aircraft-market.js';
 
@@ -17,6 +17,11 @@ export function pictureOfPlane(world, save, plane, look = '', { small = true } =
 }
 // One on the Used Market, with its registration and the paint its last airline left on it.
 export function pictureOfListing(world, save, x, look = '', { small = true } = {}) { return planeOf(world, x.type) ? fit(`<span class="plane-box">${paintedFor(world, x.livery, x.type, { save, design: x.design, small, registration: x.registration, label: `${x.registration}, a ${typeName(world, x.type)}` })}</span>`, look) : pictureOfType(world, x.type, look, { small }); }
+// One of another airline's, with its registration, or a type in that airline's full design without one. Before The Great Reset theirs are plain white.
+const STEPS = { full: 'in its full design', tail: 'white with a painted tail', sticker: 'with a sticker on its old paint' };
+export function pictureOfTheirs(world, airline, { type, registration = '', paint = { step: 'full', was: null } }, look = '', { small = true } = {}) {
+  return airline.square && planeOf(world, type) ? fit(`<span class="plane-box">${paintedSoFar(world, airline, type, paint, { registration, small, label: registration && `${registration}, ${STEPS[paint.step]}` })}</span>`, look) : pictureOfType(world, type, look, { small });
+}
 // One picture for a whole airline: its first painted aircraft, or its first one if none is. Nothing while it has no aircraft.
 export function pictureOfFleet(world, save, look = '', more = {}) { const best = save.fleet.find((plane) => isPainted(world, save, plane)) ?? save.fleet[0]; return best ? pictureOfPlane(world, save, best, look, more) : ''; }
 // For a page with no aircraft yet: the one that costs least to lease today.
