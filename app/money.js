@@ -7,11 +7,9 @@ import { billOf, lineName } from '../sim/finance.js';
 export const financeStyles = ['network.tokens', 'network', 'finance.tokens', 'finance'];
 export const signed = (fmt, x) => `<span class="${x < 0 ? 'bad' : x > 0 ? 'good' : ''}">${x ? fmt.change(x) : fmt.money(0)}</span>`;
 export const strip = (list) => `<dl class="card strip fin-strip">${list.map(([name, value, note]) => `<div><dt>${name}</dt><dd>${value}</dd><p>${note}</p></div>`).join('')}</dl>`;
-// The one figure that matters most, then the quieter ones beside it. The name leads each, so it reads well aloud.
-export const lead = (list) => `<dl class="fin-lead">${list.map(([name, value, note]) => `<div><dt>${name}</dt><dd>${value}</dd><dd class="fin-note">${note}</dd></div>`).join('')}</dl>`;
 export const block = (title, body, note = '', side = '') => `<section class="card"><header class="card-head"><div><h2>${title}</h2>${note && `<p>${note}</p>`}</div>${side}</header>${body}</section>`;
 export const segment = (key, names, now, label) => `<div class="segment" role="group" aria-label="${label}">${(Array.isArray(names) ? names : Object.entries(names)).map(([id, name]) => `<button type="button" data-${key}="${id}" aria-pressed="${String(id) === String(now)}">${name}</button>`).join('')}</div>`;
-export const routeName = (world, id, ends) => (ends ?? id.split('-')).map((x) => esc(placeName(airportOf(world, x)))).join(' - ');
+export const routeName = (world, id, ends) => (ends ?? id.split('-')).map((x) => esc(placeName(airportOf(world, x)))).join(' to ');
 // Headings that sort: list is [key, name, class], and sort is { by, down }. turn changes a sort when a heading is pressed.
 export const sortHeads = (list, sort) => list.map(([key, name, cls = '']) => (key ? `<th scope="col" class="${cls}" aria-sort="${key !== sort.by ? 'none' : sort.down ? 'descending' : 'ascending'}"><button type="button" data-order="${key}">${name}</button></th>` : `<th scope="col" class="${cls}">${name}</th>`)).join('');
 export const turn = (sort, key, words = []) => ({ by: key, down: sort.by === key ? !sort.down : !words.includes(key) });

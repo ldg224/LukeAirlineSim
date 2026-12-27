@@ -22,7 +22,7 @@ export function gatesNow(world, save, iata) {
 export const askStation = ({ world, fmt }, a) => `<p>Opening a station at ${esc(placeName(a))} costs nothing. Once you fly here, the airport bills you ${fmt.money(airportWeekly(world, a))} a week.</p><p class="actions"><button type="button" class="button" data-keep>Not Now</button><button type="button" class="button is-main" data-open>Yes, Open It</button></p>`;
 export const openHere = (ctx, a) => ctx.act('gates', (_, save, out) => openStation(ctx.world, save, out, a.iata)).problem;
 // What the player last chose here, kept while they look at another part of the same airport.
-let view = { at: null }; const fresh = (at) => ({ at, only: 'all', size: '', flights: '', by: 'who', down: false, every: false });
+let view = { at: null }; const fresh = (at) => ({ at, only: 'all', size: '', flights: '', by: 'who', down: false, pages: 1 });
 
 export function gatesPart(box, ctx, a, wanted, opened) {
   const { world, fmt, isPhone } = ctx, { iata } = a, { satellite } = world.settings, page = world.airportPages, about = gateAirport(world, iata), rents = rentsGates(world, iata), drawn = world.gatePlans.airports.find((x) => x.iata === iata), placed = drawn?.gates ?? {}, withMap = Boolean(drawn && (Object.keys(placed).length || satellite.key));
@@ -54,12 +54,12 @@ export function gatesPart(box, ctx, a, wanted, opened) {
   }
   function drawList() {
     const every = all().sort(inOrder), spot = new Map(every.map((g, i) => [g.id, i])), found = every.filter(right), sizes = Object.keys(world.gates.sizes), columns = [['name', 'Gate', (g) => g.name], ...(terminals > 1 ? [['place', 'Terminal', (g) => spot.get(g.id)]] : []), ['who', 'Who Has It', (g) => `${Object.keys(STATES).indexOf(g.kind)} ${g.kind === 'theirs' ? airlineOf(world, g.holder).name : ''}`], ['flights', 'Used For', (g) => FLIGHTS[flightsOf(g)]], ['size', 'Fits Up To', (g) => sizes.indexOf(g.size)], ...(rents ? [['rent', 'Rent a Week', (g) => rent(g) ?? 0]] : [])];
-    const of = columns.find(([key]) => key === view.by)?.[2] ?? ((g) => spot.get(g.id)), way = view.down ? -1 : 1, sorted = [...found].sort((p, q) => { const [x, y] = [of(p), of(q)]; return (typeof x === 'string' ? x.localeCompare(y, undefined, { numeric: true }) : x - y) * way || inOrder(p, q); }), shown = view.every ? sorted : sorted.slice(0, page.boardRows), name = (g) => `<button type="button" class="row-button" data-gate="${esc(g.id)}">Gate ${esc(g.name)}</button>`, money = (g) => (rent(g) === null ? '<span class="dim">-</span>' : fmt.money(rent(g))), guess = (g) => (g.guessed ? ' <span class="dim">Estimate</span>' : '');
+    const of = columns.find(([key]) => key === view.by)?.[2] ?? ((g) => spot.get(g.id)), way = view.down ? -1 : 1, sorted = [...found].sort((p, q) => { const [x, y] = [of(p), of(q)]; return (typeof x === 'string' ? x.localeCompare(y, undefined, { numeric: true }) : x - y) * way || inOrder(p, q); }), shown = sorted.slice(0, view.pages * page.boardRows), name = (g) => `<button type="button" class="row-button" data-gate="${esc(g.id)}">Gate ${esc(g.name)}</button>`, money = (g) => (rent(g) === null ? '<span class="dim">-</span>' : fmt.money(rent(g))), guess = (g) => (g.guessed ? ' <span class="dim">Estimate</span>' : '');
     box.querySelector('[data-count]').textContent = found.length === every.length ? '' : `${fmt.whole(found.length)} of ${fmt.count(every.length, 'Gate', 'Gates')}`;
     box.querySelector('[data-list]').innerHTML = !found.length ? '<p class="empty"><b>No Gate Like That</b>Change what you are looking for.</p>' : `${isPhone()
       ? `<ul class="near-phone gates-phone">${shown.map((g) => `<li>${dot(g.kind)}<div>${name(g)}<small>${[terminals > 1 && esc(g.terminal), `Up to ${page.gateFitsShort[g.size]}`].filter(Boolean).join(', ')}${guess(g)}</small></div><div><b>${rent(g) === null ? (g.kind === 'theirs' ? esc(airlineOf(world, g.holder).name) : STATES[g.kind]) : money(g)}</b><small>${rent(g) === null ? FLIGHTS[flightsOf(g)] : g.kind === 'theirs' ? esc(airlineOf(world, g.holder).name) : STATES[g.kind]}</small></div></li>`).join('')}</ul>`
       : `<table class="ports gates-list"><thead><tr>${columns.map(([key, title]) => `<th scope="col" class="${key === 'rent' ? 'num' : ''}" aria-sort="${key === view.by ? (view.down ? 'descending' : 'ascending') : 'none'}"><button type="button" data-sort="${key}">${title}${icon('chevron-right')}</button></th>`).join('')}</tr></thead><tbody>${shown.map((g) => `<tr class="${g.lease ? 'is-own' : ''}"><td>${name(g)}${guess(g)}</td>${terminals > 1 ? `<td>${esc(g.terminal)}</td>` : ''}<td><span class="gates-who">${who(g)}</span></td><td>${FLIGHTS[flightsOf(g)]}</td><td>${big(g)}</td>${rents ? `<td class="num">${money(g)}</td>` : ''}</tr>`).join('')}</tbody></table>`}
-      ${sorted.length > shown.length ? `<p class="list-more"><button type="button" class="button" data-every>Show All</button><span class="dim">${fmt.whole(shown.length)} of ${fmt.whole(sorted.length)}</span></p>` : ''}`;
+      ${sorted.length > shown.length ? `<p class="list-more"><button type="button" class="button" data-more>Show More</button><span>${fmt.whole(shown.length)} of ${fmt.whole(sorted.length)}</span></p>` : ''}`;
   }
 
   // One gate, with the one thing to do about it.
@@ -86,13 +86,13 @@ export function gatesPart(box, ctx, a, wanted, opened) {
 
   box.addEventListener('click', (e) => {
     if (e.target === popup()) { popup().close(); return; } const d = e.target.closest('button')?.dataset; if (!d) return; const back = (s) => box.querySelector(s)?.focus({ preventScroll: true });
-    if (d.only) { view.only = d.only; view.every = false; box.querySelectorAll('[data-only]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.only === d.only))); drawMap(); drawList(); }
-    else if (d.sort) { view.down = view.by === d.sort ? !view.down : d.sort === 'rent'; view.by = d.sort; drawList(); back(`[data-sort="${d.sort}"]`); } else if (d.every !== undefined) { view.every = true; drawList(); }
+    if (d.only) { view.only = d.only; view.pages = 1; box.querySelectorAll('[data-only]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.only === d.only))); drawMap(); drawList(); }
+    else if (d.sort) { view.down = view.by === d.sort ? !view.down : d.sort === 'rent'; view.by = d.sort; drawList(); back(`[data-sort="${d.sort}"]`); } else if (d.more !== undefined) { view.pages += 1; drawList(); }
     else if (d.gate) { ask = null; show(d.gate); } else if (d.close !== undefined) popup().close(); else if (d.ask) { ask = d.ask; show(open); popup().querySelector('.actions button')?.focus(); } else if (d.keep !== undefined) { ask = null; show(open); popup().querySelector('.actions button')?.focus(); }
     else if (d.open !== undefined) { const problem = openHere(ctx, a); ask = null; if (problem) popup().close(); else { opened(); show(open); } popup().querySelector('.actions button')?.focus(); }
     else if (d.rent) run((mine, save, out) => rentGate(world, save, mine, out, { at: iata, gate: d.rent }), (x) => `Gate ${x.gate.name} is yours from now on.`); else if (d.leave) run((mine, save, out) => leaveGate(world, save, mine, out, Number(d.leave)), (x) => (x.back ? 'You gave the gate up and got the rent back.' : 'You gave the gate up.'));
   });
-  box.addEventListener('change', (e) => { const set = { 'gates-size': 'size', 'gates-flights': 'flights' }[e.target.id]; if (!set) return; view[set] = e.target.value; view.every = false; drawMap(); drawList(); });
+  box.addEventListener('change', (e) => { const set = { 'gates-size': 'size', 'gates-flights': 'flights' }[e.target.id]; if (!set) return; view[set] = e.target.value; view.pages = 1; drawMap(); drawList(); });
   box.classList.add('gates-card'); frame(); popup().addEventListener('close', () => { const last = open; open = null; ask = null; drawMap(); (map?.node.contains(document.activeElement) ? null : box.querySelector(`.row-button[data-gate="${CSS.escape(last ?? '')}"]`))?.focus({ preventScroll: true }); });
   ctx.relayout = drawList; drawMap(); drawList(); if (open) show(open);
 }
