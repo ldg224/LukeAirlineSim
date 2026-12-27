@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { json, world } from './load.js';
 import { foundAirline, bringForward } from '../sim/airline.js';
 import { leaseAircraft } from './first-four.js';
-import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, whileAway, stepsDone, problemsToFix, firstLanded, bookedAhead } from '../sim/summary.js';
+import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, whileAway, stepsDone, problemsToFix, lastRoute, firstLanded, bookedAhead } from '../sim/summary.js';
 const H = 60 * 60 * 1000, zone = 'Australia/Brisbane', noon = Date.UTC(2026, 11, 26, 2), economy = json('data/economy.json'), leases = json('data/leases.json');
 const start = (at = noon - 48 * H) => foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'BNE', colour: '#07402f' }, at, { economy, version: 1 });
 const flight = (leave, hours, more = {}) => ({ number: 1, aircraft: 1, from: 'BNE', to: 'SYD', km: 750, leavesAt: noon + leave * H, landsAt: noon + (leave + hours) * H, lateMinutes: 0, seats: 100, sold: 80, profit: 1000, ...more });
@@ -68,4 +68,9 @@ test('seats booked on flights still to come, the first flight that landed, and a
   assert.deepEqual(bookedAhead(world, save, at, 24), { flights: 2, seats: 200, sold: 80 }); assert.equal(bookedAhead(world, { flights: [] }, at, 24), null);
   assert.equal(firstLanded(save).id, '1'); assert.equal(firstLanded({ ...save, days: [{}] }), null);
   const s = start(); assert.equal(stepsDone(s).base, false); assert.equal(stepsDone({ ...s, personnel: { bases: ['MEL'] } }).base, true);
+});
+test('an aircraft without a week is sent to the route it flew last, or to no route when the airline has none', () => {
+  const plane = { id: 1 }, routes = [{ id: 'MEL-SYD', ends: ['MEL', 'SYD'] }, { id: 'BNE-SYD', ends: ['BNE', 'SYD'] }], flights = [{ aircraft: 1, route: 'BNE-SYD' }, { aircraft: 2, route: 'MEL-SYD' }, { aircraft: 1, route: null }];
+  assert.equal(lastRoute({ routes, flights }, plane), routes[1]); assert.equal(lastRoute({ routes, flights: [] }, plane), routes[0]); assert.equal(lastRoute({ routes: routes.slice(0, 1), flights }, plane), routes[0], 'the route it flew is gone');
+  assert.equal(lastRoute({ routes: [], flights }, plane), null); assert.equal(lastRoute({ routes: [], flights: [] }, plane), null);
 });

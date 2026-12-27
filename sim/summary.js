@@ -78,6 +78,8 @@ export function* forward(before, since, now, world, ms) {
   return { save, report: whileAway({ flights: [...flights.values()], ledger: save.ledger }, from, now, world.flying.lateAfterMinutes) };
 }
 
+// The route an aircraft without a week flew last, if the airline still has it, or else its first route. null while it has none.
+export const lastRoute = (save, plane) => save.routes.find((r) => r.id === save.flights.findLast((f) => f.aircraft === plane.id && f.route)?.route) ?? save.routes[0] ?? null;
 // What needs the player's attention: aircraft that cost rent but have no flights, cabin designs that could not fly, and what the other parts of the game say.
 export const problemsToFix = (save, planOf, notices = []) => [
   ...notices.map((notice) => ({ kind: 'notice', notice })),
