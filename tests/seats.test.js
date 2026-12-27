@@ -18,7 +18,7 @@ function airline(offer = offers[0]) { const save = bringForward(foundAirline({ n
 const designs = (offer) => starts.filter((s) => s.aircraft === offer.type), fit = (save, design, now) => act(save, now, world, 'seats', (_, s, out) => fitCabin(world, s, out, s.fleet[0].id, design, now));
 
 test('every aircraft that can be leased has a cabin to fit', () => { for (const o of offers) { assert.ok(world.aircraft.some((a) => a.id === o.type), o.id); assert.ok(designs(o).length, o.id); } });
-test('an aircraft nobody has refitted is exactly as it was', () => { const save = airline(), [plane] = save.fleet, craft = craftOf(world, plane); assert.equal(craft.seats, offers[0].seats); assert.deepEqual(craft.cabins, world.aircraftRunning.aircraft[0].cabins); assert.deepEqual(save.seats, { store: [], favourites: [] }); });
+test('an aircraft nobody has refitted is exactly as it was', () => { const save = airline(), [plane] = save.fleet, craft = craftOf(world, plane); assert.equal(craft.seats, offers[0].seats); assert.deepEqual(craft.cabins, world.aircraftRunning.aircraft[0].cabins); assert.deepEqual(save.seats, { store: [], favourites: [], planes: {} }); });
 test('fitting pays once, changes the seats and keeps a copy of the design', () => {
   for (const offer of offers) {
     const save = airline(offer), [design] = designs(offer).map(copy), quote = fittingFor(world, save, save.fleet[0], design, begun); assert.equal(quote.why, null); const { save: next, problem } = fit(save, design, begun); assert.equal(problem, undefined);

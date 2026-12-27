@@ -160,13 +160,13 @@ export function reasonOf(world, save, x) {
 }
 
 // --- A round of offers ---
-// ask is where the others' offers come from. Works out who gets what: the highest offers beside what was listed go first, and an airline wins only so many a round. can says if the player could pay. Gives [{ listing, winner, offers }], where winner is { airline, kind, amount, level } or null.
+// ask is where the others' offers come from. Works out who gets what: the highest offers beside what a new one of the type rents for go first, and an airline wins only so many a round. can says if the player could pay. Gives [{ listing, winner, offers }], where winner is { airline, kind, amount, level } or null.
 export function settle(world, save, day, can = () => true, ask = offersFrom) {
   const { wins } = world.market.rounds, won = new Map(), all = save.market.list.filter((x) => inRound(world, save, x, day)).map((x) => {
     const yours = save.market.offers.find((o) => o.listing === x.id), others = ask(world, save, x, day).filter((o) => o.weekly >= x.weekly).map((o) => ({ airline: o.airline, kind: 'lease', amount: o.weekly }));
-    return { listing: x, winner: null, offers: [...others, ...(yours && x.by !== YOU ? [{ airline: YOU, kind: yours.kind, amount: yours.amount, design: yours.design }] : [])].map((o) => ({ ...o, level: levelOfOffer(world, x, o), draw: luck(world, save, `${x.id}:${day}:${o.airline}`) })) };
+    return { listing: x, winner: null, offers: [...others, ...(yours && x.by !== YOU ? [{ airline: YOU, kind: yours.kind, amount: yours.amount, design: yours.design }] : [])].map((o) => ({ ...o, level: levelOfOffer(world, x, o), beside: (levelOfOffer(world, x, o) * x.weekly) / asNew(world, x.type), draw: luck(world, save, `${x.id}:${day}:${o.airline}`) })) };
   });
-  for (const { of, offer } of all.flatMap((of) => of.offers.map((offer) => ({ of, offer }))).sort((a, b) => b.offer.level - a.offer.level || b.offer.draw - a.offer.draw || a.of.listing.id - b.of.listing.id)) {
+  for (const { of, offer } of all.flatMap((of) => of.offers.map((offer) => ({ of, offer }))).sort((a, b) => b.offer.beside - a.offer.beside || b.offer.draw - a.offer.draw || a.of.listing.id - b.of.listing.id)) {
     if (of.winner || (won.get(offer.airline) ?? 0) >= wins) continue; if (offer.airline === YOU && !can(of.listing, offer)) { of.short = true; continue; }
     of.winner = offer; won.set(offer.airline, (won.get(offer.airline) ?? 0) + 1);
   }

@@ -3,6 +3,7 @@
 import { forSale } from './aircraft-market.js';
 import { DAY } from './clock.js';
 import { typeOf } from './fleet.js';
+import { careOf } from './cabin-care.js';
 import { storeAfter, stripped } from './fitting.js';
 import { availabilityOf } from './fleet-work.js';
 
@@ -17,7 +18,7 @@ export function conversionFor(world, save, plane, now) {
 }
 export function convert(world, save, out, planeId, now) {
   const plane = save.fleet.find((a) => a.id === planeId), job = conversionFor(world, save, plane, now); if (!job) return { problem: { kind: 'type' } }; if (job.why) return { problem: { kind: job.why, short: job.short } };
-  if (plane.cabin) save.seats.store = storeAfter(save.seats.store, stripped(world, plane.cabin));
+  if (plane.cabin) save.seats.store = storeAfter(save.seats.store, stripped(world, plane.cabin), { wear: careOf(world, save, plane, now).wear, from: plane.registration });
   delete plane.cabin; delete plane.came; plane.freighter = { at: now, price: job.price }; plane.readyAt = job.readyAt;
   plane.log = [{ at: now, kind: 'converted', cost: job.price }, ...(plane.log ?? [])].slice(0, world.fleetWork.keepLog); out.pay('refits', job.price, { aircraft: plane.id, work: 'equipment' }); return job;
 }

@@ -2,7 +2,7 @@
 import { equipmentOf, equipmentPrice } from './equipment.js';
 import { curve, find } from './cabin.js';
 import { chance } from './chance.js';
-import { quoteFitting, storeAfter } from './fitting.js';
+import { quoteFitting, storeAfter, wearAfter } from './fitting.js';
 import { typeFacts, typeOf } from './fleet.js';
 import { isLiving } from './living.js';
 import { levelOf, newAt, slotsFrom, startOfDay } from './market.js';
@@ -85,7 +85,7 @@ export const rentOver = (world, weekly, years) => Math.round((weekly * years * y
 export function newQuote(world, { type, count, finance, years, design, winglets = false, tanks = 0, level = null }, store = []) {
   const rules = world.orders, [, off = 0] = rules.discounts.filter(([from]) => count >= from).at(-1) ?? [], listPrice = marketOf(world, type).newPrice, usual = hundreds(listPrice * (1 - off)), now = level === null ? null : newAt(world, type, usual, level), price = level === null ? listPrice : newAt(world, type, listPrice, level).price, each = now?.price ?? usual;
   const weekly = finance === 'lease' ? now?.weekly ?? rentOf(world, type, each, 0, curve(rules.leaseNew.byYears, years)) : 0, deposit = weekly * (now ? world.market.rent : rules.leaseNew).depositWeeks, cabins = []; let leaves = store;
-  for (let i = 0; design && i < count; i++) { const job = quoteFitting(world, leaves, null, design, {}); cabins.push(job); leaves = storeAfter(leaves, job); }
+  for (let i = 0; design && i < count; i++) { const job = quoteFitting(world, leaves, null, design, {}); cabins.push({ ...job, wear: wearAfter(leaves, job, 0) }); leaves = storeAfter(leaves, job); }
   const add = (value) => cabins.reduce((n, job) => n + value(job), 0), fitting = add((job) => job.total), equipment = equipmentPrice(world, type, equipmentOf({}), { winglets, tanks }).cost;
   return { price, off, each, weekly, deposit, cabins, leaves, fitting, equipment, saved: add((job) => job.saved), stored: add((job) => job.seats.reduce((n, s) => n + s.stored, 0)), dueNow: ((weekly ? deposit : each) + equipment) * count + fitting, whole: weekly ? rentOver(world, weekly, years) : 0 };
 }

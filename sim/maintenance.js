@@ -1,4 +1,5 @@
 // Checks and what they cost, where they can be done, faults, hangars and engines. Every figure is in data/maintenance.json.
+import { wearTimes } from './cabin-care.js';
 import { chance } from './chance.js';
 import { curve, find } from './cabin.js';
 import { airportOf } from './demand.js';
@@ -47,7 +48,7 @@ export function dueAt(world, save, plane, kind, at, week) {
 }
 // How good an aircraft is: its age and big check, less what it has lost since its other checks.
 export function healthOf(world, save, plane, at) {
-  const base = stateOf(world, plane, at).condition, shares = sharesOf(world, save, plane, at), { wear, limits } = world.maintenance, times = ruleOf(world, save, 'care', plane).wear, r = recordOf(save, plane);
+  const base = stateOf(world, plane, at).condition, shares = sharesOf(world, save, plane, at), { wear, limits } = world.maintenance, times = ruleOf(world, save, 'care', plane).wear * wearTimes(world, save, plane), r = recordOf(save, plane);
   // What a used aircraft had worn before it joined is in its condition already, so only the wear since counts until its first check.
   const since = (kind) => Math.max(0, shares[kind] - Math.max(0, -r[kind].hours) / limits[bodyOf(world, plane)][kind].hours);
   return Math.max(world.orders.wear.worst, base - times * (wear.small * since('small') + wear.medium * since('medium')));

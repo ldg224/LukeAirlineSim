@@ -1,4 +1,5 @@
 // Service profiles: what passengers get in each cabin, what it costs, what they buy, and how much more or less they will pay because of it.
+import { feelOf } from './cabin-care.js';
 import { curve } from './cabin.js';
 import { airportOf, routeId } from './demand.js';
 import { distanceKm } from './geo.js';
@@ -26,7 +27,7 @@ export const emptyCabin = (rules) => ({ items: Object.fromEntries(rules.items.ma
 function dress(rules, level) { const cabin = emptyCabin(rules), { items, ...rest } = clone(rules.levels[level]); for (const [id, x] of Object.entries(items)) Object.assign(cabin.items[id], { on: true, ...x }); return { ...cabin, ...rest }; }
 export function newProfile(world, id, name, styleId) {
   const { service: rules, cabin } = world, style = byId(rules.styles, styleId);
-  return { id, name, bagFee: style?.bagFee ?? 0, seatFee: style?.seatFee ?? 0, cabins: Object.fromEntries(cabin.classes.map((c) => [c.id, style ? dress(rules, style.levels[c.id]) : emptyCabin(rules)])) };
+  return { id, name, bagFee: style?.bagFee ?? 0, seatFee: style?.seatFee ?? 0, cleaning: world.cabinCare.byStyle[styleId] ?? world.cabinCare.usual, cabins: Object.fromEntries(cabin.classes.map((c) => [c.id, style ? dress(rules, style.levels[c.id]) : emptyCabin(rules)])) };
 }
 // What an airline has until it chooses: one profile for every flight, much like the other airlines.
 export const firstService = (world) => ({ nextId: 2, profiles: [newProfile(world, 1, world.service.name.first, world.service.usual)], bands: world.service.bands.map(() => 1), own: {} });
@@ -92,9 +93,16 @@ export function cabinOn(world, profile, kind, craft, a, b) {
   const { hours, work, covered, cabins } = profileEffect(world, profile, craft, a, b), at = { hours, work, screens: craft.screens, wifi: craft.wifi !== 'none', covered };
   return cabins.find((c) => c.id === kind) ?? seen(world, kind, cabinEffect(world, profile, kind, at), cabinEffect(world, usualProfile(world), kind, { ...at, covered: 1 }), 0);
 }
+// How clean the aircraft is and how worn its seats are belong to it and not to a profile. feel is that in comfort points (sim/cabin-care.js), and is worth as much as the same points in a better seat.
+function feltOn(world, e, craft, a, b, feel) {
+  return !feel ? e : remember(e, feel, () => {
+    const more = feel * curve(world.cabinFares.seatWorth, e.hours), cabins = e.cabins.map((c) => { const felt = more * world.service.cabins[c.id].careTimes; return { ...c, pay: c.pay + felt, seat: c.seat + felt }; }), mean = (value) => add(cabins, (c) => c.seats * value(c)) / craft.seats, pay = mean((c) => c.pay), times = mean((c) => usualTimes(world, c.id, a, b));
+    return { ...e, cabins, pay, fare: pay / times, seat: mean((c) => c.seat) / times, feel };
+  });
+}
 // Lounges belong to the airline and not to a profile, so what they add goes on top for the cabins that may use them. They make people more comfortable, as a better seat does, so they count with the seat and not as service.
 export function effectOn(world, save, craft, a, b) {
-  const e = profileEffect(world, profileOn(world, save, a, b), craft, a, b); if (!hasLounge(world, save, a, b)) return e;
+  const e = feltOn(world, profileEffect(world, profileOn(world, save, a, b), craft, a, b), craft, a, b, feelOf(save, craft)); if (!hasLounge(world, save, a, b)) return e;
   const lifts = loungeLift(world, save, craft, a, b), cabins = e.cabins.map((c, i) => ({ ...c, pay: c.pay + lifts[i].pay, lounge: lifts[i].pay, comfort: lifts[i].comfort })), mean = (value) => cabins.reduce((n, c) => n + c.seats * value(c), 0) / craft.seats, pay = mean((c) => c.pay), times = mean((c) => usualTimes(world, c.id, a, b));
   return { ...e, cabins, pay, fare: pay / times, seat: e.seat + mean((c) => c.lounge) / times };
 }
@@ -109,10 +117,10 @@ export function isUsableService(world, service) {
   const { service: rules, cabin } = world, real = Number.isFinite, within = (v, list) => Number.isInteger(v) && v >= 0 && v < list.length, ids = service?.profiles?.map?.((p) => p?.id) ?? [], known = (id) => ids.includes(id);
   const item = (d, s) => s === undefined || (Boolean(s) && real(s.price) && s.price >= 0 && within(s.q, rules.quality.worthTimes) && within(s.from, rules.hours) && (!d.meal || (within(s.style, rules.meal.styles) && within(s.plate, rules.meal.plates) && within(s.fork, rules.meal.forks) && Number.isInteger(s.mains) && s.mains >= 1 && s.mains <= rules.meal.mostMains)));
   const set = (c) => Boolean(c?.items) && rules.items.every((d) => item(d, c.items[d.id])) && within(c.library, rules.library.levels) && ['none', 'free', 'sale'].includes(c.wifi) && real(c.wifiPrice) && c.wifiPrice > 0 && Number.isInteger(c.bags) && c.bags >= 0 && c.bags <= rules.bags.most;
-  const profile = (p) => Number.isInteger(p.id) && typeof p.name === 'string' && p.name.trim() !== '' && [p.bagFee, p.seatFee].every((v) => real(v) && v >= 0) && cabin.classes.every((c) => p.cabins?.[c.id] === undefined || set(p.cabins[c.id]));
+  const profile = (p) => Number.isInteger(p.id) && typeof p.name === 'string' && p.name.trim() !== '' && [p.bagFee, p.seatFee].every((v) => real(v) && v >= 0) && (p.cleaning === undefined || Boolean(byId(world.cabinCare.cleaning, p.cleaning))) && cabin.classes.every((c) => p.cabins?.[c.id] === undefined || set(p.cabins[c.id]));
   return ids.length > 0 && new Set(ids).size === ids.length && service.profiles.every((p) => p && profile(p)) && Number.isInteger(service.nextId) && Array.isArray(service.bands) && service.bands.length === rules.bands.length && service.bands.every(known) && Boolean(service.own) && Object.values(service.own).every(known);
 }
 export function completeService(world, service) {
   const { service: rules, cabin } = world, empty = emptyCabin(rules);
-  return { ...service, profiles: service.profiles.map((p) => ({ ...p, cabins: Object.fromEntries(cabin.classes.map((c, i, all) => [c.id, all.slice(i).map((x) => p.cabins[x.id]).find(Boolean)]).map(([kind, was]) => [kind, { ...clone(empty), ...clone(was ?? {}), items: Object.fromEntries(rules.items.map((d) => [d.id, { ...empty.items[d.id], ...was?.items[d.id] }])) }])) })) };
+  return { ...service, profiles: service.profiles.map((p) => ({ ...p, cleaning: p.cleaning ?? world.cabinCare.usual, cabins: Object.fromEntries(cabin.classes.map((c, i, all) => [c.id, all.slice(i).map((x) => p.cabins[x.id]).find(Boolean)]).map(([kind, was]) => [kind, { ...clone(empty), ...clone(was ?? {}), items: Object.fromEntries(rules.items.map((d) => [d.id, { ...empty.items[d.id], ...was?.items[d.id] }])) }])) })) };
 }

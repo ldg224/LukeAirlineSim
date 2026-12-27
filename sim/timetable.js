@@ -10,8 +10,8 @@ import { groundTime } from './ground.js';
 const wrap = (value, size) => ((value % size) + size) % size;
 export const moveDays = (days, by) => days.map((d) => WEEK[wrap(WEEK.indexOf(d) + by, WEEK.length)]);
 
-// Works out trips and turnarounds for one aircraft once and remembers them. foodTimes says how much food a flight loads compared with usual.
-export function plannerFor(world, craft, foodTimes = () => 1) {
+// Works out trips and turnarounds for one aircraft once and remembers them. foodTimes says how much food a flight loads compared with usual, and cleanTimes how long it takes to clean after one.
+export function plannerFor(world, craft, foodTimes = () => 1, cleanTimes = () => 1) {
   const trips = new Map(), grounds = new Map(), step = world.flying.stepMinutes;
   const trip = (from, to) => {
     const key = `${from}-${to}`;
@@ -23,7 +23,7 @@ export function plannerFor(world, craft, foodTimes = () => 1) {
   };
   const ground = (landed, next) => {
     const key = `${landed.from}-${landed.to}-${next.to}`;
-    if (!grounds.has(key)) grounds.set(key, groundTime(world, craft, trip(landed.from, landed.to), trip(next.from, next.to), foodTimes(next.from, next.to)));
+    if (!grounds.has(key)) grounds.set(key, groundTime(world, craft, trip(landed.from, landed.to), trip(next.from, next.to), foodTimes(next.from, next.to), cleanTimes(landed.from, landed.to)));
     return grounds.get(key);
   };
   return { world, craft, trip, ground };

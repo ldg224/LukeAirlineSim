@@ -8,6 +8,7 @@ import { flightMoney, airportWeekly, total } from './costs.js';
 import { craftOf, craftKey } from './fleet.js';
 import { plannerFor, flightsBetween, flightsOn, openFrom, settle, check, numbersTaken, refMonday } from './timetable.js';
 import { serviceOf, effectOn } from './service.js';
+import { cleaningOn } from './cabin-care.js';
 import { wayThere } from './stops.js';
 import { cabinsOn, seatBooked } from './seating.js';
 import { foldDays } from './days.js';
@@ -16,10 +17,10 @@ import { systems, having, swayOf, marketWith, fareWith, holdOn, isGrounded, bill
 const plans = new WeakMap(), markets = new WeakMap();
 const remember = (store, world, key, make) => { if (!store.has(world)) store.set(world, new Map()); const known = store.get(world); if (!known.has(key)) known.set(key, make()); return known.get(key); };
 const inside = (store, owner, make) => { if (!store.has(owner)) store.set(owner, make()); return store.get(owner); };
-// One aircraft's planner. It goes by the airline's service too, because more food takes longer to load.
+// One aircraft's planner. It goes by the airline's service too, because more food takes longer to load, and a thorough clean takes longer to do.
 export function planFor(world, plane, save) {
   const service = serviceOf(world, save), known = inside(inside(plans, world, () => new WeakMap()), service, () => new Map());
-  return inside(known, craftKey(plane), () => { const craft = craftOf(world, plane); return plannerFor(world, craft, (a, b) => effectOn(world, { service }, craft, a, b).foodTimes); });
+  return inside(known, craftKey(plane), () => { const craft = craftOf(world, plane); return plannerFor(world, craft, (a, b) => effectOn(world, { service }, craft, a, b).foodTimes, (a, b) => cleaningOn(world, { service }, a, b).takes); });
 }
 export const marketOf = (world, from, to) => remember(markets, world, routeId(from, to), () => marketFor(world, ...routeId(from, to).split('-').map((c) => airportOf(world, c))));
 // The market on a route as this airline finds it: today's figures, and whatever the other airlines have done since.

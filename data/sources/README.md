@@ -33,6 +33,7 @@
 | cabin.json comfort scores, the usual comfort of each class, facility sizes, spaces at the front and rear, fittingLabour | Set for the game | Estimates |
 | assets/seats | Generated for this game with Google Gemini (gemini-3-pro-image) from our own layout, 26 Dec 2026. One wide sheet, cut into a picture for each seat. Only the first 40 seats have their own. The others, and the Safran Z300, share the picture of a seat of the same kind | Generated, not photos |
 | refits.json | Days a refit takes and the share of the price paid for stored seats | Estimates |
+| cabin-care.json | How long each way of cleaning takes beside the usual one, what it costs, how dirt builds up, how long seats last, and what people make of a clean or a worn cabin | Estimates, set for the game. The usual cleaning times are in turnaround.json |
 | cabin.json seatsPerCrew | EASA ORO.CC.100 uses 1 per 50 seats. The Australian rule (CASR 121.635) still has to be read by a person: CASA's site refuses automated reading | Estimate |
 | economy.json, flying.json | Game estimates, apart from the row below | Estimates |
 | flying.json lateAfterMinutes | 15 minutes, the measure Australia's Bureau of Infrastructure and Transport Research Economics (BITRE) uses for on-time performance. Entered from general knowledge; the site refuses automated reading | To be checked |

@@ -54,7 +54,11 @@ test('after that it goes to the best offer, and what nobody wants can be taken a
   const closes = closeOf(world, save, x, today(world, save, now)); assert.ok(closesOn(world, closes)); save = advance(save, now + (closes - today(world, save, now) + 1) * DAY, world);
   assert.equal(save.fleet[0].registration, x.registration); assert.equal(save.fleet[0].weekly, x.weekly + 2000); assert.deepEqual(save.market.offers, []); assert.ok(save.notes.some((m) => m.kind === 'won')); assert.ok(listingOf(save, y.id).free); assert.equal(take(save, save.advancedTo, { id: y.id, kind: 'lease' }).save.fleet.length, 2); assert.ok(isUsableSave(save, save.version, world));
 });
-test('the highest offer beside the listed rent wins, an airline wins one a round, and a price counts as a year of a higher rent', () => {
+test('an airline that could win two gets the one it offered most for beside a new aircraft, however little the other was listed for', () => {
+  const save = meet(structuredClone(later(begin(), 8)), 'a'); save.market.list.forEach((x) => { x.held = null; }); const [x, y] = save.market.list; x.type = y.type; x.weekly = Math.round(y.weekly / 10);
+  const ask = (w, s, l) => (l === x ? [{ airline: 'a', weekly: x.weekly * 3 }] : l === y ? [{ airline: 'a', weekly: Math.round(y.weekly * 1.5) }] : []), all = settle(world, save, save.living.began + 10, () => true, ask), won = (l) => all.find((r) => r.listing === l).winner?.airline ?? null; assert.equal(won(y), 'a'); assert.equal(won(x), null);
+});
+test('the highest offer wins, an airline wins one a round, and a price counts as a year of a higher rent', () => {
   const save = meet(structuredClone(later(begin(), 8)), 'a', 'b', 'c'); save.market.list.forEach((x) => { x.held = null; }); const [x, y, z] = save.market.list, day = save.living.began + 10; save.market.offers = [{ listing: z.id, kind: 'buy', amount: priceLike(world, z, z.weekly * 2) }];
   const ask = (w, s, l) => (l === x ? [{ airline: 'a', weekly: x.weekly * 3 }, { airline: 'b', weekly: x.weekly * 2 }] : l === y ? [{ airline: 'a', weekly: y.weekly * 2 }, { airline: 'b', weekly: y.weekly * 1.5 }, { airline: 'c', weekly: y.weekly - 100 }] : l === z ? [{ airline: 'c', weekly: z.weekly * 1.9 }] : []);
   const who = (can) => { const all = settle(world, save, day, can, ask); return [x, y, z].map((l) => all.find((r) => r.listing === l).winner?.airline ?? null); };
