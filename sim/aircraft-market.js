@@ -2,6 +2,7 @@
 import { equipmentOf, equipmentPrice } from './equipment.js';
 import { curve, find } from './cabin.js';
 import { chance } from './chance.js';
+import { missingWorth } from './cabin-care.js';
 import { quoteFitting, storeAfter, wearAfter } from './fitting.js';
 import { typeFacts, typeOf } from './fleet.js';
 import { isLiving } from './living.js';
@@ -107,8 +108,8 @@ export function leavingOf(world, save, plane, at) {
   const rules = world.orders, facts = typeFacts(world, plane.type ?? world.leases.offers.find((o) => o.id === plane.offer).type), flying = save.flights.some((f) => f.aircraft === plane.id && f.left && !f.landed), state = stateOf(world, plane, at);
   const base = { ...state, flying, booked: save.flights.filter((f) => f.aircraft === plane.id && f.seats && !f.left).length };
   // Never more than was paid for it, or a big order at a lower price could be sold on for a profit.
-  // Engines are counted by their own age. bought.engines is what they added to the price.
-  if (plane.bought) { const care = save.maintenance?.planes[plane.id], own = care?.out?.set ?? care?.set, adds = own || care?.bare ? enginesAdd(world, facts.type, state.years, own ? ageOf(world, own.built, at) : null) : 0, value = Math.min(valueOf(world, facts.type, state.years, state.condition), plane.bought.price - (plane.bought.engines ?? 0)) + adds; return { ...base, kind: 'sell', value, amount: hundreds(value * rules.sellingShare) }; }
+  // Engines are counted by their own age. bought.engines is what they added to the price. Seats that were taken out come off it.
+  if (plane.bought) { const care = save.maintenance?.planes[plane.id], own = care?.out?.set ?? care?.set, adds = own || care?.bare ? enginesAdd(world, facts.type, state.years, own ? ageOf(world, own.built, at) : null) : 0, value = Math.min(valueOf(world, facts.type, state.years, state.condition), plane.bought.price - (plane.bought.engines ?? 0)) + adds, gone = missingWorth(world, save, plane.id); return { ...base, kind: 'sell', value: Math.max(0, value - gone), amount: Math.max(0, hundreds(value * rules.sellingShare) - gone) }; }
   // A rent that is set again every year only ties the airline for the first one.
   const until = plane.lease?.yearly ? plane.leasedAt + plane.lease.years * yearMs(world) : leaseEnd(world, plane), weeksLeft = Math.max(0, Math.ceil((until - at) / weekMs(world))), fee = Math.min(weeksLeft, rules.breakWeeks) * plane.weekly;
   return { ...base, kind: 'return', until, weeksLeft, fee, amount: plane.deposit - fee };

@@ -13,9 +13,9 @@ function partsOf(design, plan) {
 const planFor = (world, design) => (design ? planCabin(design, find(world.aircraft, design.aircraft), world.cabin) : null);
 
 // store is [{ seat, count, wear, from }]. mine is the design the aircraft has now, or null for the layout it came with. came is that layout, and {} means it comes empty from the maker.
-// fresh is for new seats in the same cabin: none stay, and none come out of storage.
-export function quoteFitting(world, store, mine, design, came = null, fresh = false) {
-  const { cabin: cat, refits: rules } = world, plan = planFor(world, design), now = partsOf(mine, planFor(world, mine)), next = partsOf(design, plan), price = (list, id) => find(list, id).price;
+// fresh is for new seats in the same cabin: none stay, and none come out of storage. bare is for an aircraft whose seats are out already.
+export function quoteFitting(world, store, mine, design, came = null, { fresh = false, bare = false } = {}) {
+  const { cabin: cat, refits: rules } = world, plan = planFor(world, design), now = bare ? partsOf(null) : partsOf(mine, planFor(world, mine)), next = partsOf(design, plan), price = (list, id) => find(list, id).price;
   const seats = [...next.seats].map(([seat, need]) => { const stays = fresh ? 0 : Math.min(need, now.seats.get(seat) ?? 0), stored = fresh ? 0 : Math.min(need - stays, store.find((s) => s.seat === seat)?.count ?? 0); return { seat, need, stays, stored, buy: need - stays - stored }; });
   const out = [...now.seats].map(([seat, had]) => ({ seat, count: fresh ? had : had - Math.min(had, next.seats.get(seat) ?? 0) })).filter((s) => s.count > 0);
   // Screens and power stay with a seat that stays. Any other seat gets new ones.
@@ -30,7 +30,7 @@ export function quoteFitting(world, store, mine, design, came = null, fresh = fa
     { id: 'wifi', name: 'Wi-Fi', amount: changed('wifi', cat.wifi) },
     { id: 'labour', name: 'Fitting', amount: cat.fittingLabour.base + cat.fittingLabour.perSeat * Math.min(touched, plan.seats) },
   ];
-  return { plan, seats, out, lines, total: add(lines.map((l) => l.amount)), saved: add(seats.map((s) => s.stored * price(cat.seats, s.seat))), ms: (rules.hoursBase + rules.hoursPerSeat * plan.seats) * HOUR, same: !fresh && Boolean(mine) && sameCabin(mine, design) };
+  return { plan, seats, out, lines, total: add(lines.map((l) => l.amount)), saved: add(seats.map((s) => s.stored * price(cat.seats, s.seat))), ms: (rules.hoursBase + rules.hoursPerSeat * plan.seats) * HOUR, same: !fresh && !bare && Boolean(mine) && sameCabin(mine, design) };
 }
 // Everything about a design except what it is called. Two designs with the same key are the same cabin.
 export const cabinKey = ({ front, rear, wifi, cabins, upper }) => JSON.stringify([front, rear, wifi, cabins.map((c) => [c.class, c.seat, c.layout, c.rows, c.pitchM, c.screens, c.power, ...(c.deck || c.before ? [c.deck ?? 0, c.before ?? ''] : [])]), ...(upper ? [upper.front, upper.rear] : [])]);
@@ -43,8 +43,12 @@ export function isUsableCabin({ aircraft, cabin: cat }, d) {
     && (!d.upper || (known(cat.front, d.upper.front) && known(cat.rear, d.upper.rear) && Boolean(find(aircraft, d.aircraft).upper)));
 }
 
-// Every seat of a cabin taken out, with nothing put back.
-export const stripped = (world, design) => ({ seats: [], out: [...partsOf(design, planFor(world, design)).seats].map(([seat, n]) => ({ seat, count: n })) });
+// Seats taken out with nothing put back: every one, or those of one class. rest is the cabin that is left, and null when no seats are. As a fitting does, it takes a day and then so long for each seat.
+export function stripped(world, design, kind = null) {
+  const { cabin: cat, refits: rules } = world, plan = planFor(world, design), goes = design.cabins.map((c) => !kind || c.class === kind), some = (keep) => (_, i) => goes[i] === keep, rest = design.cabins.filter(some(false)), stay = plan.cabins.filter(some(false));
+  const out = [...partsOf({ cabins: design.cabins.filter(some(true)) }, { cabins: plan.cabins.filter(some(true)) }).seats].map(([seat, n]) => ({ seat, count: n })), many = add(out.map((s) => s.count));
+  return { seats: [], out, count: many, rest: stay.some((c) => c.seats) ? { ...design, cabins: rest } : null, total: cat.fittingLabour.base + cat.fittingLabour.perSeat * many, ms: (rules.hoursBase + rules.hoursPerSeat * many) * HOUR };
+}
 // The storage after a fitting: used seats gone, seats taken out added. out is how worn those are and the aircraft they come from. Seats of one kind are kept together, so their wear is the average.
 export function storeAfter(store, quote, { wear, from } = {}) {
   const next = new Map(store.map((s) => [s.seat, s])), left = (seat, n) => { const s = next.get(seat); if (s && n) next.set(seat, { ...s, count: s.count - n }); }; for (const s of quote.seats) left(s.seat, s.stored);

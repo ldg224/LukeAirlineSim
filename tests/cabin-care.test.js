@@ -6,14 +6,16 @@ import { airline, week } from './made-up.js';
 import { bringForward, isUsableSave } from '../sim/airline.js';
 import { act, advance, changeService, planFor, startWeek } from '../sim/live.js';
 import { careOf, cleaned, cleaningChoices, cleaningCost, cleaningOf, feelAgain, feelOf, flown, isWornOut, startRecord, wearOf } from '../sim/cabin-care.js';
-import { find } from '../sim/cabin.js';
+import { leavingOf } from '../sim/aircraft-market.js';
+import { find, planCabin } from '../sim/cabin.js';
 import { craftOf, typeFacts } from '../sim/fleet.js';
 import { resaleOf } from '../sim/fitting.js';
 import { groundJobs } from '../sim/ground.js';
 import { comfortMark } from '../sim/ratings.js';
+import { weekProblems } from '../sim/routes.js';
 import { completeService, effectOn, firstService, newProfile, profileEffect, profileOn } from '../sim/service.js';
 import { buildLounge } from '../sim/systems/lounges.js';
-import { fitCabin, fittingFor, sellSeats } from '../sim/systems/seats.js';
+import { fitCabin, fittingFor, sellSeats, takeSeats, takingFor } from '../sim/systems/seats.js';
 
 const { cabinCare: rules } = world, HOUR = 60 * 60 * 1000, DAY = 24 * HOUR, now = Date.UTC(2026, 11, 28, 1), ends = ['HBA', 'SYD'], copy = structuredClone;
 const start = (level) => { const save = bringForward(airline('SYD', ['a321neo-sin'], now), world); save.service ??= firstService(world); if (level) save.service.profiles.forEach((p) => { p.cleaning = level; }); return save; };
@@ -63,4 +65,22 @@ test('new seats in the same cabin start again, and the old ones go to storage wi
 test('a used aircraft comes with worn seats, always the same for the same one, and a new one with new seats', () => {
   const year = world.orders.yearDays * DAY, at = now, seen = Array.from({ length: 40 }, (_, i) => wearOf(world, { type: 'a320-200', built: at - 12 * year - i * DAY }, at)); assert.ok(new Set(seen).size > 30); assert.ok(seen.every((w) => w >= rules.used.wear[0] && w <= rules.used.wear[1])); assert.equal(wearOf(world, { type: 'a320-200', built: at - 12 * year }, at), seen[0]); assert.ok(wearOf(world, { type: 'a320-200', built: at - year }, at) < 0.5);
   const save = start(), join = (more) => { const s = copy(save); return careOf(world, s, { id: 5, type: 'a320-200', ...more }, at); }; assert.deepEqual([join({ built: at }).clean, join({ built: at }).wear], [1, 0]); assert.equal(join({ built: at, seatWear: 0.4 }).wear, 0.4); assert.equal(join({ built: at - 12 * year }).wear, seen[0]);
+});
+
+const owned = () => { const save = start(), [plane] = save.fleet, { type } = craftOf(world, plane), design = world.cabin.starts.find((d) => d.aircraft === type && new Set(d.cabins.map((c) => c.class)).size > 1) ?? world.cabin.starts.find((d) => d.aircraft === type); plane.bought = { price: 1e8 }; plane.cabin = copy(design); save.seats.planes[1].wear = 0.6; return save; };
+const take = (save, kind, at = now) => act(save, at, world, 'seats', (_, c, out) => takeSeats(world, c, out, 1, kind, at)), stored = (save) => save.seats.store.reduce((n, s) => n + s.count, 0);
+test('every seat can come out: they are stored, nobody can fly on it until it has seats again, and it never makes money', () => {
+  const save = owned(), [plane] = save.fleet, { seats } = craftOf(world, plane), job = takingFor(world, save, plane, null, now); assert.equal(job.why, null); assert.equal(job.count, seats); assert.equal(job.ms, (world.refits.hoursBase + world.refits.hoursPerSeat * seats) * HOUR); const whole = leavingOf(world, save, plane, now);
+  const { save: next, problem } = take(save, null); assert.equal(problem, undefined); assert.equal(stored(next), seats); assert.ok(next.seats.store.every((s) => Math.abs(s.wear - 0.6) < 1e-9 && s.from[0] === plane.registration)); assert.equal(save.cash - next.cash, job.total); assert.equal(next.fleet[0].readyAt, now + job.ms); assert.ok(isUsableSave(JSON.parse(JSON.stringify(next)), 1, world)); assert.equal(take(next, null, next.fleet[0].readyAt).problem.kind, 'bare');
+  const less = leavingOf(world, next, next.fleet[0], now); assert.equal(whole.amount - less.amount, job.worth); let sold = next; for (const s of next.seats.store) sold = act(sold, now, world, 'seats', (_, c, out) => sellSeats(world, c, out, s.seat, s.count)).save; assert.ok(sold.cash + less.amount < save.cash + whole.amount);
+  const ready = advance(next, next.fleet[0].readyAt, world), plan = week(ready, 1, ...ends, ready.advancedTo); assert.ok(weekProblems(world, ready, plan, ready.advancedTo).some((x) => x.title === rules.noSeats)); const tried = startWeek(ready, plan, ready.advancedTo, world); if (!tried.problem) { const later = advance(tried.save, ready.advancedTo + 9 * DAY, world); assert.ok(later.cancelled.length > 0); assert.ok(!later.flights.some((f) => f.seats && f.landed), 'nobody flies without a seat'); }
+  // The cabin it had goes back in with its own seats, and then it is worth what it was.
+  const back = act(ready, ready.advancedTo, world, 'seats', (_, c, out) => fitCabin(world, c, out, 1, ready.fleet[0].cabin, ready.advancedTo)); assert.equal(back.problem, undefined); assert.equal(stored(back.save), 0); assert.equal(back.answer.job.lines.find((l) => l.id === 'seats').amount, 0); assert.ok(Math.abs(back.save.seats.planes[1].wear - 0.6) < 1e-9); assert.equal(back.save.seats.planes[1].bare, undefined); assert.equal(leavingOf(world, back.save, back.save.fleet[0], now).amount, whole.amount);
+});
+test('one class can come out of any cabin and the rest still fits', () => {
+  for (const d of world.cabin.starts) for (const kind of new Set(d.cabins.map((c) => c.class))) { const rest = d.cabins.filter((c) => c.class !== kind); if (rest.length) assert.equal(planCabin({ ...d, cabins: rest }, find(world.aircraft, d.aircraft), world.cabin).problems.length, 0, `${d.id} without ${kind}`); }
+  const save = owned(), [plane] = save.fleet, craft = craftOf(world, plane); if (craft.cabins.length < 2) return; const [gone] = craft.cabins, { save: next, problem } = take(save, gone.class); assert.equal(problem, undefined); const now2 = craftOf(world, next.fleet[0]); assert.equal(now2.seats, craft.seats - gone.seats); assert.ok(!now2.cabins.some((c) => c.class === gone.class)); assert.equal(stored(next), gone.seats); assert.ok(!next.seats.planes[1].bare); assert.ok(leavingOf(world, next, next.fleet[0], now).amount < leavingOf(world, save, plane, now).amount);
+});
+test('seats stay in a leased aircraft that came with them, and in one with a week to fly', () => {
+  assert.equal(takingFor(world, start(), start().fleet[0], null, now).why, 'leased'); const busy = flying(owned()); assert.equal(takingFor(world, busy, busy.fleet[0], null, now).why, 'week'); const [first] = craftOf(world, busy.fleet[0]).cabins; if (craftOf(world, busy.fleet[0]).cabins.length > 1) assert.equal(takingFor(world, busy, busy.fleet[0], first.class, now).why, null);
 });

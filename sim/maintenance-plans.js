@@ -1,4 +1,5 @@
 // Choosing the night for a check, what a check takes out of the week, aircraft standing by as spares, and what keeping an aircraft costs next to restoring or replacing it.
+import { hasNoSeats } from './cabin-care.js';
 import { DAY, HOUR, MINUTE, localAt } from './clock.js';
 import { find } from './cabin.js';
 import { airportOf } from './demand.js';
@@ -67,7 +68,7 @@ export function mayCover(world, save, spare, plane) {
 export function coverFor(world, save, flight, at) {
   const plane = save.fleet.find((a) => a.id === flight.aircraft), latest = flight.plannedLeavesAt + world.flying.cancelled.afterMinutes * MINUTE, { sold } = bookedBy(world, flight, flight.plannedLeavesAt); if (!plane || !flight.seats || flight.instead) return null;
   for (const { aircraft } of save.maintenance.spares) {
-    const spare = save.fleet.find((a) => a.id === aircraft); if (!spare || !mayCover(world, save, spare, plane)) continue;
+    const spare = save.fleet.find((a) => a.id === aircraft); if (!spare || hasNoSeats(save, spare.id) || !mayCover(world, save, spare, plane)) continue;
     const last = save.flights.filter((f) => f.aircraft === aircraft && !f.landed).sort((a, b) => a.plannedLeavesAt - b.plannedLeavesAt).at(-1), craft = craftOf(world, spare), job = recordOf(save, spare)?.job, ready = Math.max(at, last ? last.landsAt + world.flying.boardingMinutes * MINUTE : 0, spare.readyAt ?? 0);
     if ((last?.to ?? spare.at) !== flight.from || ready > latest || craft.freight || craft.seats < sold || craft.rangeKm < flight.km || [job, recordOf(save, spare)?.visit].some((j) => j && j.startsAt < flight.plannedLandsAt && j.until > flight.plannedLeavesAt)) continue;
     if ([flight.from, flight.to].every((iata) => airportOf(world, iata).runways.some((r) => r.lengthM >= craft.runwayM))) return spare;
