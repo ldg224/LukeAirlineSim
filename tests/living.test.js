@@ -1,8 +1,6 @@
-// The airlines that run themselves after The Great Reset. A small Used Market stands in for the real one (living-market.js).
+// The airlines that run themselves after The Great Reset.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openShop } from './living-market.js';
-openShop();
 import { world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { airlinesAt, airlinesIn, airlinesOn, fleetOf, flightsOn, networkOf, weekOf } from '../sim/airlines.js';
@@ -10,8 +8,10 @@ import { DAY, WEEK } from '../sim/clock.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { advance, marketAt } from '../sim/live.js';
 import { airlinesNow, isLiving, planesOf } from '../sim/living.js';
+import { letGo, sitDown } from '../sim/living-mind.js';
+import { YOU, listed, startOfDay } from '../sim/market.js';
 import { kindOf, reaches, routeCalled } from '../sim/living-costs.js';
-import { aboutAirline, mayFly, routeOfTrip, tripHours } from '../sim/living-skies.js';
+import { aboutAirline, mayFly, routeOfTrip, skiesOf, tripHours } from '../sim/living-skies.js';
 import { movesOn, planesAt, tableOf, timesAt } from '../sim/living-views.js';
 import { pack, unpack } from '../app/pack.js';
 
@@ -42,6 +42,27 @@ test('every airline flies only what the player could: in reach, where it may, an
     assert.ok(hours <= world.living.day.hours[kind.body] || (trips.length === 1 && trips[0].perDay === 1 && hours <= world.living.day.longestHours), `${plane.registration} is busy for ${hours} hours`);
   }
   assert.ok(flying > 100);
+});
+test('in the first week everyone takes one aircraft at most, at its listed rent, and leaves the ones held for the player', () => {
+  const week = advance(first, on(1) - DAY, after), had = new Map(listed(after, first).map((x) => [x.registration, x])), taken = airlinesNow(after, week).flatMap((id) => { const planes = planesOf(after, week, id); assert.ok(planes.length <= 1, id); return planes; });
+  assert.ok(taken.length > 5); for (const x of taken.filter((y) => had.has(y.registration))) { const was = had.get(x.registration); assert.ok(!was.held); assert.equal(x.weekly, was.weekly); assert.equal(x.livery, was.livery); assert.equal(x.deposit, was.weekly * world.leases.depositWeeks); }
+  assert.ok(listed(after, week).some((x) => x.held?.airline === YOU));
+});
+test('airlines win aircraft with offers and order new ones, a few at a time, and nobody has an aircraft twice', () => {
+  const all = ids.flatMap((id) => planesOf(after, later, id)); assert.equal(new Set([...all, ...listed(after, later)].map((x) => x.registration)).size, all.length + listed(after, later).length);
+  assert.ok(all.some((x) => x.built > START)); assert.ok(later.market.results.length > 10); for (const id of ids) assert.ok(later.market.makers.filter((m) => m.airline === id).length <= world.market.makers.mostOnOrder);
+});
+test('giving an aircraft back costs an airline what it would cost the player, and it goes on the Used Market with its past', () => {
+  for (const [weeks, pays] of [[40, world.orders.breakWeeks], [5, 5], [0, 0]]) {
+    const save = sent(later), id = ids.find((x) => planesOf(after, save, x).some((p) => p.trips.length)), mine = save.living.airlines[id], plane = mine.planes.find((p) => p.trips.length), { cash } = mine, day = living.day, gone = plane.trips.map((t) => routeOfTrip(world, plane, t).id); plane.until = day + weeks * WEEK.length;
+    letGo(after, save, id, plane, day, { id: 'losing-money', facts: {} }); assert.equal(mine.cash, cash + plane.deposit - pays * plane.weekly); assert.ok(!mine.planes.includes(plane)); const there = listed(after, save).find((x) => x.registration === plane.registration); assert.equal(there.past.at(-1).airline, id); assert.equal(there.because.id, 'losing-money'); assert.equal(there.at, plane.base);
+    for (const route of gone) assert.equal(Boolean(mine.routes[route]), Boolean(skiesOf(world, save).on.get(routeCalled(world, route).n)?.has(id)), route);
+  }
+});
+test('a rent is set again after a year and never goes up, and an aircraft that is too old goes back', () => {
+  const save = sent(later), day = living.day, [id, other] = ids.filter((x) => planesOf(after, save, x).some((p) => p.trips.length && !p.poor)), plane = planesOf(after, save, id).find((p) => p.trips.length && !p.poor), was = (plane.weekly *= 50), old = planesOf(after, save, other)[0], days = Math.round(world.orders.yearDays);
+  plane.until = day; plane.built = startOfDay(after, save, day) - 5 * days * DAY; old.until = day; old.built = startOfDay(after, save, day) - 30 * days * DAY; for (const x of [id, other]) sitDown(after, save, x, day, false);
+  assert.ok(plane.weekly < was); assert.equal(plane.until, day + days); assert.ok(planesOf(after, save, id).includes(plane)); assert.ok(!planesOf(after, save, other).includes(old)); assert.equal(save.living.moves.findLast((m) => m.registration === old.registration && m.kind === 'retired').because.id, 'old-aircraft');
 });
 test('what a route says, what an airline says and what its aircraft do all agree', () => {
   const day = living.day, week = weekOf(after, later, day); let flights = 0;

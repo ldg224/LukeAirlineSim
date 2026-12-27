@@ -4,7 +4,8 @@ import { airlinesIn } from './airlines.js';
 import { DAY, WEEK, localAt, mondayOf } from './clock.js';
 import { airportOf, routeId } from './demand.js';
 import { kindOf, routeCalled, routesOf } from './living-costs.js';
-import { market, offerFor, pickFrom, sitDown, sitsOn } from './living-mind.js';
+import { bringBack, listed, takeListed } from './market.js';
+import { offerFor, pickFrom, sitDown, sitsOn } from './living-mind.js';
 import { YOU, aboutAirline, backOn, flyingOf, isMonday, luck, momentOn, othersOn, skiesOf, weekForAll, yourFlights } from './living-skies.js';
 
 export const isLiving = (save) => Boolean(save?.living);
@@ -32,7 +33,7 @@ export function giveTo(world, save, id, aircraft, day) {
 }
 // Who takes which of the first aircraft on one day of the first week: [{ airline, listing }]. The player always chooses first, because nobody else sits down on the first day.
 export function firstPicks(world, save, day) {
-  const list = [...(market()?.listed(world, save, day) ?? [])], picks = [];
+  const list = listed(world, save).filter((x) => !x.held), picks = [];
   for (const id of inTurn(world, save, day)) { if (save.living.airlines[id].planes.length || !sitsOn(world, save, id, day).sits) continue; const listing = pickFrom(world, save, id, list, day); if (listing) { list.splice(list.indexOf(listing), 1); picks.push({ airline: id, listing: listing.id }); } }
   return picks;
 }
@@ -51,7 +52,7 @@ export function firstDay(world, save) { const { living } = save; if (!Object.key
 function newcomers(world, save, day) {
   const { living } = save, { joinEveryDays } = world.living.start, waiting = notYet(world, living), age = day - living.began;
   if (!age || age % joinEveryDays) return; const next = waiting.filter((id) => isFar(world, id)).map((id) => ({ id, turn: luck(world, save, `${id}:joins`) })).sort((a, b) => a.turn - b.turn)[0]; if (!next) return;
-  join(world, save, next.id, day); const sells = market(), held = sells?.bringBack(world, save, { airline: next.id, home: aboutAirline(world, next.id).home, day }) ?? [], best = held.length && (pickFrom(world, save, next.id, held, day) ?? held[0]); if (best) sells.takeListed(world, save, { id: best.id, airline: next.id, day });
+  join(world, save, next.id, day); const held = bringBack(world, save, { airline: next.id, home: aboutAirline(world, next.id).home, day }), best = pickFrom(world, save, next.id, held, day) ?? held[0]; if (best) takeListed(world, save, { id: best.id, airline: next.id, day });
 }
 // Monday: last week's money for everyone, how full they flew, who came back to flying and the table.
 function newWeek(world, save, day) {
@@ -82,7 +83,7 @@ function yourWeek(world, save, day) {
 export function liveDay(world, save, at, out) {
   const day = today(world, save, at), living = own(save); if (day <= living.day) return; living.day = day;
   if (isMonday(day) && day - living.began > 0) newWeek(world, save, day);
-  newcomers(world, save, day); if (day - living.began <= WEEK.length) for (const { airline, listing } of firstPicks(world, save, day)) market().takeListed(world, save, { id: listing, airline, day });
+  newcomers(world, save, day);
   for (const id of inTurn(world, save, day)) { const { sits, first } = sitsOn(world, save, id, day); if (sits) sitDown(world, save, id, day, first); }
   if (isMonday(day)) sellAgainWhere(world, save, day, out);
 }

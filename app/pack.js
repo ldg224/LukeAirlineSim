@@ -18,12 +18,13 @@ function listOf({ names, rows }) {
 const named = (airlines, key) => Object.entries(airlines).flatMap(([id, a]) => (key === 'planes' ? a.planes : Object.entries(a.routes).map(([route, x]) => ({ route, ...x }))).map((x) => ({ id, ...x })));
 function livingIn(living) {
   const bare = Object.fromEntries(Object.entries(living.airlines).map(([id, { planes, routes, ...a }]) => [id, a]));
-  return { ...living, airlines: bare, planes: rowsOf(named(living.airlines, 'planes').map((x) => ({ ...x, trips: x.trips.map((t) => `${t.to}${t.perDay}`).join() }))), routes: rowsOf(named(living.airlines, 'routes')), moves: rowsOf(living.moves) };
+  return { ...living, airlines: bare, planes: rowsOf(named(living.airlines, 'planes').map((x) => ({ ...x, trips: x.trips.map((t) => `${t.to}${t.perDay}`).join() }))), routes: rowsOf(named(living.airlines, 'routes')), moves: rowsOf(living.moves), table: { weeks: living.table.map((t) => [t.week, t.places.length]), ...rowsOf(living.table.flatMap((t) => t.places)) } };
 }
-function livingOut({ planes, routes, moves, ...living }) {
+function livingOut({ planes, routes, moves, table, ...living }) {
+  const places = listOf(table), weeks = table.weeks.map(([week, count]) => ({ week, places: places.splice(0, count) }));
   const airlines = Object.fromEntries(Object.entries(living.airlines).map(([id, a]) => [id, { ...a, planes: [], routes: {} }]));
   for (const { id, ...x } of listOf(planes)) airlines[id].planes.push({ ...x, trips: x.trips ? x.trips.split(',').map((t) => ({ to: t.match(/^\D+/)[0], perDay: Number(t.match(/\d+$/)[0]) })) : [] });
-  for (const { id, route, ...x } of listOf(routes)) airlines[id].routes[route] = x; return { ...living, airlines, moves: listOf(moves) };
+  for (const { id, route, ...x } of listOf(routes)) airlines[id].routes[route] = x; return { ...living, airlines, moves: listOf(moves), table: weeks };
 }
 let wasBig = false;
 export function pack(save, fromLetters) {
