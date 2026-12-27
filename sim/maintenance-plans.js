@@ -3,7 +3,7 @@ import { DAY, HOUR, MINUTE, localAt } from './clock.js';
 import { find } from './cabin.js';
 import { airportOf } from './demand.js';
 import { cameOf, craftOf, typeOf } from './fleet.js';
-import { conditionOf, leavingOf, marketOf, newQuote, stateOf, valueOf, yearMs } from './aircraft-market.js';
+import { conditionOf, leavingOf, levelNow, marketOf, newQuote, stateOf, valueOf, yearMs } from './aircraft-market.js';
 import { bookedBy, planFor } from './live.js';
 import { flightsBetween } from './timetable.js';
 import { barredBy, goesLike, kindsOf, hangarOf, shopsOf, bodyOf, checkCost, dueAt, familyOfType, faultChance, healthOf, hoursFor, placesFor, recordOf, ruleOf } from './maintenance.js';
@@ -91,7 +91,7 @@ export function waysOn(world, save, plane, now) {
   const bigSoon = state.checkDue < end, health = healthOf(world, save, plane, now), old = faults(plane, health), keep = way('keep', [{ name: holding, amount: loses(plane, bigSoon ? state.checkDue : state.checkedAt) }, { name: 'Small and Medium Checks', amount: checks(plane) }, { name: 'Big Check', amount: bigSoon ? checkCost(world, save, plane, 'big', state.checkDue) : 0 }, { name: 'Repairs After Faults', amount: old.repairs }], old);
   const after = faults(plane, conditionOf(world, body, state.years, 0)), again = cycle < years, restore = way('restore', [{ name: holding, amount: loses(plane, now) }, { name: 'Small and Medium Checks', amount: checks(plane) }, { name: 'Big Check Now', amount: checkCost(world, save, plane, 'big', now) * (again ? 2 : 1) }, { name: 'Repairs After Faults', amount: after.repairs }], after);
   const gone = Boolean(find(world.aircraftTypes.types, type).noLongerMade); if (gone || plane.freighter) return { years, ways: [keep, restore], gone };
-  const fresh = { ...plane, offer: undefined, type, built: now, checkedAt: now, leasedAt: now, bought: undefined, engines: plane.engines ?? marketOf(world, type).engines[0] }, design = plane.cabin ?? cameOf(world, plane) ?? world.cabin.starts.find((s) => s.aircraft === type) ?? null, quote = newQuote(world, { type, count: 1, finance: 'lease', years, design, winglets: plane.winglets, tanks: plane.tanks }, save.seats?.store ?? []), leaving = leavingOf(world, save, plane, now), young = faults(fresh, 1);
+  const fresh = { ...plane, offer: undefined, type, built: now, checkedAt: now, leasedAt: now, bought: undefined, engines: plane.engines ?? marketOf(world, type).engines[0] }, design = plane.cabin ?? cameOf(world, plane) ?? world.cabin.starts.find((s) => s.aircraft === type) ?? null, quote = newQuote(world, { type, count: 1, finance: 'lease', years, design, winglets: plane.winglets, tanks: plane.tanks, level: levelNow(world, save) }, save.seats?.store ?? []), leaving = leavingOf(world, save, plane, now), young = faults(fresh, 1);
   const replace = way('replace', [{ name: 'Rent on the New One', amount: quote.weekly * weeks }, { name: 'Fitting Its Cabin and Equipment', amount: quote.fitting + quote.equipment }, { name: plane.bought ? 'Lost by Selling Now' : 'Fee for Ending the Lease', amount: plane.bought ? leaving.value - leaving.amount : leaving.fee }, { name: 'Small and Medium Checks', amount: checks(fresh) }, { name: 'Big Check', amount: again ? checkCost(world, save, fresh, 'big', end) : 0 }, { name: 'Repairs After Faults', amount: young.repairs }], young);
   return { years, ways: [keep, restore, replace], gone: false };
 }

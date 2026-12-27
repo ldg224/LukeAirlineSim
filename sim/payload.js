@@ -1,6 +1,7 @@
 // How much an aircraft can carry, and how far. On a short flight the floor and the hold set the limit. Further out every kilometre needs fuel, and that
 // weight comes out of the load, until at its full range only a usual full cabin and its bags are left. People are never cut: only freight gets less.
 import { find } from './cabin.js';
+import { equipmentFor } from './equipment.js';
 
 const typeOf = (world, craft) => find(world.aircraftTypes.types, craft.type);
 // What one passenger weighs with their bags, and a usual full cabin of them, in kilograms.
@@ -11,6 +12,11 @@ export function mostLoad(world, craft) {
   if (craft.freight) return world.freighters.types[craft.type].payloadKg;
   const { holds, otherTypes } = world.cargo, { typicalSeats } = typeOf(world, craft);
   return Math.max(usualLoad(world, craft), holds[craft.type]?.payloadKg ?? otherTypes.find((x) => typicalSeats <= x.upToSeats).kgPerSeat * typicalSeats);
+}
+// How far it goes with nobody on board. The weight of a full cabin no longer keeps fuel out of the tanks, so only their size counts, less a reserve. Never less than with a full cabin.
+export function emptyKm(world, craft) {
+  const { fuelKg } = typeOf(world, craft), extra = (craft.tanks ?? 0) * (equipmentFor(world, craft.type).tanks?.rangeKm ?? 0), { reserveHours } = world.aircraftRunning.emptyFlight;
+  return Math.max(craft.rangeKm, Math.round(fuelKg / craft.fuelKgPerKm + extra - reserveHours * craft.cruiseKmh));
 }
 // The most it can carry over a distance. craft is an aircraft, or a type with its equipment: its fuel, its range and how many extra tanks it has.
 export function loadLimit(world, craft, km) {

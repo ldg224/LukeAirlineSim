@@ -7,6 +7,7 @@ import { perKg } from './fuel.js';
 import { fuelFor } from './ground.js';
 import { distanceKm } from './geo.js';
 import { marketOf, setWorth, stateOf, yearMs } from './aircraft-market.js';
+import { airlineOf } from './airlines.js';
 import { firstSet } from './engines.js';
 const HOUR = 60 * 60 * 1000, DAY = 24 * HOUR;
 export const KINDS = ['big', 'medium', 'small'], ENGINES = 'engines';
@@ -68,7 +69,9 @@ export const hangarOf = (world, h) => ({ ...world.maintenance.hangars[h.kind], .
 // How many bays of a workshop other airlines are using on a day.
 export const busyBays = (world, save, shop, at) => Math.min(shop.bays, Math.floor(shop.bays * between(world.maintenance.busy.share, luck(world, save, `${shop.id}:${Math.floor(at / DAY)}`))));
 // Workshops and the hangars other airlines rent bays in. A place is reserved the same way at both.
-export const shopsOf = (world) => [...world.maintenance.workshops, ...world.maintenance.airlineHangars];
+// Every workshop, then the other airlines' hangars, each called after its airline.
+const shops = new WeakMap();
+export function shopsOf(world) { const { workshops, airlineHangars } = world.maintenance; if (!shops.has(world)) shops.set(world, [...workshops, ...airlineHangars.map((x) => ({ ...x, name: `${airlineOf(world, x.airline).name} ${x.hangar}` }))]); return shops.get(world); }
 // The most the player will pay for one check, or null. A family's own limit comes before the airline's.
 export const EVERY = 'every';
 export const limitOf = (world, save, plane, kind) => { const { limits = {} } = save.maintenance; return limits[familyOfType(world, typeOf(world, plane))]?.[kind] ?? limits[EVERY]?.[kind] ?? null; };

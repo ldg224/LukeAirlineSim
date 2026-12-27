@@ -60,3 +60,6 @@ export function isUsableAircraft(world, a) {
   return own && Number.isInteger(a.id) && typeof a.registration === 'string' && a.registration.trim() !== '' && airports.some((x) => x.iata === a.at) && real(a.leasedAt, a.deposit, a.weekly) && or(a.readyAt, real) && or(a.lease, (l) => real(l.until)) && or(a.bought, (b) => real(b.price)) && or(a.freighter, (f) => real(f.at, f.price) && Boolean(world.freighters.types[type])) && or(a.number, (n) => typeof n === 'string') && or(a.log, Array.isArray) && isUsableEquipment(world, type, a)
     && (a.cabin == null || (a.cabin.aircraft === type && isUsableCabin(world, a.cabin)));
 }
+// An aircraft from the Used Market keeps the paint it came in: wears is whose it is, and wearsDesign which of the player's own. Once it is painted, it looks like the rest of the fleet.
+export const inOldPaint = (plane) => plane.wears !== undefined;
+export function paint(plane) { delete plane.wears; delete plane.wearsDesign; }
