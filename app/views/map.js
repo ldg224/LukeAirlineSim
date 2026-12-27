@@ -59,7 +59,7 @@ export function show(root, ctx, focus = null, at = '') {
   // An open list lies over the left of the map and the panel over the right. On a phone either one lies over the bottom.
   let foot = 0; const covered = () => (isPhone() ? { right: 0, bottom: panel.hidden ? (foot = $('.map-foot').offsetHeight || foot) : panel.offsetHeight } : { ...listOver(), right: panel.hidden ? 0 : panel.parentElement.clientWidth - panel.offsetLeft, bottom: 0 });
   const listOver = () => { const list = root.querySelector('.map-fold[open]'); return list ? { left: list.offsetLeft + list.offsetWidth, top: list.offsetTop } : {}; };
-  const map = createMap($('.map-host'), { settings, outline: world.outline, astro, airports: world.airports, home, onSelect: (a) => choose(a), onHome: () => {}, covered, over: () => root.querySelectorAll('.map-over > * > :not(.map-row), .map-row > *, .map-panel'), whole: true, from, onHover: point, onView: () => { point(null); waiting ||= setTimeout(() => { waiting = 0; drawTop(); keepAddress(); }, world.airportPages.topWaitMs); } });
+  const map = createMap($('.map-host'), { settings, astro, airports: world.airports, home, onSelect: (a) => choose(a), onHome: () => {}, covered, over: () => root.querySelectorAll('.map-over > * > :not(.map-row), .map-row > *, .map-panel'), whole: true, from, creditAt: () => $('.map-credit'), onHover: point, onView: () => { point(null); waiting ||= setTimeout(() => { waiting = 0; drawTop(); keepAddress(); }, world.airportPages.topWaitMs); } });
   const keep = placeKeeper('map', from), keepAddress = () => keep(map, chosen?.iata);
   function point(a, at) {
     const card = $('.air-card'); card.hidden = !a; if (!a) return; const { runway } = facts.get(a.iata), n = flightsAt(a);
@@ -77,8 +77,6 @@ export function show(root, ctx, focus = null, at = '') {
 
   function drawView() {
     map.setSatellite(satellite);
-    const credit = world.credits.find((c) => c.use === (satellite ? 'satellite' : 'map'));
-    $('.map-credit').innerHTML = `<a href="${esc(credit.url)}" target="_blank" rel="noopener">${esc(credit.who)}</a>, ${esc(credit.licence)}`;
     root.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.view === 'satellite') === satellite)));
   }
 
@@ -115,7 +113,7 @@ export function show(root, ctx, focus = null, at = '') {
   root.firstElementChild.addEventListener('click', (e) => {
     const view = e.target.closest('[data-view]'), row = e.target.closest('.near [data-iata]');
     if (e.target.closest('[data-clear]')) { filters = {}; root.querySelectorAll('[data-filter]').forEach((s) => { s.value = ''; }); filter(); }
-    if (e.target.closest('[data-close]')) { choose(null); $('.map-svg').focus(); }
+    if (e.target.closest('[data-close]')) { choose(null); map.focus(); }
     if (e.target.closest('[data-copy]')) { keepAddress(); navigator.clipboard.writeText(location.href).then(() => ctx.notice('Link copied.'), () => ctx.notice('This browser would not copy the link. It is in the address bar.')); }
     if (e.target.closest('[data-ask]')) { asking = true; drawSpot(); panel.querySelector('[data-open-station]').focus(); } else if (e.target.closest('[data-keep]')) { asking = false; drawSpot(); panel.querySelector('[data-ask]').focus(); }
     if (e.target.closest('[data-open-station]')) { asking = false; const { problem } = ctx.act('gates', (_, save, out) => openStation(world, save, out, chosen.iata)); ctx.notice(problem ? 'That could not be done.' : 'The station is open.'); drawSpot(); panel.querySelector('.is-main').focus(); }
@@ -125,7 +123,7 @@ export function show(root, ctx, focus = null, at = '') {
   // Escape closes what is on top first: the filters, then a list, then the airport.
   root.firstElementChild.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !$('#air-found').hidden) return;
-    if (!$('.air-filters').hidden) { openFilters(false); opens.focus(); } else if (folds.some((f) => f.open)) { const f = folds.find((x) => x.open); shut(); f.firstElementChild.focus(); } else if (chosen) { choose(null); $('.map-svg').focus(); }
+    if (!$('.air-filters').hidden) { openFilters(false); opens.focus(); } else if (folds.some((f) => f.open)) { const f = folds.find((x) => x.open); shut(); f.firstElementChild.focus(); } else if (chosen) { choose(null); map.focus(); }
   }, true);
   root.querySelectorAll('[data-filter]').forEach((s) => { s.onchange = () => { filters = { ...filters, [s.dataset.filter]: s.value }; filter(); }; });
   bindPicker($('#air-find'), $('#air-found'), { find: (text) => searchAirports(world, text), nothing: 'No airport found. Try a city, a name or a code.', onType: () => openFilters(false), onPick: ({ value }) => { $('#air-find').value = ''; choose(value); } });

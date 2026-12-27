@@ -1,0 +1,38 @@
+{
+ "about": "The detailed map: what of OpenStreetMap is drawn, in which order and how wide. Read by app/map-helper.js, only once a map is shown. Where the pieces come from is in config/settings.json, under map.ground. coast is for the coastline that comes with the game (assets/map/outline.json), drawn further out and whenever the pieces can't be had. Each rule draws the shapes in one layer, of one kind (area or line), whose class is in is, or all of them without it. fill and line are colours from styles/tokens.css. wide is how many pixels a line is at some zooms, and in between it grows evenly",
+ "coast": { "fill": "land", "states": "state", "countries": "border", "wide": 1 },
+ "rules": [
+  { "in": "landuse", "kind": "area", "is": ["residential", "suburb", "neighbourhood", "quarter"], "fill": "map-built" },
+  { "in": "landcover", "kind": "area", "is": ["wood", "wetland"], "fill": "map-wood" },
+  { "in": "park", "kind": "area", "not": ["marine"], "fill": "map-wood" },
+  { "in": "landcover", "kind": "area", "is": ["grass"], "fill": "map-green" },
+  { "in": "landuse", "kind": "area", "is": ["cemetery", "pitch", "playground", "recreation_ground", "zoo", "track", "stadium"], "fill": "map-green" },
+  { "in": "landcover", "kind": "area", "is": ["ice", "sand"], "fill": "map-pale" },
+  { "in": "landuse", "kind": "area", "is": ["industrial", "commercial", "retail", "railway", "military", "quarry"], "fill": "map-works" },
+  { "in": "water", "kind": "area", "not": ["swimming_pool"], "fill": "sea" },
+  { "in": "waterway", "kind": "line", "is": ["river", "canal"], "line": "sea", "wide": [[6, 0.6], [10, 1.2], [14, 3], [17, 12]] },
+  { "in": "waterway", "kind": "line", "is": ["stream", "drain", "ditch"], "line": "sea", "from": 13, "wide": [[13, 0.6], [17, 4]] },
+  { "in": "transportation", "kind": "area", "fill": "map-works" },
+  { "in": "aeroway", "kind": "area", "is": ["aerodrome"], "fill": "map-field" },
+  { "in": "aeroway", "kind": "area", "is": ["apron", "helipad"], "fill": "map-apron" },
+  { "in": "aeroway", "kind": "area", "is": ["taxiway"], "fill": "map-apron" },
+  { "in": "building", "kind": "area", "from": 13.5, "fill": "map-building" },
+  { "in": "transportation", "kind": "line", "is": ["path", "track"], "line": "map-lane", "from": 14, "wide": [[14, 0.6], [17, 2]] },
+  { "in": "transportation", "kind": "line", "is": ["service", "raceway"], "line": "map-lane", "from": 13, "wide": [[13, 0.5], [15, 1.6], [17, 6]] },
+  { "in": "transportation", "kind": "line", "is": ["minor", "busway"], "line": "map-lane", "from": 11.5, "wide": [[11, 0.5], [13, 1], [15, 4], [17, 13]] },
+  { "in": "transportation", "kind": "line", "is": ["rail", "transit"], "line": "map-rail", "from": 9, "wide": [[9, 0.6], [13, 1], [17, 2.5]] },
+  { "in": "transportation", "kind": "line", "is": ["tertiary"], "line": "map-lane", "wide": [[10, 0.6], [13, 1.8], [15, 5.5], [17, 16]] },
+  { "in": "transportation", "kind": "line", "is": ["secondary"], "line": "map-road", "wide": [[9, 0.6], [12, 1.5], [15, 7], [17, 18]] },
+  { "in": "transportation", "kind": "line", "is": ["primary"], "line": "map-road", "wide": [[7, 0.6], [10, 1.2], [13, 3], [15, 8], [17, 21]] },
+  { "in": "transportation", "kind": "line", "is": ["trunk"], "line": "map-road", "wide": [[5, 0.7], [9, 1.3], [13, 3.4], [15, 9], [17, 23]] },
+  { "in": "transportation", "kind": "line", "is": ["motorway"], "line": "map-main-road", "wide": [[4, 0.7], [8, 1.5], [12, 3], [15, 9], [17, 24]] },
+  { "in": "aeroway", "kind": "line", "is": ["taxiway"], "line": "map-apron", "wide": [[10, 0.6], [12, 1.4], [14, 6], [17, 46]] },
+  { "in": "aeroway", "kind": "area", "is": ["runway"], "fill": "map-runway" },
+  { "in": "aeroway", "kind": "line", "is": ["runway"], "line": "map-runway", "wide": [[9, 1.6], [11, 2.6], [14, 12], [17, 96]] },
+  { "in": "boundary", "kind": "line", "key": "admin_level", "is": [2, 4], "unless": "maritime", "line": "border", "wide": [[4, 1], [10, 2]] }
+ ],
+ "names": {
+  "place": ["city", "town", "village", "suburb", "neighbourhood", "island"],
+  "say": ["name:en", "name:latin", "name"]
+ }
+}

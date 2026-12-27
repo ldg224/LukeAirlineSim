@@ -28,7 +28,7 @@ export function show(root, ctx) {
   root.innerHTML = `<div class="page home"><h1 class="only-read">Dashboard</h1><section class="hello">${bands}<p class="hello-name">${save.fleet.length ? 'Welcome Back,' : 'Welcome,'}<b>${esc(save.airline.name)}.</b></p><p data-now></p></section>${checklist}<dl class="figures"></dl>${problems}
     <div class="split live">${live}${flights}</div>${save.flights.length ? `<div class="split">${profit}${bills}</div>` : ''}</div>`;
   const $ = (s) => root.querySelector(s), empty = (title, text) => `<p class="empty"><b>${title}</b>${text}</p>`;
-  const map = createLiveMap($('.live-map'), world);
+  const map = createLiveMap($('.live-map'), world, { open: '#flight-map' });
 
   const fold = $('.fold'), setFold = (open) => { fold.setAttribute('aria-expanded', String(open)); $('#steps').hidden = !open; };
   let sort = null; // the heading the flights are sorted by: { by, down }, or null for the ones in the air first
