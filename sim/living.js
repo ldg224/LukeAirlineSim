@@ -63,7 +63,7 @@ function newWeek(world, save, day) {
     const mine = living.airlines[id]; mine.cash += week.profit; mine.last = week.profit; mine.planes.forEach((plane, i) => { plane.made = week.planes[i]; if (plane.trips.length) plane.poor = plane.made < work.poorShare * plane.weekly ? plane.poor + 1 : 0; });
     rows.push({ airline: id, aircraft: mine.planes.length, people: week.people, profit: week.profit });
   }
-  for (const [n, fill] of filled) for (const [id, percent] of fill) living.airlines[id].routes[routesOf(world).routes[n].id].filled = percent;
+  for (const [n, fill] of filled) for (const [id, percent] of fill) { const route = living.airlines[id].routes[routesOf(world).routes[n].id]; route.filled = percent; delete route.seen; }
   for (const n of new Set([...skies.on.keys(), ...you.keys()])) {
     const r = routesOf(world).routes[n], flights = [...(skies.on.get(n)?.values() ?? [])].reduce((sum, x) => sum + x.flights, 0) + (you.get(n)?.flights ?? 0), was = backOn(world, living, r, day - 1); living.awake[r.id] = Math.round(p.outOf * (was + (1 - was) * Math.max(p.driftAWeek, p.wakeAWeek * Math.min(1, flights / p.fullFlights))));
   }

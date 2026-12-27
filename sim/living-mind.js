@@ -71,11 +71,11 @@ const move = (save, day, more) => save.living.moves.push({ day, ...more });
 function setFares(world, save, id, day) {
   const me = aboutAirline(world, id), { fares: f } = world.living, step = 1 + (f.stepPercent + (f.boldPercent * me.bold) / 100) / 100, { on } = skiesOf(world, save);
   for (const [name, own] of Object.entries(save.living.airlines[id].routes)) {
-    const r = routesOf(world).byId.get(name); if (own.filled === undefined || !on.get(r.n)?.has(id)) continue; const others = othersOn(world, save, r, id, day), was = own.fare; let because = null, next = was;
+    const r = routesOf(world).byId.get(name); if (own.filled === undefined || own.seen || !on.get(r.n)?.has(id)) continue; const others = othersOn(world, save, r, id, day), was = own.fare; let because = null, next = was;
     if (own.filled > f.fullPercent) { next = was * step; because = { id: 'full-flights', facts: { route: name, filled: own.filled / 100 } }; }
     else if (others.lowest < was * f.lowerTimes && own.filled < f.worriedPercent && me.cheap + me.bold > f.matchesFrom) { next = Math.max(others.lowest * (1 - (f.undercutPercent * me.cheap) / 100 / 100), f.leastMatched); because = { id: 'undercut', facts: { route: name, by: others.who, theirs: Math.round(others.lowest), filled: own.filled / 100 } }; }
     else if (own.filled < f.emptyPercent) { next = was / step; because = { id: 'empty-flights', facts: { route: name, filled: own.filled / 100 } }; }
-    own.fare = Math.round(clamp(next, f.least, f.most)); delete own.filled; if (own.fare !== was) skiesOf(world, save).changes += 1;
+    own.fare = Math.round(clamp(next, f.least, f.most)); own.seen = true; if (own.fare !== was) skiesOf(world, save).changes += 1;
     if (because && Math.abs(own.fare - was) >= f.newsPercent) move(save, day, { airline: id, kind: own.fare > was ? 'fare-up' : 'fare-down', route: name, because });
   }
 }
