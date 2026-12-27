@@ -31,7 +31,7 @@ test('the next trip joins the one before it, and nothing is offered over a fligh
   const apart = look(legs, at(0, '14:00')).trip.legs; assert.equal(look(apart, at(0, '12:30')).why, 'room');
 });
 test('what a trip adds includes the rent for the first one, so the second adds more', () => {
-  const { look } = airline(['MEL', 'HBA']), one = look([], at(0, '08:00')).trip, two = look(one.legs, at(0, '15:00')).trip; assert.ok(two.adds > one.adds); assert.ok(look([], at(0, '03:00')).trip.adds < one.adds);
+  const { look } = airline(['MEL', 'HBA']), one = look([], at(0, '08:00')).trip, two = look(one.legs, at(0, '15:00')).trip; assert.ok(two.adds > one.adds); assert.deepEqual([one.was, Math.round(two.was)], [0, Math.round(one.adds)]); assert.ok(look([], at(0, '03:00')).trip.adds < one.adds);
 });
 test('closed airports give the reason', () => { const { look } = airline(['SYD', 'MEL'], 'a220-asp', 'SYD'), found = look([], at(0, '02:00')); assert.equal(found.why, 'closed'); assert.equal(found.problem.where, 'SYD'); });
 test('taking away a day takes away both ways, even when the way back is after midnight', () => {

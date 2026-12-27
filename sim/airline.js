@@ -29,7 +29,7 @@ export function checkTaken(world, input, now = {}) {
   return problems;
 }
 
-export function foundAirline(input, now, { economy, version, living, airports }) {
+export function foundAirline(input, now, { economy, version, living, airports, cabin }) {
   return {
     version,
     foundedAt: now,
@@ -38,6 +38,7 @@ export function foundAirline(input, now, { economy, version, living, airports })
     cash: economy.startingCash,
     currency: economy.currency,
     nextCabinId: 1,
+    ...(cabin?.priceCut && { priceCut: cabin.priceCut.number }),
     cabins: [],
     nextAircraftId: 1,
     fleet: [],
@@ -73,11 +74,18 @@ function withBooks(save, world) {
 function numberNotes(save) { if (save.notes?.some((n) => !Number.isInteger(n.id))) save.notes = save.notes.map((n) => (Number.isInteger(n.id) ? n : { ...n, lot: n.id, id: (save.nextNoteId = (save.nextNoteId ?? 0) + 1) })); }
 
 // Older saves have no fleet, flights or list of payments. The payments can be worked out: the starting money, then each deposit.
+// Cabin prices were cut, so an airline from before gets a share of what it had paid for them back, once. Cabin work is everything paid as a refit except engines, winglets, tanks and freighters.
+function refundCabins(world, save) {
+  const rule = world.cabin.priceCut; if (!rule || save.priceCut === rule.number) return save;
+  const paid = -save.ledger.reduce((sum, x) => (x.bill === 'refits' && x.work !== 'equipment' ? sum + x.amount : sum), 0), back = Math.round(paid * rule.refundShare);
+  if (back <= 0) return { ...save, priceCut: rule.number };
+  return { ...save, priceCut: rule.number, cash: save.cash + back, ledger: [...save.ledger, { at: save.advancedTo ?? save.lastOpenedAt, kind: 'income', bill: 'cabin-refund', amount: back }] };
+}
 export function bringForward(save, world) {
   const fleet = save.fleet ?? [], paid = fleet.reduce((total, a) => total + a.deposit, 0);
   const ledger = [{ at: save.foundedAt, kind: 'founding', amount: save.cash + paid }, ...fleet.map((a) => ({ at: a.leasedAt, kind: 'deposit', amount: -a.deposit, aircraft: a.id }))];
   const { books, ...fresh } = freshPlans(save.foundedAt, save.airline.iata);
-  const now = giveLetters(withService(withBooks({ nextAircraftId: 1, fleet, flights: [], ledger, ...fresh, ...save }, world), world), world.registrations); numberNotes(now); return save.pricing?.flights ? now : markOwn(world, now);
+  const now = giveLetters(withService(withBooks({ nextAircraftId: 1, fleet, flights: [], ledger, ...fresh, ...save }, world), world), world.registrations); numberNotes(now); return refundCabins(world, save.pricing?.flights ? now : markOwn(world, now));
 }
 
 // Is this something we saved, with everything in it known to the game? Used for the save in this browser and for a backup file,

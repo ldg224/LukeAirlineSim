@@ -395,10 +395,12 @@ export function startOf(world, save, plane, legs, clock, from = 0) {
   const soonest = Math.max(now + world.flying.noticeMinutes * MINUTE, stay.length ? midnight : 0, plane.readyAt ?? 0, from), after = (from, landed, next) => landed + plan.ground(from, next).minutes * MINUTE;
   const soon = flightsBetween(plan, legs, soonest, soonest + 2 * WEEK.length * DAY), here = soon.find((o) => o.from === place && (!last || o.leavesAt >= after(last, last.plannedLandsAt, o)));
   if (here) return { at: here.leavesAt, first: here, cut, place, empty: null };
+  // An empty flight sells no seats, so it needs no notice: it goes as soon as the aircraft can, after the turnaround from whatever it flew last.
+  const before = last ?? save.flights.filter((f) => f.aircraft === plane.id && f.landed).sort(inOrder).at(-1), free = Math.max(now, plane.readyAt ?? 0, from);
   let problem = { problem: 'none' };
   for (const o of soon) {
     const [, next] = wayThere(world, plan, place, o.from, longEnough) ?? []; if (!next) { problem = { problem: 'range', to: o.from, km: plan.trip(place, o.from).km }; continue; }
-    const empty = emptyWay(world, save, plane, o.from, { from: place, earliest: last ? Math.max(soonest, after(last, last.plannedLandsAt, { from: place, to: next })) : soonest, fuelAt: now });
+    const empty = emptyWay(world, save, plane, o.from, { from: place, earliest: before ? Math.max(free, after(before, before.landed ? before.landsAt : before.plannedLandsAt, { from: place, to: next })) : free, fuelAt: now });
     if (after(empty.legs.at(-1), empty.landsAt, o) <= o.leavesAt) return { at: o.leavesAt, first: o, cut, place, empty };
   }
   return { ...problem, cut, place };

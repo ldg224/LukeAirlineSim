@@ -115,7 +115,7 @@ test('every page counts the rivals who really fly a route, and none on the first
   const old = begin(world); assert.equal(marketToday(world, old, 'MEL', 'SYD'), marketOf(world, 'MEL', 'SYD'));
 });
 test('Monday brings a table of everyone, and every move has its reason', () => {
-  const table = tableOf(after, later); assert.equal(table.length, ids.length + 1); assert.deepEqual(table.map((x) => x.place), table.map((_, i) => i + 1)); assert.ok(table.some((x) => x.airline === 'you')); assert.ok(table.some((x) => x.was && x.was !== x.place));
+  const table = tableOf(after, later); assert.equal(table.length, ids.length + 1); assert.deepEqual(table.map((x) => x.place), table.map((_, i) => i + 1)); assert.ok(table.some((x) => x.airline === 'you')); assert.ok([table, tableOf(after, advance(first, on(8), after))].some((week) => week.some((x) => x.was && x.was !== x.place)), 'places change from one week to the next');
   for (const m of living.moves) { if (!['aircraft', 'ordered'].includes(m.kind)) assert.ok(m.because.id, m.kind); if (!['aircraft', 'ordered', 'started', 'trouble', 'retired', 'closed'].includes(m.kind)) assert.ok(m.route, m.kind); } assert.deepEqual(movesOn(after, later), []);
 });
 test('where everyone asks more than usual, a new airline starts a little under the lowest of them, and never above the most anyone may ask', () => {

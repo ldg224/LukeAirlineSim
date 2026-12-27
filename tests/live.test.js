@@ -9,7 +9,7 @@ import { bringForward, isUsableSave } from '../sim/airline.js';
 import { craftOf, typeFacts } from '../sim/fleet.js';
 import { emptyKm } from '../sim/payload.js';
 import { plannerFor, closedFor } from '../sim/timetable.js';
-import { advance, emptyWay, startWeek, planFor, fareOn, bookedBy } from '../sim/live.js';
+import { advance, emptyWay, startOf, startWeek, planFor, fareOn, bookedBy } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { airportWeekly } from '../sim/costs.js';
 import { chance } from '../sim/chance.js';
@@ -171,4 +171,10 @@ test('an aircraft sent through fuel stops ends up where its week starts, and is 
   // What was promised is what is paid, but for the price of fuel moving on the way.
   const steady = { ...world, flightCosts: { ...world.flightCosts, fuel: { ...world.flightCosts.fuel, waves: [] } } }, calm = startWeek(save, week(save, 1, 'HBA', 'MEL', now), now, steady), there = advance(calm.save, calm.start.at + DAY, steady).flights.filter((f) => f.landed && !f.seats);
   assert.equal(there.length, calm.start.empty.legs.length); assert.ok(Math.abs(add(there, (f) => -f.profit) - calm.start.empty.cost) <= there.length * 5, `${add(there, (f) => -f.profit)} paid, ${calm.start.empty.cost} promised`);
+});
+test('an empty flight to where the week starts needs no notice, only the turnaround from the flight before', () => {
+  const now = seasons[0][1], save = airline('SYD', ['a321neo-sin'], now), { start: first } = startWeek(save, week(save, 1, 'HBA', 'SYD', now), now, world), [plane] = save.fleet;
+  assert.equal(first.empty.leavesAt, emptyWay(world, save, plane, first.empty.to, { earliest: now }).leavesAt); assert.ok(first.empty.leavesAt < now + world.flying.noticeMinutes * MINUTE);
+  const landed = { id: 'x', aircraft: 1, number: 1, from: 'SYD', to: plane.at, leavesAt: now - HOUR, plannedLeavesAt: now - HOUR, landsAt: now, plannedLandsAt: now, left: true, landed: true, seats: 0 };
+  assert.ok(startOf(world, { ...save, flights: [landed] }, plane, week(save, 1, 'HBA', 'SYD', now).legs, now).empty.leavesAt > now);
 });
