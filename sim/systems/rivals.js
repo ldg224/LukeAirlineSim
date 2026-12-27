@@ -1,6 +1,6 @@
 // The other airlines. What this can plug into is listed at the top of sim/systems.js. Who flies what is worked out in sim/airlines.js, so the save keeps nothing about them.
 import { airportOf, marketFor, routeId } from '../demand.js';
-import { airlineOf, airlinesIn, airlinesOn, saleOf, salePull, weekNumber } from '../airlines.js';
+import { airlineOf, airlinesIn, airlinesOn, changesIn, saleOf, salePull, weekNumber } from '../airlines.js';
 import { WEEK, localAt, weekday } from '../clock.js';
 
 const today = (world, save, at) => localAt(at, airportOf(world, save.airline.home).zone).day;
@@ -16,6 +16,11 @@ export const rivals = {
   // A new week for them starts on Monday. The player hears about it when it touches one of the player's routes.
   daily(world, save, at, out) {
     const day = today(world, save, at); if (weekday(day) !== WEEK[0] || !save.routes.length) return;
+    // After The Great Reset they change their minds on any day (sim/living.js, which puts the player's seats back on sale), and the player hears on Monday who came and went for good that week.
+    if (save.living) {
+      const mine = new Set(save.routes.map((r) => r.id)), { opened, closed } = changesIn(world, save, day - 1), once = (list, stays) => [...new Map(list.filter((x) => mine.has(x.route) && Boolean(x.flights) === stays).map((x) => [`${x.airline} ${x.route}`, x])).values()];
+      for (const { airline, route, flights } of once(opened, true)) out.tell('joined', { airline, route, flights: Math.round(flights) }); for (const { airline, route } of once(closed, false)) out.tell('left', { airline, route }); return;
+    }
     // Only the player's routes are looked at, so a big airline's weeks go by as quickly as a small one's.
     const last = day - WEEK.length, week = weekNumber(day), touched = new Set(), on = (when) => save.routes.map((r) => ({ id: r.id, there: airlinesOn(world, save, r.id, when) })), now = on(day), before = on(last);
     const only = (some, others) => airlinesIn(world).flatMap(({ id }) => some.flatMap(({ there }, i) => there.filter((x) => x.airline === id && !others[i].there.some((y) => y.airline === id))));
