@@ -12,10 +12,10 @@ import { YOU, aboutAirline, backOn, flyingOf, isMonday, luck, momentOn, othersOn
 export const isLiving = (save) => Boolean(save?.living);
 // The world as it is on the day everything starts again. day is a whole day at the player's home.
 export const newWorld = (day) => ({ day, began: day, airlines: {}, gone: [], awake: {}, moves: [], table: [], sold: {} });
-// The world with only the airlines that are in it after The Great Reset (who in data/living.json), so nothing else needs to know that there are others. An alliance keeps the members that are left, if there are still two.
+// The world with only the airlines that are in it after The Great Reset (who in data/living.json), so nothing else needs to know that there are others. An alliance keeps the members that are left, if there are still two. The hangars of the others are shut.
 export function onlyThoseIn(world) {
   const { on, who } = world.living; if (!on || !who) return world; const here = new Set(who);
-  return { ...world, airlines: { ...world.airlines, airlines: world.airlines.airlines.filter((x) => here.has(x.id)) }, alliances: { ...world.alliances, alliances: world.alliances.alliances.map((a) => ({ ...a, members: a.members.filter((id) => here.has(id)) })).filter((a) => a.members.length > 1) } };
+  return { ...world, airlines: { ...world.airlines, airlines: world.airlines.airlines.filter((x) => here.has(x.id)) }, maintenance: { ...world.maintenance, airlineHangars: world.maintenance.airlineHangars.filter((x) => here.has(x.airline)) }, alliances: { ...world.alliances, alliances: world.alliances.alliances.map((a) => ({ ...a, members: a.members.filter((id) => here.has(id)) })).filter((a) => a.members.length > 1) } };
 }
 const today = (world, save, at) => localAt(at, airportOf(world, save.airline.home).zone).day;
 
