@@ -15,13 +15,16 @@ export function dayOf(ms, zone) {
 }
 const dayBefore = (day, n) => new Date(Date.parse(day) - n * DAY).toISOString().split('T')[0];
 
-// How cash has moved lately. The line is empty while nothing has changed, because a flat line says nothing.
+// The part of a payment that is an aircraft's deposit: it comes back when the lease ends, so it isn't money lost. What the lessor keeps for leaving early is.
+const depositIn = (x) => x.deposit ?? (x.kind === 'deposit' || ['deposits', 'deposits-back'].includes(x.bill) ? x.amount : 0);
+// How cash has moved lately, with deposits on their own. The line is empty while nothing has changed, because a flat line says nothing.
 export function cashLately(save, now, days, points) {
   const from = Math.max(save.foundedAt, now - days * DAY), step = (now - from) / (points - 1), line = Array(points).fill(0);
   // Each payment counts from the first point after it, then the points are added up along the line.
   for (const x of save.ledger) if (x.at <= now) line[x.at <= from ? 0 : Math.min(points - 1, Math.ceil((x.at - from) / step))] += x.amount;
   for (let i = 1; i < points; i++) line[i] += line[i - 1];
-  return { change: add(save.ledger.filter((x) => x.at > now - days * DAY && x.at <= now && x.kind !== 'founding'), (x) => x.amount), line: line.some((v) => v !== line[0]) ? line : [] };
+  const lately = save.ledger.filter((x) => x.at > now - days * DAY && x.at <= now && x.kind !== 'founding'), deposits = add(lately, depositIn);
+  return { change: add(lately, (x) => x.amount) - deposits, deposits, line: line.some((v) => v !== line[0]) ? line : [] };
 }
 
 // Today so far at home. Only flights that have left count for punctuality and load factor. A flight with nobody and nothing on board, to get an aircraft to its route,
@@ -41,9 +44,9 @@ export const flightBoard = (save, now, rows) => [...flyingNow(save, now).sort((a
 
 // The whole days before today, oldest first. Every page that says how the last few days went uses these, so their figures agree.
 export const daysBefore = (now, zone, days) => { const end = dayOf(now, zone); return Array.from({ length: days }, (_, i) => dayBefore(end, days - i)); };
-// What each of those days made. Empty until a flight has landed in one of them.
+// What each of those days made, from the day the airline began. Empty until a flight has landed in one of them.
 export function profitByDay(save, now, zone, days) {
-  const list = daysBefore(now, zone, days).map((day) => ({ day, profit: 0, landed: 0 }));
+  const began = dayOf(save.foundedAt, zone), list = daysBefore(now, zone, days).filter((day) => day >= began).map((day) => ({ day, profit: 0, landed: 0 }));
   const byDay = new Map(list.map((d) => [d.day, d])), from = now - (days + 2) * DAY;
   for (const f of save.flights) { const d = f.landsAt > from && f.landsAt <= now && byDay.get(dayOf(f.landsAt, zone)); if (d) { d.profit += f.profit; d.landed += 1; } }
   return list.some((d) => d.landed) ? list : [];
@@ -83,7 +86,7 @@ export const problemsToFix = (save, planOf, notices = []) => [
 ];
 
 // Which first steps are done. Each step in data/checklist.json names one of these.
-export const stepsDone = (save) => ({ leased: save.fleet.length > 0, designed: save.cabins.length > 0, route: Boolean(save.milestones.route), landed: Boolean(save.milestones.landed), abroad: Boolean(save.milestones.abroad), base: Boolean(save.personnel?.bases?.length) });
+export const stepsDone = (save) => ({ leased: save.fleet.length > 0, route: Boolean(save.milestones.route), landed: Boolean(save.milestones.landed), designed: save.cabins.length > 0, abroad: Boolean(save.milestones.abroad), base: Boolean(save.personnel?.bases?.length) });
 // The first flight with passengers that landed, or null once old flights have been put away and it can't be known.
 export const firstLanded = (save) => (save.days.length || save.dayTotals?.length ? null : save.flights.filter((f) => f.landed && f.seats).reduce((top, f) => (!top || f.landsAt < top.landsAt ? f : top), null));
 // Seats sold so far on flights that leave in the next few hours, or null when there are none.

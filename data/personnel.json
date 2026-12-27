@@ -18,7 +18,7 @@
   "groups": {
     "pilots": { "name": "Pilots", "one": "pilot", "many": "pilots" },
     "crew": { "name": "Cabin Crew", "one": "person", "many": "people", "weekly": 1300, "perHour": 22, "joining": 1500 },
-    "office": { "name": "Office", "one": "person", "many": "people", "weekly": 1450, "joining": 1500, "base": 3, "staffEach": 25, "airportsEach": 4 },
+    "office": { "name": "Office", "staff": "office staff", "one": "person", "many": "people", "weekly": 1450, "joining": 1500, "base": 3, "staffEach": 25, "airportsEach": 4 },
     "ground": { "name": "Ground Staff", "one": "person", "many": "people", "weekly": 1100, "joining": 1000, "base": 3, "seatsEach": 700 }
   },
   "contract": { "perTurn": 130, "perSeat": 1.5 },

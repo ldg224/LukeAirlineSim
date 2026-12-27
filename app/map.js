@@ -27,7 +27,15 @@ export function projection(map) {
   };
 }
 
-// covered says how much of the map's right and bottom something lies over, so what is chosen is never moved underneath it. over is what floats on the map, so no name is written half under it. whole starts with as much of the map as fits, and from starts where place() said it was: { lat, lon, span }.
+// A page that is a map keeps what is open and where the map is in its address, as in #map/SYD/-33.95,151.18,60 (latitude, longitude, degrees across), so Back and a link bring you to the same place.
+export const readPlace = (text) => { const [lat, lon, span] = String(text ?? '').split(',').map(Number); return Number.isFinite(lat) && Number.isFinite(lon) && span > 0 ? { lat, lon, span } : null; };
+// Only while the page is still the one in the address, so it never gets in the way of leaving. from is where the page was told to start, if it was.
+export function placeKeeper(page, from) {
+  let untouched = from ? '' : null;
+  return (map, open) => { const { lat, lon, span } = map.place(), here = [lat, lon, span].map((n) => n.toFixed(2)).join(); untouched ??= here; if (location.hash.slice(1).split('/')[0] === page) history.replaceState(null, '', open || here !== untouched ? `#${page}/${encodeURIComponent(open || '-')}/${here}` : `#${page}`); };
+}
+
+// covered says how much of the map's right and bottom something lies over, and how far a list lies over its left, from top down, so what is chosen never ends up underneath. over is what floats on the map, so no name is written half under it. whole starts with as much of the map as fits, and from starts where place() said it was: { lat, lon, span }.
 export function createMap(host, { settings, outline, astro, airports, home, onSelect, onHome = () => onSelect(home), onPlane, planeSize, onHover, onView, covered = () => ({ right: 0, bottom: 0 }), over = () => [], whole = false, from = null }) {
   const map = settings.map, to = projection(map);
   const spots = airports.map((airport) => ({ airport, x: to.x(to.unwrap(airport.lon)), y: to.y(airport.lat), name: shortName(airport), inReach: true, hidden: false }));
@@ -53,13 +61,22 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
 
   const smallest = () => Math.max(width / map.widthPx, height / map.heightPx);
   const largest = () => Math.max(smallest(), width / (map.minSpanDeg * to.perDeg));
+  // What is covered can move past the map's edge, so the last of the map can still be seen beside it. Past the left edge only when what was chosen would be under the list.
+  let slack = 0;
+  function held({ x, y }) {
+    const halfW = width / view.k / 2, halfH = height / view.k / 2, { right, bottom } = covered();
+    return { x: clamp(x, halfW - slack / view.k, map.widthPx - halfW + right / view.k), y: clamp(y, halfH, map.heightPx - halfH + bottom / view.k) };
+  }
+  const isUnder = (p, { left, top }, edge = map.labelPaddingPx) => Boolean(left) && p.x < left + edge && p.y > top - edge;
+  // Glides to one point, in the middle of what isn't covered.
+  function aim(s) {
+    const { left, right, bottom, top } = covered(), to = { x: s.x + right / view.k / 2, y: s.y + bottom / view.k / 2 }; slack = 0;
+    const at = held(to); if (isUnder({ x: width / 2 + (s.x - at.x) * view.k, y: height / 2 + (s.y - at.y) * view.k }, { left, top })) { slack = left; to.x -= left / view.k / 2; }
+    glideTo(to);
+  }
   function settle() {
     view.k = clamp(view.k, smallest(), largest());
-    const halfW = width / view.k / 2, halfH = height / view.k / 2;
-    // What is covered can move past the map's edge, so the last of the map can still be seen beside it.
-    const { right, bottom } = covered();
-    view.x = clamp(view.x, halfW, map.widthPx - halfW + right / view.k);
-    view.y = clamp(view.y, halfH, map.heightPx - halfH + bottom / view.k);
+    Object.assign(view, held(view)); if (!covered().left) slack = 0;
   }
   const screen = (s) => ({ x: width / 2 + (s.x - view.x) * view.k, y: height / 2 + (s.y - view.y) * view.k });
 
@@ -160,8 +177,8 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
   function select(iata, { move = false } = {}) {
     selected = spotOf(iata) ?? homeSpot;
     put('.map-pick', selected === homeSpot ? '' : dot(selected));
-    const p = screen(selected), edge = map.labelPaddingPx, { right, bottom } = covered();
-    if (move && (p.x < edge || p.y < edge || p.x > width - right - edge || p.y > height - bottom - edge)) glideTo({ x: selected.x + right / view.k / 2, y: selected.y + bottom / view.k / 2 }); else redraw();
+    const p = screen(selected), edge = map.labelPaddingPx, over = covered();
+    if (move && (p.x < edge || p.y < edge || p.x > width - over.right - edge || p.y > height - over.bottom - edge || isUnder(p, over))) aim(selected); else redraw();
   }
 
   // Mouse, pen and touch: one pointer drags, two pinch, and a press that does not move picks an airport.
@@ -303,9 +320,11 @@ export function createMap(host, { settings, outline, astro, airports, home, onSe
     setFlying(list) { flying = list; drawPlanes(); },
     // The line of one flight: { from, to, share, halfPx, points, cls }, or null for none. It is drawn with the aircraft, so call setFlying after it.
     setTrack(next) { track = next; },
-    // Moves the map so one aircraft is in the middle.
-    follow({ from, to: end, share }) { glideTo(along(spotOf(from), spotOf(end), share)); },
+    // Moves the map so one aircraft is in the middle of what isn't covered.
+    follow({ from, to: end, share }) { aim(along(spotOf(from), spotOf(end), share)); },
     fit,
+    // For when something was opened or shut over the map.
+    refresh: redraw,
     destroy() { watcher.disconnect(); stopGlide(); cancelAnimationFrame(frame); },
   };
 }

@@ -474,6 +474,11 @@ export function layWeeks(before, weeks, clock, world) {
   tellChanges(world, save, now, was); return { save, starts, dropped };
 }
 
+// The first leg this aircraft can't reach, as weekProblems tells it (sim/routes.js). Only losing extra fuel tanks makes a week that was fine too far.
+function tooFar(world, { craft }, legs) { const x = legs.find((l) => l.days.length && marketOf(world, l.from, l.to).km > craft.rangeKm); return x ? { kind: 'range', route: routeId(x.from, x.to), over: marketOf(world, x.from, x.to).km - craft.rangeKm } : null; }
+// What a change to an aircraft spoils about its week. A week that was already too far before the change is left as it is.
+const spoilt = (world, plan, was, legs, before, now) => (!tooFar(world, was, before) && tooFar(world, plan, legs)) || check(plan, legs, now)[0];
+
 // Every aircraft's week in next, a changed copy of the airline. Turnarounds can get longer or shorter, so flights that wait for the aircraft move to their new times.
 // problem is the first week that worked before and would not any more. again is the weeks that have to be put on sale anew.
 export function weeksWith(world, save, next, now, force = false) {
@@ -481,8 +486,8 @@ export function weeksWith(world, save, next, now, force = false) {
   for (const t of save.timetables) {
     const plane = planeOf(next, t.aircraft), old = planeOf(save, t.aircraft); if (!plane) { stopped.push(t); continue; }
     const plan = planFor(world, plane, next), was = planFor(world, old, save); if (plan === was && plane.readyAt === old.readyAt) { timetables.push(t); continue; }
-    const legs = settle(plan, t.legs, monday), [problem] = check(plan, legs, now);
-    if (problem && !check(was, t.legs, now).length) { if (force) { stopped.push(t); continue; } return { problem, aircraft: t.aircraft }; }
+    const legs = settle(plan, t.legs, monday), problem = spoilt(world, plan, was, legs, t.legs, now);
+    if (problem && (problem.kind === 'range' || !check(was, t.legs, now).length)) { if (force) { stopped.push(t); continue; } return { problem, aircraft: t.aircraft }; }
     const moved = JSON.stringify(legs) !== JSON.stringify(t.legs), week = moved ? { ...t, legs } : t; timetables.push(week); if (moved || craftKey(plane) !== craftKey(old) || plane.readyAt !== old.readyAt) again.push(week);
   }
   return { timetables, again, stopped };
@@ -497,7 +502,7 @@ function layAgain(world, old, save, now, force = false) {
   // A week that waits for its date is put back after the one before it, with any new turnaround times. One that can't be flown any more is taken back.
   for (const q of later) {
     const plane = planeOf(save, q.aircraft), was = planeOf(old, q.aircraft), plan = planFor(world, plane, save); if (save.queued.includes(q) && plan === planFor(world, was, old) && plane.readyAt === was.readyAt) continue;
-    const legs = settle(plan, q.legs, refMonday(now)), [problem] = check(plan, legs, now); if (!problem && !layWeek(world, save, { aircraft: q.aircraft, legs, fares: {}, from: q.cut, later: true, fair: q.fair }, now, kept).problem) continue;
+    const legs = settle(plan, q.legs, refMonday(now)), problem = spoilt(world, plan, planFor(world, was, old), legs, q.legs, now); if (!problem && !layWeek(world, save, { aircraft: q.aircraft, legs, fares: {}, from: q.cut, later: true, fair: q.fair }, now, kept).problem) continue;
     if (!force) return { problem: problem ?? { kind: 'start' }, aircraft: q.aircraft }; dropQueued(world, save, q.aircraft, now);
   }
   return weeks;

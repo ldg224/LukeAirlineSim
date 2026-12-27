@@ -1,6 +1,6 @@
 // Airport Map: the map is the page, with its tools floating on it. Every airport, how far an aircraft can fly from home, and a panel for the airport you choose.
 import { esc, icon, pill, placeName } from '../dom.js';
-import { createMap } from '../map.js';
+import { createMap, placeKeeper, readPlace } from '../map.js';
 import { bindPicker, searchAirports } from '../picker.js';
 import { distanceKm, flightHours, isDaylight, sunAt } from '../../sim/geo.js';
 import { listingOf, firstPlanes, typeFacts } from '../../sim/fleet.js';
@@ -23,14 +23,11 @@ export function rangesOf(world, save, km) {
   const list = [...kinds.values()]; return list.map((t) => ({ ...t, label: list.some((x) => x !== t && x.name === t.name) ? t.id : t.name }));
 }
 
-// The address holds the airport that is open and where the map is, as in #map/SYD/-33.95,151.18,60, so Back and a link bring you to the same place.
-const readPlace = (text) => { const [lat, lon, span] = String(text ?? '').split(',').map(Number); return Number.isFinite(lat) && Number.isFinite(lon) && span > 0 ? { lat, lon, span } : null; };
-
 export function show(root, ctx, focus = null, at = '') {
   const { world, save, fmt, home, isPhone } = ctx, { astronomy: astro, flying, settings, region } = world;
   const country = (a) => region.countries[a.country], airport = (iata) => world.airports.find((a) => a.iata === iata);
   const types = rangesOf(world, save, fmt.km);
-  const from = readPlace(at); let waiting = 0, untouched = null, aircraft = types.find((t) => t.id === chosenType) ?? types[0], chosen = null, sun = sunAt(ctx.now(), astro);
+  const from = readPlace(at); let waiting = 0, asking = false, aircraft = types.find((t) => t.id === chosenType) ?? types[0], chosen = null, sun = sunAt(ctx.now(), astro);
 
   // Facts about one airport. null means nobody recorded it.
   const runwayOf = (a) => a.runways.reduce((most, r) => (r.lengthM > (most ?? 0) ? r.lengthM : most), null);
@@ -59,14 +56,11 @@ export function show(root, ctx, focus = null, at = '') {
       <div class="map-foot">${fold('top', 'Biggest in View', '')}${fold('near', 'Nearest in Range', '')}<div class="card air-reach"><p class="field is-inline"><label for="reach">Range Of</label><select id="reach">${types.map((t) => `<option value="${esc(t.id)}" ${t === aircraft ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></p><p class="air-key"><span class="is-reach">As Far as It Flies from ${esc(placeName(home))}</span><span class="is-night">Night</span></p></div></div><p class="map-credit"></p></div>
     <section class="card spot map-panel" aria-label="Airport" aria-live="polite" hidden></section></div>`;
   const $ = (s) => root.querySelector(s), panel = $('.map-panel');
-  // The panel lies over the right of the map. On a phone it lies over the bottom, where the lists are when it is closed.
-  let foot = 0; const covered = () => (isPhone() ? { right: 0, bottom: panel.hidden ? (foot = $('.map-foot').offsetHeight || foot) : panel.offsetHeight } : { right: panel.hidden ? 0 : panel.parentElement.clientWidth - panel.offsetLeft, bottom: 0 });
+  // An open list lies over the left of the map and the panel over the right. On a phone either one lies over the bottom.
+  let foot = 0; const covered = () => (isPhone() ? { right: 0, bottom: panel.hidden ? (foot = $('.map-foot').offsetHeight || foot) : panel.offsetHeight } : { ...listOver(), right: panel.hidden ? 0 : panel.parentElement.clientWidth - panel.offsetLeft, bottom: 0 });
+  const listOver = () => { const list = root.querySelector('.map-fold[open]'); return list ? { left: list.offsetLeft + list.offsetWidth, top: list.offsetTop } : {}; };
   const map = createMap($('.map-host'), { settings, outline: world.outline, astro, airports: world.airports, home, onSelect: (a) => choose(a), onHome: () => {}, covered, over: () => root.querySelectorAll('.map-over > * > :not(.map-row), .map-row > *, .map-panel'), whole: true, from, onHover: point, onView: () => { point(null); waiting ||= setTimeout(() => { waiting = 0; drawTop(); keepAddress(); }, world.airportPages.topWaitMs); } });
-  // Only while this page is still the one in the address, so it never gets in the way of leaving.
-  function keepAddress() {
-    const { lat, lon, span } = map.place(), here = [lat, lon, span].map((n) => n.toFixed(2)).join(); untouched ??= from ? '' : here;
-    if (location.hash.split('/')[0] === '#map') history.replaceState(null, '', chosen || here !== untouched ? `#map/${chosen?.iata ?? '-'}/${here}` : '#map');
-  }
+  const keep = placeKeeper('map', from), keepAddress = () => keep(map, chosen?.iata);
   function point(a, at) {
     const card = $('.air-card'); card.hidden = !a; if (!a) return; const { runway } = facts.get(a.iata), n = flightsAt(a);
     card.innerHTML = `<b>${esc(placeName(a))}</b><small>${esc(country(a))}, ${esc(a.iata)}</small><span>${n ? `${fmt.count(n, 'Flight', 'Flights')} a Week` : 'Nobody Flies Here'}</span><span>${runway === null ? 'Runway Not Recorded' : `${fmt.m(runway)} of Runway`}</span>`;
@@ -96,7 +90,7 @@ export function show(root, ctx, focus = null, at = '') {
       <div class="spot-body"><p class="chips">${pill(`${SIZE_NAMES[a.size]} Airport`)}${isHome ? pill('Home', 'is-good') : ''}${bans.has(a.iata) ? pill('Night Ban', 'is-warn', 'moon') : ''}${slots.has(a.iata) ? pill('Slots Needed', 'is-warn', 'clock') : ''}</p>
       <dl class="spot-facts">${fact(gates.some((g) => g.guessed) ? 'Gates, Estimate' : 'Gates', gates.length ? fmt.whole(gates.length) : none)}${fact('Runways', a.runways.length ? fmt.whole(a.runways.length) : none)}${fact('Longest Runway', runway === null ? none : fmt.m(runway))}${fact('Flights a Week', flightsAt(a) ? fmt.whole(flightsAt(a)) : 'None')}${fact('Airlines', fmt.whole(busy.get(a.iata)?.airlines.size ?? 0))}${fact('Height Above Sea', a.elevationM === null || a.elevationM === undefined ? none : fmt.m(a.elevationM))}${isHome ? '' : fact('Distance from Home', fmt.km(km)) + fact('Flight Time, Estimate', inReach(a) ? hoursTo(a) : 'Too Far')}</dl>
       <p class="spot-links">${page('about', 'Airport Details')}${page('departures', 'Departures')}${page('timetable', 'Timetable')}${page('gates', 'Gates')}<button type="button" class="text-button" data-copy>Copy Link</button></p>
-      ${yours ? `<a class="button is-main" href="#stations/${a.iata}">Your Station</a>` : '<button type="button" class="button is-main" data-open-station>Open Station</button>'}
+      ${yours ? `<a class="button is-main" href="#stations/${a.iata}">Your Station</a>` : asking ? `<div class="spot-ask"><p>Open a station at ${esc(placeName(a))}? It costs nothing until you fly there.</p><p class="actions"><button type="button" class="button is-main" data-open-station>Yes, Open It</button><button type="button" class="text-button" data-keep>Not Now</button></p></div>` : '<button type="button" class="button is-main" data-ask>Open Station</button>'}
       <div class="spot-reach"><h3>${esc(aircraft.name)}</h3><p class="chips">${isHome ? '' : answer(inReach(a), 'In Range', `${fmt.km(km - aircraft.rangeKm)} Too Far`)}${answer(canLand(a), 'Runway Is Long Enough', 'Runway Is Too Short', 'Runway Not Recorded')}</p>
       <p class="hint">Flies up to ${fmt.km(aircraft.rangeKm)} and needs ${fmt.m(aircraft.runwayM)} of runway. Both are estimates.</p></div></div>`;
     tick();
@@ -110,20 +104,21 @@ export function show(root, ctx, focus = null, at = '') {
 
   // Choosing an airport opens its panel, and choosing none closes it.
   function choose(a, move = true) {
-    chosen = a; drawSpot(); map.select(a?.iata, { move: move && Boolean(a) }); keepAddress();
+    chosen = a; asking = false; drawSpot(); map.select(a?.iata, { move: move && Boolean(a) }); keepAddress();
     root.querySelectorAll('.near [data-iata]').forEach((row) => row.classList.toggle('is-on', row.dataset.iata === a?.iata));
   }
   function reach() { map.setReach(aircraft.rangeKm, inReach); drawNear(); drawSpot(); }
   // Only one thing is open over the map at a time: the filters or one of the lists.
   const opens = $('[data-panel]'), openFilters = (on) => { opens.setAttribute('aria-expanded', String(on)); $('.air-filters').hidden = !on; if (on) shut(); }, folds = [...root.querySelectorAll('[data-fold]')], shut = () => folds.forEach((f) => { f.open = false; });
-  opens.onclick = () => openFilters($('.air-filters').hidden); folds.forEach((f) => { f.ontoggle = () => { if (f.open) openFilters(false); }; }); $('.map-host').addEventListener('pointerdown', () => openFilters(false));
+  opens.onclick = () => openFilters($('.air-filters').hidden); folds.forEach((f) => { f.ontoggle = () => { if (f.open) openFilters(false); map.refresh(); }; }); $('.map-host').addEventListener('pointerdown', () => openFilters(false));
 
   root.firstElementChild.addEventListener('click', (e) => {
     const view = e.target.closest('[data-view]'), row = e.target.closest('.near [data-iata]');
     if (e.target.closest('[data-clear]')) { filters = {}; root.querySelectorAll('[data-filter]').forEach((s) => { s.value = ''; }); filter(); }
     if (e.target.closest('[data-close]')) { choose(null); $('.map-svg').focus(); }
     if (e.target.closest('[data-copy]')) { keepAddress(); navigator.clipboard.writeText(location.href).then(() => ctx.notice('Link copied.'), () => ctx.notice('This browser would not copy the link. It is in the address bar.')); }
-    if (e.target.closest('[data-open-station]')) { const { problem } = ctx.act('gates', (_, save, out) => openStation(world, save, out, chosen.iata)); ctx.notice(problem ? 'That could not be done.' : 'The station is open.'); drawSpot(); panel.querySelector('.is-main').focus(); }
+    if (e.target.closest('[data-ask]')) { asking = true; drawSpot(); panel.querySelector('[data-open-station]').focus(); } else if (e.target.closest('[data-keep]')) { asking = false; drawSpot(); panel.querySelector('[data-ask]').focus(); }
+    if (e.target.closest('[data-open-station]')) { asking = false; const { problem } = ctx.act('gates', (_, save, out) => openStation(world, save, out, chosen.iata)); ctx.notice(problem ? 'That could not be done.' : 'The station is open.'); drawSpot(); panel.querySelector('.is-main').focus(); }
     if (view) { satellite = view.dataset.view === 'satellite'; drawView(); }
     if (row) choose(airport(row.dataset.iata));
   });
