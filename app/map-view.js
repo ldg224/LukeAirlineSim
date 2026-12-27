@@ -2,7 +2,7 @@
 import { esc, icon } from './dom.js';
 import { sharedGround } from './map-ground.js';
 
-const clamp = (n, min, max) => Math.min(max, Math.max(min, n)), lessMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (n, min, max) => Math.min(max, Math.max(min, n)), lessMotion = () => (calm ??= matchMedia('(prefers-reduced-motion: reduce)')).matches; let calm = null;
 
 // The road from one view to another: out far enough to see where it is going, across, and back in. Views are { x, y, w }, and w is how much of the map is seen across. After van Wijk and Nuij, "Smooth and efficient zooming and panning". Gives { long, at(t) }.
 export function flight(from, to) {
@@ -12,17 +12,19 @@ export function flight(from, to) {
   return { long, at(t) { const s = r0 + bend * t * long, u = (from.w / (2 * far)) * (Math.cosh(r0) * Math.tanh(s) - Math.sinh(r0)); return { x: from.x + u * dx, y: from.y + u * dy, w: (from.w * Math.cosh(r0)) / Math.cosh(s) }; } };
 }
 
-// covered: how much of the right and bottom something lies over. paint(ctx, view) draws on top of the ground. press(x, y, reach) is told of a press that didn't move, and gives true if something was there. point(x, y, reach) is told where a mouse is, and gives true if it can be pressed. keep() may give a point on screen for the plus button to zoom towards, so it doesn't end in empty sea. small is for a map inside a page: the page still scrolls past it until it has been used.
-export function createView(host, { settings, label, small = false, whole, wholeName, wholeIcon = 'locate-fixed', covered = () => ({ right: 0, bottom: 0 }), paint, press = () => false, point = () => false, key = () => false, keep = () => null, creditAt }) {
+// covered: how much of the right and bottom something lies over. paint(ctx, view) draws on top of the ground. press(x, y, reach) is told of a press that didn't move, and gives true if something was there. point(x, y, reach) is told where a mouse is, and gives true if it can be pressed. keep() may give a point on screen for the plus button to zoom towards, so it doesn't end in empty sea. hold() may give a point that stays in the middle, and onHand() is told when a hand moves the map. small is for a map inside a page: the page still scrolls past it until it has been used.
+export function createView(host, { settings, label, small = false, whole, wholeName, wholeIcon = 'locate-fixed', covered: measure = () => ({ right: 0, bottom: 0 }), paint, press = () => false, point = () => false, key = () => false, keep = () => null, hold = () => null, onHand = () => {}, creditAt }) {
   const map = settings.map, rules = map.moves, ground = sharedGround(settings), view = { x: map.widthPx / 2, y: map.heightPx / 2, k: 0, width: 0, height: 0, ratio: 1 };
   host.insertAdjacentHTML('beforeend', `<canvas class="map-pad ${small ? 'is-small' : ''}" tabindex="0" role="application" aria-label="${esc(label)}"></canvas>
     <div class="map-buttons ${small ? 'is-small' : ''}"><button type="button" data-do="in" aria-label="Zoom In" title="Zoom In">${icon('add')}</button><button type="button" data-do="out" aria-label="Zoom Out" title="Zoom Out">${icon('minus')}</button><button type="button" data-do="whole" aria-label="${wholeName}" title="${wholeName}">${icon(wholeIcon)}</button></div>${creditAt ? '' : '<p class="map-credit"></p>'}`);
   const pad = host.querySelector('.map-pad'), ctx = pad.getContext('2d', { alpha: false }), buttons = host.querySelector('.map-buttons'), button = (name) => buttons.querySelector(`[data-do="${name}"]`);
   let frame = 0, quiet = 0, goal = null, trip = null, drift = null, last = 0, slack = 0, photo = false, asPhoto = false, used = !small, woken = !small, colours = {}, credit = null, limits = null, unsure = true, was = '';
   // The page's own colours and letters, read again when the look changes between light and dark.
-  function look() { const css = getComputedStyle(host), root = getComputedStyle(document.documentElement), read = (from, names) => Object.fromEntries(names.map((name) => [name, from.getPropertyValue(`--${name}`).trim()])); colours = { ...read(css, map.colours), font: css.fontFamily, value: (name) => css.getPropertyValue(`--${name}`).trim() }; ground.colour(read(root, map.ground.colours)); unsure = true; draw(); }
+  function look() { const css = getComputedStyle(host), said = {}, root = getComputedStyle(document.documentElement), read = (from, names) => Object.fromEntries(names.map((name) => [name, from.getPropertyValue(`--${name}`).trim()])); colours = { ...read(css, map.colours), font: css.fontFamily, value: (name) => (said[name] ??= css.getPropertyValue(`--${name}`).trim()) }; ground.colour(read(root, map.ground.colours)); unsure = true; draw(); }
 
   const smallest = () => limits?.smallest ?? Math.max(view.width / map.widthPx, view.height / map.heightPx), round = (map.widthPx / (map.east - map.west)) * 360, zoomOf = (k) => Math.log2((k * round) / map.ground.tilePx), largest = () => (map.ground.tilePx * 2 ** map.ground.closest) / round;
+  // Reading the page is slow, so while the map moves what lies over it is read a few times a second.
+  let lies = null, readAt = 0; const covered = () => { const at = performance.now(); if (!lies || !(goal || trip || drift || dragged) || at - readAt > rules.labelMs) { lies = measure(); readAt = at; } return lies; };
   // What is covered can move past the map's edge, so the last of the map can still be seen beside it. slack is the same on the left, for when a list lies there.
   function held({ x, y, k = view.k }) {
     const halfW = view.width / k / 2, halfH = view.height / k / 2, { right, bottom } = covered(), within = (n, low, high) => (low > high ? (low + high) / 2 : clamp(n, low, high));
@@ -44,6 +46,8 @@ export function createView(host, { settings, label, small = false, whole, wholeN
     } else if (drift) {
       const slow = Math.exp(-past / rules.driftMs); view.x -= (drift.x * past) / view.k; view.y -= (drift.y * past) / view.k; drift.x *= slow; drift.y *= slow; if (Math.hypot(drift.x, drift.y) < rules.driftLeast) drift = null;
     }
+    // Something being followed stays in the middle, unless a hand is on the map.
+    const middle = trip || touches.size ? null : hold(view); if (middle) Object.assign(view, middle);
     settle(); choosePhoto(); const { width, height, ratio } = view; me.seen = ground.draw(ctx, view, { photo: asPhoto, close: woken }); ctx.setTransform(ratio, 0, 0, ratio, 0, 0); paint(ctx, { ...view, colours, zoom: zoomOf(view.k), names: me.seen.names, moving: Boolean(goal || trip || drift || touches.size), now, width, height });
     button('in').disabled = view.k >= largest(); button('out').disabled = view.k <= smallest(); sayCredit();
     const at = [view.x, view.y, view.k].join(), changed = at !== was; was = at; if (changed || unsure) { unsure = false; rest(); } if (goal || trip || drift) draw(); else last = 0; if (changed) moved?.();
@@ -64,7 +68,7 @@ export function createView(host, { settings, label, small = false, whole, wholeN
   const closer = () => { const p = goal ? { x: goal.px, y: goal.py } : keep(); zoomBy(map.zoomStep, p?.x, p?.y); };
   function flyTo(to) {
     goal = drift = null; const k = clamp(to.k ?? view.k, smallest(), largest()), end = { k, ...held({ x: to.x, y: to.y, k }) }, path = flight({ x: view.x, y: view.y, w: view.width / view.k }, { ...end, w: view.width / k });
-    trip = { to: end, path, began: performance.now(), lasts: lessMotion() || to.now ? 0 : clamp(path.long * rules.flyMs, rules.flyLeastMs, rules.flyMostMs) }; draw();
+    trip = { to: end, path, began: performance.now(), lasts: lessMotion() || to.now ? 0 : clamp(path.long * rules.glideMs, rules.glideLeastMs, rules.glideMostMs) }; draw();
   }
   // The first press, zoom or drag on a small map makes it answer to the wheel and one finger, until something else on the page is used.
   function use(on = true) { if (!small || used === on) return; used = on; unsure ||= on && !woken; woken ||= on; pad.classList.toggle('is-used', on); draw(); }
@@ -81,7 +85,7 @@ export function createView(host, { settings, label, small = false, whole, wholeN
     if ((!dragged && Math.hypot(now.x - began.x, now.y - began.y) < map.dragThresholdPx) || touches.size > 2) return;
     // One finger still scrolls the page past a small map nobody has pressed.
     if (small && !used && e.pointerType === 'touch' && touches.size < 2) return;
-    if (!dragged) { dragged = true; point(-1, -1, 0); } pad.classList.add('dragging'); use();
+    if (!dragged) { dragged = true; point(-1, -1, 0); onHand(); } pad.classList.add('dragging'); use();
     const pinch = touches.size === 2 ? spread() : null, before = pinch ?? touches.get(e.pointerId); touches.set(e.pointerId, now); const after = pinch ? spread() : now, held = under(before.x, before.y);
     if (pinch) view.k = clamp((view.k * after.gap) / pinch.gap, smallest(), largest()); view.x = held.x - (after.x - view.width / 2) / view.k; view.y = held.y - (after.y - view.height / 2) / view.k;
     trail.push({ x: after.x, y: after.y, at: e.timeStamp, many: touches.size }); while (trail.length > 2 && e.timeStamp - trail[0].at > rules.trailMs) trail.shift(); draw();
@@ -106,7 +110,7 @@ export function createView(host, { settings, label, small = false, whole, wholeN
   }, { passive: false });
   pad.addEventListener('keydown', (e) => {
     pad.classList.remove('by-pointer'); if (e.ctrlKey || e.metaKey || e.altKey) return; const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-    if (by) { const from = trip?.to ?? view; use(); flyTo({ x: from.x + (by[0] * view.width * map.panShare) / view.k, y: from.y + (by[1] * view.height * map.panShare) / view.k }); }
+    if (by) { const from = trip?.to ?? view; use(); onHand(); flyTo({ x: from.x + (by[0] * view.width * map.panShare) / view.k, y: from.y + (by[1] * view.height * map.panShare) / view.k }); }
     else if (e.key === '+' || e.key === '=') closer(); else if (e.key === '-') zoomBy(1 / map.zoomStep); else if (e.key === 'Home') whole(); else if (!key(e)) return; e.preventDefault();
   });
   pad.addEventListener('blur', () => pad.classList.remove('by-pointer'));
@@ -118,7 +122,7 @@ export function createView(host, { settings, label, small = false, whole, wholeN
   }), looks = new MutationObserver(look); let sized = () => {};
   looks.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); document.fonts?.ready.then(() => draw()); ground.join(me);
   return {
-    view, screen, under, draw, zoomBy, flyTo, stop, held, clampK: (k) => clamp(k, smallest(), largest()), smallest, buttons, pad,
+    view, screen, under, draw, covered, zoomBy, flyTo, stop, held, clampK: (k) => clamp(k, smallest(), largest()), smallest, buttons, pad,
     // Starts watching the size. sized(first) is told each time it changes, and moved() each time the map has.
     start(on) { sized = on.sized ?? sized; moved = on.moved ?? null; watcher.observe(host); },
     setSlack(px) { slack = px; }, setPhoto(on) { photo = on; unsure = true; draw(); }, hasPhoto: () => asPhoto, setLimits(next) { limits = next; },

@@ -1,6 +1,7 @@
 // The airline's own network on a map: thicker grey lines have more flights a week, and only aircraft in the air are teal.
 import { esc, icon, pageHead, placeName } from '../dom.js';
 import { createMap } from '../map.js';
+import { planeShape } from '../plane-shape.js';
 import { airportOf } from '../../sim/demand.js';
 import { homeZone, marketOf } from '../../sim/live.js';
 import { networkOf } from '../../sim/network.js';
@@ -20,10 +21,10 @@ export function show(root, ctx) {
   const $ = (s) => root.querySelector(s), side = $('.net-places');
   // The home base is always on the map, even before its first route.
   const codes = [...new Set([home.iata, ...net.airports.map((a) => a.iata)])], others = save.sisters.others.flatMap((s) => Object.entries(s.routes).map(([id, x]) => ({ ends: id.split('-'), flights: x.flights }))), every = [...new Set([...codes, ...others.flatMap((x) => x.ends)])], most = Math.max(1, ...net.routes.map((r) => r.flights));
-  const map = createMap($('.map-host'), { settings, astro: world.astronomy, airports: every.map((c) => airportOf(world, c)), home, onSelect: (a) => choose(a.iata), planeSize: { ...rules.size, ...settings.network.mapPlane }, onPlane: (id) => { followed = id === followed ? null : id; draw(); inAir(); } });
+  const map = createMap($('.map-host'), { settings, astro: world.astronomy, airports: every.map((c) => airportOf(world, c)), home, onSelect: (a) => choose(a.iata), planeSize: { ...rules, ...rules.size, ...settings.network.mapPlane }, onPlane: (id) => { followed = id === followed ? null : id; draw(); inAir(); } });
   // followed is the flight whose line is drawn: solid as far as it has come, hollow from there.
   let chosen = null, followed = null, showOthers = false;
-  const shapeOf = (aircraft) => { const type = typeOf(world, save.fleet.find((a) => a.id === aircraft)); return rules.shapes[rules.fourEngines.includes(type) ? 'four' : rules.rearEngines.includes(type) ? 'rear' : world.aircraftTypes.types.find((t) => t.id === type).body]; };
+  const shapeOf = (aircraft) => planeShape(world, typeOf(world, save.fleet.find((a) => a.id === aircraft)));
   const flyingHere = () => flyingNow(save, ctx.now()).filter((f) => codes.includes(f.from) && codes.includes(f.to));
   const places = () => { const now = showOthers ? every : codes; map.setShown((a) => now.includes(a.iata)); map.showAirports(); map.fit(now, settings.network.mapMarginPx); }; places();
   const tick = root.querySelector('[data-others]'); if (tick) tick.onchange = () => { showOthers = tick.checked; places(); draw(); };
@@ -41,8 +42,8 @@ export function show(root, ctx) {
   }
   const inAir = () => {
     const now = ctx.now(), list = flyingHere(), line = list.find((f) => f.id === followed); if (followed && !line) { followed = null; draw(); }
-    map.setTrack(line ? { from: line.from, to: line.to, share: shareFlown(line, now), ...rules.track } : null);
-    map.setFlying(list.map((f) => ({ id: f.id, from: f.from, to: f.to, share: shareFlown(f, now), shape: shapeOf(f.aircraft), big: rules.size.standOut })));
+    map.setTrack(line ? { id: line.id, from: line.from, to: line.to, share: () => shareFlown(line, ctx.now()), ...rules.track } : null);
+    map.setFlying(list.map((f) => ({ id: f.id, from: f.from, to: f.to, share: () => shareFlown(f, ctx.now()), lasts: f.landsAt - f.leavesAt, shape: shapeOf(f.aircraft), tag: `${save.airline.iata}${f.number}` })));
   };
   function choose(iata, back) { chosen = net.airports.some((a) => a.iata === iata) ? iata : null; map.select(iata ?? home.iata, { move: Boolean(iata) }); draw(); if (back) (side.querySelector(`[data-airport="${back}"]`) ?? side.querySelector('button'))?.focus({ preventScroll: true }); }
   side.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.airport) choose(b.dataset.airport, b.dataset.airport); else choose(null, chosen); };
