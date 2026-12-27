@@ -12,14 +12,19 @@ const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0), tidy = 
 // Who sat where. Flights from before cabins sold on their own only kept the total, so their people are spread over the seats.
 const seatedOn = (craft, f) => f.by ?? craft.cabins.reduce((by, c) => ({ ...by, [c.class]: (by[c.class] ?? 0) + (f.sold * c.seats) / craft.seats }), {});
 
+// How comfortable one cabin is, as a mark: its seats first, then any lounge those people may use takes it part of the way to perfect.
+export function comfortMark(world, craft, effect, kind) {
+  const seats = craft.cabins.filter((c) => c.class === kind), points = add(seats, (c) => (c.extraComfort ?? 0) * c.seats) / Math.max(1, add(seats, (c) => c.seats)), mark = curve(world.ratings.things.find((t) => t.id === 'seat').marks, points);
+  return mark + (world.ratings.marks - mark) * (effect.cabins.find((c) => c.id === kind).comfort ?? 0);
+}
 // The marks one flight got in each cabin: { cabin: { people, marks: { fare, time, ... } } }.
 export function marksFor(world, save, f) {
   const plane = save.fleet.find((a) => a.id === f.aircraft); if (!plane || !f.sold) return null;
   const craft = craftOf(world, plane), ends = f.route.split('-'), zone = (iata) => airportOf(world, iata).zone, clock = (ms, iata) => localAt(ms, zone(iata)).minutes, effect = effectOn(world, save, craft, ...ends), usual = marketOf(world, ...ends).fare(airportOf(world, f.from), f.plannedLeavesAt);
   const facts = { time: leavingAppeal(world, clock(f.plannedLeavesAt, f.from)) * landingAppeal(world, clock(f.plannedLandsAt, f.to)), late: f.lateMinutes };
   return Object.fromEntries(Object.entries(seatedOn(craft, f)).filter(([, n]) => n > 0).map(([kind, people]) => {
-    const seats = craft.cabins.filter((c) => c.class === kind), mine = { ...facts, fare: ((f.fare / usual) * cabinPercent(save, f.route, kind)) / 100, seat: add(seats, (c) => (c.extraComfort ?? 0) * c.seats) / Math.max(1, add(seats, (c) => c.seats)) };
-    return [kind, { people, marks: Object.fromEntries(world.ratings.things.map((t) => [t.id, t.marks ? curve(t.marks, mine[t.id]) : effect.cabins.find((c) => c.id === kind).score])) }];
+    const mine = { ...facts, fare: ((f.fare / usual) * cabinPercent(save, f.route, kind)) / 100 }, whole = { seat: comfortMark(world, craft, effect, kind), service: effect.cabins.find((c) => c.id === kind).score };
+    return [kind, { people, marks: Object.fromEntries(world.ratings.things.map((t) => [t.id, whole[t.id] ?? curve(t.marks, mine[t.id])])) }];
   }));
 }
 // The whole rating from the mark for each thing.
@@ -52,6 +57,11 @@ export function ratingOf(world, save, { route, cabin } = {}) {
 // Cabins somebody has flown in lately. One with nothing but cancelled flights has no rating.
 export const ratedCabins = (world, save) => { const kinds = new Set(Object.values(save.ratings.weeks).flatMap((w) => Object.values(w)).flatMap((by) => Object.entries(by)).filter(([, x]) => x.people).map(([kind]) => kind)); return world.cabin.classes.filter((c) => kinds.has(c.id)); };
 
+// How comfortable a cabin is over a normal week of some routes, as weekByRoute gives them. Null when none of their aircraft has it.
+export function comfortOver(world, save, rows, kind) {
+  const all = rows.flatMap((r) => r.planes.map((a) => craftOf(world, a)).map((craft) => ({ seats: add(craft.cabins.filter((c) => c.class === kind), (c) => c.seats), craft, ends: r.route.ends }))).filter((x) => x.seats), seats = add(all, (x) => x.seats);
+  return seats ? add(all, (x) => x.seats * comfortMark(world, x.craft, effectOn(world, save, x.craft, ...x.ends), kind)) / seats : null;
+}
 // Every route the airline flies, or has flown lately, with its rating and how many times likelier each thing makes people to choose it in a normal week.
 export function routeReasons(world, save, now) {
   const week = new Map(weekByRoute(world, save, now).map((x) => [x.route.id, x])), ids = new Set([...week.keys(), ...Object.values(save.ratings.weeks).flatMap((w) => Object.keys(w))]);

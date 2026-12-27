@@ -92,11 +92,11 @@ export function cabinOn(world, profile, kind, craft, a, b) {
   const { hours, work, covered, cabins } = profileEffect(world, profile, craft, a, b), at = { hours, work, screens: craft.screens, wifi: craft.wifi !== 'none', covered };
   return cabins.find((c) => c.id === kind) ?? seen(world, kind, cabinEffect(world, profile, kind, at), cabinEffect(world, usualProfile(world), kind, { ...at, covered: 1 }), 0);
 }
-// Lounges belong to the airline and not to a profile, so what they add goes on top for the cabins that may use them.
+// Lounges belong to the airline and not to a profile, so what they add goes on top for the cabins that may use them. They make people more comfortable, as a better seat does, so they count with the seat and not as service.
 export function effectOn(world, save, craft, a, b) {
   const e = profileEffect(world, profileOn(world, save, a, b), craft, a, b); if (!hasLounge(world, save, a, b)) return e;
-  const { marks } = world.service, cabins = e.cabins.map((c) => { const more = loungeLift(world, save, c.id, a, b); return { ...c, pay: c.pay + more.pay, lounge: more.pay, score: c.score + (marks - c.score) * more.score }; }), mean = (value) => cabins.reduce((n, c) => n + c.seats * value(c), 0) / craft.seats, pay = mean((c) => c.pay);
-  return { ...e, cabins, pay, fare: pay / mean((c) => usualTimes(world, c.id, a, b)) };
+  const lifts = loungeLift(world, save, craft, a, b), cabins = e.cabins.map((c, i) => ({ ...c, pay: c.pay + lifts[i].pay, lounge: lifts[i].pay, comfort: lifts[i].comfort })), mean = (value) => cabins.reduce((n, c) => n + c.seats * value(c), 0) / craft.seats, pay = mean((c) => c.pay), times = mean((c) => usualTimes(world, c.id, a, b));
+  return { ...e, cabins, pay, fare: pay / times, seat: e.seat + mean((c) => c.lounge) / times };
 }
 // What the service sells and costs for each passenger on a flight. by is how many people sit in each cabin; without it, every cabin is as full as the others.
 export function servedTo(effect, by) {

@@ -77,8 +77,8 @@ export function crossOff(save, note) { save.sisters.sent = save.sisters.sent.fil
 
 // Why an aircraft can't move to another airline now, or null.
 export function cantMove(world, save, id, now) {
-  const plane = save.fleet.find((a) => a.id === id); if (!plane) return { kind: 'gone' }; if (save.auctions.selling.some((s) => s.aircraft === id)) return { kind: 'selling' }; if (save.maintenance.planes[id]?.job) return { kind: 'check' };
-  return save.timetables.some((t) => t.aircraft === id && t.legs.length) || save.queued.some((t) => t.aircraft === id && t.legs.length) || save.flights.some((f) => f.aircraft === id && !f.landed) || availabilityOf(world, save, plane, now).state !== 'now' ? { kind: 'busy' } : null;
+  const plane = save.fleet.find((a) => a.id === id); if (!plane) return { kind: 'gone' }; if (save.auctions.selling.some((s) => s.aircraft === id)) return { kind: 'selling' }; const care = save.maintenance.planes[id]; if (care?.job || care?.visit || care?.out) return { kind: 'check' };
+  return save.timetables.some((t) => t.aircraft === id && t.legs.length) || save.queued.some((t) => t.aircraft === id && t.legs.length) || save.flights.some((f) => f.aircraft === id && !f.landed) || !['now', 'bare'].includes(availabilityOf(world, save, plane, now).state) ? { kind: 'busy' } : null;
 }
 // Takes an aircraft out of one airline, with everything about it that isn't in the fleet: { plane, care, log }.
 function letGo(world, save, id, now) {
