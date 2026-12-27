@@ -13,6 +13,7 @@ import { YOU } from '../sim/market.js';
 import { storiesIn, weeksOfNews } from '../sim/newsroom.js';
 import { messages, unread } from '../sim/story.js';
 import { greatReset } from '../sim/systems/great-reset.js';
+import { newSister } from '../sim/systems/sisters.js';
 import { pack, unpack } from '../app/pack.js';
 
 const START = Date.UTC(2027, 0, 4, 1), after = { ...world, living: { ...world.living, on: true } }, sent = (x) => JSON.parse(JSON.stringify(x)), on = (weeks) => START + weeks * WEEK.length * DAY;
@@ -51,5 +52,9 @@ test('the town that is still waiting has had no aircraft, nor has anywhere near 
 test('nothing is told before it happens', () => {
   const day = first.living.began + WEEK.length * words.later.waiting.weeks, quiet = { ...sent(first), living: { ...first.living, day }, market: { ...first.market, results: [{ day, registration: world.reset.aircraft[0].registration, type: world.reset.aircraft[0].type, listed: 100, winner: { airline: after.airlines.airlines[0].id, kind: 'lease', amount: 100 * words.later.expensive.times - 1 } }] } };
   greatReset.daily(after, quiet, on(words.later.waiting.weeks) - DAY); assert.deepEqual(quiet.greatReset.told, []);
+});
+test('a second airline of the player\'s joins the same world, and isn\'t told old news', () => {
+  const other = bringForward(newSister(after, later, { n: 1, amount: 5e6, found: { at: on(6), name: 'Other Air', iata: 'O7', icao: 'OTH', home: 'PER', colour: '#07402f' } }, 1), after), then = advance(other, on(7), after);
+  assert.ok(then.living); assert.deepEqual(then.greatReset.told, []); assert.ok(!then.notes.some((n) => n.kind === 'welcome')); assert.deepEqual(resetStories(worldFor(after, then), then, fmt), []); assert.ok(isUsableSave(sent(then), 1, after));
 });
 test('the story is kept when an airline is saved and opened again', () => { const back = unpack(sent(pack(later))); assert.deepEqual(sent(back.greatReset), sent(later.greatReset)); assert.ok(isUsableSave(back, 1, after)); assert.ok(!isUsableSave({ ...sent(later), greatReset: { told: [{ kind: 'nothing', at: 1, facts: {} }], landed: null } }, 1, after)); });

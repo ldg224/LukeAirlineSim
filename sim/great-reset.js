@@ -1,6 +1,6 @@
 // The story an airline in the new world is told: the first News, the first message, and three later stories that wait until they really happen. The words are in data/great-reset.json.
 // The later ones are noticed at midnight by sim/systems/great-reset.js, which keeps what they need in save.greatReset.told.
-import { HOUR } from './clock.js';
+import { HOUR, localAt } from './clock.js';
 import { airlineOf } from './airlines.js';
 import { airportOf } from './demand.js';
 import { typeFacts } from './fleet.js';
@@ -27,6 +27,8 @@ export function welcome(world, save) {
 }
 
 // ---- News ----
+// Whether the airline was there when it all began. A second airline of the player's joins the same world later, when this is old news.
+export const wasThere = (world, save) => isLiving(save) && localAt(save.foundedAt, airportOf(world, save.airline.began ?? save.airline.home).zone).day <= save.living.began;
 // What each later story says, from the facts kept when it happened.
 const WORDS = {
   expensive: (world, { type, rent, listed, winner }, fmt) => ({ ...plane(world, type), rent: fmt.money(rent), listed: fmt.money(listed), winner: airlineOf(world, winner).name }),
@@ -37,6 +39,6 @@ export const KINDS = Object.keys(WORDS);
 const plane = (world, type) => { const { name } = typeFacts(world, type), isVowel = VOWEL.test(name); return { plane: `${isVowel ? 'an' : 'a'} ${name}`, Plane: `${isVowel ? 'An' : 'A'} ${name}` }; };
 // Every story so far, in the shape sim/newsroom.js gives its own.
 export function resetStories(world, save, fmt) {
-  if (!isLiving(save)) return []; const { desk, at, first, later } = world.greatReset, story = (id, when, { headline, text, photo }, words) => ({ id, at: when, airline: null, own: false, near: false, routes: [], desk, picture: { photo }, headline: fill(headline, words), text: written(text, words) });
+  if (!wasThere(world, save)) return []; const { desk, at, first, later } = world.greatReset, story = (id, when, { headline, text, photo }, words) => ({ id, at: when, airline: null, own: false, near: false, routes: [], desk, picture: { photo }, headline: fill(headline, words), text: written(text, words) });
   return [story('began', save.foundedAt, first, {}), ...save.greatReset.told.map((x) => story(`began:${x.kind}`, x.at + at * HOUR, later[x.kind], WORDS[x.kind](world, x.facts, fmt)))];
 }

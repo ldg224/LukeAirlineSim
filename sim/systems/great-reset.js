@@ -1,11 +1,11 @@
 // The story of The Great Reset as it goes on. The first message is there from the start, and three later News stories are each told once, when they really happen. The words are in data/great-reset.json, and sim/great-reset.js writes them out.
 // What this can plug into is listed at the top of sim/systems.js.
-// save.greatReset is { told, landed }. told is [{ kind, at, facts }]. landed is every airport an aircraft has come down at since the first day, and null once the story about an empty town has been told. An airline from before the reset has none of it.
+// save.greatReset is { told, landed }. told is [{ kind, at, facts }]. landed is every airport an aircraft has come down at since the first day, and null once the story about an empty town has been told. An airline from before the reset has none of it, and a second airline of the player's is told nothing more.
 import { airlineOf } from '../airlines.js';
 import { WEEK, weekday } from '../clock.js';
 import { airportOf } from '../demand.js';
 import { distanceKm } from '../geo.js';
-import { KINDS, welcome } from '../great-reset.js';
+import { KINDS, wasThere, welcome } from '../great-reset.js';
 import { isLiving } from '../living.js';
 import { routeCalled, routesOf } from '../living-costs.js';
 import { skiesOf } from '../living-skies.js';
@@ -41,7 +41,7 @@ export const greatReset = {
   usable: (world, mine) => Array.isArray(mine.told) && mine.told.every((x) => KINDS.includes(x.kind) && Number.isFinite(x.at) && x.facts && typeof x.facts === 'object') && (mine.landed === null || (Array.isArray(mine.landed) && mine.landed.every((x) => typeof x === 'string'))),
   landed(world, save, flight) { const mine = save.greatReset; if (mine?.landed && !mine.landed.includes(flight.to)) mine.landed.push(flight.to); },
   daily(world, save, at) {
-    const mine = save.greatReset; if (!mine || mine.told.length === KINDS.length) return; const day = today(world, save, at); if (mine.landed) mine.landed = joined(mine.landed, seen(world, save));
+    const mine = save.greatReset; if (!mine || mine.told.length === KINDS.length || !wasThere(world, save)) return; const day = today(world, save, at); if (mine.landed) mine.landed = joined(mine.landed, seen(world, save));
     for (const kind of KINDS) if (!mine.told.some((x) => x.kind === kind)) { const facts = HAPPENED[kind](world, save, day, mine); if (facts) mine.told.push({ kind, at, facts }); }
     if (mine.told.some((x) => x.kind === 'waiting')) mine.landed = null;
   },
