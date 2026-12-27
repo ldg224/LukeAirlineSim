@@ -12,20 +12,30 @@ export const drawnAs = (world, aircraft) => { const type = typeOf(world, aircraf
 export const lightOf = ([red, green, blue]) => (red + 2 * green + blue) / (2 + 2);
 export const regHeight = (world, plane) => plane.top + world.liveries.registration.y / 100 * (plane.low - plane.top);
 
+// The registration written on a plane, and the frame round a finished drawing.
+const letters = (world, plane, text, colour) => (text ? `<text x="${plane.reg}" y="${regHeight(world, plane)}" font-family="Onest" font-weight="600" text-anchor="middle" dominant-baseline="central" font-size="${world.liveries.registration.size / 100 * (plane.low - plane.top)}" fill="${esc(colour)}">${esc(text)}</text>` : '');
+const framed = (plane, label, drawn) => `<svg class="plane-pic" viewBox="0 0 1000 ${plane.h}" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}>${drawn}</svg>`;
 // The plane in a livery, or plain white without one or where it has no painting for this kind. art is the airline's pictures (save.brand.art). registration is written on it, small uses the picture made for lists, and label is read out.
 export function drawPlane(world, type, livery, art, { registration = '', small = false, label = '', id = `pl${made++}` } = {}) {
   const plane = planeOf(world, type); if (!plane) return '';
   const { liveries: { registration: reg, unpainted, white } } = world, { show = true, colour = null } = livery?.registration ?? {}, own = livery?.painted[plane.id], across = `width="1000" height="${plane.h}"`, round = `x="-100" y="-100" width="${1000 + 2 * 100}" height="${plane.h + 2 * 100}"`;
   const picture = (look = '') => `<image ${look} href="assets/planes/${plane.id}${small ? '-small' : ''}.webp" ${across}/>`, plain = (d) => (d ? `<path fill="${unpainted}" d="${d}"/>` : '');
-  const written = registration && show ? `<text x="${plane.reg}" y="${regHeight(world, plane)}" font-family="Onest" font-weight="600" text-anchor="middle" dominant-baseline="central" font-size="${reg.size / 100 * (plane.low - plane.top)}" fill="${esc(colour ?? (own?.dark ? reg.pale : reg.colour))}">${esc(registration)}</text>` : '', painting = own ? `<image href="${esc(art[own.picture])}" ${across} preserveAspectRatio="none"/>${written}` : '';
+  const written = letters(world, plane, show && registration, colour ?? (own?.dark ? reg.pale : reg.colour)), painting = own ? `<image href="${esc(art[own.picture])}" ${across} preserveAspectRatio="none"/>${written}` : '';
   // The plane's own shape cuts the painting, with white behind it so that the edge is all paint.
   const drawn = own ? `<mask id="${id}" maskUnits="userSpaceOnUse" ${round} style="mask-type:alpha">${picture()}</mask><clipPath id="${id}a"><rect ${round}/></clipPath><g mask="url(#${id})" clip-path="url(#${id}a)"><rect ${across} fill="${white}"/>${own.whole ? `${picture()}${painting}` : `${painting}${plain(plane.tailplane)}${plain(plane.wing)}${picture('class="plane-shade"')}`}</g>` : `${picture()}${written}`;
-  return `<svg class="plane-pic" viewBox="0 0 1000 ${plane.h}" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}>${drawn}</svg>`;
+  return framed(plane, label, drawn);
 }
-// One of the player's own aircraft as it looks today, in its box: painted, or plain white. Nothing if its type has no drawing.
+// The plane in the paint of another airline, or of one that is gone (livery is its id). Plain white where there is no picture of it. painted in data/planes.json says which there are, and dark means the registration goes on in white. For the player's own paint livery is 'you', design is which of the player's liveries, and save is where they are.
+export function paintedFor(world, livery, type, { registration = '', small = false, label = '', save = null, design = null } = {}) {
+  if (livery === 'you') return drawPlane(world, type, save?.brand.liveries.find((l) => l.id === design) ?? null, save?.brand.art, { registration, small, label });
+  const plane = planeOf(world, type), found = plane && world.planes.painted[livery]?.[plane.id], { pale, colour } = world.liveries.registration; if (!found) return drawPlane(world, type, null, null, { registration, small, label });
+  return framed(plane, label, `<image href="assets/liveries/${esc(livery)}/${plane.id}${small ? '-small' : ''}.webp" width="1000" height="${plane.h}"/>${letters(world, plane, registration, found.dark ? pale : colour)}`);
+}
+// One of the player's own aircraft as it looks today, in its box: painted, plain white, or still in the paint it came in (wears, until it is painted). Nothing if its type has no drawing.
 export function wearsNow(world, save, aircraft, { small = true } = {}) {
-  const livery = liveryOf(save, aircraft.id), type = drawnAs(world, aircraft); if (!planeOf(world, type)) return '';
-  return `<span class="plane-box">${drawPlane(world, type, livery, save.brand.art, { small, registration: aircraft.registration, label: livery ? `${aircraft.registration} in ${livery.name}` : `${aircraft.registration}, not painted yet` })}</span>`;
+  const livery = liveryOf(save, aircraft.id), type = drawnAs(world, aircraft), { registration, wears, wearsDesign } = aircraft; if (!planeOf(world, type)) return '';
+  if (wears !== undefined) return `<span class="plane-box">${paintedFor(world, wears, type, { save, design: wearsDesign, small, registration, label: `${registration}, ${wears ? 'in the paint it came in' : 'not painted yet'}` })}</span>`;
+  return `<span class="plane-box">${drawPlane(world, type, livery, save.brand.art, { small, registration, label: livery ? `${registration} in ${livery.name}` : `${registration}, not painted yet` })}</span>`;
 }
-// Whether that is more than plain white: its livery has a painting for its type.
-export const isPainted = (world, save, aircraft) => { return Boolean(liveryOf(save, aircraft.id)?.painted[planeOf(world, drawnAs(world, aircraft))?.id]); };
+// Whether that is the player's own paint: its livery has a painting for its type, and it isn't still in the paint it came in.
+export const isPainted = (world, save, aircraft) => aircraft.wears === undefined && Boolean(liveryOf(save, aircraft.id)?.painted[planeOf(world, drawnAs(world, aircraft))?.id]);
