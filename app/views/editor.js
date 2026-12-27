@@ -5,7 +5,8 @@ import { seatPicture } from '../seat.js';
 import { planCabin, rateCabins, rowsThatFit, shareRoom, layoutsFor, spacesFor, seatsFor, classesFor, serviceLevels, find, deckOf, decksOf, endsOf, withSeat, withInch, withSpace } from '../../sim/cabin.js';
 import { familyOf, versionsOf, ratingsOf, suggested, seatsShown } from '../../sim/seats.js';
 
-export function showEditor(root, ctx, design) {
+// trip is what the cabin is for, when it is being designed for an order: { href, words, about, paid, use }. Then there is a way back to it, with this cabin or without.
+export function showEditor(root, ctx, design, trip = null) {
   const { world, fmt, keep, isPhone } = ctx, cat = world.cabin, aircraft = find(world.aircraft, design.aircraft), hourRule = cat.comfort.flightHours;
   let open = 0, tab = 'seating', placed = null, hours = hourRule.start, plan;
   // The parts folded away, by name, kept open or shut as the page is drawn again.
@@ -22,7 +23,7 @@ export function showEditor(root, ctx, design) {
   const priced = (each) => (x) => (x.price ? `${x.name}, ${fmt.money(x.price)}${each}` : x.name);
   const type = (c) => find(cat.classes, c.class), color = (c) => `--c:var(--class-${esc(c.class)});--c-ink:var(--class-${esc(c.class)}-ink)`;
 
-  root.innerHTML = `<div class="page editor"><a class="cb-back" href="#cabins">${icon('arrow-left')}Cabin Configuration</a>
+  root.innerHTML = `<div class="page editor ${trip ? 'is-for' : ''}">${trip ? `<div class="card cb-for"><a class="cb-back" href="${trip.href}">${icon('arrow-left')}${esc(trip.words)}</a><p><b>${esc(trip.about)}</b><small>${esc(trip.paid)} This design stays in your list.</small></p><button type="button" class="button is-main" data-use>Use This Cabin</button></div>` : `<a class="cb-back" href="#cabins">${icon('arrow-left')}Cabin Configuration</a>`}
     <div class="editor-body"><div class="editor-main">
       <section class="card stage"><header class="card-head"><div class="title-edit"><h1 class="only-read"></h1><input id="design-name" class="title-input" aria-label="Design name" maxlength="${world.founding.name.max}"><p>${esc(aircraft.name)}, drawn to scale</p></div><div class="actions"><span class="saved">${icon('check')}Saved</span><button type="button" class="button" data-undo>${icon('undo-2')}Undo</button></div></header><div data-plan></div></section>
       <div data-problems aria-live="polite"></div>
@@ -136,7 +137,7 @@ export function showEditor(root, ctx, design) {
       ${fold('money', 'Where the Money Goes', `<table class="cb-costs"><tbody>${plan.cost.lines.map((l) => `<tr><th scope="row">${esc(l.name)}</th><td>${fmt.money(l.amount)}</td></tr>`).join('')}</tbody></table><p class="hint">It costs less on an aircraft that already has some of the parts, or when you have the seats in storage. Prices, crew and comfort scores are estimates.</p>`)}
       ${fold('fit', 'How to Fit It', '<p class="hint">Open an aircraft in Fleet Overview, choose Cabin, then pick this design.</p>')}</section>`;
     $('[data-strip]').innerHTML = `<b>${fmt.whole(plan.seats)} seats</b><span>${plan.problems.length ? 'Does Not Fit' : 'Fits'}</span><span>${plan.seats ? `Comfort ${fmt.one(all)}` : 'No seats'}</span><span>${fmt.money(plan.cost.total)}</span>`;
-    $('[data-undo]').disabled = !past.length;
+    $('[data-undo]').disabled = !past.length; if (trip) $('[data-use]').disabled = plan.problems.length > 0 || !plan.seats;
     // Most of the page is drawn again, so put the keyboard back where it was, or on the cabin that changed.
     const found = next ?? (id ? `#${id}` : pressed), spot = found && root.querySelector(found);
     if (found && document.activeElement !== spot) (spot && !spot.disabled ? spot : document.getElementById(`class-${open}`))?.focus({ preventScroll: true });
@@ -171,6 +172,7 @@ c[set === 'version' ? 'seat' : set] = t.value; if (set === 'version') c.pitchM =
     if (!b) return;
     const d = b.dataset, i = Number(d.i);
     let next;
+    if ('use' in d) { trip.use(); return; }
     if (d.tab) tab = d.tab;
     else if (d.place) placed = placed === d.place ? null : d.place;
     else if ('open' in d) open = Number(d.open);

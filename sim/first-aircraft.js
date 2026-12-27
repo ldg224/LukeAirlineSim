@@ -10,8 +10,8 @@ import { fillWeek, openFrom } from './timetable.js';
 
 // The soonest a used aircraft could leave home with passengers, if it were taken now: { at, way }, or null when it can't get there or its runway is too short.
 // way is how it gets there with nobody on board, and is null when it is there already. A week that starts from home begins by the same rules (startOf in sim/live.js).
-export function readyFrom(world, save, x, home, now) {
-  const plane = { ...planeFrom(x), at: x.at }, plan = planFor(world, plane, save), spot = airportOf(world, home), clock = Math.max(now, save.advancedTo), earliest = clock + world.flying.noticeMinutes * MINUTE; if (!longEnough(spot, plan.craft)) return null;
+export function readyFrom(world, save, x, home, now, refit = null) {
+  const plane = { ...planeFrom(x), at: x.at, ...(refit && { cabin: refit.design }) }, plan = planFor(world, plane, save), spot = airportOf(world, home), clock = Math.max(now, save.advancedTo), earliest = Math.max(clock + world.flying.noticeMinutes * MINUTE, refit?.readyAt ?? 0); if (!longEnough(spot, plan.craft)) return null;
   const way = x.at === home ? null : emptyWay(world, save, plane, home, { earliest, fuelAt: clock }), last = way?.legs.at(-1); if (!way && x.at !== home) return null;
   return { way, at: openFrom(world, { from: spot, to: spot, abroad: false, ms: 0 }, way ? way.landsAt + plan.ground(last, { from: home, to: last.from }).minutes * MINUTE : earliest) };
 }

@@ -1,18 +1,27 @@
 // Your cabin designs, one list for each aircraft you have, and the step that starts a new one.
-import { esc, icon, pill, pageHead } from '../dom.js';
+import { esc, icon, pill, pageHead, placeName } from '../dom.js';
 import { showEditor } from './editor.js';
 import { pictureOfType } from '../aircraft-picture.js';
 import { typeOf } from '../../sim/fleet.js';
-import { find, freeName } from '../../sim/cabin.js';
+import { find } from '../../sim/cabin.js';
 import { sameCabin } from '../../sim/fitting.js';
-import { stillHere } from '../../sim/aircraft-market.js';
+import { usedOn } from '../../sim/aircraft-market.js';
+import { addDesign, chooseFor, dropUntouched } from '../cabin-choice.js';
 
 export const styles = ['cabins.tokens', 'cabins', 'plane.tokens', 'plane', 'aircraft-picture.tokens', 'aircraft-picture'];
 export const needs = ['seat-explorer', 'planes'];
-// #cabins is the list, #cabins/3 is design 3 in the builder, #cabins/new picks an aircraft and #cabins/new/a320neo a layout for it.
-export function show(root, ctx, id, type) {
+// #cabins is the list, #cabins/3 is design 3 in the builder, #cabins/new picks an aircraft and #cabins/new/a320neo a layout for it. #cabins/3/order-new/a320neo is design 3 for that order, and #cabins/3/used-market/<listing> for that aircraft.
+export function show(root, ctx, id, type, what) {
   if (id === 'new') return showNew(root, ctx, type);
-  const design = ctx.save.cabins.find((c) => String(c.id) === id); return design ? showEditor(root, ctx, design) : showList(root, ctx);
+  const design = ctx.save.cabins.find((c) => String(c.id) === id); if (!design) return showList(root, ctx);
+  const leave = showEditor(root, ctx, design, tripOf(ctx, design, type, what));
+  return () => { leave(); if (location.hash.split('/')[1] !== id) dropUntouched(ctx, design); };
+}
+// The order or the used aircraft a design is for, or null when there is none, or someone else has taken it.
+function tripOf(ctx, design, page, what) {
+  const { world, save, go } = ctx, short = find(world.aircraft, design.aircraft).short, trip = `${page}/${what}`, back = { href: `#${trip}`, use: () => { chooseFor(trip, design); go(`#${trip}`); } };
+  if (page === 'order-new' && what === design.aircraft) return { ...back, words: 'Back to Your Order', about: `For the ${short} You Are Ordering`, paid: 'Nothing is paid until you order.' };
+  const x = page === 'used-market' && usedOn(world, save, ctx.now()).find((u) => u.id === what); return x && x.type === design.aircraft ? { ...back, words: 'Back to This Aircraft', about: `For the Used ${short} in ${placeName(world.airports.find((a) => a.iata === x.at))}`, paid: 'Nothing is paid until you lease or buy it.' } : null;
 }
 // The types you fly, most first, then the ones on order. A freighter has no cabin to design.
 function typesOf({ world, save }) {
@@ -23,7 +32,6 @@ function typesOf({ world, save }) {
 const howMany = (fmt, t) => [t.have && `You Have ${fmt.whole(t.have)}`, t.coming && `${fmt.whole(t.coming)} on Order`].filter(Boolean).join(', ');
 // Seats in each class, once each however many parts the class is in.
 const mixOf = ({ world, fmt }, d, plan) => `<ul class="mix">${world.cabin.classes.map((k) => [k, d.cabins.reduce((n, c, i) => n + (c.class === k.id ? plan.cabins[i].seats : 0), 0)]).filter(([, seats]) => seats).map(([k, seats]) => `<li style="--c:var(--class-${esc(k.id)})">${esc(k.name)} <b>${fmt.whole(seats)}</b></li>`).join('')}</ul>`;
-function addDesign({ world, save, keep }, from) { const design = structuredClone({ ...from, id: save.nextCabinId++, name: freeName(from.name, save.cabins.map((d) => d.name), world.founding.name.max), aircraft: from.aircraft }); save.cabins.push(design); keep(); return design; }
 
 function showList(root, ctx) {
   const { world, save, fmt, keep, planOf } = ctx, mine = typesOf(ctx); let asking = null;
@@ -37,7 +45,7 @@ function showList(root, ctx) {
     const start = mine.length ? `<a class="button is-main" data-new href="#cabins/new${mine.length > 1 ? '' : `/${mine[0].type}`}">New Design</a>` : '';
     root.innerHTML = `<div class="page cb">${pageHead('Cabin Configuration', 'Designing is free. You pay when an aircraft is fitted.', start)}
       ${groups.map((t) => `<section class="card cb-group">${group(t.type, howMany(fmt, t))}</section>`).join('')}
-      ${!mine.length ? '<section class="card cb-empty"><p>You design cabins for the aircraft you have, and you have none yet.</p><a class="button is-main" href="#used-market">Find an Aircraft</a></section>' : groups.length ? '' : '<section class="card cb-empty"><p>No designs yet. Your aircraft fly with the cabins they came with.</p></section>'}
+      ${!mine.length ? '<section class="card cb-empty"><p>You have no aircraft yet. To design a cabin before you get one, choose the aircraft in Order New or Used Market.</p><a class="button is-main" href="#used-market">Find an Aircraft</a></section>' : groups.length ? '' : '<section class="card cb-empty"><p>No designs yet. Your aircraft fly with the cabins they came with.</p></section>'}
       ${others.length ? `<details class="card cb-others" ${wasOpen ? 'open' : ''}><summary><b>For Aircraft You Don’t Have</b><small>${fmt.count(save.cabins.filter((d) => others.includes(d.aircraft)).length, 'Design', 'Designs')}</small></summary>${others.map((type) => `<div class="cb-group">${group(type)}</div>`).join('')}</details>` : ''}</div>`;
   }
   // One small menu is open at a time, and a press anywhere else or Escape shuts it.
@@ -56,9 +64,9 @@ function showList(root, ctx) {
   return () => { root.removeEventListener('click', on); document.removeEventListener('click', pressed); document.removeEventListener('keydown', keyed); };
 }
 
-// A new design: the aircraft it is for, then the layout to start from. Order New comes straight to the second, for a type that isn't yours yet.
+// A new design: the aircraft it is for, then the layout to start from. One for a type that isn't yours starts from Order New or Used Market.
 function showNew(root, ctx, type) {
-  const { world, save, fmt, go, planOf } = ctx, mine = typesOf(ctx), aircraft = world.aircraft.find((a) => a.id === type && (mine.some((t) => t.type === type) || stillHere(world, save)(a))), back = (href, words) => `<a class="cb-back" href="${href}">${icon('arrow-left')}${words}</a>`;
+  const { world, save, fmt, go, planOf } = ctx, mine = typesOf(ctx), aircraft = world.aircraft.find((a) => a.id === type && mine.some((t) => t.type === type)), back = (href, words) => `<a class="cb-back" href="${href}">${icon('arrow-left')}${words}</a>`;
   if (!aircraft) {
     const pick = (t) => `<li><a class="card cb-pickable" data-type href="#cabins/new/${t.type}">${pictureOfType(world, t.type, 'cb-small')}<b>${esc(t.facts.name)}</b><small>${howMany(fmt, t)}</small></a></li>`;
     root.innerHTML = `<div class="page cb">${back('#cabins', 'Cabin Configuration')}${pageHead('Which Aircraft Is It For?')}${mine.length ? `<ul class="cb-types">${mine.map(pick).join('')}</ul>` : '<section class="card cb-empty"><p>You have no aircraft yet.</p><a class="button is-main" href="#used-market">Find an Aircraft</a></section>'}</div>`; return undefined;
