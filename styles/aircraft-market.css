@@ -41,4 +41,4 @@
 [data-layout="phone"] .am-first ul { gap: var(--s3); } [data-layout="phone"] .am-first li { grid-row: auto; grid-template-rows: none; } [data-layout="phone"] .am-first li a { grid-row: auto; grid-template: "pic name" auto "why why" auto "facts facts" auto / var(--am-pic) minmax(0, 1fr); gap: var(--s2) var(--s3); padding: var(--s3); } [data-layout="phone"] .am-first .am-why { grid-area: why; } [data-layout="phone"] .am-first .am-first-name { grid-area: name; align-self: center; } [data-layout="phone"] .am-first dl { grid-area: facts; }
 
 /* The two ways into the cabin builder */
-.am-do { display: flex; flex-wrap: wrap; gap: var(--s2); } .am-step h3 { font-size: var(--text-s); color: var(--ink-dim); } [data-cabins] { display: grid; gap: var(--s4); }
+.am-do { display: flex; flex-wrap: wrap; gap: var(--s2); } .am-step h3 { font-size: var(--text-s); color: var(--ink-dim); } .am-step > [data-cabins] { display: grid; gap: var(--s4); }
