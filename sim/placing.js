@@ -10,7 +10,7 @@ import { slotsFor } from './slots.js';
 // spot is { row, minutes, lead }: a day of the normal week and a time on the airline's own clock, and how long before it to leave if there is room.
 // Gives null over a flight.
 // Otherwise { trip: { first, second, legs, days, leavesAt, homeAt } }, or { why } with the reason nothing fits there.
-function fitAt(world, save, draft, ends, used, spot, now) {
+function fitAt(world, save, draft, ends, used, spot, now, number) {
   const plan = planFor(world, save.fleet.find((a) => a.id === draft.aircraft), save), { stepMinutes, joinMinutes, fill } = world.flying, monday = refMonday(now), step = stepMinutes * MINUTE;
   const point = momentOf(monday + spot.row, spot.minutes, homeZone(world, save)), wanted = point - (spot.lead ?? 0) * MINUTE, near = flightsBetween(plan, draft.legs, point - WEEK.length * DAY, point + WEEK.length * DAY);
   const before = near.filter((f) => f.leavesAt <= point).at(-1), next = near.find((f) => f.leavesAt > point), start = before?.to ?? ends[0];
@@ -23,7 +23,7 @@ function fitAt(world, save, draft, ends, used, spot, now) {
   if (ready > latest) return { why: 'room' };
   const at = Math.floor(Math.max(ready, Math.min(latest, wanted)) / step) * step, waits = at - ready < joinMinutes * MINUTE;
 
-  const [odd, even] = nextNumbers(world, used), [first, second] = start === ends[0] ? [odd, even] : [even, odd], leaves = localAt(at, plan.trip(start, to).from.zone).minutes;
+  const [odd, even] = nextNumbers(world, used, number), [first, second] = start === ends[0] ? [odd, even] : [even, odd], leaves = localAt(at, plan.trip(start, to).from.zone).minutes;
   const every = settle(plan, [...draft.legs, newLeg(first, start, to, { extra, at: leaves, follows: waits ? before.n : null }), newLeg(second, to, start, { extra, follows: first })], monday), { shift } = every.find((x) => x.n === second);
   const on = (days) => every.map((x) => (x.n === first ? { ...x, days } : x.n === second ? { ...x, days: moveDays(days, shift) } : x));
   // Days when it can't work, because an airport is closed or something is in the way, are left out.
@@ -35,9 +35,9 @@ function fitAt(world, save, draft, ends, used, spot, now) {
   }
   return { trip: { first, second, legs, days, leavesAt: at, homeAt: at + long - extra * MINUTE } };
 }
-// The same, with what the trip adds to the profit of a normal week.
-export function tripAt(world, save, draft, ends, id, used, spot, now) {
-  const found = fitAt(world, save, draft, ends, used, spot, now); if (!found?.trip) return found;
+// The same, with what the trip adds to the profit of a normal week. number is the flight number it goes out with, or the next free one after it.
+export function tripAt(world, save, draft, ends, id, used, spot, now, number) {
+  const found = fitAt(world, save, draft, ends, used, spot, now, number); if (!found?.trip) return found;
   // Every route this aircraft flies is counted, because a new one takes over some of its rent from the others.
   const earns = (list) => [...new Set([id, ...list.map((x) => routeId(x.from, x.to))])].reduce((sum, one) => sum + forecast(world, save, { ...draft, legs: list, fares: { [one]: save.routes.find((r) => r.id === one), ...draft.fares } }, one, now).profit, 0);
   return { trip: { ...found.trip, adds: earns(found.trip.legs) - earns(draft.legs) } };
@@ -59,8 +59,8 @@ export function roomFor(world, save, draft, ends, used, now) {
 // A full week of return trips that keeps to half hours with a slot left. Where one is full, the aircraft waits a little longer before that flight, as long as it is still home in time.
 // Days that have no slot even then are left out of that trip. If no trip could go on any day, the plain week comes back, and the page says what is full.
 // Gives { legs, short }, with short for the airports that made it leave something out.
-export function fillAround(world, save, aircraft, ends, used, now) {
-  const plan = planFor(world, save.fleet.find((a) => a.id === aircraft), save), plain = fillWeek(plan, ...ends, used, now), monday = refMonday(now); if (!save.slots) return { legs: plain, short: [] };
+export function fillAround(world, save, aircraft, ends, used, now, number) {
+  const plan = planFor(world, save.fleet.find((a) => a.id === aircraft), save), plain = fillWeek(plan, ...ends, used, now, number), monday = refMonday(now); if (!save.slots) return { legs: plain, short: [] };
   const full = (legs) => slotsFor(world, save, { aircraft, legs }, now).full.filter((s) => legs.some((x) => x.n === s.n)); if (!full(plain).length) return { legs: plain, short: [] };
   // One trip after another. Each is two flights, and waiting before the first of them means a longer stop after the trip before it.
   const { boxMinutes } = world.slots, { mostExtraMinutes, fill } = world.flying, waits = Array.from({ length: Math.floor((mostExtraMinutes - fill.extraMinutes) / boxMinutes) + 1 }, (_, i) => i * boxMinutes), ways = waits.flatMap((before) => waits.map((away) => ({ before, away }))).sort((a, b) => a.before + a.away - b.before - b.away);

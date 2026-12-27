@@ -6,7 +6,8 @@ import { foundAirline } from '../sim/airline.js';
 import { leaseAircraft } from './first-four.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { marketOf, planFor } from '../sim/live.js';
-import { tripAt, roomFor } from '../sim/placing.js';
+import { tripAt, roomFor, fillAround } from '../sim/placing.js';
+import { numbersFor, pairProblem } from '../sim/network.js';
 import { weekProblems, canReach } from '../sim/routes.js';
 import { setDays, hoursByDay, newLeg, partnerOf, fillWeek, settle, refMonday } from '../sim/timetable.js';
 
@@ -55,4 +56,11 @@ test('trips are numbered in pairs, start from the end the aircraft is at, and kn
   const ends = ['SYD', 'MEL'], id = routeId(...ends), fares = { ...draft.fares, [id]: { ends, fares: ends.map((c) => marketOf(world, ...ends).fare(airportOf(world, c), now)) } }, other = tripAt(world, save, { ...draft, legs: one, fares }, ends, id, new Set([101, 102]), at(0, '12:00'), now).trip.legs;
   assert.deepEqual(other.slice(2).map(name), [[104, 'MEL', 'SYD'], [103, 'SYD', 'MEL']]); assert.deepEqual(weekProblems(world, save, { ...draft, legs: other }, now), []);
   assert.equal(partnerOf(two, two[0]), two[1]); assert.equal(partnerOf(two, two[3]), two[2]); assert.equal(partnerOf([two[0]], two[0]), null);
+});
+test('the flight number is chosen before the time: a trip goes out with it, a taken one says who has it, and one the plan dropped can be had again', () => {
+  const ends = ['MEL', 'HBA'], route = routeId(...ends), { save, draft } = airline(ends), numbers = (s, d) => numbersFor(world, s, d, route), problem = (s, d, n) => pairProblem(world, s, d, numbers(s, d), n), add = (d, spot, n) => tripAt(world, save, d, ends, route, numbers(save, d).taken, spot, now, n).trip.legs;
+  const one = add(draft, at(0, '06:30'), 741), two = add({ ...draft, legs: one }, at(0, '10:20')), mine = { ...draft, legs: one }; assert.deepEqual(one.map((x) => x.n), [741, 742]); assert.deepEqual(two.slice(2).map((x) => x.n), [101, 102]);
+  assert.equal(problem(save, draft, 742), null); const taken = problem(save, mine, 742); assert.deepEqual([taken.why, taken.n, taken.leg.to], ['used', 741, 'HBA']); assert.equal(problem(save, draft, world.flying.emptyNumber).why, 'empty'); for (const n of [0, 10000, NaN]) assert.equal(problem(save, draft, n).why, 'range');
+  const flying = { ...save, timetables: [{ aircraft: draft.aircraft, legs: one, since: now }] }; assert.deepEqual(numbers(flying, draft).again, [741]); assert.equal(problem(flying, draft, 741), null); assert.deepEqual(numbers(flying, mine).again, []); assert.equal(problem(flying, { ...draft, aircraft: 99 }, 741).why, 'used');
+  assert.deepEqual(numbersFor(world, flying, draft, routeId('MEL', 'SYD')).again, []); assert.equal(fillAround(world, save, draft.aircraft, ends, numbers(save, draft).taken, now, 741).legs[0].n, 741);
 });

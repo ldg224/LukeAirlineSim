@@ -148,8 +148,8 @@ export function check(plan, legs, now) {
 
 // Every flight number in use, planned or waiting for its date.
 export const numbersTaken = (save, ...more) => new Set([...save.timetables, ...save.drafts, ...(save.queued ?? []), ...more].flatMap((t) => t.legs.map((x) => x.n)));
-// Two new flight numbers nobody has used: odd going out, even coming back.
-export function nextNumbers(world, used) { let n = world.flying.firstNumber; while (used.has(n) || used.has(n + 1)) n += 2; return [n, n + 1]; }
+// Two new flight numbers nobody has used: odd going out, even coming back. It looks from one number up, and starts again from the first after the highest.
+export function nextNumbers(world, used, from = world.flying.firstNumber) { let n = from; while (used.has(n) || used.has(n + 1)) { n += 2; if (n >= world.flying.numbers.highest) n = world.flying.firstNumber; } return [n, n + 1]; }
 export const newLeg = (n, from, to, more = {}) => ({ n, from, to, at: 0, days: [...WEEK], follows: null, shift: 0, extra: 0, ...more });
 
 // The flight the other way that belongs with this one: added with it, on the same days.
@@ -169,9 +169,9 @@ export function homeBy(plan, legs, day) {
   return lands.day === localAt(left.leavesAt, zone).day && lands.minutes <= minutesOf(world.flying.fill.until);
 }
 // A full week of return trips between two airports: each one leaves as soon as the aircraft is ready, until the last would land too late.
-export function fillWeek(plan, from, to, used, now) {
+export function fillWeek(plan, from, to, used, now, first) {
   const { world } = plan, day = refMonday(now), { from: start, until, extraMinutes: spare } = world.flying.fill, taken = new Set(used), works = (legs) => !check(plan, legs, now).length;
-  const pair = (more, extra = spare) => { const [out, back] = nextNumbers(world, taken); return [newLeg(out, from, to, { extra, ...more }), newLeg(back, to, from, { extra: spare, follows: out, days: more.days ?? [...WEEK] })]; };
+  const pair = (more, extra = spare) => { const [out, back] = nextNumbers(world, taken, first); return [newLeg(out, from, to, { extra, ...more }), newLeg(back, to, from, { extra: spare, follows: out, days: more.days ?? [...WEEK] })]; };
   const build = (legs, more, extra) => settle(plan, [...legs, ...pair(more, extra)], day);
   let legs = build([], { at: minutesOf(start) });
   if (!works(legs)) {

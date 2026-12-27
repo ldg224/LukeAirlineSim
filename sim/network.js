@@ -119,6 +119,20 @@ export function numberProblem(world, save, n, wanted) {
   const next = [first, first + 1], empties = save.fleet.map((a) => world.flying.emptyNumber + a.id - 1), used = [...numbersTaken(save)].filter((x) => !pair.includes(x));
   return next.some((x) => empties.includes(x)) ? 'empty' : next.some((x) => used.includes(x)) ? 'used' : hasFlown(save, new Map(pair.map((x) => [x, x % 2 ? first : first + 1]))) ? 'flown' : null;
 }
+// The numbers a new flight there and back on one route can't have while an aircraft's week is planned. again is its own pairs on this route that the plan no longer uses, which it can have back.
+export function numbersFor(world, save, draft, route) {
+  const taken = numbersTaken({ timetables: save.timetables.filter((t) => t.aircraft !== draft.aircraft), drafts: save.drafts.filter((d) => d.aircraft !== draft.aircraft), queued: save.queued }, draft), legs = save.timetables.find((t) => t.aircraft === draft.aircraft)?.legs ?? [], again = [];
+  for (const n of new Set(legs.map((x) => evenUp(x.n)))) { const pair = [n, n + 1]; if (pair.some((x) => taken.has(x))) continue; if (legs.filter((x) => pair.includes(x.n)).every((x) => routeId(x.from, x.to) === route)) again.push(n); }
+  for (const x of legs) if (!again.includes(evenUp(x.n))) taken.add(x.n); for (const a of save.fleet) taken.add(world.flying.emptyNumber + a.id - 1);
+  return { taken, again };
+}
+// Why a pair can't be had, or null: { why: 'range' }, { why: 'empty' } for the numbers of empty flights, or { why: 'used', n, leg } with the flight that has it.
+export function pairProblem(world, save, draft, { taken }, wanted) {
+  const { lowest, highest } = world.flying.numbers, first = evenUp(wanted); if (!Number.isInteger(wanted) || wanted < lowest || wanted > highest) return { why: 'range' };
+  const n = [first, first + 1].find((x) => taken.has(x)); if (n === undefined) return null;
+  const leg = [draft, ...save.timetables, ...save.drafts, ...(save.queued ?? [])].flatMap((t) => t.legs).find((x) => x.n === n); return leg ? { why: 'used', n, leg } : { why: 'empty' };
+}
+export const outNumber = evenUp;
 // The new numbers of several flights and their partners, one pair after the other from the number wanted. The numbers they give up can be used again among themselves.
 export function numbersFrom(world, save, list, wanted) {
   const { lowest, highest } = world.flying.numbers, legsOf = (n) => save.timetables.find((t) => t.legs.some((x) => x.n === n)).legs, pairs = [...new Map(list.map((n) => pairOf(legsOf(n), n)).map((pair) => [pair[0], pair])).values()].sort((a, b) => a[0] - b[0]), first = evenUp(wanted), names = new Map(pairs.flatMap((pair, i) => pair.map((x) => [x, first + 2 * i + (x % 2 ? 0 : 1)])));
