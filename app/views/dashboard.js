@@ -60,7 +60,7 @@ export function show(root, ctx) {
   // What is happening right now, in a sentence.
   function drawNow(now) {
     // The same flight the list below has next, and when that one is empty, the first one after it that isn't.
-    const up = flyingNow(save, now).length, coming = save.flights.filter((f) => f.leavesAt > now).sort((a, b) => a.leavesAt - b.leavesAt), [next] = coming, full = coming.find(carries), named = (f) => `${esc(save.airline.iata)} ${esc(f.number)} to ${esc(city(f.to))}, in ${fmt.lasts(f.leavesAt - now)}`;
+    const up = flyingNow(save, now).length, coming = save.flights.filter((f) => f.leavesAt > now).sort((a, b) => a.leavesAt - b.leavesAt), [next] = coming, full = coming.find(carries), named = (f) => `${esc(save.airline.iata)}&nbsp;${esc(f.number)} to ${esc(city(f.to))}, in ${fmt.lasts(f.leavesAt - now)}`;
     setHtml($('[data-now]'), `${up ? `${fmt.count(up, 'flight', 'flights')} in the air. ` : ''}${next ? `Next to leave is ${named(next)}${next === full ? '' : ', flying empty to get to its route'}.${full && next !== full ? ` The next with passengers is ${named(full)}.` : ''}` : up ? '' : 'Nothing is flying yet.'}`);
   }
 

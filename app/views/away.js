@@ -8,7 +8,7 @@ export function showAway({ world, save, fmt, fig, home, go }, report, since, now
   const day = 24 * 60 * 60 * 1000, when = now - since < world.settings.ui.lookBackDays * day ? fmt.weekday(since, home.zone) : fmt.date(since, home.zone);
   const sum = (title, value) => `<div><dt>${title}</dt><dd>${fig(value)}</dd></div>`, row = (title, text, amount, bad = false) => `<li><span>${title}</span><b>${text}</b><em class="${bad ? 'bad' : ''}">${amount}</em></li>`;
   // A new table came out: the player's place in it, and how far that is from the week before.
-  const table = tableSince(world, save, since, now) ? placesNow(world, save) : [], me = table.find((x) => x.own), moved = me?.moved, place = me ? row('Your Place in The Race', `${fmt.whole(me.place)} of ${fmt.whole(table.length)}`, Number.isFinite(moved) && moved ? `${moved > 0 ? 'Up' : 'Down'} ${fmt.whole(Math.abs(moved))}` : '', moved < 0) : '';
+  const table = tableSince(world, save, since, now) ? placesNow(world, save) : [], me = table.find((x) => x.own), moved = me?.moved, place = me ? row('Your Place', `${fmt.whole(me.place)} of ${fmt.whole(table.length)}`, Number.isFinite(moved) && moved ? `${moved > 0 ? 'Up' : 'Down'} ${fmt.whole(Math.abs(moved))}` : '', moved < 0) : '';
   const box = document.createElement('dialog');
   box.className = 'away'; box.setAttribute('aria-labelledby', 'away-title');
   box.innerHTML = `<header><h2 id="away-title" tabindex="-1" autofocus>While You Were Away</h2><p>${fmt.lastsFull(now - since)}, since ${fmt.time(since, home.zone)} on ${when}.</p></header>

@@ -10,10 +10,10 @@ import { homeZone, planFor } from './live.js';
 import { idOf } from './systems/sisters.js';
 
 const add = (list, value) => list.reduce((n, x) => n + value(x), 0);
-// flights, seats and passengers are a week, both ways together. The player's passengers are the ones who really flew in the last seven days, and null before the first flight has landed.
+// flights, seats and passengers are a week, both ways together. After The Great Reset nobody's passengers are known until the first Monday, and then they are null. The player's passengers are the ones who really flew in the last seven days, and null before the first flight has landed.
 export function airlineWeek(world, save, id, day) {
-  const airline = airlinesIn(world).find((x) => x.id === id), routes = networkOf(world, save, id, day), seats = 2 * add(routes, (r) => r.flights * r.seats), passengers = 2 * add(routes, (r) => r.passengers);
-  return { airline, own: false, yours: false, aircraft: add(fleetOf(world, save, id, day), (f) => f.aircraft), routes: routes.length, flights: 2 * add(routes, (r) => r.flights), seats, passengers, filled: seats ? passengers / seats : null, liked: airline.quality, onTime: airline.onTimePercent / 100 };
+  const airline = airlinesIn(world).find((x) => x.id === id), routes = networkOf(world, save, id, day), seats = 2 * add(routes, (r) => r.flights * r.seats), passengers = isLiving(save) && !save.living.table.length ? null : 2 * add(routes, (r) => r.passengers);
+  return { airline, own: false, yours: false, aircraft: add(fleetOf(world, save, id, day), (f) => f.aircraft), routes: routes.length, flights: 2 * add(routes, (r) => r.flights), seats, passengers, filled: seats && passengers !== null ? passengers / seats : null, liked: airline.quality, onTime: airline.onTimePercent / 100 };
 }
 export function playerWeek(world, save, now) {
   const rating = save.ratings && ratingOf(world, save), landed = save.flights.filter((f) => f.landsAt <= now && f.landsAt > now - WEEK.length * DAY && f.seats), planes = new Map(save.fleet.map((a) => [a.id, a])), seats = add(landed, (f) => f.seats), passengers = add(landed, (f) => f.sold);
@@ -33,7 +33,7 @@ export function rankingOf(world, save, now, id, others = []) {
   if (id === 'aircraft' && isLiving(save) && save.living.table.length) { const all = everyAirline(world, save, now); return placesNow(world, save).flatMap((x) => { const who = all.find((y) => (x.own ? y.own : y.airline.id === x.airline && !y.yours)); return who ? [{ ...who, place: x.place, value: x.aircraft, moved: x.moved }] : []; }); }
   const today = everyAirline(world, save, now, others), before = everyAirline(world, save, now - WEEK.length * DAY, others).map((x, i) => (x.yours && !known ? today[i] : x));
   const key = (x) => (x.own ? '' : x.sister ?? x.airline.id), was = new Map(order(before).map((x, i) => [key(x), i]));
-  return order(today).map((x, i) => ({ ...x, place: i + 1, value: x[id], moved: x.yours && !known ? null : was.has(key(x)) ? was.get(key(x)) - i : 'new' }));
+  return order(today).map((x, i) => ({ ...x, place: i + 1, value: x[id], moved: isLiving(save) || (x.yours && !known) ? null : was.has(key(x)) ? was.get(key(x)) - i : 'new' }));
 }
 // Kilograms of freight a week people want to send on some routes, both ways.
 export const freightWanted = (world, routes) => add([...routes], (id) => { const [a, b] = id.split('-'); return wantedAWeek(world, a, b).kg + wantedAWeek(world, b, a).kg; });
