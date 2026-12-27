@@ -11,6 +11,7 @@ import { DAY } from '../sim/clock.js';
 import { leaseEnd, usedOn } from '../sim/aircraft-market.js';
 import { takeUsed } from '../sim/systems/orders.js';
 import { equipmentFor, withEquipment } from '../sim/equipment.js';
+import { weekProblems } from '../sim/routes.js';
 import { availabilityOf, extendLease, ferry, historyOf, longerLease, numbersFor, refit, refitQuote, rename, routeCheck, setNumber, setNumbers } from '../sim/fleet-work.js';
 
 const begun = Date.UTC(2027, 1, 9, 21), offer = world.leases.offers.find((o) => o.id === 'a220-asp');
@@ -54,4 +55,15 @@ test('an empty flight too long for one go lands for fuel, and costs all of its p
   const save = airline(), [plane] = save.fleet, go = (to) => does(save, (s, out) => ferry(world, s, out, id, to, begun)), far = world.airports.map((a) => a.iata).filter((iata) => iata !== plane.at).map((iata) => ({ iata, km: planFor(world, plane, save).trip(plane.at, iata).km })).sort((a, b) => b.km - a.km).map((x) => ({ ...x, done: go(x.iata) })).find((x) => !x.done.problem);
   assert.ok(far.km > craftOf(world, plane).rangeKm, `${far.iata} ${far.km}`); const { flight, cost } = far.done.answer; assert.ok(flight.stops.length); assert.equal(cost, flight.cost); assert.equal(flight.legs.length, flight.stops.length + 1);
   const after = advance(far.done.save, flight.landsAt + DAY, world); assert.equal(after.fleet[0].at, far.iata); sound(after);
+});
+test('extra tanks can’t come out while a week needs them, running or waiting, and a week already too far is left alone', () => {
+  let save = airline(); const x = usedOn(world, save, begun).find((u) => equipmentFor(world, u.type).tanks), most = equipmentFor(world, x.type).tanks.most, later = begun + 40 * DAY; save = does(save, (s, out) => takeUsed(world, s, out, { id: x.id, finance: 'lease', years: 5, letters: 'TSB' }, begun)).save;
+  const plain = craftOf(world, save.fleet[1]).rangeKm, tanks = (s, n, now, engines = s.fleet[1].engines) => does(s, (c, out) => refit(world, c, out, 2, { engines, winglets: Boolean(c.fleet[1].winglets), tanks: n }, now), now, 'maintenance');
+  save = tanks(save, most, begun).save; const plane = save.fleet[1], reach = craftOf(world, plane).rangeKm, week = (s, to, from = 0) => { const id = routeId('MEL', to), ends = id.split('-'), legs = fillWeek(planFor(world, plane, s), 'MEL', to, new Set(), later); return { aircraft: 2, legs, from, fares: { [id]: { ends, fares: ends.map((c) => marketOf(world, ...ends).fare(airportOf(world, c), later)) } } }; };
+  const to = (least, limit) => world.airports.map((a) => a.iata).filter((c) => c !== 'MEL').find((c) => { const { km } = marketOf(world, 'MEL', c); if (km <= least || km > limit) return false; const w = week(save, c); return w.legs.length && !weekProblems(world, save, w, later).length; }), far = to(plain, reach), near = to(0, plain); assert.ok(far && near);
+  const running = startWeek(save, week(save, far), later, world).save, waiting = startWeek(save, week(save, far, later + 5 * DAY), later, world).save; assert.equal(running.timetables.length, 1); assert.equal(waiting.queued.length, 1);
+  for (const s of [running, waiting]) { const done = tanks(s, 0, later); assert.equal(done.problem.kind, 'range'); assert.ok(done.problem.over > 0); assert.equal(done.aircraft, 2); assert.equal(done.save.fleet[1].tanks, most); }
+  assert.equal(tanks(startWeek(save, week(save, near), later, world).save, 0, later).problem, undefined);
+  // An airline whose week was too far all along can still change the aircraft, and its flights stay.
+  const old = structuredClone(running); old.fleet[1].tanks = 0; const same = tanks(old, 1, later); assert.notEqual(same.problem?.kind, 'range'); if (!same.problem) assert.equal(same.save.timetables.length, 1);
 });
