@@ -4,7 +4,7 @@ import { DAY, MINUTE, WEEK, localAt, minutesOf, weekday } from './clock.js';
 import { airportOf, routeId } from './demand.js';
 import { airlineFares, layWeeks, nextMidnight, planFor, startOf } from './live.js';
 import { forecast, weekProblems } from './routes.js';
-import { canFollow, flightsOn, moveDays, newLeg, nextNumbers, numbersTaken, partnerOf, refMonday, settle, tidyTimes, timeOn } from './timetable.js';
+import { canFollow, flightsOn, moveDays, newLeg, nextNumber, numbered, numbersTaken, partnerOf, refMonday, settle, tidyTimes, timeOn } from './timetable.js';
 
 const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0), allDay = 24 * 60;
 const planeOf = (save, id) => save.fleet.find((a) => a.id === id);
@@ -20,8 +20,8 @@ export function weekFacts(plan, legs, now) {
 
 // The legs of a trip that calls at several airports in turn, each flight waiting for the one before it.
 export function tripLegs(world, stops, used, at, days) {
-  const taken = new Set(used), numbers = []; while (numbers.length < stops.length) { const pair = nextNumbers(world, taken); pair.forEach((n) => taken.add(n)); numbers.push(...pair); }
-  return stops.slice(1).map((to, i) => newLeg(numbers[i], stops[i], to, { at, days: [...days], extra: world.flying.fill.extraMinutes, follows: i ? numbers[i - 1] : null }));
+  const taken = new Set(used), numbers = stops.slice(1).map(() => { const n = nextNumber(world, taken); taken.add(n); return n; });
+  return stops.slice(1).map((to, i) => newLeg(numbers[i], stops[i], to, { at, days: [...days], extra: world.flying.fill.extraMinutes, follows: i ? numbers[i - 1] : null, with: numbers.length === 2 ? numbers[1 - i] : null }));
 }
 // The first time of day when a trip fits in the week on all of these days, or null.
 export function timeFor(world, save, draft, stops, used, days, now) {
@@ -91,8 +91,8 @@ export function exchangeFlights(before, change, clock, world) {
 }
 // The same week for another aircraft, with flight numbers nobody uses.
 export function copyWeek(world, save, legs, aircraft, now) {
-  const taken = numbersTaken(save), names = new Map(), pair = (n) => Math.floor((n - 1) / 2); for (const x of legs) if (!names.has(pair(x.n))) { const [first, second] = nextNumbers(world, taken); taken.add(first).add(second); names.set(pair(x.n), first); }
-  const name = (n) => names.get(pair(n)) + ((n - 1) % 2); return settle(planFor(world, planeOf(save, aircraft), save), legs.map((x) => ({ ...x, n: name(x.n), follows: x.follows === null ? null : name(x.follows) })), refMonday(now));
+  const taken = numbersTaken(save), names = new Map([[null, null]]); for (const x of legs) { const n = nextNumber(world, taken); taken.add(n); names.set(x.n, n); }
+  return settle(planFor(world, planeOf(save, aircraft), save), numbered(legs, (n) => names.get(n) ?? null), refMonday(now));
 }
 // Trips there and back that still fit in a week and would earn the most: to the places the airline flies from where this aircraft rests. Slow, so only when asked.
 export function ideasFor(world, save, draft, days, now) {
@@ -108,7 +108,7 @@ export function fixesFor(world, save, draft, now) {
   const plan = planFor(world, planeOf(save, draft.aircraft), save), { stepMinutes: step, wholeWeek: { mostFixes } } = world.flying, { legs } = draft, monday = refMonday(now), up = (m) => Math.ceil(m / step) * step, legOf = (f) => f && legs.find((x) => x.n === f.n), leg = legOf(p.f), same = (x) => x.kind === p.kind && x.f?.n === p.f?.n && x.route === p.route, tries = [];
   const put = (what, next) => { if (next) tries.push({ ...what, legs: settle(plan, next, monday) }); }, swap = (one) => one && legs.map((x) => (x.n === one.n ? one : x));
   const move = (x, by) => put({ what: by > 0 ? 'later' : 'earlier', n: x.n, by: Math.abs(by) }, swap(nudge({ ...x, follows: null, shift: 0 }, by))), without = (gone) => legs.filter((x) => !gone.includes(x)).map((x) => (gone.some((g) => g.n === x.follows) ? { ...x, follows: null, shift: 0 } : x));
-  const join = (after, to) => { const used = numbersTaken(save, draft), [n] = nextNumbers(world, used), days = problems.filter(same).map((x) => weekday((x.before ?? x.f).day)); put({ what: 'join', n, from: after.to, to }, [...legs, newLeg(n, after.to, to, { days: WEEK.filter((d) => days.includes(d)), follows: after.n, extra: world.flying.fill.extraMinutes })]); };
+  const join = (after, to) => { const used = numbersTaken(save, draft), n = nextNumber(world, used), days = problems.filter(same).map((x) => weekday((x.before ?? x.f).day)); put({ what: 'join', n, from: after.to, to }, [...legs, newLeg(n, after.to, to, { days: WEEK.filter((d) => days.includes(d)), follows: after.n, with: null, extra: world.flying.fill.extraMinutes })]); };
   if (p.kind === 'soon') { const before = legOf(p.before); if (canFollow(legs, leg, before)) put({ what: 'wait', n: leg.n }, swap({ ...leg, follows: before.n })); move(leg, up(p.need - p.has)); if (before !== leg) move(before, -up(p.need - p.has)); }
   if (p.kind === 'stuck') join(legOf(p.f), p.start);
   // It may only have been moved too early, so it can also wait for a flight that brings the aircraft there.
