@@ -4,7 +4,7 @@ import { esc } from './dom.js';
 
 const radians = Math.PI / 180;
 // Where a point is on the flat world map tiles are cut from, from 0 to 1.
-const flatX = (lon) => (lon + 180) / 360, flatY = (lat) => (1 - Math.log(Math.tan(lat * radians) + 1 / Math.cos(lat * radians)) / Math.PI) / 2;
+export const flatX = (lon) => (lon + 180) / 360, flatY = (lat) => (1 - Math.log(Math.tan(lat * radians) + 1 / Math.cos(lat * radians)) / Math.PI) / 2;
 
 // onPick(id) is a gate being pressed. Gives { node, update(marks) }: node can be put back after a page is drawn again, and keeps its pictures. marks: [{ id, name, say, at, look, dim, chosen }].
 export function createGateMap({ plan, place, satellite, rules, onPick }) {

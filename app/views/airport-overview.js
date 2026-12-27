@@ -2,6 +2,7 @@
 import { esc, icon, placeName } from '../dom.js';
 import { named } from '../tail.js';
 import { segment } from '../money.js';
+import { airportPhoto } from '../airport-photo.js';
 import { createLiveMap } from '../livemap.js';
 import { credit } from './country-places.js';
 import { gatesNow } from './airport-gates.js';
@@ -33,8 +34,12 @@ export function overviewPart(box, ctx, a, here, mine) {
   const near = world.airports.filter((x) => x !== a).map((x) => ({ x, far: km(x) })).filter(({ far }) => far <= page.nearbyKm).sort((p, q) => p.far - q.far).slice(0, page.nearbyShown);
   const ports = part('Airports Close By', near.length ? `<ul>${near.map(({ x, far }) => `<li><span class="chip">${x.iata}</span><a href="#airports/${x.iata}">${esc(placeName(x))}</a><span>${fmt.km(far)}</span></li>`).join('')}</ul>` : '', near.length ? '' : `None within ${fmt.km(page.nearbyKm)}.`);
 
-  box.innerHTML = `<div class="port-about"><div class="live-map"></div>${people}${airlines}${gates}${runways}${rules}${ports}${towns.length ? credit : ''}</div><dialog class="gates-box port-towns" aria-labelledby="towns-title"></dialog>`;
+  box.innerHTML = `<div class="port-about"><div class="port-photo"></div>${people}${airlines}${gates}${runways}${rules}${ports}${towns.length ? credit : ''}</div><dialog class="gates-box port-towns" aria-labelledby="towns-title"></dialog>`;
   const all = box.querySelector('.port-towns'), show = (by) => { all.innerHTML = `<header><div><h2 id="towns-title">People Near ${esc(placeName(a))}</h2><p>Within ${fmt.km(servesKm)}, in a straight line.</p></div><button type="button" data-close aria-label="Close">${icon('x')}</button></header>${segment('by', Object.entries(ORDERS).map(([key, [name]]) => [key, name]), by, 'Order')}<ul>${inOrder(by).map(town).join('')}</ul>`; };
   box.addEventListener('click', (e) => { const d = e.target.closest('button')?.dataset; if (e.target === all || d?.close !== undefined) all.close(); else if (d?.towns !== undefined) { show('people'); all.showModal(); } else if (d?.by) { show(d.by); all.querySelector(`[data-by="${d.by}"]`).focus(); } });
-  const map = createLiveMap(box.querySelector('.live-map'), { ...world, settings: { ...world.settings, liveMap: { ...world.settings.liveMap, ...page.map } } }); map.draw({ places: [a, ...near.map(({ x }) => x)], routes: [], flying: [], label: `Map of ${placeName(a)} and the airports close by` }); return () => map.destroy();
+  // The airport from above, or a small drawn map of the area when there is no picture.
+  const { satellite } = world.settings, picture = box.querySelector('.port-photo'), { photo } = page; let close = () => {};
+  const drawn = () => { picture.className = 'live-map'; picture.innerHTML = ''; const map = createLiveMap(picture, { ...world, settings: { ...world.settings, liveMap: { ...world.settings.liveMap, ...page.map } } }); map.draw({ places: [a, ...near.map(({ x }) => x)], routes: [], flying: [], label: `Map of ${placeName(a)} and the airports close by` }); close = () => map.destroy(); };
+  if (satellite.key) close = airportPhoto(picture, { place: a, highM: Math.max(photo.leastM, ...a.runways.map((r) => r.lengthM ?? 0)) * photo.runwayTimes, satellite, earthM: world.gates.map.earthM, label: `${a.name} from above`, onFail: drawn }); else drawn();
+  return () => close();
 }
