@@ -3,6 +3,7 @@ import { esc, icon, pill, placeName, pageHead } from '../dom.js';
 import { named, tail } from '../tail.js';
 import { ALSO, airlinesOf, withOthers } from '../sister-note.js';
 import { buildingsPart, costsPart, placesPart } from './airport-parts.js';
+import { gatesPart } from './airport-gates.js';
 import { createLiveMap } from '../livemap.js';
 import { airportOf, airportPeople, isAbroad } from '../../sim/demand.js';
 import { airlineOf, typeOf } from '../../sim/airlines.js';
@@ -11,22 +12,22 @@ import { boardGates } from '../../sim/gates.js';
 import { distanceKm } from '../../sim/geo.js';
 import { WEEK, localAt } from '../../sim/clock.js';
 
-export const styles = ['airports.tokens', 'airports'];
+export const styles = ['airports.tokens', 'airports', 'gates.tokens', 'gates'];
 export const needs = ['airport-pages'];
 
-const views = [['departures', 'Departures'], ['arrivals', 'Arrivals'], ['timetable', 'Timetable'], ['places', 'Places'], ['airlines', 'Airlines'], ['costs', 'Costs'], ['buildings', 'Lounges & Hangars'], ['about', 'About']];
+const views = [['departures', 'Departures'], ['arrivals', 'Arrivals'], ['timetable', 'Timetable'], ['gates', 'Gates'], ['places', 'Places'], ['airlines', 'Airlines'], ['costs', 'Costs'], ['buildings', 'Lounges & Hangars'], ['about', 'About']];
 const longest = (a) => a.runways.reduce((most, r) => (r.lengthM > (most ?? 0) ? r.lengthM : most), null);
 const plain = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const add = (list, value) => list.reduce((n, x) => n + value(x), 0);
 // What the player last typed and chose in the list, kept while they look at an airport and come back.
 let typed = '', country = '', sort = { by: 'flights', down: true };
 
-export function show(root, ctx, id, view = views[0][0]) {
+export function show(root, ctx, id, view = views[0][0], gate) {
   const airport = id && ctx.world.airports.find((a) => a.iata === id);
   if (!airport) return showAll(root, ctx);
   // The player's other airlines that fly here join in as soon as they have been flown up to now.
-  const at = views.some(([x]) => x === view) ? view : views[0][0]; let stop = showOne(root, ctx, airport, at, []);
-  const leave = withOthers(ctx, (all) => { const here = all.filter((s) => s.timetables.some((t) => t.legs.some((x) => x.from === id || x.to === id)) || s.flights.some((f) => f.from === id || f.to === id)); if (here.length) { stop(); stop = showOne(root, ctx, airport, at, here); } });
+  const at = views.some(([x]) => x === view) ? view : views[0][0]; let stop = showOne(root, ctx, airport, at, [], gate);
+  const leave = withOthers(ctx, (all) => { const here = all.filter((s) => s.timetables.some((t) => t.legs.some((x) => x.from === id || x.to === id)) || s.flights.some((f) => f.from === id || f.to === id)); if (here.length) { stop(); stop = showOne(root, ctx, airport, at, here, gate); } });
   return () => { leave(); stop(); };
 }
 
@@ -62,7 +63,7 @@ function showAll(root, ctx) {
   ctx.relayout = draw; draw(); return withOthers(ctx, (others) => { rows = count(others); draw(); });
 }
 
-function showOne(root, ctx, a, view, others) {
+function showOne(root, ctx, a, view, others, gate) {
   const { world, save, fmt, fig, home, isPhone } = ctx, { region, airportPages: page, curfews } = world, today = localAt(ctx.now(), a.zone).day, yours = airlinesOf(others), here = busyness(world, save, today, others).get(a.iata), people = airportPeople(world, a), ends = world.airportTrafficWorld.airports.find((x) => x.iata === a.iata)?.yearEnds, ban = curfews.curfews.find((c) => c.iata === a.iata);
   const overseas = abroadFrom();
   function abroadFrom() { const lands = new Set(); let flights = 0; for (const [to, n] of here?.places ?? []) { const b = airportOf(world, to); if (isAbroad(world, a, b)) { lands.add(b.country); flights += n; } } return { flights, lands: lands.size }; }
@@ -80,10 +81,10 @@ function showOne(root, ctx, a, view, others) {
   const state = (f) => (f.state === 'late' ? pill(`Now ${fmt.time(f.really, a.zone)}`, 'is-bad') : pill(...looks[f.state]));
   const fits = (f, ...more) => { const words = plain(find).split(/\s+/).filter(Boolean), text = plain([f.number, who(f), craft(f), ...more].join(' ')); return words.every((w) => text.includes(w)); };
   // Where a flight parks. An airport nobody has mapped gets a number we worked out, and says so.
-  let gateFor = null; const station = save.stations.some((s) => s.iata === a.iata);
+  let gateFor = null;
   function gateCell(f, arriving) {
     const g = f.state === 'cancelled' ? null : (gateFor ??= boardGates(world, save, a.iata, ctx.now(), others))(f, arriving); if (!g) return `<td class="port-gate dim">${f.state === 'cancelled' || !f.airline ? '-' : '<small>None Free</small>'}</td>`;
-    const name = `<b><span class="port-gate-word">Gate </span>${esc(g.name)}</b>`; return `<td class="port-gate">${station ? `<a href="#stations/${a.iata}/gates/${encodeURIComponent(g.id)}" aria-label="Gate ${esc(g.name)} on the gate map">${name}</a>` : name} <small>${g.guessed ? 'Estimate' : g.terminal === world.gates.guess.terminal ? '' : esc(g.terminal)}</small></td>`;
+    const name = `<b><span class="port-gate-word">Gate </span>${esc(g.name)}</b>`; return `<td class="port-gate"><a href="#airports/${a.iata}/gates/${encodeURIComponent(g.id)}" aria-label="See Gate ${esc(g.name)}">${name}</a> <small>${g.guessed ? 'Estimate' : g.terminal === world.gates.guess.terminal ? '' : esc(g.terminal)}</small></td>`;
   }
   function board() {
     const arriving = view === 'arrivals', other = (f) => (arriving ? f.from : f.to), all = boardAt(world, save, a.iata, ctx.now(), arriving, page.board, others), list = all.filter((f) => fits(f, city(other(f)), other(f))), shown = list.slice(0, most); let day = null;
@@ -122,7 +123,7 @@ function showOne(root, ctx, a, view, others) {
   }
   const draws = { departures: board, arrivals: board, timetable, airlines, about }, heads = { departures: ['Departures', `What just left, and the next ${page.board.after} hours, in local time.`], arrivals: ['Arrivals', `What just landed, and the next ${page.board.after} hours, in local time.`], timetable: ['This Week\'s Timetable', 'Every time is local to its own airport.'], airlines: ['Airlines', 'Most seats leaving first.'] };
   function pickers() { const list = [...here.airlines.values()].map((x) => [x.airline ?? 'own', who(x)]).sort((p, q) => p[1].localeCompare(q[1])), pick = (id, label, options) => `<span class="choose"><select id="${id}" aria-label="${label}">${options.map(([key, name]) => `<option value="${esc(key)}">${esc(name)}</option>`).join('')}</select>${icon('chevron-right')}</span>`; return pick('flight-airline', 'Airline', [['', 'Every Airline'], ...list]) + pick('flight-order', 'Order', [['name', 'A to Z'], ['flights', 'Most Flights']]); }
-  const parts = { places: () => placesPart(box, ctx, a, here), costs: () => costsPart(box, ctx, a), buildings: () => buildingsPart(box, ctx, a) };
+  const parts = { gates: () => gatesPart(box, ctx, a, gate), places: () => placesPart(box, ctx, a, here), costs: () => costsPart(box, ctx, a), buildings: () => buildingsPart(box, ctx, a) };
   const searchable = view in heads && view !== 'airlines' && here;
   box.innerHTML = `${view in heads ? `<header class="card-head port-tools"><div><h2>${heads[view][0]}</h2><p>${heads[view][1]}</p></div>${searchable ? `<div class="picker search">${icon('search')}<input type="search" id="flight-find" autocomplete="off" spellcheck="false" placeholder="${isPhone() ? 'Find a Flight' : 'City, Airline or Flight Number'}" aria-label="Find a flight"></div>${view === 'timetable' ? pickers() : ''}` : ''}</header>` : ''}<div data-body></div>`;
   const draw = () => { $('[data-body]').innerHTML = draws[view](); map?.destroy(); map = null; if (close) { map = createLiveMap($('.live-map'), { ...world, settings: { ...world.settings, liveMap: { ...world.settings.liveMap, ...page.map } } }); map.draw({ places: close, routes: [], flying: [], label: `Map of ${placeName(a)} and the airports close by` }); } }, tick = () => { $('[data-time]').textContent = fmt.time(ctx.now(), a.zone); $('[data-day]').textContent = fmt.day(ctx.now(), a.zone); }, tabs = $('.port-tabs'), now = tabs.querySelector('[aria-current]'); tabs.scrollLeft = now.offsetLeft - (tabs.clientWidth - now.offsetWidth) / 2;

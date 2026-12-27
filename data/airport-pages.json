@@ -11,5 +11,7 @@
  "nearbyShown": 6,
  "mapPlaces": 12,
  "map": { "minSpanDeg": 5, "marginPx": 40 },
+ "gateFits": { "about": "The best known aircraft that fit each size of gate in gates.json. Anything smaller fits too", "C": "Boeing 737, Airbus A320", "D": "Boeing 767", "E": "Boeing 777, Airbus A350", "F": "Airbus A380" },
+ "gateFitsShort": { "C": "737, A320", "D": "767", "E": "777, A350", "F": "A380" },
  "surfaces": { "asp": "Asphalt", "asph": "Asphalt", "asphalt": "Asphalt", "bit": "Asphalt", "mac": "Asphalt", "con": "Concrete", "conc": "Concrete", "concrete": "Concrete", "asphalt/concrete": "Asphalt and Concrete", "pem": "Asphalt and Concrete", "per": "Sealed", "sealed": "Sealed", "paved": "Sealed", "grs": "Grass", "grass": "Grass", "turf": "Grass", "g": "Grass", "gvl": "Gravel", "gre": "Gravel", "cla": "Clay", "grassed brown clay": "Grass on Clay", "cor": "Coral", "coral": "Coral", "coral sand": "Coral", "san": "Sand", "sand/grass": "Sand and Grass", "sand grass": "Sand and Grass" }
 }
