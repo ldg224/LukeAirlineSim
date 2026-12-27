@@ -3,7 +3,7 @@ import { esc, icon, pill, placeName, pageHead } from '../dom.js';
 import { named, tail } from '../tail.js';
 import { ALSO, airlinesOf, withOthers } from '../sister-note.js';
 import { buildingsPart, costsPart, placesPart } from './airport-parts.js';
-import { gatesPart } from './airport-gates.js';
+import { askStation, gatesPart, openHere } from './airport-gates.js';
 import { createLiveMap } from '../livemap.js';
 import { airportOf, airportPeople, isAbroad } from '../../sim/demand.js';
 import { airlineOf, typeOf } from '../../sim/airlines.js';
@@ -71,11 +71,16 @@ function showOne(root, ctx, a, view, others, gate) {
   const clock = (minutes) => { const m = ((minutes % (24 * 60)) + 24 * 60) % (24 * 60), later = Math.floor(minutes / (24 * 60)); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}${later ? `<sup title="${later > 0 ? 'The next day' : 'The day before'}">${later > 0 ? '+' : '-'}${Math.abs(later)}</sup>` : ''}`; };
   const fact = (name, value, note = '') => `<div><dt>${name}</dt><dd>${value}</dd>${note ? `<p>${note}</p>` : ''}</div>`;
   root.innerHTML = `<div class="page"><section class="card port-top"><header><div><p class="port-code">${fig(a.iata)}</p><div><h1>${esc(placeName(a))}</h1><p>${esc(a.name)}, ${esc(region.countries[a.country])}</p></div></div>
-      <div class="port-now"><b data-time></b><span data-day></span>${a === home ? pill('Home') : ''}${ban ? pill('Night Ban', 'is-warn', 'moon') : ''}${save.stations.some((x) => x.iata === a.iata) ? `<a class="button" href="#stations/${a.iata}">Your Station</a>` : ''}</div></header>
+      <div class="port-now"><b data-time></b><span data-day></span>${a === home ? pill('Home') : ''}${ban ? pill('Night Ban', 'is-warn', 'moon') : ''}<span class="port-station" data-station></span></div></header>
     <dl class="port-facts">${fact('Flights a Week', here ? fmt.whole(here.flights) : 'None', here ? 'Each way' : 'No airline flies here')}${fact('Flies To', here ? fmt.count(here.places.size, 'Place', 'Places') : 'Nowhere Yet', here ? `With ${fmt.count(here.airlines.size, 'airline', 'airlines')}` : '')}${fact('Passengers a Year', fmt.whole(people.people), !people.known ? 'Our estimate' : people.domestic ? 'Not counting overseas flights' : ends ? `Year to ${fmt.date(Date.parse(ends), 'UTC')}` : '')}${fact('Overseas Flights', overseas.flights ? fmt.whole(overseas.flights) : 'None', overseas.flights ? `A week, to ${fmt.count(overseas.lands, 'country', 'countries')}` : '')}</dl>
     <nav class="port-tabs" aria-label="About this airport">${views.map(([key, name]) => `<a href="#airports/${a.iata}/${key}" ${key === view ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</nav></section>
-    <section class="card" data-view></section></div>`;
+    <section class="card" data-view></section><dialog class="gates-box" aria-labelledby="station-title" data-station-box></dialog></div>`;
   const $ = (s) => root.querySelector(s), box = $('[data-view]'), nothing = '<p class="empty"><b>No Flights Here Yet</b>No airline flies here today. You could be the first.</p>'; let find = '', most = page.boardRows, places = page.placesShown, carrier = '', order = 'name';
+
+  // Your station here, or a button that opens one once you have seen what it costs.
+  const station = () => { $('[data-station]').innerHTML = ctx.save.stations.some((x) => x.iata === a.iata) ? `<a class="button" href="#stations/${a.iata}">Your Station</a>` : '<button type="button" class="button" data-ask-station>Open Station</button>'; }, asked = $('[data-station-box]');
+  $('[data-station]').addEventListener('click', (e) => { if (!e.target.closest('[data-ask-station]')) return; asked.innerHTML = `<header><h2 id="station-title">Open a Station Here?</h2><button type="button" data-keep aria-label="Close">${icon('x')}</button></header><p>With a station you can rent a gate or build a hangar before your first flight.</p>${askStation(ctx, a)}`; asked.showModal(); });
+  asked.addEventListener('click', (e) => { const open = e.target.closest('[data-open]'); if (!open && e.target !== asked && !e.target.closest('[data-keep]')) return; asked.close(); if (open) { const problem = openHere(ctx, a); station(); ctx.notice(problem ? 'That could not be done.' : 'The station is open.'); } $('[data-station] .button').focus({ preventScroll: true }); }); station();
 
   const looks = { onTime: ['On Time', 'is-good'], boarding: ['Boarding', 'is-warn'], departed: ['Departed', ''], landed: ['Landed', ''], cancelled: ['Cancelled', 'is-bad'] };
   const state = (f) => (f.state === 'late' ? pill(`Now ${fmt.time(f.really, a.zone)}`, 'is-bad') : pill(...looks[f.state]));
@@ -123,7 +128,7 @@ function showOne(root, ctx, a, view, others, gate) {
   }
   const draws = { departures: board, arrivals: board, timetable, airlines, about }, heads = { departures: ['Departures', `What just left, and the next ${page.board.after} hours, in local time.`], arrivals: ['Arrivals', `What just landed, and the next ${page.board.after} hours, in local time.`], timetable: ['This Week\'s Timetable', 'Every time is local to its own airport.'], airlines: ['Airlines', 'Most seats leaving first.'] };
   function pickers() { const list = [...here.airlines.values()].map((x) => [x.airline ?? 'own', who(x)]).sort((p, q) => p[1].localeCompare(q[1])), pick = (id, label, options) => `<span class="choose"><select id="${id}" aria-label="${label}">${options.map(([key, name]) => `<option value="${esc(key)}">${esc(name)}</option>`).join('')}</select>${icon('chevron-right')}</span>`; return pick('flight-airline', 'Airline', [['', 'Every Airline'], ...list]) + pick('flight-order', 'Order', [['name', 'A to Z'], ['flights', 'Most Flights']]); }
-  const parts = { gates: () => gatesPart(box, ctx, a, gate), places: () => placesPart(box, ctx, a, here), costs: () => costsPart(box, ctx, a), buildings: () => buildingsPart(box, ctx, a) };
+  const parts = { gates: () => gatesPart(box, ctx, a, gate, station), places: () => placesPart(box, ctx, a, here), costs: () => costsPart(box, ctx, a), buildings: () => buildingsPart(box, ctx, a) };
   const searchable = view in heads && view !== 'airlines' && here;
   box.innerHTML = `${view in heads ? `<header class="card-head port-tools"><div><h2>${heads[view][0]}</h2><p>${heads[view][1]}</p></div>${searchable ? `<div class="picker search">${icon('search')}<input type="search" id="flight-find" autocomplete="off" spellcheck="false" placeholder="${isPhone() ? 'Find a Flight' : 'City, Airline or Flight Number'}" aria-label="Find a flight"></div>${view === 'timetable' ? pickers() : ''}` : ''}</header>` : ''}<div data-body></div>`;
   const draw = () => { $('[data-body]').innerHTML = draws[view](); map?.destroy(); map = null; if (close) { map = createLiveMap($('.live-map'), { ...world, settings: { ...world.settings, liveMap: { ...world.settings.liveMap, ...page.map } } }); map.draw({ places: close, routes: [], flying: [], label: `Map of ${placeName(a)} and the airports close by` }); } }, tick = () => { $('[data-time]').textContent = fmt.time(ctx.now(), a.zone); $('[data-day]').textContent = fmt.day(ctx.now(), a.zone); }, tabs = $('.port-tabs'), now = tabs.querySelector('[aria-current]'); tabs.scrollLeft = now.offsetLeft - (tabs.clientWidth - now.offsetWidth) / 2;
