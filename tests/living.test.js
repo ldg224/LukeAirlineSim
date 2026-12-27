@@ -13,7 +13,7 @@ import { airlinesNow, isLiving, planesOf } from '../sim/living.js';
 import { firstFare, letGo, sitDown } from '../sim/living-mind.js';
 import { YOU, listed, startOfDay } from '../sim/market.js';
 import { kindOf, reaches, routeCalled, routesOf } from '../sim/living-costs.js';
-import { aboutAirline, backOn, badBoss, mayFly, othersOn, routeOfTrip, skiesOf, tripHours } from '../sim/living-skies.js';
+import { aboutAirline, backOn, badBoss, isMonday, mayFly, othersOn, routeOfTrip, skiesOf, tripHours } from '../sim/living-skies.js';
 import { movesOn, planesAt, slotsTaken, tableOf, timesAt } from '../sim/living-views.js';
 import { limitNow, limitRoom, limitedOn, settleSlots, slotCost } from '../sim/living-limits.js';
 import { boxRoom, boxesADay, slotPrice, slotsLeft } from '../sim/slots.js';
@@ -21,6 +21,7 @@ import { wantedAWeek } from '../sim/cargo.js';
 import { gatesAt, holderOf, rentOf } from '../sim/gates.js';
 import { gatesWeek } from '../sim/living-gates.js';
 import { newSister } from '../sim/systems/sisters.js';
+import { rivals } from '../sim/systems/rivals.js';
 import { limitFor, usedBy } from '../sim/rights.js';
 import { pack, unpack } from '../app/pack.js';
 
@@ -152,5 +153,11 @@ test('another airline of the player starts in the same world, without what is on
   const note = { n: 1, amount: 2e7, found: { at: later.advancedTo, name: 'Second Air', iata: 'Z9', icao: 'SEC', home: 'BNE', colour: '#07402f' } }, second = bringForward(newSister(after, parent, note, later.version), after); assert.ok(isUsableSave(sent(second), later.version, after));
   assert.deepEqual(second.living.airlines, parent.living.airlines); assert.equal(second.living.day, parent.living.day); assert.ok(second.living.table.every((week) => week.places.every((x) => x.airline !== YOU))); assert.equal(second.gates.moved[`MEL ${gate.id}`], undefined); assert.deepEqual(second.market.offers, []);
   assert.equal(second.market.list.filter((x) => x.held?.airline === YOU).length, world.market.held.count); assert.notEqual(second.living, parent.living); const week = advance(second, second.advancedTo + WEEK.length * DAY, after); assert.equal(week.living.day, second.living.day + WEEK.length); assert.equal(newSister(world, begin(world), note, later.version).living, undefined);
+});
+test('on Monday the player hears who joined and who left their routes for good that week', () => {
+  const save = sent(later), { day } = save.living, monday = [...Array(WEEK.length).keys()].map((n) => day + 1 + n).find(isMonday), [row] = [...skiesOf(after, save).on.entries()], [n, here] = row, { id } = routesOf(after).routes[n], [airline] = here.keys(), gone = ids.find((x) => !here.has(x)), heard = [];
+  save.routes = [{ id }]; const move = (more) => ({ day: monday - 1, route: id, ...more }); save.living.moves = [move({ airline, kind: 'opened' }), move({ airline: gone, kind: 'opened' }), move({ airline: gone, kind: 'left' }), move({ airline, kind: 'left', day: monday - WEEK.length - 1 })];
+  const tell = (at) => { heard.length = 0; rivals.daily(after, save, at, { tell: (kind, x) => heard.push([kind, x.airline]), resell: assert.fail }); return heard; }, noon = (d) => d * DAY + DAY / 6;
+  assert.deepEqual(tell(noon(monday)), [['joined', airline], ['left', gone]]); assert.deepEqual(tell(noon(monday + 1)), []);
 });
 test('the airlines are saved in far fewer letters, and come back the same', () => { assert.deepEqual(unpack(pack(later, 1)).living, sent(living)); assert.ok(pack({ living }, 1).length < JSON.stringify({ living }).length * 0.6); });
