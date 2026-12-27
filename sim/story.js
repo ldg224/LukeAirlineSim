@@ -47,7 +47,9 @@ export const biggestAt = (busy) => { for (const [iata, { airlines }] of busy) { 
 function anniversaries(world, save) { const { days, names, yearDays } = world.story.anniversaries, now = save.advancedTo ?? save.foundedAt, age = Math.floor((now - save.foundedAt) / DAY); return [...days.map((n, i) => ({ n, name: names[i] })), ...Array.from({ length: Math.floor(age / yearDays) }, (_, i) => ({ n: (i + 1) * yearDays, years: i + 1 }))].filter((x) => x.n <= age).map(({ n, ...x }) => ({ at: save.foundedAt + n * DAY, ...x })); }
 // Everything with a date, newest first: { at, kind, ... }.
 export function timeline(world, save) {
-  return [{ at: save.foundedAt, kind: 'founded' }, ...anniversaries(world, save).map((x) => ({ kind: 'anniversary', ...x })), ...save.fleet.map((a) => ({ at: a.leasedAt, kind: 'aircraft', aircraft: a })), ...save.routes.map((r) => ({ at: r.openedAt, kind: 'route', route: r })), ...milestones(world, save).filter((m) => m.at && !(['aircraft', 'routes'].includes(m.count) && m.goal === 1)).map((m) => ({ at: m.at, kind: 'milestone', name: m.name }))].filter((x) => Number.isFinite(x.at)).sort((a, b) => b.at - a.at);
+  // An anniversary says how the week before it went: flying, not flying, or never flown yet.
+  const landed = daysFlown(world, save).filter((d) => d.flights).map((d) => d.at), week = WEEK.length * DAY, going = (at) => (landed.some((d) => d <= at && d > at - week) ? 'flying' : landed.some((d) => d <= at) ? 'still' : 'never');
+  return [{ at: save.foundedAt, kind: 'founded' }, ...anniversaries(world, save).map((x) => ({ kind: 'anniversary', going: going(x.at), ...x })), ...save.fleet.map((a) => ({ at: a.leasedAt, kind: 'aircraft', aircraft: a })), ...save.routes.map((r) => ({ at: r.openedAt, kind: 'route', route: r })), ...milestones(world, save).filter((m) => m.at && !(['aircraft', 'routes'].includes(m.count) && m.goal === 1)).map((m) => ({ at: m.at, kind: 'milestone', name: m.name }))].filter((x) => Number.isFinite(x.at)).sort((a, b) => b.at - a.at);
 }
 
 // ---- News

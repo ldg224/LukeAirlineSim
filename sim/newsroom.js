@@ -6,7 +6,7 @@ import { airportOf } from './demand.js';
 import { perLitre, usualPerLitre } from './fuel.js';
 import { resetStories } from './great-reset.js';
 import { isLiving } from './living.js';
-import { othersNews } from './living-news.js';
+import { othersNews, sayAll } from './living-news.js';
 import { timeline } from './story.js';
 
 const add = (list, value) => list.reduce((n, x) => n + value(x), 0);
@@ -23,12 +23,12 @@ export function storiesIn(world, save, now, back, fmt) {
   const { from: early, until: late } = world.livingNews;
   if (isLiving(save)) for (const { id, name, day, set, words, more } of othersNews(world, save, monday, fmt)) tell(id, name, words, { ...more, at: momentOf(day, ((early + (late - early) * luck(id, 'at')) * HOUR) / MINUTE, zone) }, set);
   const land = airportOf(world, save.airline.home).country, isLocal = (id) => id.split('-').some((c) => airportOf(world, c).country === land);
-  const { opened, closed, sales } = isLiving(save) ? { opened: [], closed: [], sales: [] } : changesIn(world, save, monday), moves = [];
+  const { opened, closed, sales } = isLiving(save) ? { ...changesIn(world, save, monday + WEEK.length - 1), opened: [], closed: [] } : changesIn(world, save, monday), moves = [];
   for (const [kind, list] of [['opened', opened], ['closed', closed]]) { const by = new Map(); for (const x of list) by.set(x.airline, [...(by.get(x.airline) ?? []), x]); for (const [airline, routes] of by) moves.push({ kind, airline, routes: routes.sort((a, b) => mine.has(b.route) - mine.has(a.route) || b.flights - a.flights), near: routes.some((r) => mine.has(r.route)), local: routes.some((r) => isLocal(r.route)) }); }
   const flies = (id) => new Set(networkOf(world, save, id, monday).map((r) => r.route)), biggest = (a, b) => b.near - a.near || b.local - a.local || b.routes.length - a.routes.length || (a.airline < b.airline ? -1 : 1);
   for (const { kind, airline: id, routes, near } of moves.sort(biggest).slice(0, rules.perWeek)) {
-    const airline = airlineOf(world, id), [first] = routes, bases = (c) => airline.bases[c] ?? 0, [from, to] = first.route.split('-').sort((a, b) => bases(b) - bases(a)), key = `${id}:${kind}:${monday}`, type = typeOf(world, first.type), named = routes.slice(0, rules.namesShown).map((r) => r.route.split('-').map(city).join(' to ')), names = routes.length > named.length ? [...named, `${fmt.whole(routes.length - named.length)} more`] : named, photo = pick(key, 'scene', [...rules.scenes.anywhere, ...(rules.scenes[airportOf(world, airline.home).country] ?? [])]);
-    tell(key, `${kind}${routes.length > 1 ? 'Many' : 'One'}`, { airline: airline.name, from: city(from), to: city(to), type: type.name, seats: fmt.whole(first.seats), flights: fmt.count(add(routes, (r) => r.flights), 'flight', 'flights'), count: fmt.whole(routes.length), names: names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] },
+    const airline = airlineOf(world, id), [first] = routes, bases = (c) => airline.bases[c] ?? 0, [from, to] = first.route.split('-').sort((a, b) => bases(b) - bases(a)), key = `${id}:${kind}:${monday}`, type = typeOf(world, first.type), photo = pick(key, 'scene', [...rules.scenes.anywhere, ...(rules.scenes[airportOf(world, airline.home).country] ?? [])]);
+    tell(key, `${kind}${routes.length > 1 ? 'Many' : 'One'}`, { airline: airline.name, from: city(from), to: city(to), type: type.name, seats: fmt.whole(first.seats), flights: fmt.count(add(routes, (r) => r.flights), 'flight', 'flights'), count: fmt.whole(routes.length), names: sayAll(routes.map((r) => r.route.split('-').map(city).join(' to ')), rules.namesShown, fmt) },
       { airline: id, near, routes: routes.map((r) => r.route), picture: kind === 'opened' && world.photos[photo] && luck(key, 'photo') < rules.photoTimes ? { photo } : { map: routes.map((r) => r.route) } });
   }
   const rival = (id) => [...flies(id)].some((r) => mine.has(r));
