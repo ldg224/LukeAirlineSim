@@ -63,7 +63,7 @@ function catchUp(later = false) {
 const readSave = () => sisters.read();
 
 // The saved airline was changed by another tab or another device: show that one. Until it is open, the old one must not be saved over it.
-async function follow() { const at = scrollY; turn += 1; flying = false; following = true; try { sisters.again(); save = await readSave(); } finally { following = false; } draw(); scrollTo(0, at); }
+async function follow() { const at = scrollY; turn += 1; flying = false; following = true; try { sisters.again(); save = await readSave(); } finally { following = false; } if (save && isLong(save.advancedTo)) await wake(); draw(); scrollTo(0, at); }
 
 function showCount() {
   if (!save || !app.querySelector('.bar')) return; refreshBar(app.querySelector('.bar'), { save, fmt });
@@ -104,7 +104,7 @@ async function catchUpFrom(since) {
   const away = await flyOn((ms) => forward(save, since, at, world, ms), at); if (!away) return () => {}; save = away.save;
   return () => { if (away.report) showAway(context(), away.report, since, at); };
 }
-// The game was open all along, but the computer was asleep.
+// The game was open all along, but the computer was asleep, or a copy that hasn't been flown for a while came from elsewhere.
 async function wake() { const at = now(), awake = await flyOn((ms) => inSteps(save, at, world, ms), at); if (awake) { Object.assign(save, awake); keep(true); showCount(); } }
 const homeNow = () => world.airports.find((a) => a.iata === save.airline.home);
 const arrive = (shown) => takeOff(app, { name: save.airline.name, note: homeLine(homeNow()), rules: world.settings.takeOff, open: () => { shown?.remove(); goToDashboard(); }, money: { value: save.cash, draw: (value) => fig(fmt.money(value)) } });
