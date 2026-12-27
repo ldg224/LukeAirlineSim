@@ -17,7 +17,7 @@ const byKey = (list, key) => Map.groupBy(list, key);
 function happenings(moves, mine) {
   const all = [];
   for (const m of moves) if (['closed', 'started', 'trouble'].includes(m.kind)) { const with_ = m.kind === 'started' && moves.find((x) => x.kind === 'aircraft' && x.airline === m.airline); all.push({ ...m, ...(with_ ? { type: with_.type } : {}), name: `${m.kind}-${m.because.id}`, facts: m.because.facts, routes: [] }); }
-  for (const m of moves) if (m.kind === 'ordered') all.push({ ...m, name: m.kind, facts: m.because.facts, routes: [] });
+  for (const m of moves) if (m.kind === 'ordered') all.push({ ...m, name: m.kind, facts: {}, routes: [] });
   for (const list of byKey(moves.filter((m) => m.kind === 'fare-up' || m.kind === 'fare-down'), (m) => `${m.airline} ${m.kind} ${m.because.id} ${m.because.facts.by}`).values()) { const [m] = list, { facts, id } = m.because; all.push({ ...m, name: `${m.kind}-${id}${facts.by === YOU ? `-${YOU}` : ''}`, facts, routes: list.map((x) => x.route).sort((x, y) => mine.has(y) - mine.has(x)) }); }
   for (const list of byKey(moves.filter((m) => m.kind === 'left' && mine.has(m.route)), (m) => `${m.airline} ${m.because.id}`).values()) { const [m] = list; all.push({ ...m, name: `${m.kind}-${m.because.id}`, facts: m.because.facts, routes: [...new Set(list.map((x) => x.route))] }); }
   return all;
@@ -29,11 +29,11 @@ export function othersNews(world, save, monday, fmt) {
   // The end it flies from more comes first. A route is always called by the same two names.
   const ends = (id, route) => { const { bases } = airlineOf(world, id), at = (c) => bases[c] ?? 0; return route.split('-').sort((a, b) => at(b) - at(a)).map(city); }, numbered = (n) => rules.numbers[n] ?? fmt.whole(n), capital = (text) => text[0].toUpperCase() + text.slice(1);
   const place = (id, routes) => (routes.length > 1 ? `${fmt.whole(routes.length)} Routes` : ends(id, routes[0]).join(' to ')), where = (id, routes) => { const names = routes.map((r) => ends(id, r).join(' to ')), { namesShown } = world.news; return names.length === 1 ? `from ${names[0]}` : `on ${fmt.whole(names.length)} routes, ${names.length > namesShown + 1 ? `including ${inRow(names.slice(0, namesShown))}` : inRow(names)}`; };
-  const words = ({ airline: id, name, day, type, facts, routes }) => {
-    const airline = airlineOf(world, id), craft = type && typeOf(world, type).name, { count: many, first } = facts, waited = day - living.began;
+  const words = ({ airline: id, name, day, type, facts, routes, aircraft: many, arrives }) => {
+    const airline = airlineOf(world, id), craft = type && typeOf(world, type).name, waited = day - living.began;
     return { airline: airline.name, home: city(airline.home), cash: fmt.money(world.economy.startingCash), brokeWeeks: weeks(trouble.brokeWeeks), emptyWeeks: weeks(trouble.emptyWeeks), weeksLeft: weeks(trouble.brokeWeeks - 1), ...(facts.by && facts.by !== YOU ? { other: airlineOf(world, facts.by).name } : {}), ...(facts.filled === undefined ? {} : { filled: facts.filled < 1 ? fmt.percent(facts.filled) : 'all' }),
       ...(name.startsWith('started') ? { waited: waited < 2 * WEEK.length ? fmt.count(waited, 'day', 'days') : weeks(Math.floor(waited / WEEK.length)), firstPlane: craft ? `It has its first aircraft already, ${withA(craft)}.` : '', ...(facts.since ? { ago: weeks(Math.max(1, Math.round((day - facts.since) / WEEK.length))) } : {}) } : {}),
-      ...(name === 'ordered' ? { count: numbered(many), Count: capital(numbered(many)), types: many > 1 ? `${craft}s` : craft, arrives: `${many > 1 ? 'The first one arrives' : 'It arrives'} on ${fmt.date(momentOf(first, 0, home.zone), home.zone)}.` } : {}),
+      ...(name === 'ordered' ? { count: numbered(many), Count: capital(numbered(many)), types: many > 1 ? `${craft}s` : craft, arrives: `${many > 1 ? 'The first one arrives' : 'It arrives'} on ${fmt.date(momentOf(arrives, 0, home.zone), home.zone)}.` } : {}),
       ...(name.startsWith('closed') ? { leftBehind: facts.aircraft ? `Its ${facts.aircraft > 1 ? `${fmt.whole(facts.aircraft)} aircraft are` : 'last aircraft is'} on the Used Market now.` : 'It had already given back every aircraft it had.' } : {}), ...(routes.length ? { place: place(id, routes), where: where(id, routes) } : {}) };
   };
   const told = [], isNear = (x) => x.routes.some((r) => mine.has(r)), tell = (x) => { const id = `${x.airline}:${x.name}:${x.day}:${x.routes[0] ?? x.type ?? ''}`, photo = rules.photos[x.name]; told.push({ id, name: x.name, airline: x.airline, day: x.day, set: rules.stories[x.name], words: x.words ?? words(x), more: { airline: x.airline, near: isNear(x), routes: x.routes, picture: photo ? { photo } : x.routes.length ? { map: x.routes.slice(0, world.news.linksShown) } : null } }); };
