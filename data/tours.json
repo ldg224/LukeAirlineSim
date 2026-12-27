@@ -10,7 +10,9 @@
   ] },
   { "id": "designed", "after": "leased", "goesOn": true, "stops": [
    { "go": "cabins", "text": "Cabin Configuration is where you design what passengers sit in." },
-   { "on": "cabins", "find": "[data-start]", "text": "Start with a ready-made layout. You can change all of it." },
+   { "on": "cabins", "find": "[data-new]", "text": "New Design starts one. Designing is free." },
+   { "on": "cabins/new", "find": "[data-type]", "around": "ul", "text": "Choose the aircraft it is for." },
+   { "on": "cabins/new/*", "find": "[data-start]", "text": "Start with a ready-made layout. You can change all of it." },
    { "on": "cabins/*", "find": ".editor-main .tabs", "see": true, "text": "Each tab is a part of the cabin. Changes are saved as you make them, and nothing is paid yet." },
    { "on": "cabins/*", "find": ".live-strip, .totals", "see": true, "text": "Seats, cost and comfort change as you go. More room means fewer seats to sell." },
    { "go": "aircraft", "text": "A design does nothing until it is fitted. Open Fleet Overview to choose the aircraft." },

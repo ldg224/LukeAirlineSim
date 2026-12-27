@@ -1,62 +1,70 @@
-// The list of cabin designs, and the layouts to start from.
+// Your cabin designs, one list for each aircraft you have, and the step that starts a new one.
 import { esc, icon, pill, pageHead } from '../dom.js';
 import { showEditor } from './editor.js';
 import { pictureOfType } from '../aircraft-picture.js';
-import { typeFacts, typeOf as typeOfPlane } from '../../sim/fleet.js';
+import { typeOf } from '../../sim/fleet.js';
 import { find, freeName } from '../../sim/cabin.js';
+import { sameCabin } from '../../sim/fitting.js';
 import { stillHere } from '../../sim/aircraft-market.js';
 
 export const styles = ['cabins.tokens', 'cabins', 'plane.tokens', 'plane', 'aircraft-picture.tokens', 'aircraft-picture'];
 export const needs = ['seat-explorer', 'planes'];
-// The aircraft the player last picked to design for, kept while they look at other pages.
-let lastAircraft = null;
-// #cabins is the list, and #cabins/3 is design 3 in the editor.
-export const show = (root, ctx, id) => { const design = ctx.save.cabins.find((c) => String(c.id) === id); return design ? showEditor(root, ctx, design) : showList(root, ctx); };
+// #cabins is the list, #cabins/3 is design 3 in the builder, #cabins/new picks an aircraft and #cabins/new/a320neo a layout for it.
+export function show(root, ctx, id, type) {
+  if (id === 'new') return showNew(root, ctx, type);
+  const design = ctx.save.cabins.find((c) => String(c.id) === id); return design ? showEditor(root, ctx, design) : showList(root, ctx);
+}
+// The types you fly, most first, then the ones on order. A freighter has no cabin to design.
+function typesOf({ world, save }) {
+  const types = new Map(), count = (type, key) => { const t = types.get(type) ?? { have: 0, coming: 0 }; t[key] += 1; types.set(type, t); };
+  for (const plane of save.fleet) if (!plane.freighter) count(typeOf(world, plane), 'have'); for (const x of save.orders.waiting) count(x.type, 'coming');
+  return [...types].map(([type, n]) => ({ ...n, type, facts: find(world.aircraft, type) })).sort((a, b) => b.have - a.have || b.coming - a.coming || a.facts.name.localeCompare(b.facts.name));
+}
+const howMany = (fmt, t) => [t.have && `You Have ${fmt.whole(t.have)}`, t.coming && `${fmt.whole(t.coming)} on Order`].filter(Boolean).join(', ');
+const mixOf = ({ world, fmt }, d, plan) => `<ul class="mix">${d.cabins.map((c, i) => `<li style="--c:var(--class-${esc(c.class)})">${esc(find(world.cabin.classes, c.class).name)} <b>${fmt.whole(plan.cabins[i].seats)}</b></li>`).join('')}</ul>`;
+function addDesign({ world, save, keep }, from) { const design = structuredClone({ ...from, id: save.nextCabinId++, name: freeName(from.name, save.cabins.map((d) => d.name), world.founding.name.max), aircraft: from.aircraft }); save.cabins.push(design); keep(); return design; }
 
 function showList(root, ctx) {
-  const { world, save, fmt, keep, go, planOf } = ctx, typeOf = (plane) => typeOfPlane(world, plane);
-  let aircraft = world.aircraft.find((a) => a.id === (lastAircraft ?? typeOf(save.fleet[0] ?? {}))) ?? world.aircraft[0];
-  const add = (from) => { const design = structuredClone({ ...from, id: save.nextCabinId++, name: freeName(from.name, save.cabins.map((d) => d.name), world.founding.name.max), aircraft: from.aircraft }); save.cabins.push(design); keep(); return design; };
-  let asking = null, words = '', every = false;
-  const yours = (a) => { const n = save.fleet.filter((p) => typeOf(p) === a.id).length; return n ? `You Have ${fmt.whole(n)}` : 'None Yet'; };
-  // Without a search: the types you fly most, then the first few, and always the one picked. A search or Show All looks through every type.
-  // One that has left the game shows only to a player who still has it, or a cabin made for it.
-  const here = stillHere(world, save), all = world.aircraft.filter((a) => here(a) || save.cabins.some((d) => d.aircraft === a.id)), owned = (a) => save.fleet.filter((p) => typeOf(p) === a.id).length, first = [...all].sort((a, b) => owned(b) - owned(a)).slice(0, world.cabin.typesShown);
-  const shown = () => { const asked = words.trim().toLowerCase(); return asked || every ? all.filter((a) => a.name.toLowerCase().includes(asked)) : first.includes(aircraft) ? first : [aircraft, ...first.slice(0, -1)]; };
-  const cards = () => (shown().map((a) => `<button type="button" class="cb-pickable" data-aircraft="${esc(a.id)}" aria-pressed="${a === aircraft}">${pictureOfType(world, a.id, 'cb-small')}<b>${esc(a.short)}</b><small>${yours(a)}</small></button>`).join('') || '<p class="dim">No aircraft has that name.</p>') + (words.trim() || every || all.length <= first.length ? '' : `<button type="button" class="button cb-every" data-every>Show All ${fmt.whole(all.length)} Types</button>`);
-  const fact = (name, value, kind = '') => `<div class="${kind}"><dt>${name}</dt><dd>${value}</dd></div>`;
-  const mix = (d, plan) => `<ul class="mix">${d.cabins.map((c, i) => `<li style="--c:var(--class-${esc(c.class)})">${esc(find(world.cabin.classes, c.class).name)} <b>${fmt.whole(plan.cabins[i].seats)}</b></li>`).join('')}</ul>`;
-  const card = (d, plan, title, actions, small = '') => `<li class="card cb-design">${ctx.cabinPlan(d)}<div class="cb-text"><header><div><h3>${title}</h3>${small ? `<p>${small}</p>` : ''}</div>${plan.problems.length ? pill('Does Not Fit', 'is-bad') : ''}</header>${mix(d, plan)}
-    <dl class="cb-facts">${fact('Seats', fmt.whole(plan.seats), 'is-lead')}${fact('Cabin Crew', fmt.whole(plan.crew))}${fact('Cost to Fit', fmt.money(plan.cost.total))}</dl><div class="cb-do">${actions}</div></div></li>`;
-  // Layouts made for this aircraft, then the cabins the airlines around you fly.
-  const starts = (theirs) => { const list = world.cabin.starts.filter((s) => s.aircraft === aircraft.id && Boolean(s.like) === theirs); return list.length ? `<section class="cb-group"><h2>${theirs ? 'What Other Airlines Fly' : `Layouts for the ${esc(aircraft.short)}`}</h2><ul class="cb-designs">${list.map((s) => card(s, planOf(s), esc(s.name), `<button type="button" class="button" data-start="${s.id}">Start with This Layout</button>`)).join('')}</ul></section>` : ''; };
-  const tool = (key, id, mark, label) => `<button type="button" data-${key}="${id}" aria-label="${label}" title="${label}">${icon(mark)}</button>`;
-  const own = (d) => card(d, planOf(d), `<a href="#cabins/${d.id}">${esc(d.name)}</a>`, asking === d.id
-    ? `<span class="cb-ask">Delete this design?</span><button type="button" class="button is-bad" data-delete="${d.id}">Delete Design</button><button type="button" class="button" data-cancel>Keep It</button>`
-    : `<a class="button" href="#cabins/${d.id}" aria-label="Edit ${esc(d.name)}">Edit</a><span class="icon-buttons">${tool('copy', d.id, 'copy', 'Duplicate')}${tool('ask', d.id, 'trash', 'Delete')}</span>`, esc(find(world.aircraft, d.aircraft).name));
-  const draw = () => {
-    root.innerHTML = `<div class="page">${pageHead('Cabin Configuration', 'Decide what flying with you feels like. Designing is free: you pay when an aircraft is fitted.')}
-    ${save.cabins.length ? `<section class="cb-group"><h2>Your Designs</h2><ul class="cb-designs">${save.cabins.map(own).join('')}</ul></section>` : ''}
-    <section class="card cb-new"><header class="card-head"><h2>Start a New Design</h2><div class="picker search">${icon('search')}<input type="search" data-find value="${esc(words)}" placeholder="Find an aircraft" aria-label="Find an aircraft" autocomplete="off"></div></header><div class="cb-types" role="group" aria-label="Aircraft to design for">${cards()}</div>
-      <div class="cb-chosen">${pictureOfType(world, aircraft.id, 'cb-big', { small: false })}<div><h3>${esc(aircraft.name)}</h3><p>${yours(aircraft)}</p><dl class="cb-facts">${fact('Most Seats Allowed', fmt.whole(aircraft.maxSeats), 'is-lead')}${fact('Cabin Length', `${fmt.one(aircraft.cabinLengthM)} m`)}${fact('Cabin Width', `${fmt.one(aircraft.cabinWidthM)} m`)}${fact('Range', fmt.km(typeFacts(world, aircraft.id).rangeKm))}${fact('Cruise Speed', `${fmt.whole(typeFacts(world, aircraft.id).cruiseKmh)} km/h`)}</dl></div></div></section>
-    ${starts(false)}${starts(true)}</div>`;
-  };
+  const { world, save, fmt, keep, planOf } = ctx, mine = typesOf(ctx); let asking = null;
+  const fitted = (d) => { const on = save.fleet.filter((p) => p.cabin && typeOf(world, p) === d.aircraft && sameCabin(p.cabin, d)).length, coming = save.orders.waiting.filter((x) => x.type === d.aircraft && x.cabin && sameCabin(x.cabin, d)).length; return [on && `On ${fmt.count(on, 'Aircraft', 'Aircraft')}`, coming && `${fmt.whole(coming)} on Order`].filter(Boolean).join(', ') || 'Not Fitted'; };
+  const row = (d) => { const plan = planOf(d), name = esc(d.name); return `<li class="cb-row"><div class="cb-row-name"><b>${name}</b>${plan.problems.length ? pill('Does Not Fit', 'is-bad') : ''}</div>${mixOf(ctx, d, plan)}<span class="cb-fitted">${fitted(d)}</span>${asking === d.id
+    ? `<div class="cb-ask"><b>Delete this design?</b><button type="button" class="button is-bad" data-delete="${d.id}">Delete Design</button><button type="button" class="button" data-cancel>Keep It</button></div>`
+    : `<div class="cb-do"><a class="button" href="#cabins/${d.id}" aria-label="Edit ${name}">Edit</a><details class="cb-more"><summary class="button" aria-label="More for ${name}">More</summary><div><button type="button" data-copy="${d.id}">Duplicate</button><button type="button" data-ask="${d.id}">Delete</button></div></details></div>`}</li>`; };
+  const group = (type, more) => { const list = save.cabins.filter((d) => d.aircraft === type); return `<header>${pictureOfType(world, type, 'cb-small')}<h2>${esc(find(world.aircraft, type).name)}</h2>${more ? `<p>${more}</p>` : ''}</header><ul>${list.map(row).join('')}</ul>`; };
+  function draw() {
+    const groups = mine.filter((t) => save.cabins.some((d) => d.aircraft === t.type)), others = [...new Set(save.cabins.map((d) => d.aircraft))].filter((type) => !mine.some((t) => t.type === type)), wasOpen = root.querySelector('.cb-others')?.open;
+    const start = mine.length ? `<a class="button is-main" data-new href="#cabins/new${mine.length > 1 ? '' : `/${mine[0].type}`}">New Design</a>` : '';
+    root.innerHTML = `<div class="page cb">${pageHead('Cabin Configuration', 'Designing is free. You pay when an aircraft is fitted.', start)}
+      ${groups.map((t) => `<section class="card cb-group">${group(t.type, howMany(fmt, t))}</section>`).join('')}
+      ${!mine.length ? '<section class="card cb-empty"><p>You design cabins for the aircraft you have, and you have none yet.</p><a class="button is-main" href="#used-market">Find an Aircraft</a></section>' : groups.length ? '' : '<section class="card cb-empty"><p>No designs yet. Your aircraft fly with the cabins they came with.</p></section>'}
+      ${others.length ? `<details class="card cb-others" ${wasOpen ? 'open' : ''}><summary><b>For Aircraft You Don’t Have</b><small>${fmt.count(save.cabins.filter((d) => others.includes(d.aircraft)).length, 'Design', 'Designs')}</small></summary>${others.map((type) => `<div class="cb-group">${group(type)}</div>`).join('')}</details>` : ''}</div>`;
+  }
+  // One small menu is open at a time, and a press anywhere else or Escape shuts it.
+  const shut = (but) => { for (const x of root.querySelectorAll('.cb-more[open]')) if (x !== but) x.open = false; };
+  const pressed = (e) => shut(e.target.closest?.('.cb-more')), keyed = (e) => { const open = root.querySelector('.cb-more[open]'); if (e.key === 'Escape' && open) { shut(); open.querySelector('summary').focus(); } };
   const on = (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    const { start, copy, ask, delete: remove, aircraft: chosen } = b.dataset;
-    if (chosen) { aircraft = find(world.aircraft, chosen); lastAircraft = chosen; draw(); root.querySelector(`[data-aircraft="${chosen}"]`).focus({ preventScroll: true }); return; }
-    if (b.dataset.every !== undefined) { const from = shown().length; every = true; root.querySelector('.cb-types').innerHTML = cards(); root.querySelectorAll('[data-aircraft]')[from]?.focus({ preventScroll: true }); return; }
-    // One design for each press, even when it is pressed twice before the editor opens.
-    if (start) { root.removeEventListener('click', on); const { id: _, like: __, ...from } = find(world.cabin.starts, start); go(`#cabins/${add(from).id}`); return; }
+    const b = e.target.closest('button'); if (!b) return; const { copy, ask, delete: remove } = b.dataset;
     // Where the keyboard goes next, because the button that was pressed is drawn again.
     let next = '[data-cancel]';
-    if (copy) next = `[data-copy="${add(save.cabins.find((d) => d.id === Number(copy))).id}"]`;
-    else if (remove) { save.cabins = save.cabins.filter((d) => d.id !== Number(remove)); keep(); next = '[data-copy], [data-start]'; }
-    else if (!ask) next = `[data-ask="${asking}"]`;
-    asking = ask ? Number(ask) : null;
-    draw(); ctx.refreshMenu(); root.querySelector(next)?.focus();
+    if (copy) next = `[href="#cabins/${addDesign(ctx, save.cabins.find((d) => d.id === Number(copy))).id}"]`;
+    else if (remove) { save.cabins = save.cabins.filter((d) => d.id !== Number(remove)); keep(); next = '.cb-do a, [data-new]'; }
+    else if (!ask) next = `[href="#cabins/${asking}"]`;
+    asking = ask ? Number(ask) : null; draw(); ctx.refreshMenu(); root.querySelector(next)?.focus();
   };
-  const typed = (e) => { if (e.target.dataset.find !== undefined) { words = e.target.value; root.querySelector('.cb-types').innerHTML = cards(); } };
-  root.addEventListener('click', on); root.addEventListener('input', typed); draw();
-  return () => { root.removeEventListener('click', on); root.removeEventListener('input', typed); };
+  root.addEventListener('click', on); document.addEventListener('click', pressed); document.addEventListener('keydown', keyed); draw();
+  return () => { root.removeEventListener('click', on); document.removeEventListener('click', pressed); document.removeEventListener('keydown', keyed); };
+}
+
+// A new design: the aircraft it is for, then the layout to start from. Order New comes straight to the second, for a type that isn't yours yet.
+function showNew(root, ctx, type) {
+  const { world, save, fmt, go, planOf } = ctx, mine = typesOf(ctx), aircraft = world.aircraft.find((a) => a.id === type && (mine.some((t) => t.type === type) || stillHere(world, save)(a))), back = (href, words) => `<a class="cb-back" href="${href}">${icon('arrow-left')}${words}</a>`;
+  if (!aircraft) {
+    const pick = (t) => `<li><a class="card cb-pickable" data-type href="#cabins/new/${t.type}">${pictureOfType(world, t.type, 'cb-small')}<b>${esc(t.facts.name)}</b><small>${howMany(fmt, t)}</small></a></li>`;
+    root.innerHTML = `<div class="page cb">${back('#cabins', 'Cabin Configuration')}${pageHead('Which Aircraft Is It For?')}${mine.length ? `<ul class="cb-types">${mine.map(pick).join('')}</ul>` : '<section class="card cb-empty"><p>You have no aircraft yet.</p><a class="button is-main" href="#used-market">Find an Aircraft</a></section>'}</div>`; return undefined;
+  }
+  const card = (s) => { const plan = planOf(s); return `<li class="card cb-design">${ctx.cabinPlan(s)}<div class="cb-text"><h3>${esc(s.name)}</h3>${mixOf(ctx, s, plan)}<footer><p><b>${fmt.count(plan.seats, 'Seat', 'Seats')}</b><small>${fmt.money(plan.cost.total)} to fit</small></p><button type="button" class="button" data-start="${s.id}" aria-label="Start with ${esc(s.name)}">Start with This</button></footer></div></li>`; };
+  root.innerHTML = `<div class="page cb">${mine.length > 1 && mine.some((t) => t.type === aircraft.id) ? back('#cabins/new', 'Another Aircraft') : back('#cabins', 'Cabin Configuration')}${pageHead(`New ${esc(aircraft.short)} Design`, 'Pick a layout to start from. You can change all of it.')}<ul class="cb-designs">${world.cabin.starts.filter((s) => s.aircraft === aircraft.id && !s.like).map(card).join('')}</ul></div>`;
+  // One design for each press, even when it is pressed twice before the builder opens.
+  const on = (e) => { const id = e.target.closest('[data-start]')?.dataset.start; if (!id) return; root.removeEventListener('click', on); const { id: _, ...from } = find(world.cabin.starts, id); go(`#cabins/${addDesign(ctx, from).id}`); };
+  root.addEventListener('click', on); return () => root.removeEventListener('click', on);
 }
