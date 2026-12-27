@@ -1,6 +1,8 @@
 // The dashboard: a welcome that says what is happening now, the figures, what needs fixing, the map and flights, then profit and bills. All of it is worked out from the save.
 import { esc, pill, icon, placeName } from '../dom.js';
 import { createLiveMap } from '../livemap.js';
+import { closingCard, movesCard, tableCard } from '../race.js';
+import { isLiving } from '../../sim/living.js';
 import { readText, writeText } from '../store.js';
 import { airportWeekly } from '../../sim/costs.js';
 import { billsDue, carries } from '../../sim/live.js';
@@ -9,7 +11,7 @@ import { DAY } from '../../sim/clock.js';
 import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, problemsToFix, lastRoute, stepsDone, dayOf, firstLanded, bookedAhead } from '../../sim/summary.js';
 import { startTour } from '../tour.js';
 
-export const styles = ['dashboard.tokens', 'dashboard', 'tour.tokens', 'tour'];
+export const styles = ['world-overview.tokens', 'world-overview', 'dashboard.tokens', 'dashboard', 'tour.tokens', 'tour'];
 export const needs = ['tours'];
 const BOARD = [['number', 'Flight'], ['route', 'Route'], ['when', 'Local Time'], ['late', 'Status']];
 const setHtml = (el, html) => { if (el.dataset.was !== html) { el.innerHTML = html; el.dataset.was = html; } };
@@ -25,7 +27,7 @@ export function show(root, ctx) {
   const flights = block('Flights', '<span class="booked" data-booked></span>', '<div class="board"></div><dl class="day-facts" data-day></dl>'), live = block('<a class="to-map" href="#flight-map" aria-label="Live Map, Opens the Flight Map">Live Map</a>', `<span class="map-go" aria-hidden="true">Open${icon('chevron-right')}</span>`, '<div class="live-map"></div>'), bills = block(`Bills, Next ${fmt.whole(ui.lookAheadDays)} Days`, '<span data-owed></span>', '<div data-bills></div>');
   // Bands swept back like a tail fin, one behind another.
   const bands = `<svg class="bands" viewBox="0 0 900 240" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path class="is-1" d="M250 240 338 150Q352 135 373 135H508Q529 135 542 119L640 0H900V240Z"/><path class="is-2" d="M420 240 620 0H900V240Z"/><path class="is-3" d="M590 240 790 0H900V240Z"/><path class="is-4" d="M735 240 900 42V240Z"/></svg>`;
-  root.innerHTML = `<div class="page home"><h1 class="only-read">Dashboard</h1><section class="hello">${bands}<p class="hello-name">${save.fleet.length ? 'Welcome Back,' : 'Welcome,'}<b>${esc(save.airline.name)}.</b></p><p data-now></p></section>${checklist}<dl class="figures"></dl>${problems}
+  root.innerHTML = `<div class="page home"><h1 class="only-read">Dashboard</h1><section class="hello">${bands}<p class="hello-name">${save.fleet.length ? 'Welcome Back,' : 'Welcome,'}<b>${esc(save.airline.name)}.</b></p><p data-now></p></section>${checklist}<dl class="figures"></dl>${problems}${isLiving(save) ? '<section class="card" data-closing hidden></section><div class="split race" data-race><section class="card"></section><section class="card"></section></div>' : ''}
     <div class="split live">${live}${flights}</div>${save.flights.length ? `<div class="split">${profit}${bills}</div>` : ''}</div>`;
   const $ = (s) => root.querySelector(s), empty = (title, text) => `<p class="empty"><b>${title}</b>${text}</p>`;
   const map = createLiveMap($('.live-map'), world, { open: '#flight-map' });
@@ -83,6 +85,9 @@ export function show(root, ctx) {
     setHtml($('[data-problems]'), list.length ? `<ul class="problems">${list.map(({ kind, plane, cabin, problem, notice }) => kind === 'notice' ? `<li><div><b>${esc(notice.title)}</b><small>${esc(notice.text)}</small></div><a class="button" href="#${esc(notice.page)}">Take a Look</a></li>` : kind === 'idle' ? `<li><div><b>${esc(plane.registration)} Has No Flights</b><small>It is in ${esc(city(plane.at))}, and its rent is still due.</small></div><a class="button" href="#${whereTo(plane)}">Plan Flights</a></li>` : `<li><div><b>${esc(cabin.name)} Does Not Fit</b><small>${wrong[problem.kind](problem)}</small></div><a class="button" href="#cabins/${cabin.id}">Edit Cabin</a></li>`).join('')}</ul>` : '');
   }
 
+  // After The Great Reset: Monday's table, and what others did on your routes.
+  function drawRace() { const box = $('[data-race]'); if (!box) return; const [table, moves] = box.children, did = movesCard(ctx), closing = $('[data-closing]'), soon = closingCard(ctx); setHtml(closing, soon); closing.hidden = !soon; setHtml(table, tableCard(ctx)); setHtml(moves, did); moves.hidden = !did; }
+
   function drawProfit(now) {
     if (!$('[data-profit]')) return;
     const days = profitByDay(save, now, home.zone, ui.lookBackDays), top = Math.max(0, ...days.map((d) => d.profit)), low = Math.max(0, ...days.map((d) => -d.profit)), all = top + low || 1;
@@ -125,7 +130,7 @@ export function show(root, ctx) {
 
   // Up, then down, then back to the ones in the air first.
   $('.board').onclick = (e) => { const by = e.target.closest('[data-order]')?.dataset.order; if (!by) return; sort = sort?.by !== by ? { by, down: false } : sort.down ? null : { by, down: true }; drawFlights(ctx.now()); };
-  const draw = () => { const now = ctx.now(); drawNow(now); drawSteps(now); drawFigures(now); drawProblems(now); drawProfit(now); drawFlights(now); drawMap(now); drawBills(now); };
+  const draw = () => { const now = ctx.now(); drawNow(now); drawSteps(now); drawFigures(now); drawProblems(now); drawRace(); drawProfit(now); drawFlights(now); drawMap(now); drawBills(now); };
   draw();
   const timer = setInterval(draw, ui.dashboardRefreshMs);
   return () => { clearInterval(timer); map.destroy(); };

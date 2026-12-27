@@ -1,6 +1,8 @@
 // Every airline side by side for one week, the player's too, and the whole region added up.
 import { DAY, WEEK, localAt } from './clock.js';
 import { airlinesIn, changesIn, fleetOf, networkOf } from './airlines.js';
+import { airlinesNow, isLiving } from './living.js';
+import { placesNow } from './race.js';
 import { wantedAWeek } from './cargo.js';
 import { flownRoutes } from './routes.js';
 import { ratingOf } from './ratings.js';
@@ -20,13 +22,15 @@ export function playerWeek(world, save, now) {
     liked: rating ? (rating.whole / world.ratings.marks) * 100 : null, onTime: landed.length ? landed.filter((f) => f.lateMinutes < world.flying.lateAfterMinutes).length / landed.length : null };
 }
 // own is the airline being played, and yours is any the player has. others are the saves of the ones not open, each with sister as its id.
-export const everyAirline = (world, save, now, others = []) => { const { day } = localAt(now, homeZone(world, save)); return [playerWeek(world, save, now), ...others.map((s) => ({ ...playerWeek(world, s, now), own: false, sister: idOf(s) })), ...airlinesIn(world).map((x) => airlineWeek(world, save, x.id, day))]; };
+export const everyAirline = (world, save, now, others = []) => { const { day } = localAt(now, homeZone(world, save)); return [playerWeek(world, save, now), ...others.map((s) => ({ ...playerWeek(world, s, now), own: false, sister: idOf(s) })), ...airlinesNow(world, save).map((id) => airlineWeek(world, save, id, day))]; };
 
 // What airlines are ranked by. known marks what the save can still tell about the player's own week before.
 export const MEASURES = [{ id: 'liked' }, { id: 'aircraft' }, { id: 'passengers', known: true }, { id: 'flights' }, { id: 'filled', known: true }, { id: 'onTime', known: true }];
 // Every airline in order, with places moved since the week before: 2 is up two, null can't be told, 'new' wasn't in the list.
 export function rankingOf(world, save, now, id, others = []) {
   const { known } = MEASURES.find((m) => m.id === id), order = (list) => list.filter((x) => x[id] !== null).sort((a, b) => b[id] - a[id] || (a.airline.name < b.airline.name ? -1 : 1));
+  // After The Great Reset the aircraft are Monday's table, as on the Dashboard.
+  if (id === 'aircraft' && isLiving(save) && save.living.table.length) { const all = everyAirline(world, save, now); return placesNow(world, save).flatMap((x) => { const who = all.find((y) => (x.own ? y.own : y.airline.id === x.airline && !y.yours)); return who ? [{ ...who, place: x.place, value: x.aircraft, moved: x.moved }] : []; }); }
   const today = everyAirline(world, save, now, others), before = everyAirline(world, save, now - WEEK.length * DAY, others).map((x, i) => (x.yours && !known ? today[i] : x));
   const key = (x) => (x.own ? '' : x.sister ?? x.airline.id), was = new Map(order(before).map((x, i) => [key(x), i]));
   return order(today).map((x, i) => ({ ...x, place: i + 1, value: x[id], moved: x.yours && !known ? null : was.has(key(x)) ? was.get(key(x)) - i : 'new' }));
