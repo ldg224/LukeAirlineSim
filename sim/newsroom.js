@@ -4,12 +4,13 @@ import { airlineOf, changesIn, networkOf, typeOf } from './airlines.js';
 import { chance } from './chance.js';
 import { airportOf } from './demand.js';
 import { perLitre, usualPerLitre } from './fuel.js';
+import { resetStories } from './great-reset.js';
 import { timeline } from './story.js';
 
 const add = (list, value) => list.reduce((n, x) => n + value(x), 0);
 export const weeksOfNews = (world, save, now) => { const zone = airportOf(world, save.airline.home).zone; return (mondayOf(localAt(now, zone).day) - mondayOf(localAt(save.foundedAt, zone).day)) / WEEK.length + 1; };
 
-// Newest first: { id, at, airline, own, near, headline, text, routes, picture }. back is how many weeks ago. airline is null for your own and for the fuel desk. picture is { photo }, { map } with routes, { off } for a sale or null.
+// Newest first: { id, at, airline, own, near, headline, text, routes, picture, desk }. back is how many weeks ago. airline is null for your own, for the fuel desk and for The Great Reset, which says so in desk. picture is { photo }, { map } with routes, { off } for a sale or null.
 export function storiesIn(world, save, now, back, fmt) {
   const rules = world.news, zone = airportOf(world, save.airline.home).zone, monday = mondayOf(localAt(now, zone).day) - back * WEEK.length, luck = (id, what) => chance(`${save.seed}:news:${id}:${what}`, world.chance), city = (c) => airportOf(world, c).city, mine = new Set(save.routes.map((r) => r.id)), all = [];
   const pick = (id, what, list) => list[Math.floor(luck(id, what) * list.length)], tell = (id, kind, words, more) => {
@@ -37,5 +38,6 @@ export function storiesIn(world, save, now, back, fmt) {
     tell(key, x.kind, { airline: save.airline.name, home: city(save.airline.home), from: ends && city(ends[0]), to: ends && city(ends[1]), name: x.name, count: fmt.count(save.routes.filter((r) => r.openedAt <= x.at).length, 'route', 'routes'), days: fmt.count(Math.max(1, Math.floor((x.at - save.foundedAt) / DAY)), 'day', 'days') }, { at: x.at, own: true, routes: x.route ? [x.route.id] : [], picture: x.route ? { map: [x.route.id] } : null });
   }
   for (const x of save.alliance?.log ?? []) if (mondayOf(localAt(x.at, zone).day) === monday) tell(`own:${x.kind}:${x.ally}:${x.airline ?? ''}:${x.at}`, x.kind, { airline: save.airline.name, ally: x.ally, other: x.airline && airlineOf(world, x.airline).name, home: city(save.airline.home) }, { at: x.at, own: true });
+  all.push(...resetStories(world, save, fmt).filter((x) => mondayOf(localAt(x.at, zone).day) === monday));
   return all.filter((x) => x.at <= now).sort((a, b) => b.at - a.at || (a.id < b.id ? -1 : 1));
 }

@@ -1,0 +1,36 @@
+{
+  "about": "The story of The Great Reset, for an airline in the new world: the first News, the first message and three later stories, each told once, when it really happens. Words in {} are filled in from the game, and a paragraph with a word that has nothing to say is left out. at is the hour of the morning a later story appears. The user agreed to these words on 27 December 2026",
+  "estimate": ["at", "later.expensive.times", "later.waiting.weeks", "later.waiting.emptyBefore", "later.waiting.nearKm"],
+  "desk": "The Great Reset",
+  "at": 6,
+  "first": {
+    "headline": "Ten Airlines Gone in a Month, Fifty Planes Left",
+    "photo": "stored-boeings",
+    "text": [
+      "“Everyday” went first. It missed a rent payment on a Tuesday, and by Friday its check-in desks were empty. “Drover” and “Flying Boat” went the week after, and seven more followed.",
+      "Hardly any of them owned their planes. They rented them from companies in America and Europe, and paid in US dollars. Then the banks here froze, our dollar fell, and the rent went through the roof. The owners sent crews to fly the planes out. Most of them are now sitting in a desert in California.",
+      "Fifty are still here, scattered from Perth to Tahiti. More than half are over 15 years old, and nobody wanted to pay to move them. A few are nearly new, and stuck until the lawyers finish arguing.",
+      "Governments around the region have now given 45 new airlines $30 million each to get people moving again. None of them has a plane yet."
+    ]
+  },
+  "message": {
+    "about": "old is the closed airline nearest the player's home, first in the same country. An airline based in Asia had none nearby",
+    "from": "Trish Mulvaney, Aviation Restart Office",
+    "title": "Three Planes Held for You",
+    "page": "used-market",
+    "text": [
+      "Hi,",
+      "Your licence came through this morning. Congratulations, you run an airline with no planes.",
+      "I hear you were in operations at “{old}” until they turned the lights off, so you know what you're in for.",
+      "I've put three planes aside that would suit {home}. They're yours to pick from until you've taken your first one, then the rest go back on the list. They've been sitting outside for weeks, so check when the next big service is due before you sign anything.",
+      "The other new airlines can each take one this week too. After that, planes go to whoever offers the most, and I don't expect that to stay cheap.",
+      "Good luck. Ring me if one of them won't start.",
+      "Trish"
+    ]
+  },
+  "later": {
+    "expensive": { "about": "One of the fifty goes to another airline for at least so many times the rent it was listed at", "times": 1.5, "headline": "The Last Fifty Are Getting Expensive", "photo": "old-727", "text": ["{Plane} went for {rent} a week last night. It was listed at {listed}. {winner} says it was worth it. Ask them again in a month."] },
+    "waiting": { "about": "A Monday when no aircraft has landed in one of the busier towns, going by the size of its airport, for so many weeks since the player began, nor anywhere within nearKm of it. The last of the old airlines had stopped flying emptyBefore weeks before that", "weeks": 5, "emptyBefore": 3, "nearKm": 100, "sizes": ["medium", "small"], "headline": "{town} Is Still Waiting", "photo": "empty-hall", "text": ["It's been {weeks} weeks since a plane landed in {town}. The council has started ringing airlines one at a time."] },
+    "back": { "about": "The first aircraft from overseas goes up for sale", "headline": "The First Planes Are Coming Back", "photo": "plane-at-dusk", "text": ["Rents in Europe have cooled off, so {plane} is on its way back south. Its owner would sooner have it earning here than parked in a desert."] }
+  }
+}

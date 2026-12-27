@@ -6,6 +6,8 @@ import { mark, markAllRead, messages, turn, unread } from '../../sim/story.js';
 
 export const styles = ['story.tokens', 'story'];
 export const needs = ['story'];
+// A letter from somebody says who it is from, and has a line left empty between its paragraphs.
+const PARAGRAPH = '\n\n';
 let topic = '', only = 'all', wants = false;
 
 export function show(root, ctx, id) {
@@ -16,8 +18,8 @@ export function show(root, ctx, id) {
 
   function showOne(m) {
     if (m.fresh) change(m.id, true); const page = m.page && pagesIn(world.menu).find((p) => p.page === m.page.split('/')[0]);
-    root.innerHTML = `<div class="page">${pageHead(esc(m.title), `${esc(nameOf(m.topic))}, ${fmt.day(m.at, home.zone)}, ${fmt.time(m.at, home.zone)}`, '', ['#inbox', 'Inbox'])}
-      <section class="card story-one"><p>${esc(m.text)}</p><p class="actions">${page ? `<a class="button is-main" href="#${esc(m.page)}">Open ${esc(page.title ?? page.name)}</a>` : ''}<button type="button" class="button" data-unread>Mark as Unread</button></p></section></div>`;
+    root.innerHTML = `<div class="page">${pageHead(esc(m.title), `${m.from ? `From ${esc(m.from)}` : esc(nameOf(m.topic))}, ${fmt.day(m.at, home.zone)}, ${fmt.time(m.at, home.zone)}`, '', ['#inbox', 'Inbox'])}
+      <section class="card story-one">${m.text.split(PARAGRAPH).map((t) => `<p>${esc(t)}</p>`).join('')}<p class="actions">${page ? `<a class="button is-main" href="#${esc(m.page)}">Open ${esc(page.title ?? page.name)}</a>` : ''}<button type="button" class="button" data-unread>Mark as Unread</button></p></section></div>`;
     root.querySelector('[data-unread]').onclick = () => { change(m.id, false); ctx.go('#inbox'); };
   }
 
@@ -32,7 +34,7 @@ export function show(root, ctx, id) {
     const list = all.filter((m) => (!topic || m.topic === topic) && (only === 'all' || m.fresh));
     box.innerHTML = !all.length ? `<p class="empty"><b>No Messages Yet</b>You'll hear here when an aircraft arrives, a lease is about to end, or another airline joins one of your routes.</p>`
       : !list.length ? `<p class="empty"><b>Nothing Unread</b>You have read every message${topic ? ' of this kind' : ''}.</p>`
-      : `<ul class="story-list">${list.slice(0, most).map((m) => `<li class="${m.fresh ? 'is-fresh' : ''}"><time>${fmt.shortDay(m.at, home.zone)}<small>${fmt.time(m.at, home.zone)}</small></time><div><a class="row-button" href="#inbox/${m.id}">${esc(m.title)}</a>${m.fresh ? '<em>Unread</em>' : ''}<p>${esc(m.text)}</p></div><button type="button" class="text-button" data-mark="${m.id}" aria-label="Mark ${esc(m.title)} as ${m.fresh ? 'read' : 'unread'}">Mark as ${m.fresh ? 'Read' : 'Unread'}</button></li>`).join('')}</ul>${listMore(fmt, most, list.length)}`;
+      : `<ul class="story-list">${list.slice(0, most).map((m) => `<li class="${m.fresh ? 'is-fresh' : ''}"><time>${fmt.shortDay(m.at, home.zone)}<small>${fmt.time(m.at, home.zone)}</small></time><div><a class="row-button" href="#inbox/${m.id}">${esc(m.title)}</a>${m.fresh ? '<em>Unread</em>' : ''}<p>${m.from ? `From ${esc(m.from)}` : esc(m.text)}</p></div><button type="button" class="text-button" data-mark="${m.id}" aria-label="Mark ${esc(m.title)} as ${m.fresh ? 'read' : 'unread'}">Mark as ${m.fresh ? 'Read' : 'Unread'}</button></li>`).join('')}</ul>${listMore(fmt, most, list.length)}`;
   }
   pick.onchange = (e) => { topic = e.target.value; most = rows; draw(); };
   $('.story-kinds').ontoggle = (e) => { wants = e.target.open; };
