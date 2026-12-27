@@ -3,11 +3,12 @@ import { esc, icon, placeName, pageHead } from '../dom.js';
 import { ALSO, withOthers } from '../sister-note.js';
 import { tail } from '../tail.js';
 import { showAirline } from './airline-page.js';
+import { styles as wishStyles } from '../wish.js';
 import { airlineOf, airlinesIn } from '../../sim/airlines.js';
 import { airportOf } from '../../sim/demand.js';
 import { everyAirline } from '../../sim/world.js';
 
-export const styles = ['airline-pages.tokens', 'airline-pages', 'plane.tokens', 'plane', 'aircraft-picture'];
+export const styles = ['airline-pages.tokens', 'airline-pages', 'plane.tokens', 'plane', 'aircraft-picture', ...wishStyles];
 export const needs = ['airline-pages', 'story', 'alliances', 'planes'];
 const plain = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(), none = '<span class="dim">-</span>';
 let sort = { by: 'passengers', down: true }, land = '', find = '';

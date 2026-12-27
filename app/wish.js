@@ -16,10 +16,15 @@ export const styles = ['wish.tokens', 'wish'];
 export const wishOf = (save, id) => save.partnerships?.offers.find((o) => o.id === id && o.because);
 const BARGAINED = { better: 'You asked for more, and they came back with this:', same: 'You asked for more. They say this is the best they can do.' };
 
-// How an airline feels about the player, with the last few reasons. The styles above go with it.
-export function feelings(ctx, id) {
+// How an airline feels about the player: one word, and the last few reasons.
+function feelingsOf(ctx, id, none) {
   const { world, save, fmt } = ctx, why = reasonsOf(world, save, id), signed = (n) => `${n > 0 ? '+' : ''}${fmt.whole(n)}`;
-  return `<div class="wish-feel"><p><span>How It Feels About You</span><b>${feelingWord(world, feelingOf(world, save, id, localAt(ctx.now(), ctx.home.zone).day))}</b></p>${why.length ? `<ul>${why.map((x) => `<li>${esc(x.name)}<small>${fmt.shortDay(x.day * DAY, 'UTC')}</small><b>${signed(x.points)}</b></li>`).join('')}</ul>` : '<small>You haven’t dealt with each other yet. It will remember your answer.</small>'}</div>`;
+  return { word: feelingWord(world, feelingOf(world, save, id, localAt(ctx.now(), ctx.home.zone).day)), why: why.length ? `<ul>${why.map((x) => `<li>${esc(x.name)}<small>${fmt.shortDay(x.day * DAY, 'UTC')}</small><b>${signed(x.points)}</b></li>`).join('')}</ul>` : `<p>You haven’t dealt with each other yet. ${none}</p>` };
+}
+// The same on the airline's own page, as a card. The styles above go with it. '' when the airline doesn't run itself, so it has no feelings.
+export function feelingsCard(ctx, id) {
+  if (!ctx.save.living?.airlines[id]) return ''; const { word, why } = feelingsOf(ctx, id, 'What you do about its offers will change this.');
+  return `<section class="card"><header class="card-head"><h2>How It Feels About You</h2><b>${word}</b></header><div class="wish-why">${why}</div></section>`;
 }
 // The offers waiting for an answer, for the Dashboard: '' when there are none.
 export function waitingCard(ctx) {
@@ -45,8 +50,8 @@ export function showWish(box, ctx, id, note) {
   // Who is asking, and what has happened between the two airlines.
   function about() {
     const home = placeName(airportOf(world, airline.home)), table = tableOf(world, ctx.save), place = table.find((x) => x.airline === airline.id)?.place, ends = [...new Set(ctx.save.routes.flatMap((r) => r.ends))].map((x) => [x, flightsAt(world, ctx.save, airline.id, x, day())]).filter(([, n]) => n);
-    const facts = [['Based In', esc(home)], ['Aircraft', fmt.whole(planesOf(world, ctx.save, airline.id).length)], ...(place ? [['Place in The Race', `${fmt.whole(place)} of ${fmt.whole(table.length)}`]] : []), ...ends.map(([x, n]) => [`Flights from ${esc(placeName(airportOf(world, x)))}`, `${fmt.whole(n)}<small>a week</small>`])];
-    return `<section class="card wish-about"><header class="card-head"><h2>About ${esc(airline.name)}</h2></header><dl>${facts.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>${feelings(ctx, airline.id)}</section>`;
+    const facts = [['Based In', esc(home)], ['Aircraft', fmt.whole(planesOf(world, ctx.save, airline.id).length)], ...(place ? [['Place in The Race', `${fmt.whole(place)} of ${fmt.whole(table.length)}`]] : []), ...ends.map(([x, n]) => [`Flights from ${esc(placeName(airportOf(world, x)))}`, `${fmt.whole(n)}<small>a week</small>`])], feel = feelingsOf(ctx, airline.id, 'It will remember your answer.');
+    return `<section class="card wish-about"><header class="card-head"><h2>About ${esc(airline.name)}</h2></header><dl>${facts.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl><div class="wish-feel wish-why"><p><span>How It Feels About You</span><b>${feel.word}</b></p>${feel.why}</div></section>`;
   }
   function draw() {
     const d = wishOf(ctx.save, id), shown = d ?? first, { total, name, rows } = gets(shown);
