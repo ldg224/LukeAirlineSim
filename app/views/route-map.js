@@ -1,6 +1,7 @@
 // The airline's own network on a map: thicker grey lines have more flights a week, and only aircraft in the air are teal.
 import { esc, icon, pageHead, placeName, spaced } from '../dom.js';
 import { createMap } from '../map.js';
+import { pageTabs } from '../page-tabs.js';
 import { planeShape } from '../plane-shape.js';
 import { airportOf } from '../../sim/demand.js';
 import { homeZone, marketOf } from '../../sim/live.js';
@@ -15,7 +16,7 @@ export const styles = ['network.tokens', 'network', 'flight-map.tokens', 'flight
 export function show(root, ctx) {
   const { world, save, fmt, home } = ctx, { settings, flightMap: rules } = world, net = networkOf(save), city = (iata) => esc(placeName(airportOf(world, iata)));
   const count = [fmt.count(net.airports.length, 'airport', 'airports'), fmt.count(net.routes.length, 'route', 'routes'), fmt.count(net.flights, 'flight a week', 'flights a week')].join(', ');
-  root.innerHTML = `<div class="page">${pageHead('Route Map', net.routes.length ? `${count}.` : 'The routes you fly will be drawn here.')}
+  root.innerHTML = `<div class="page">${pageHead('Routes', net.routes.length ? `${count}.` : 'The routes you fly will be drawn here.')}${pageTabs(ctx)}
     <div class="net-map"><section class="card map-card"><div class="map"><div class="map-host"></div></div><p class="net-key"><span class="is-few">Few Flights</span><span class="is-many">Many Flights</span><span class="is-air">In the Air Now. Choose One to See How Far It Has Come</span></p>${save.sisters.others.some((s) => Object.keys(s.routes).length) ? '<p class="net-others"><label class="tick"><input type="checkbox" data-others><span>Show Your Other Airlines</span></label></p>' : ''}</section>
       <section class="card net-places" aria-label="Airports"></section></div></div>`;
   const $ = (s) => root.querySelector(s), side = $('.net-places');

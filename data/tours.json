@@ -19,7 +19,8 @@
     { "on": "routes/*", "find": "[data-nf-start]", "beside": ".new-flight", "text": "Choose an aircraft and this shows what the flight would earn. If you like it, start flying." }
   ] },
   { "id": "landed", "after": "route", "stops": [
-   { "go": "operating-flights", "text": "Operating Flights lists every flight, one day at a time." },
+   { "go": "schedules", "text": "Schedules has each aircraft's week, and what is flying now." },
+   { "on": "schedules", "find": ".page-tabs a:last-child", "text": "Flying Now lists every flight, one day at a time." },
    { "on": "operating-flights", "find": "button[data-day]", "around": "ul, nav, section, [role='group']", "text": "Choose a day with flights. Your first may not be today." },
    { "on": "operating-flights", "find": "a[href^='#operating-flights/']", "text": "Choose a flight to see how it is doing." },
    { "on": "operating-flights/*", "find": ".net-flight", "see": true, "text": "It takes as long as a real flight, and carries on when the game is closed." },

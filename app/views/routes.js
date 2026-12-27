@@ -1,6 +1,7 @@
 // All routes: the ones the airline has, then where else an aircraft could go.
 import { esc, icon, placeName, pageHead } from '../dom.js';
 import { bindPicker, searchAirports } from '../picker.js';
+import { pageTabs } from '../page-tabs.js';
 import { showRoute } from './route.js';
 import { airportOf, rivalFlights, routeId } from '../../sim/demand.js';
 import { DAY } from '../../sim/clock.js';
@@ -32,7 +33,7 @@ function showList(root, ctx) {
   const choose = (key, label, list, any) => `<span class="choose"><select data-set="${key}" aria-label="${label}">${any ? `<option value="">${any}</option>` : ''}${list.map(([v, name]) => `<option value="${esc(v)}" ${String(view[key]) === String(v) ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select>${icon('chevron-right')}</span>`, field = (label, box) => `<div><span class="label">${label}</span>${box}</div>`, unique = (list) => [...new Set(list)].sort().map((x) => [x, x]);
   const many = base.length >= filtersFrom; if (!many) Object.assign(view, { text: '', country: '', full: '', service: '', level: '' });
   const waiting = (save.opened ?? []).filter((id) => !save.routes.some((r) => r.id === id)).map((id) => id.split('-'));
-  root.innerHTML = `<div class="page">${pageHead('Routes', base.length ? 'Choose a route to change its flights and fares.' : 'Choose two airports, then plan the flights and fares.')}
+  root.innerHTML = `<div class="page">${pageHead('Routes', base.length ? 'Choose a route to change its flights and fares.' : 'Choose two airports, then plan the flights and fares.')}${pageTabs(ctx)}
     ${base.length ? `<section class="card"><header class="card-head routes-head"><h2>Your Routes</h2><span>Profit Before Rent and Airport Bills</span></header>
       <div class="net-tools">${many ? `<div class="field is-find"><div class="picker search">${icon('search')}<input type="search" data-find placeholder="City or Airport Code" aria-label="Find a route by city or airport code" autocomplete="off" spellcheck="false" value="${esc(view.text)}"></div></div>` : ''}${choose('weeks', 'Period', periods.map((n) => [n, `Last ${fmt.count(n, 'Week', 'Weeks')}`]))}${choose('sort', 'Order', Object.entries(SORTS))}<p class="net-count" aria-live="polite"></p></div>
       ${many ? `<div class="sc-panel">${[field('Country', choose('country', 'Country', [...new Set(base.flatMap((x) => x.countries))].map((c) => [c, world.region.countries[c]]).sort((a, b) => a[1].localeCompare(b[1])), 'Any Country')), field('Seats Filled', choose('full', 'Seats filled', fillBands.map((b) => [b.id, b.name]), 'Any')), field('Service', choose('service', 'Service', unique(base.map((x) => x.service)), 'Any Service')), field('Fare', choose('level', 'Fare', Object.entries(LEVELS), 'Any Fare'))].join('')}</div>` : ''}<div data-mine></div></section>` : ''}
