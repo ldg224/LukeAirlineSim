@@ -9,6 +9,7 @@ import { availabilityOf } from '../fleet-work.js';
 import { craftOf } from '../fleet.js';
 import { limitFor } from '../rights.js';
 import { cabinFare } from '../seating.js';
+import { sameWorld } from '../living.js';
 import { foundAirline } from '../airline.js';
 import { nextLetters } from './orders.js';
 
@@ -94,7 +95,7 @@ function takeIn(world, save, { plane: { number: _, ...plane }, care, log }) {
 }
 // The new airline, from the note its money was sent with. It lives in the same world as the one that starts it, so other airlines do the same in both. The money is already in it, so the note counts as received.
 export function newSister(world, parent, { n, amount, found: { at, ...input } }, version) {
-  return { ...foundAirline(input, at, { economy: { ...world.economy, startingCash: amount }, version }), seed: parent.seed, sisters: { others: [], sent: [], got: { [idOf(parent)]: n }, next: 1 } };
+  const save = { ...foundAirline(input, at, { economy: { ...world.economy, startingCash: amount }, version }), seed: parent.seed }; return { ...save, ...sameWorld(world, parent, save), sisters: { others: [], sent: [], got: { [idOf(parent)]: n }, next: 1 } };
 }
 // Why an airline can't be closed, or null. It has to be empty first, so nothing disappears with it.
 export const cantClose = (save) => (save.fleet.length || save.orders.waiting.length ? { kind: 'aircraft' } : save.loans?.list?.length ? { kind: 'loans' } : save.cash < 0 ? { kind: 'debt' } : null);

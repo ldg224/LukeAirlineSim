@@ -12,6 +12,7 @@ import { wayThere } from './stops.js';
 import { check, flightsBetween, refMonday } from './timetable.js';
 import { canChange, changeMs, joinUp } from './connections.js';
 import { limitFor, usedBy } from './rights.js';
+import { limitNow } from './living-limits.js';
 import { swayOf, problemsWith } from './systems.js';
 import { dayOf, daysBefore } from './summary.js';
 import { planFor, marketOf, marketAt, numberFare, fareFor, spentOn, startOf, weeksWith as servedWeeks, longEnough, homeZone } from './live.js';
@@ -22,7 +23,7 @@ const placed = (save, id) => save.fleet.find((a) => a.id === id);
 
 // The checks shown at the top of a route. ok is null when nobody has recorded the answer.
 export function routeChecks(world, save, craft, from, to) {
-  const [a, b] = [from, to].map((c) => airportOf(world, c)), { km } = marketOf(world, from, to), home = airportOf(world, save.airline.home), limit = limitFor(world, home.country, a, b);
+  const [a, b] = [from, to].map((c) => airportOf(world, c)), { km } = marketOf(world, from, to), home = airportOf(world, save.airline.home), limit = limitNow(world, save, limitFor(world, home.country, a, b));
   const strip = (x) => (x.runways.length ? longEnough(x, craft) : null), short = [a, b].find((x) => strip(x) === false), unknown = [a, b].find((x) => strip(x) === null), shut = [a, b].map((x) => world.curfews.curfews.find((c) => c.iata === x.iata)).filter(Boolean);
   return { limit, range: { ok: km <= craft.rangeKm, over: km - craft.rangeKm }, runway: { ok: short ? false : unknown ? null : true, at: short ?? unknown ?? null }, curfews: shut, rights: { ok: limit.allowed } };
 }
@@ -31,7 +32,7 @@ export function routeChecks(world, save, craft, from, to) {
 export const canReach = (world, save, plane, ends) => ends.some((x) => x === plane.at || wayThere(world, planFor(world, plane, save), plane.at, x, longEnough));
 
 // Out-and-back flights a week under one limit, across every aircraft. If the two directions differ, the larger counts.
-function rightsUsed(world, save, weeks) {
+export function rightsUsed(world, save, weeks) {
   const home = airportOf(world, save.airline.home).country, groups = new Map();
   for (const { plane, legs } of weeks) {
     const { craft } = planFor(world, plane, save), pairs = new Map();
@@ -45,7 +46,7 @@ function rightsUsed(world, save, weeks) {
 }
 const weeksWith = (save, aircraft, legs) => [...save.timetables.filter((t) => t.aircraft !== aircraft).map((t) => ({ plane: placed(save, t.aircraft), legs: t.legs })), { plane: placed(save, aircraft), legs }];
 // How much of a route's limit is left for one more flight, with this week planned.
-export function rightsLeft(world, save, aircraft, legs, limit) { const g = rightsUsed(world, save, weeksWith(save, aircraft, legs)).get(limit.group); return limit.left - (g?.used ?? 0); }
+export function rightsLeft(world, save, aircraft, legs, limit) { const g = rightsUsed(world, save, weeksWith(save, aircraft, legs)).get(limit.group); return limitNow(world, save, limit).left - (g?.used ?? 0); }
 
 // True when the real airlines and this airline's other aircraft leave no room for even one return trip.
 export const isFull = (world, save, craft, aircraft, limit) => limit.allowed && !limit.unlimited && rightsLeft(world, save, aircraft, [], limit) + limit.over < usedBy(limit, craft, 1);
@@ -58,7 +59,7 @@ export function weekProblems(world, save, { aircraft, legs }, now) {
     if (!c.rights.ok) list.push({ kind: 'rights', route: id, why: c.limit.why }); else if (!c.range.ok) list.push({ kind: 'range', route: id, over: c.range.over }); else if (!c.runway.ok) list.push({ kind: 'runway', route: id, at: c.runway.at.iata, known: c.runway.ok !== null });
   }
   if (list.length) return list;
-  for (const g of rightsUsed(world, save, weeksWith(save, aircraft, legs)).values()) if (g.used > g.limit.left + g.limit.over) list.push({ kind: 'limit', limit: g.limit, over: g.used - g.limit.left, routes: [...g.routes] });
+  for (const g of rightsUsed(world, save, weeksWith(save, aircraft, legs)).values()) { const limit = limitNow(world, save, g.limit); if (g.used > limit.left + limit.over) list.push({ kind: 'limit', limit, over: g.used - limit.left, routes: [...g.routes] }); }
   list.push(...check(plan, legs, now));
   if (!list.length && save.cash < 0 && legs.some((x) => x.days.length && !flownRoutes(save).some((r) => r.route.id === routeId(x.from, x.to)))) list.push({ kind: 'money' });
   if (!list.length) list.push(...problemsWith(world, save, { aircraft, legs }, now).map((x) => ({ kind: 'other', ...x })));
@@ -210,7 +211,7 @@ export const dailySeats = (craft) => 2 * craft.seats * WEEK.length;
 // Places an aircraft could fly to from here, with the most passengers first. quiet means too few people for it to fill up.
 export function placesFrom(world, save, craft, from, most) {
   const here = airportOf(world, from), home = airportOf(world, save.airline.home).country, hasRoom = (limit) => limit.allowed && (limit.unlimited || limit.left + limit.over >= usedBy(limit, craft, 1));
-  return world.airports.filter((a) => a !== here && longEnough(a, craft) && hasRoom(limitFor(world, home, here, a))).map((a) => ({ a, market: marketOf(world, from, a.iata) })).filter((x) => x.market.km <= craft.rangeKm).sort((x, y) => y.market.peopleAWeek - x.market.peopleAWeek).slice(0, most).map((x) => ({ ...x, quiet: x.market.peopleAWeek < dailySeats(craft) * world.flying.quiet.seatsTimes }));
+  return world.airports.filter((a) => a !== here && longEnough(a, craft) && hasRoom(limitNow(world, save, limitFor(world, home, here, a)))).map((a) => ({ a, market: marketOf(world, from, a.iata) })).filter((x) => x.market.km <= craft.rangeKm).sort((x, y) => y.market.peopleAWeek - x.market.peopleAWeek).slice(0, most).map((x) => ({ ...x, quiet: x.market.peopleAWeek < dailySeats(craft) * world.flying.quiet.seatsTimes }));
 }
 // The aircraft a player can try a route with: their own, or a few they could start with while they have none. plan is how each one flies.
 export function aircraftToTry(world, save) {

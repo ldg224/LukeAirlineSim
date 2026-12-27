@@ -1,6 +1,7 @@
 // What the pages and the other parts of the game ask about the airlines that run themselves. The answers have the shapes sim/airlines.js gives, so whoever asks needn't know which world they are in.
 import { DAY, MINUTE, WEEK, localAt, mondayOf, offsetAt } from './clock.js';
 import { howItGoes } from './boards.js';
+import { boxRoom, boxesADay, needsSlot } from './slots.js';
 import { airportOf } from './demand.js';
 import { flightOn, kindOf, routeCalled, routesOf } from './living-costs.js';
 import { WAYS, YOU, dayOf, fareOf, momentOn, routeOfTrip, skiesOf, yourFlights } from './living-skies.js';
@@ -53,6 +54,13 @@ export function timesAt(world, save, iata, day) {
   }
   return all;
 }
+// How many slots the other airlines use in each half hour of a day at one airport. They fly the same every day. Where more would like a time than there is room for, the last of them have the nearest one with room.
+export const slotsTaken = (world, save, iata) => keep(world, save, `slots ${iata}`, () => {
+  const count = boxesADay(world), all = Array(count).fill(0), rooms = all.map((_, box) => boxRoom(world, iata, box)), round = 24 * 60, add1 = (at) => { all[Math.floor((((at % round) + round) % round) / world.slots.boxMinutes)] += 1; };
+  for (const [id, a] of Object.entries(save.living.airlines)) for (const plane of a.planes) { if (!plane.trips.length || (plane.base !== iata && !plane.trips.some((t) => t.to === iata))) continue; for (const leg of dayFor(world, save, id, plane, save.living.day)) { if (leg.from !== iata && leg.to !== iata) continue; if (needsSlot(world, iata, routeCalled(world, leg.route).abroad)) add1(leg.from === iata ? leg.leaves : leg.lands); } }
+  for (let box = 0; box < count; box++) for (let away = 1; away < count && all[box] > rooms[box]; away++) for (const to of [box - away, box + away]) { const moves = Math.min(all[box] - rooms[box], (rooms[to] ?? 0) - (all[to] ?? 0)); if (moves > 0) { all[to] += moves; all[box] -= moves; } }
+  return all;
+});
 // One aircraft's own day, with its numbers.
 const numbered = (world, save, id, plane, day) => dayFor(world, save, id, plane, day).map((leg, i, legs) => { const same = legsOn(world, save, id, leg.route, day).filter((x) => x.plane === plane), at = legs.slice(0, i).filter((x) => x.route === leg.route).length; return { ...leg, number: `${codeOf(world, id)}${same[at].n}` }; });
 

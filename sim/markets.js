@@ -3,6 +3,7 @@ import { DAY, WEEK, localAt } from './clock.js';
 import { airportOf, routeId, yearlyPassengers } from './demand.js';
 import { airlinesOn, airlineOf, typeOf } from './airlines.js';
 import { limitFor } from './rights.js';
+import { limitNow } from './living-limits.js';
 import { planFor, marketOf } from './live.js';
 import { routeChecks, rightsLeft } from './routes.js';
 import { firstPlanes } from './fleet.js';
@@ -43,7 +44,7 @@ export function myShares(world, save, now, days) {
 }
 
 // How much of an agreement between two countries is still free, once this airline's own flights are counted.
-export function limitLeft(world, save, limit) { const [t] = save.timetables; return Math.max(0, Math.floor(t ? rightsLeft(world, save, t.aircraft, t.legs, limit) : limit.left)); }
+export function limitLeft(world, save, limit) { const [t] = save.timetables; return Math.max(0, Math.floor(t ? rightsLeft(world, save, t.aircraft, t.legs, limit) : limitNow(world, save, limit).left)); }
 
 // Who carries the passengers, with this airline first. others are the saves of the player's other airlines, by their own flights too. The rest share what those leave.
 export function whoFlies(world, save, a, b, now, days, others = []) {

@@ -5,6 +5,7 @@ import { airportWeekly } from './costs.js';
 import { gatesAt, holderOf } from './gates.js';
 import { needsSlot } from './slots.js';
 import { typeFacts } from './fleet.js';
+import { firstBack } from './living-skies.js';
 
 // Codes made from the letters of a name that no airline has, best first. kind is 'iata' or 'icao'.
 export function codesFor(world, name, kind) {
@@ -17,18 +18,19 @@ export function codesFor(world, name, kind) {
 
 const kept = new WeakMap(), longest = (a) => Math.max(0, ...a.runways.map((r) => r.lengthM));
 // Airports ranked by how many routes a new airline could fill with its first aircraft. Every route is looked at, so it is worked out once.
+// After The Great Reset that is on the first day, when nobody else flies yet and few people do.
 export function homesIn(world) {
-  if (kept.has(world.airports)) return kept.get(world.airports);
+  if (kept.has(world.living)) return kept.get(world.living); const { on } = world.living;
   const { homes: rules } = world.founding, first = typeFacts(world, world.founding.firstTypes[0]), busy = world.airports.filter((a) => longest(a) >= first.runwayM).map((a) => ({ a, ...airportPeople(world, a) })).sort((x, y) => y.people - x.people), seats = rules.flightsAWeek * first.seats;
   const list = busy.slice(0, rules.busiest).map(({ a, people, known, domestic }) => {
     let routes = 0, room = 0;
     for (const { a: b } of busy) {
       if (a === b) continue; const m = marketFor(world, a, b); if (m.km > first.rangeKm || m.km < rules.shortestKm) continue;
-      const full = Math.min(1, (m.peopleAWeek * rules.flightsAWeek) / (rules.flightsAWeek + m.rivalFlightsAWeek) / seats); room += full; if (full >= rules.fullShare) routes += 1;
+      const full = Math.min(1, (on ? m.peopleAWeek * firstBack(world, m.peopleAWeek) : (m.peopleAWeek * rules.flightsAWeek) / (rules.flightsAWeek + m.rivalFlightsAWeek)) / seats); room += full; if (full >= rules.fullShare) routes += 1;
     }
-    return { airport: a, people, known, domestic, routes, room, based: airlinesIn(world).filter((x) => x.bases?.[a.iata]).length, slots: needsSlot(world, a.iata, false), gates: gatesAt(world, a.iata).filter((g) => holderOf(world, a.iata, g) === 'offered').length, weekly: airportWeekly(world, a) };
+    return { airport: a, people, known, domestic, routes, room, based: airlinesIn(world).filter((x) => x.bases?.[a.iata]).length, slots: needsSlot(world, a.iata, false), gates: gatesAt(world, a.iata).filter((g) => holderOf(world, a.iata, g, on ? { living: {} } : null) === 'offered').length, weekly: airportWeekly(world, a) };
   }).sort((x, y) => y.routes - x.routes || y.room - x.room);
-  kept.set(world.airports, list); return list;
+  kept.set(world.living, list); return list;
 }
 // The best homes in one part of the region. The last part is everywhere the others leave out.
 export function homesFor(world, area) {

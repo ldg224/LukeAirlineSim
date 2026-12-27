@@ -48,7 +48,7 @@ export const slots = {
   },
   problems(world, save, week, now) {
     if (!save.slots) return []; const got = slotsFor(world, save, week, now), times = (n) => `${WEEK[n.day]} ${clock(world, n.box)}`;
-    if (got.full.length) return got.full.map((n) => { const near = nearestFree(world, got.held, n); return { title: `No Slot Left at ${city(world, n.at)}`, text: `${times(n)} is full. ${near === null ? 'No other time is free that day.' : `The nearest free time is ${clock(world, near)}.`} You can also ask another airline for one on Slot Holdings.`, f: { n: n.n, day: n.flightDay }, slot: { at: n.at, day: n.day, box: n.box }, swapFree: true }; });
+    if (got.full.length) return got.full.map((n) => { const near = nearestFree(world, got.held, n, save); return { title: `No Slot Left at ${city(world, n.at)}`, text: `${times(n)} is full. ${near === null ? 'No other time is free that day.' : `The nearest free time is ${clock(world, near)}.`} You can also ask another airline for one on Slot Holdings.`, f: { n: n.n, day: n.flightDay }, slot: { at: n.at, day: n.day, box: n.box }, swapFree: true }; });
     return got.cost > Math.max(0, save.cash) ? [{ title: 'Not Enough Cash for Slots', text: 'The slots for these flights cost more than you have.', swapFree: true }] : [];
   },
   tells: {
@@ -63,19 +63,19 @@ export const slots = {
 export const wantedSlots = (at, boxes, days) => days.flatMap((day) => boxes.map((box) => ({ at, day, box })));
 export function takeSlots(world, save, mine, out, { at, boxes, days }) {
   if (!slotAirport(world, at) || !days.length) return { problem: { kind: 'days' } };
-  const got = getSlots(world, mine.list, [...mine.list.map(({ at: a, day, box: b }) => ({ at: a, day, box: b })), ...wantedSlots(at, boxes, days)], out.day), had = new Set(mine.list.map((s) => s.id)); if (got.full.length) return { problem: { kind: 'full', full: got.full } };
+  const got = getSlots(world, mine.list, [...mine.list.map(({ at: a, day, box: b }) => ({ at: a, day, box: b })), ...wantedSlots(at, boxes, days)], out.day, save), had = new Set(mine.list.map((s) => s.id)); if (got.full.length) return { problem: { kind: 'full', full: got.full } };
   if (!out.canPay(got.cost)) return { problem: { kind: 'cash', short: got.cost - save.cash } };
   keep(mine, got.held); for (const s of mine.list) if (!had.has(s.id)) s.paidAt = out.at; const count = days.length * boxes.length; if (got.cost) out.pay('slots', got.cost, { airport: at, count }); return { cost: got.cost, count };
 }
 // Another airline's slot, in a half hour with none left: for cash, or for one of yours that nobody uses.
 export function fromOthers(world, save, mine, out, { at, box, day, give }) {
-  if (boxClosed(world, at, box)) return { problem: { kind: 'closed' } }; if (slotsLeft(world, mine.list, at, day, box) > 0) return { problem: { kind: 'free' } };
+  if (boxClosed(world, at, box)) return { problem: { kind: 'closed' } }; if (slotsLeft(world, mine.list, at, day, box, save) > 0) return { problem: { kind: 'free' } };
   const mineToo = give && swapsFor(world, save, { at, box, day }, out.at).find((x) => x.slot.id === give); if (give && !mineToo?.fair) return { problem: { kind: 'swap' } };
-  const cost = give ? 0 : othersPrice(world, at, day, box); if (!out.canPay(cost)) return { problem: { kind: 'cash', short: cost - save.cash } };
+  const cost = give ? 0 : othersPrice(world, at, day, box, save); if (!out.canPay(cost)) return { problem: { kind: 'cash', short: cost - save.cash } };
   keep(mine, [...mine.list.filter((s) => s.id !== give), { at, day, box, since: out.day, paid: give ? mineToo.slot.paid : cost, paidAt: out.at, bought: true }]); if (cost) out.pay('slots', cost, { airport: at, count: 1 }); return { cost };
 }
 // Your slots at the same airport that no flight uses, and whether the other airline would take each one.
-export const swapsFor = (world, save, { at, box, day }, now) => slotsInUse(world, save, now).spare.filter((s) => s.at === at).map((slot) => ({ slot, fair: slotPrice(world, at, slot.day, slot.box) >= world.slots.others.swapFrom * slotPrice(world, at, day, box) }));
+export const swapsFor = (world, save, { at, box, day }, now) => slotsInUse(world, save, now).spare.filter((s) => s.at === at).map((slot) => ({ slot, fair: slotPrice(world, at, slot.day, slot.box, save) >= world.slots.others.swapFrom * slotPrice(world, at, day, box, save) }));
 export function giveBack(world, save, mine, out, ids) {
   const spare = new Set(slotsInUse(world, save, out.at).spare.map((s) => s.id)); if (!ids.length || ids.some((id) => !spare.has(id))) return { problem: { kind: 'used' } };
   const back = mine.list.filter((s) => ids.includes(s.id)).reduce((n, s) => n + refundOf(world, s, out.at), 0); mine.list = mine.list.filter((s) => !ids.includes(s.id)); if (back) out.receive('slots', back, { count: ids.length }); return { count: ids.length, back };

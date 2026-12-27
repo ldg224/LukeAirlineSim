@@ -1,6 +1,6 @@
 // The airline itself (name, codes, description, home and hubs), how it is run, light or dark, backups and credits.
 import { esc, icon, pageHead, placeName } from '../dom.js';
-import { backupOf, openBackup } from '../sisters.js';
+import { backupOf, openBackup, wrongBackup } from '../sisters.js';
 import { segment } from '../money.js';
 import { bindPicker, searchAirports } from '../picker.js';
 import { checkFounding, checkTaken } from '../../sim/airline.js';
@@ -59,7 +59,7 @@ export function show(root, ctx) {
   $('#numbers').onchange = (e) => set((mine) => { mine.numbers = { id: e.target.value, ...(e.target.value === 'own' ? { start: '' } : {}) }; });
   if (way.id === 'own') { $('#start').oninput = (e) => { $('[data-next]').innerHTML = says({ id: 'own', start: e.target.value }); }; $('.set-own').onsubmit = (e) => { e.preventDefault(); const numbers = { id: 'own', start: $('#start').value }; if (next(numbers)) set((mine) => { mine.numbers = numbers; }, 'New aircraft will be numbered this way.'); }; }
   $('[data-backup]').onclick = async () => { const text = backupOf((await ctx.sisters.all()).map((x) => x.save)), link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); link.download = `${game.backupName}-${a.iata}-${new Date(now()).toISOString().split('T')[0]}.json`; link.click(); URL.revokeObjectURL(link.href); };
-  $('[data-restore]').onchange = async (e) => { try { await replaceSave(openBackup(world, await e.target.files[0].text())); notice('Backup brought back.'); } catch { notice(`That file is not a ${game.name} backup. Nothing was changed.`); e.target.value = ''; } };
+  $('[data-restore]').onchange = async (e) => { try { await replaceSave(openBackup(world, await e.target.files[0].text())); notice('Backup brought back.'); } catch (error) { notice(`${wrongBackup(world, error)} Nothing was changed.`); e.target.value = ''; } };
   const end = $('[data-end]'), ask = (sure) => {
     end.innerHTML = sure ? `<p class="lead">${[a, ...save.sisters.others].map((x) => esc(x.name)).join(' and ')} will be removed from ${online ? 'your account' : 'this browser'} for good. Only a backup can bring it back.</p><p class="actions"><button type="button" class="button is-bad" data-yes>${save.sisters.others.length ? 'Remove All My Airlines' : 'Remove My Airline'}</button><button type="button" class="button" data-no>Keep My Airline</button></p>`
       : `<p class="lead">Removes ${esc(a.name)} so you can start a new airline.</p><p class="actions"><button type="button" class="button is-bad" data-ask>Start Again</button></p>`;

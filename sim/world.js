@@ -36,5 +36,5 @@ export function rankingOf(world, save, now, id, others = []) {
   return order(today).map((x, i) => ({ ...x, place: i + 1, value: x[id], moved: isLiving(save) || (x.yours && !known) ? null : was.has(key(x)) ? was.get(key(x)) - i : 'new' }));
 }
 // Kilograms of freight a week people want to send on some routes, both ways.
-export const freightWanted = (world, routes) => add([...routes], (id) => { const [a, b] = id.split('-'); return wantedAWeek(world, a, b).kg + wantedAWeek(world, b, a).kg; });
+export const freightWanted = (world, routes, save) => add([...routes], (id) => { const [a, b] = id.split('-'); return wantedAWeek(world, a, b, save).kg + wantedAWeek(world, b, a, save).kg; });
 export const newRoutes = (world, save, now) => new Set(changesIn(world, save, localAt(now, homeZone(world, save)).day).opened.map((x) => x.route)).size;

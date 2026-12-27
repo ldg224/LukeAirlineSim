@@ -4,6 +4,7 @@ import { MINUTE, DAY, WEEK, weekday, localAt, minutesOf, isWithin } from './cloc
 import { chance } from './chance.js';
 import { planFor } from './live.js';
 import { flightsBetween, refMonday } from './timetable.js';
+import { slotsTaken } from './living-views.js';
 
 const allDay = 24 * 60, spot = (x) => `${x.at}|${x.day}|${x.box}`, sameDay = (x) => `${x.at}|${x.day}`, inTime = (a, b) => a.day - b.day || a.box - b.box;
 export const slotAirport = (world, iata) => world.slots.airports.find((a) => a.iata === iata);
@@ -35,8 +36,11 @@ export function matchSlots(held, needs) {
   return { used, missing: missing.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : inTime(a, b))), spare: [...left.values()].flat() };
 }
 
-// How much of a half hour other airlines want, from 0 to over 1. Each airport's own quiet and busy half hours never change.
-function wanted(world, airport, day, box) {
+// How many slots a half hour has for everyone together.
+export const boxRoom = (world, iata, box) => (boxClosed(world, iata, box) ? 0 : Math.floor((slotAirport(world, iata).perHour * world.slots.boxMinutes) / 60));
+// How much of a half hour other airlines want, from 0 to over 1. After The Great Reset it is what they really use. Before it, each airport's own quiet and busy half hours never change.
+function wanted(world, airport, day, box, save) {
+  if (save?.living) { const room = boxRoom(world, airport.iata, box); return room ? slotsTaken(world, save, airport.iata)[box] / room : 1; }
   const { day: points, week, luck, boxMinutes } = world.slots, at = box * boxMinutes, i = points.findIndex(([t]) => minutesOf(t) > at), [t0, a] = points[i - 1], [t1, b] = points[i], shape = a + ((b - a) * (at - minutesOf(t0))) / (minutesOf(t1) - minutesOf(t0));
   return Math.max(0, airport.busy * shape * week[WEEK[day]] + luck * (chance(`slots:${airport.iata}:${day}:${box}`, world.chance) - 1 / 2));
 }
@@ -45,30 +49,30 @@ export function boxClosed(world, iata, box) {
   const rule = world.curfews.curfews.find((c) => c.iata === iata); return Boolean(rule) && isWithin(box * world.slots.boxMinutes, { from: rule.internationalArrivalsFrom ?? rule.from, until: rule.until });
 }
 // How many slots nobody has in one half hour. The ones an airline got from another airline were never free, so they don't count.
-export function slotsLeft(world, held, iata, day, box) {
+export function slotsLeft(world, held, iata, day, box, save) {
   const a = slotAirport(world, iata); if (boxClosed(world, iata, box)) return 0;
-  const room = (a.perHour * world.slots.boxMinutes) / 60; return Math.max(0, Math.floor(room * Math.max(0, 1 - wanted(world, a, day, box))) - held.filter((s) => !s.bought && s.at === iata && s.day === day && s.box === box).length);
+  const room = (a.perHour * world.slots.boxMinutes) / 60; return Math.max(0, (save?.living ? boxRoom(world, iata, box) - slotsTaken(world, save, iata)[box] : Math.floor(room * Math.max(0, 1 - wanted(world, a, day, box)))) - held.filter((s) => !s.bought && s.at === iata && s.day === day && s.box === box).length);
 }
-export function slotPrice(world, iata, day, box) {
-  const a = slotAirport(world, iata), { quietTimes, busyTimes, roundTo } = world.slots.price, share = Math.min(1, wanted(world, a, day, box)); return Math.round((a.price * (quietTimes + (busyTimes - quietTimes) * share * share)) / roundTo) * roundTo;
-}
-export const othersPrice = (world, iata, day, box) => slotPrice(world, iata, day, box) * world.slots.others.priceTimes;
+// What a slot costs when this share of them is wanted.
+export function priceAt(world, iata, share) { const { quietTimes, busyTimes, roundTo } = world.slots.price; return Math.round((slotAirport(world, iata).price * (quietTimes + (busyTimes - quietTimes) * share * share)) / roundTo) * roundTo; }
+export const slotPrice = (world, iata, day, box, save) => priceAt(world, iata, Math.min(1, wanted(world, slotAirport(world, iata), day, box, save)));
+export const othersPrice = (world, iata, day, box, save) => slotPrice(world, iata, day, box, save) * world.slots.others.priceTimes;
 // The nearest half hour that day with a slot left, or null.
-export function nearestFree(world, held, { at, day, box }) {
-  for (let away = 1; away < boxesADay(world); away++) for (const b of [box + away, box - away]) if (b >= 0 && b < boxesADay(world) && slotsLeft(world, held, at, day, b) > 0) return b;
+export function nearestFree(world, held, { at, day, box }, save) {
+  for (let away = 1; away < boxesADay(world); away++) for (const b of [box + away, box - away]) if (b >= 0 && b < boxesADay(world) && slotsLeft(world, held, at, day, b, save) > 0) return b;
   return null;
 }
 
 // How the missing slots would be got, cheapest way first: a spare one that day moves to the new time for the difference in price (a small move works even when the time is full), then the free ones for new airlines, then cash.
 // Gives { held, takes: [{ at, day, box, how, price }], cost, full }. full lists the flights that can't have one.
-export function getSlots(world, held, needs, day) {
+export function getSlots(world, held, needs, day, save) {
   const { missing, spare } = matchSlots(held, needs), takes = [], full = [], { boxes } = world.slots.smallMove, away = (s, n) => Math.abs(s.box - n.box); let next = [...held];
   // Full times choose first, because only a slot close by can move into one. Each flight takes the nearest spare slot.
-  const isFull = (n) => slotsLeft(world, held, n.at, n.day, n.box) < 1, inTurn = [...missing.filter(isFull), ...missing.filter((n) => !isFull(n))];
+  const isFull = (n) => slotsLeft(world, held, n.at, n.day, n.box, save) < 1, inTurn = [...missing.filter(isFull), ...missing.filter((n) => !isFull(n))];
   for (const n of inTurn) {
-    const none = slotsLeft(world, next, n.at, n.day, n.box) < 1, old = spare.filter((s) => sameDay(s) === sameDay(n) && (!none || away(s, n) <= boxes)).sort((a, b) => away(a, n) - away(b, n) || a.box - b.box)[0]; if (none && !old) { full.push(n); continue; }
-    const price = slotPrice(world, n.at, n.day, n.box); if (old) spare.splice(spare.indexOf(old), 1);
-    if (old) { const { bought, idleSince, ...kept } = old, more = Math.max(0, price - slotPrice(world, old.at, old.day, old.box)); next = next.map((s) => (s === old ? { ...kept, box: n.box, paid: old.paid + more, ...(none ? { bought: true } : {}) } : s)); takes.push({ ...n, how: 'moved', price: more }); continue; }
+    const none = slotsLeft(world, next, n.at, n.day, n.box, save) < 1, old = spare.filter((s) => sameDay(s) === sameDay(n) && (!none || away(s, n) <= boxes)).sort((a, b) => away(a, n) - away(b, n) || a.box - b.box)[0]; if (none && !old) { full.push(n); continue; }
+    const price = slotPrice(world, n.at, n.day, n.box, save); if (old) spare.splice(spare.indexOf(old), 1);
+    if (old) { const { bought, idleSince, ...kept } = old, more = Math.max(0, price - slotPrice(world, old.at, old.day, old.box, save)); next = next.map((s) => (s === old ? { ...kept, box: n.box, paid: old.paid + more, ...(none ? { bought: true } : {}) } : s)); takes.push({ ...n, how: 'moved', price: more }); continue; }
     const free = next.filter((s) => sameDay(s) === sameDay(n)).length < world.slots.newAirline.freeADay, paid = free ? 0 : price;
     next.push({ at: n.at, day: n.day, box: n.box, since: day, paid }); takes.push({ ...n, how: free ? 'free' : 'cash', price: paid });
   }
@@ -76,5 +80,5 @@ export function getSlots(world, held, needs, day) {
 }
 const weeksOf = (save, week) => [...save.timetables.filter((t) => t.aircraft !== week?.aircraft), ...(week ? [week] : [])];
 // What starting this week would do to the airline's slots.
-export const slotsFor = (world, save, week, now) => (touches(world, week.legs) ? getSlots(world, save.slots.list, slotsNeeded(world, save, weeksOf(save, week), refMonday(now) * DAY), 0) : { held: save.slots.list, takes: [], full: [], cost: 0 });
+export const slotsFor = (world, save, week, now) => (touches(world, week.legs) ? getSlots(world, save.slots.list, slotsNeeded(world, save, weeksOf(save, week), refMonday(now) * DAY), 0, save) : { held: save.slots.list, takes: [], full: [], cost: 0 });
 export const slotsInUse = (world, save, now) => matchSlots(save.slots.list, slotsNeeded(world, save, save.timetables, refMonday(now) * DAY));

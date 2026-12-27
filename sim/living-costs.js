@@ -1,15 +1,16 @@
 // What a flight costs and earns the airlines that run themselves, by the same rules as the player's flights (sim/costs.js). They look at tens of thousands of flights a week, so each part
 // is worked out once and kept, and tests/living-costs.test.js holds the answers against the game's own.
 import { curve } from './cabin.js';
+import { averageFeel, cleaningCost, cleaningOf, seatsPerHour } from './cabin-care.js';
 import { roomFor, usualRate } from './cargo.js';
-import { DAY, WEEK } from './clock.js';
+import { DAY, HOUR, WEEK } from './clock.js';
 import { airportWeekly, flightCosts } from './costs.js';
 import { airportOf, headCharges, marketFor } from './demand.js';
 import { upkeepTimes } from './engines.js';
 import { craftOf, typeFacts } from './fleet.js';
 import { perKg } from './fuel.js';
 import { flightHours } from './geo.js';
-import { fuelFor } from './ground.js';
+import { fuelFor, groundTime } from './ground.js';
 import { hourlyUpkeep } from './maintenance.js';
 import { contractTurn, crewOn, flyingPay, handledSeats, pilotsOn, ratingOf, tierOf } from './personnel.js';
 import { wantedShares } from './seating.js';
@@ -46,7 +47,7 @@ export const kindOf = (world, plane) => keep(world, 'kind', [plane.type, plane.c
   for (const c of craft.cabins) { seats.set(c.class, (seats.get(c.class) ?? 0) + c.seats); comfort.set(c.class, c.extraComfort ?? 0); }
   const landings = new Map(), { economy: { costTimes }, maintenance: { shares } } = world, airports = (to, km) => flightCosts(world, craft, { from: to, to, km, abroad: false, hours: 0, leavesAt: 0 }, 0).airports, [any] = world.airports, still = airports(any, 0);
   const perHour = new Map(), crewFor = (hours) => { const n = pilotsOn(world, hours); if (!perHour.has(n)) perHour.set(n, flyingPay(world, {}, craft, body, hours) / hours); return perHour.get(n) * hours; }, upkeepHour = hourlyUpkeep(world, craft);
-  return { flights: [], parts: {}, routes: keep(world, 'cabins', plane.cabin ? JSON.stringify(plane.cabin) : plane.came, () => ({})), ground: contractTurn(world, handledSeats(craft)), upkeepHour, everydayHour: upkeepHour * shares.everyday, crewFor, wayKm: airports(any, 1) - still, landing: (iata) => { if (!landings.has(iata)) landings.set(iata, airports(airportOf(world, iata), 0)); return landings.get(iata); }, fuel: (km) => fuelFor(world, craft, km) * costTimes.fuel,
+  return { flights: [], care: {}, parts: {}, routes: keep(world, 'cabins', plane.cabin ? JSON.stringify(plane.cabin) : plane.came, () => ({})), ground: contractTurn(world, handledSeats(craft)), upkeepHour, everydayHour: upkeepHour * shares.everyday, crewFor, wayKm: airports(any, 1) - still, landing: (iata) => { if (!landings.has(iata)) landings.set(iata, airports(airportOf(world, iata), 0)); return landings.get(iata); }, fuel: (km) => fuelFor(world, craft, km) * costTimes.fuel,
     key: `${plane.type} ${plane.cabin ? JSON.stringify(plane.cabin) : plane.came} ${body.engines}`, type: plane.type, body: facts.body, plane: body, craft, seats: craft.seats, rangeKm: craft.rangeKm ?? facts.rangeKm, runwayM: facts.runwayM, classes: world.cabin.classes.filter((c) => seats.has(c.id)).map((c) => ({ id: c.id, seats: seats.get(c.id), comfort: comfort.get(c.id) })) };
 });
 export const reaches = (world, kind, r) => r.km <= kind.rangeKm / world.airlines.rules.rangeSpareTimes && r.runwayM >= kind.runwayM;
@@ -56,6 +57,16 @@ export const flightOn = (world, kind, r) => (kind.flights[r.n] ??= flightFor(wor
 function flightFor(world, kind, r) {
   const hours = flightHours(r.km, kind.craft, world.flying), airports = (kind.landing(r.ends[0]) + kind.landing(r.ends[1])) / 2 + kind.wayKm * r.km;
   return { hours, fuelKg: kind.fuel(r.km), fixed: airports + kind.crewFor(hours) + kind.ground + kind.everydayHour * hours, room: [0, kind.seats].map((people) => roomFor(world, kind.craft, people, r.km)) };
+}
+// How an airline's style of service keeps this cabin: level is how it cleans, seatsHour what new seats cost for each hour in the air, lost the share of a week spent fitting them for each hour flown, and feel what passengers think of it all, on average.
+export const careOf = (world, kind, style) => (kind.care[style] ??= careFor(world, kind, style));
+function careFor(world, kind, style) {
+  const level = cleaningOf(world, newProfile(world, 1, style, style)), { cost, ground } = seatsPerHour(world, kind.type, kind.plane.cabin ?? world.cabin.starts.find((s) => s.id === kind.plane.came), level); return { level, seatsHour: cost, lost: ground / (WEEK.length * 24), feel: averageFeel(world, level), costs: [], turns: [] };
+}
+// What seats and cleaning add to one flight, and how many minutes longer or shorter than usual the aircraft is cleaned after it.
+export function careOn(world, kind, r, style) { const care = careOf(world, kind, style), { hours } = flightOn(world, kind, r); return (care.costs[r.n] ??= hours * care.seatsHour + cleaningCost(world, care.level, kind.seats, hours)); }
+export function cleansFor(world, kind, r, style) {
+  const care = careOf(world, kind, style); if (care.level.takes === 1) return 0; const flight = { ms: flightOn(world, kind, r).hours * HOUR, km: r.km, abroad: r.abroad }, minutes = (times) => groundTime(world, kind.craft, flight, flight, 1, times).minutes; return (care.turns[r.n] ??= minutes(care.level.takes) - minutes(1));
 }
 const lastPrice = new WeakMap();
 export function fuelPrice(world, at) { const last = lastPrice.get(world.flightCosts); if (last?.at === at) return last.price; const price = perKg(world, at); lastPrice.set(world.flightCosts, { at, price }); return price; }
@@ -89,8 +100,8 @@ const classFacts = (world, r) => (once(world, 'classFacts', () => [])[r.n] ??= {
 // and so do some of those who find a class worth less than another for what it costs. worth is how much lower the fare feels for what the airline gives.
 export const classesOn = (world, kind, r, style) => ((kind.routes[style] ??= [])[r.n] ??= classesFor(world, kind, r, style));
 function classesFor(world, kind, r, style) {
-  const { shares, times, seat } = classFacts(world, r), mine = serviceOn(world, r, style, kind), theirs = style === world.service.usual ? mine : serviceOn(world, r, world.service.usual, kind);
-  const list = kind.classes.map((c, i) => ({ ...c, times: times.get(c.id), net: mine[i].net, worth: mine[i].worth - theirs[i].worth + c.comfort * seat * world.service.cabins[c.id].careTimes })), here = new Map(list.map((c) => [c.id, c])), worth = add(list, (c) => c.seats * c.worth) / add(list, (c) => c.seats * c.times);
+  const { shares, times, seat } = classFacts(world, r), mine = serviceOn(world, r, style, kind), theirs = style === world.service.usual ? mine : serviceOn(world, r, world.service.usual, kind), { feel } = careOf(world, kind, style);
+  const list = kind.classes.map((c, i) => ({ ...c, times: times.get(c.id), net: mine[i].net, worth: mine[i].worth - theirs[i].worth + (c.comfort + feel) * seat * world.service.cabins[c.id].careTimes })), here = new Map(list.map((c) => [c.id, c])), worth = add(list, (c) => c.seats * c.worth) / add(list, (c) => c.seats * c.times);
   const { classes, movesShare } = world.cabinFares, fare = usualFare(world, r, 0), feels = (price, more) => Math.max(price - more, price * world.demand.leastFeltShare), usual = feels(fare, worth); let waiting = 0;
   for (const { id } of world.cabin.classes) { const c = here.get(id), wanted = (shares.get(id) ?? 0) + waiting; if (!c) { waiting = wanted; continue; } c.share = Math.max(0, wanted * (usual / (feels(fare * c.times, c.worth) / c.times)) ** classes[id].power); waiting = (wanted - c.share) * movesShare; }
   if (list.length === 1 && list[0].id === world.cabin.classes.at(-1).id) list[0].share = 1;

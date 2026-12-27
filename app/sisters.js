@@ -5,21 +5,27 @@ import { openText, put, putRaw } from './shelf.js';
 import { readText } from './store.js';
 import { isUsableSave, bringForward } from '../sim/airline.js';
 import { worldFor } from '../sim/faces.js';
+import { isLiving } from '../sim/living.js';
 import { inTurns } from './catch-up.js';
 import { HOUR } from '../sim/clock.js';
 import { act, inSteps } from '../sim/live.js';
 import { cantClose, crossOff, idOf, learn, newSister, receive, send, summaryOf } from '../sim/systems/sisters.js';
 
 const OPEN = 'list', FIRST = 1;
+// An airline from before The Great Reset can't be played in the world after it. It is recognised, so the player is told why.
+const isFromBefore = (world, save) => world.living.on && !isLiving(save);
 // Every airline in a backup, the first one first. A backup of one airline is that airline by itself, and one downloaded with an account has them by the name they are saved under.
 export function openBackup(world, text) {
   const { game } = world.settings, found = unpack(text), parts = found.parts && Object.entries(found.parts).filter(([key]) => key === game.saveKey || Number(key.slice(game.sistersKey.length))).sort(([a], [b]) => (b === game.saveKey) - (a === game.saveKey) || (a < b ? -1 : 1)).map(([, value]) => unpack(value));
-  const all = found.airlines ?? parts ?? [found]; if (!all.length || all.length > world.sisters.most || new Set(all.map(idOf)).size < all.length || !all.every((s) => isUsableSave(s, game.saveVersion, world))) throw new Error('Not a backup'); return all;
+  const all = found.airlines ?? parts ?? [found]; if (!all.length || all.length > world.sisters.most || new Set(all.map(idOf)).size < all.length || !all.every((s) => isUsableSave(s, game.saveVersion, world))) throw new Error('Not a backup'); if (all.some((s) => isFromBefore(world, s))) throw Object.assign(new Error('An airline from before the reset'), { isOld: true }); return all;
 }
+// What to tell a player whose backup couldn't be opened.
+export const wrongBackup = (world, error) => (error.isOld ? 'That airline flew before The Great Reset, so it can’t be opened now.' : `That file is not a ${world.settings.game.name} backup.`);
 export const backupOf = (all) => JSON.stringify(all.length > 1 ? { airlines: all } : all[0], null, 2);
 
+// past(name) is told when the airline to open is from before The Great Reset: it stays where it is until another is started.
 // current() is the airline being played, and swap(next) puts a changed one in its place on the screen. opening() is true while another is chosen but isn't on the screen yet.
-export function makeSisters({ world, now, current, swap, changed, unread, opening = () => false }) {
+export function makeSisters({ world, now, current, swap, changed, unread, past = () => {}, opening = () => false }) {
   const { game, ui } = world.settings, places = Array.from({ length: world.sisters.most }, (_, i) => FIRST + i), keyOf = (place) => (place === FIRST ? game.saveKey : `${game.sistersKey}${place}`), used = () => places.filter((p) => readText(keyOf(p)));
   const chosen = () => { const place = Number(readText(`${game.sistersKey}${OPEN}`)); return used().includes(place) ? place : (used()[0] ?? FIRST); };
   // turn goes up whenever the player opens another airline or takes one away. A move still under way then stops where it is, as if the page had closed, and is finished the next time (settle).
@@ -27,7 +33,7 @@ export function makeSisters({ world, now, current, swap, changed, unread, openin
   const write = (at, save) => new Promise((done) => { put(keyOf(at), pack(save, game.packFromLetters), game.squashFromLetters, done); });
   async function read(at) {
     const text = readText(keyOf(at)); if (!text) return null;
-    try { const found = unpack(await openText(text)); if (isUsableSave(found, game.saveVersion, world)) return bringForward(found, world); } catch { /* handled below */ }
+    try { const found = unpack(await openText(text)); if (isUsableSave(found, game.saveVersion, world)) { if (!isFromBefore(world, found)) return bringForward(found, world); past(found.airline.name); return null; } } catch { /* handled below */ }
     // Never throw away a save we can't read: keep a copy beside it.
     putRaw(`${game.saveKey}.unreadable${at === FIRST ? '' : `.${at}`}`, text); unread(); return null;
   }
