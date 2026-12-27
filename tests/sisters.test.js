@@ -17,7 +17,7 @@ function airline(pair = ['MEL', 'SYD'], spare = 5, cash = 1e8) {
   const legs = fillWeek(planFor(world, save.fleet[0], save), ...pair, new Set(), start), id = routeId(...pair), ends = id.split('-'), next = startWeek(save, { aircraft: 1, legs, fares: { [id]: { ends, fares: ends.map((c) => Math.round(marketOf(world, ...ends).fare(airportOf(world, c), start))) } } }, start, world); assert.equal(next.problem, undefined); return next.save;
 }
 // The game as main.js runs it: one airline on the screen, and the rest in the browser.
-function open(save, at) { let screen = save, time = at; const told = [], s = makeSisters({ world, now: () => time, current: () => screen, swap: (next) => { screen = Object.assign(screen, next); }, changed: (flown) => told.push(flown === true), unread: () => assert.fail('unreadable') }); return { s, told, get save() { return screen; }, tick: (ms) => { time += ms; }, async load() { s.again(true); screen = await s.read(); } }; }
+function open(save, at) { let g, screen = save, time = at; const told = [], s = makeSisters({ world, now: () => time, opening: () => Boolean(g?.opening), current: () => screen, swap: (next) => { if (next.sisters.sent.length) g.moving = true; screen = Object.assign(screen, next); }, changed: (flown) => { told.push(flown === true); g.on?.(); }, unread: () => assert.fail('unreadable') }); g = { s, told, get save() { return screen; }, tick: (ms) => { time += ms; }, async load() { s.again(); screen = await s.read(); } }; return g; }
 const fresh = (save) => { kept.clear(); room = Infinity; stopAfter = Infinity; writes = 0; kept.set(game.saveKey, pack(save, game.packFromLetters)); return open(copy(save), start + DAY); };
 const every = async (g) => (await g.s.all()).map((x) => x.save), total = (all) => all.reduce((n, s) => n + s.cash, 0), planes = (all) => all.flatMap((s) => s.fleet.map((a) => a.registration)).sort(), saved = async () => { const g = open(null, start + DAY); await g.load(); return g; };
 
@@ -61,6 +61,26 @@ test('a receipt counts once, and an airline only closes when it is empty', async
 });
 test('if the first airline goes, the next takes its place under the first name', async () => {
   const g = fresh(airline()); await g.s.start(input, 7e6); g.s.drop(); assert.deepEqual([...kept.keys()], [game.saveKey]); const next = await saved(); assert.equal(next.save.airline.name, 'Second Air');
+});
+// The player leaves the open airline, or opens the other one, at each moment a move between the two saves something. What is left must be as if the page had closed just then.
+for (const [what, act2] of [['leaving an airline', (g) => g.s.drop()], ['opening the other airline', (g) => g.s.choose(2)]]) test(`${what} while money is still moving never brings one back or mixes the two up`, async () => {
+  let stopped = 0; for (let n = 1; n < 6; n++) {
+    const g = fresh(airline()); await g.s.start(input, 7e6); const [a, b] = await every(g), before = total([a, b]); let calls = 0, then; g.on = () => { calls += 1; if (calls === n) { g.on = null; act2(g); then = g.load(); } }; await g.s.move(idOf(a), idOf(b), { amount: 1e6 }); g.on = null; if (calls < n) break; stopped++; await then; await g.s.settle();
+    const left = await every(await saved()), names = left.map((s) => s.airline.name); if (what === 'leaving an airline') { assert.deepEqual(names, ['Second Air'], `moment ${n}`); assert.ok([b.cash, b.cash + 1e6].includes(left[0].cash)); } else { assert.deepEqual(names, ['First Air', 'Second Air'], `moment ${n}`); assert.equal(total(left), before); assert.deepEqual(left.map((s) => s.fleet.length), [a, b].map((s) => s.fleet.length)); } assert.equal(g.save.airline.name, 'Second Air');
+  } assert.ok(stopped >= 3);
+});
+test('a second move waiting its turn, or asked for while the other airline is still opening, changes nothing', async () => {
+  const g = fresh(airline()); await g.s.start(input, 7e6); const [a, b] = await every(g), before = total([a, b]), ids = [idOf(a), idOf(b)], third = []; g.on = () => { g.on = null; g.opening = true; g.s.choose(2); third.push(g.s.move(...ids, { amount: 3e6 }), g.s.settle()); };
+  const both = await Promise.all([g.s.move(...ids, { amount: 1e6 }), g.s.move(...ids, { amount: 2e6 })]); assert.equal(both[1].problem.kind, 'gone'); assert.equal((await third[0]).problem.kind, 'gone'); await third[1]; await g.load(); g.opening = false; await g.s.settle();
+  const left = await every(await saved()); assert.deepEqual(left.map((s) => s.airline.name), ['First Air', 'Second Air']); assert.equal(total(left), before); assert.equal(left[1].cash, b.cash + 1e6);
+});
+test('opening an airline while it is being closed never loses its money', async () => {
+  let stopped = 0; for (let n = 1; n < 6; n++) {
+    const g = fresh(airline()); await g.s.start(input, 7e6); const all = await every(g), before = total(all); let calls = 0, then; g.on = () => { calls += 1; if (calls === n) { g.on = null; g.s.choose(g.s.count()); then = g.load(); } }; await g.s.close(idOf(all[1])); g.on = null; if (calls < n) break; stopped++; await then; await g.s.settle(); assert.equal(total(await every(await saved())), before, `moment ${n}`);
+  } assert.ok(stopped >= 3);
+});
+test('an airline removed while it is being squashed never leaves a move waiting for ever', async () => {
+  const was = game.squashFromLetters; try { game.squashFromLetters = 1; const g = fresh(airline()); await g.s.start(input, 7e6); const [a, b] = await every(g); g.moving = false; const moved = g.s.move(idOf(a), idOf(b), { amount: 1e6 }); let done = false; moved.finally(() => { done = true; }).catch(() => {}); while (!g.moving) await new Promise(setImmediate); g.s.drop(); await g.load(); for (let i = 0; i < 400 && !done; i++) await new Promise((next) => setTimeout(next, 5)); assert.ok(done); await g.s.settle(); assert.deepEqual((await every(await saved())).map((s) => s.airline.name), ['Second Air']); } finally { game.squashFromLetters = was; }
 });
 test('a backup holds them all, an old one still opens, and one that doesn’t fit changes nothing', async () => {
   const g = fresh(airline()); await g.s.start(input, 7e6); const all = await every(g), text = backupOf(all); assert.deepEqual(openBackup(world, text).map((s) => s.airline.name), ['First Air', 'Second Air']); assert.equal(openBackup(world, backupOf([all[0]])).length, 1); assert.throws(() => openBackup(world, '{"airlines":[]}')); assert.throws(() => openBackup(world, JSON.stringify({ airlines: [all[0], all[0]] })));

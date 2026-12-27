@@ -14,14 +14,26 @@ function listOf({ names, rows }) {
   const shapes = names.map((shape) => shape.map((name) => name.split('.')));
   return rows.map((row) => { const x = {}, shape = shapes[row[0]]; for (let i = 0; i < shape.length; i++) { const [key, inner] = shape[i]; if (inner === undefined) x[key] = row[i + 1]; else (x[key] ??= {})[inner] = row[i + 1]; } return x; });
 }
+// The other airlines' aircraft and routes are lists inside each airline, so each airline's name goes in front of its rows and every airline shares the same shapes. Trips are written as one word: SYD2 is two a day there.
+const named = (airlines, key) => Object.entries(airlines).flatMap(([id, a]) => (key === 'planes' ? a.planes : Object.entries(a.routes).map(([route, x]) => ({ route, ...x }))).map((x) => ({ id, ...x })));
+function livingIn(living) {
+  const bare = Object.fromEntries(Object.entries(living.airlines).map(([id, { planes, routes, ...a }]) => [id, a]));
+  return { ...living, airlines: bare, planes: rowsOf(named(living.airlines, 'planes').map((x) => ({ ...x, trips: x.trips.map((t) => `${t.to}${t.perDay}`).join() }))), routes: rowsOf(named(living.airlines, 'routes')), moves: rowsOf(living.moves), table: { weeks: living.table.map((t) => [t.week, t.places.length]), ...rowsOf(living.table.flatMap((t) => t.places)) } };
+}
+function livingOut({ planes, routes, moves, table, ...living }) {
+  const places = listOf(table), weeks = table.weeks.map(([week, count]) => ({ week, places: places.splice(0, count) }));
+  const airlines = Object.fromEntries(Object.entries(living.airlines).map(([id, a]) => [id, { ...a, planes: [], routes: {} }]));
+  for (const { id, ...x } of listOf(planes)) airlines[id].planes.push({ ...x, trips: x.trips ? x.trips.split(',').map((t) => ({ to: t.match(/^\D+/)[0], perDay: Number(t.match(/\d+$/)[0]) })) : [] });
+  for (const { id, route, ...x } of listOf(routes)) airlines[id].routes[route] = x; return { ...living, airlines, moves: listOf(moves), table: weeks };
+}
 let wasBig = false;
 export function pack(save, fromLetters) {
-  const lists = LISTS.filter((k) => save[k]), rows = () => JSON.stringify({ ...save, packed: lists, ...Object.fromEntries(lists.map((k) => [k, rowsOf(save[k])])) });
+  const lists = LISTS.filter((k) => save[k]), rows = () => JSON.stringify({ ...save, packed: lists, ...Object.fromEntries(lists.map((k) => [k, rowsOf(save[k])])), ...(save.living ? { living: livingIn(save.living) } : {}) });
   // An airline that was big last time nearly always still is. Rows are the shorter way for one, so if those are past the size, so is the plain one, and there is no need to write it out as well.
   if (wasBig) { const packed = rows(); if (packed.length >= fromLetters) return packed; }
   const plain = JSON.stringify(save); wasBig = plain.length >= fromLetters; return wasBig ? rows() : plain;
 }
 export function unpack(text) {
   const { packed, ...save } = JSON.parse(text);
-  return packed ? { ...save, ...Object.fromEntries(packed.map((k) => [k, listOf(save[k])])) } : save;
+  return packed ? { ...save, ...Object.fromEntries(packed.map((k) => [k, listOf(save[k])])), ...(save.living ? { living: livingOut(save.living) } : {}) } : save;
 }

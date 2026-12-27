@@ -113,12 +113,12 @@ test('people who have booked keep their seat and price when things change', () =
 });
 
 test('flights are late as often as the published figure, and spare time helps', async () => {
-  // Eight airlines for a year each at three spare times. None needs another, so they fly side by side.
-  const { spareMinutesBetweenFlights: usual, flightsADay } = world.lateness.tunedFor, now = Date.UTC(2027, 0, 4), names = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8'];
-  const waiting = [0, usual, 45].flatMap((spare) => names.map((iata) => ({ iata, now, trips: flightsADay / 2, spare }))), flown = new Map([0, usual, 45].map((spare) => [spare, []]));
-  const fly = (year) => new Promise((done, failed) => { const one = new Worker(new URL('./late-year.js', import.meta.url), { workerData: year }); one.once('message', done); one.once('error', failed); one.once('exit', (code) => { if (code) failed(new Error(`a year stopped with ${code}`)); }); });
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(names.length, availableParallelism() - 1)) }, async () => { while (waiting.length) { const year = waiting.shift(); flown.get(year.spare).push(await fly(year)); } }));
-  const share = (spare) => { const years = flown.get(spare); assert.equal(years.length, names.length); return (add(years, (x) => x.late) / add(years, (x) => x.all)) * 100; };
+  // Six airlines for a year each, side by side, and each flies the same route with three aircraft: one for each spare time.
+  const { spareMinutesBetweenFlights: usual, flightsADay } = world.lateness.tunedFor, now = Date.UTC(2027, 0, 4), names = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6'], spares = [0, usual, 45], waiting = [...names], flown = [];
+  const fly = (iata) => new Promise((done, failed) => { const one = new Worker(new URL('./late-year.js', import.meta.url), { workerData: { iata, now, trips: flightsADay / 2, spares } }); one.once('message', done); one.once('error', failed); one.once('exit', (code) => { if (code) failed(new Error(`a year stopped with ${code}`)); }); });
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(names.length, availableParallelism() - 1)) }, async () => { while (waiting.length) flown.push(await fly(waiting.shift())); }));
+  // Nearly every flight of the year is counted: a few are called off, or are at an airport that is shut.
+  const share = (spare) => { const years = flown.map((sums) => sums.find((x) => x.spare === spare)), all = add(years, (x) => x.all); assert.equal(years.length, names.length); assert.ok(all > names.length * 365 * flightsADay * 0.97, `${all} flights with ${spare} minutes`); return (add(years, (x) => x.late) / all) * 100; };
   const [none, some, lots] = [share(0), share(usual), share(45)];
   assert.ok(Math.abs(some - world.lateness.targetLatePercent) < 1.5, `${some.toFixed(1)}% late, wanted ${world.lateness.targetLatePercent}%`);
   assert.ok(none > some + 10 && some > lots + 2, `late with no spare time ${none.toFixed(1)}%, ${usual} minutes ${some.toFixed(1)}%, 45 minutes ${lots.toFixed(1)}%`);

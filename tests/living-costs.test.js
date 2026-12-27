@@ -9,6 +9,7 @@ import { flightMoney, total } from '../sim/costs.js';
 import { advance, marketOf, planFor, startWeek } from '../sim/live.js';
 import { cabinsOn } from '../sim/seating.js';
 import { fillWeek } from '../sim/timetable.js';
+import { flownNow } from '../tools/living-routes.mjs';
 import { DAY, WEEK } from '../sim/clock.js';
 import { classesOn, enginesHour, filled, flightOn, freightOn, fuelPrice, kindOf, officeFor, reaches, routesOf, sellOn, usualFare, weeklyFor } from '../sim/living-costs.js';
 
@@ -20,6 +21,7 @@ const close = (mine, game, by, words) => assert.ok(Math.abs(mine - game) <= by, 
 // The game's money for one flight, as the average of both ways.
 const both = ({ kind, r }, by, what) => [0, 1].reduce((sum, x) => { const [from, to] = x ? [...r.ends].reverse() : r.ends, people = Object.values(by).reduce((a, n) => a + n, 0); return sum + what(flightMoney(world, save, { plane: kind.plane, craft: kind.craft, number: 1, from, to, km: r.km, abroad: r.abroad, hours: flightOn(world, kind, r).hours, leavesAt: START, by }, people, 0), airportOf(world, from)) / 2; }, 0);
 
+test('the routes in the file are the ones flown today: if this fails, run node tools/living-routes.mjs', async () => { const now = await flownNow(world); assert.deepEqual(routes.map((r) => r.id), now); assert.ok(routes.every((r) => r.people > 0 && r.market.peopleAWeek === marketOf(world, ...r.ends).peopleAWeek)); });
 test('an empty flight costs exactly what it costs the player, for every cabin there is', () => {
   assert.ok(pairs.length > 1500);
   for (const p of pairs) { const f = flightOn(world, p.kind, p.r), game = both(p, {}, ({ spent }) => total(spent)) - gameFreight(world, save, { craft: p.kind.craft, from: p.r.ends[0], to: p.r.ends[1], km: p.r.km }, 0).handling; const engines = f.hours * enginesHour(world, p.kind, START, START); close((f.fixed + engines + f.fuelKg * fuelPrice(world, START)) / game, 1, 1e-9, `${p.kind.key} on ${p.r.id}`); }
@@ -35,8 +37,8 @@ test('seats fill as they do for the player over a week of busy and quiet days', 
   for (const want of [10, 60, 100, 130, 150, 170, 200, 300, 700]) { const game = WEEK.reduce((sum, d) => sum + likelySold(world, 150, want * world.demand.weekdayTimes[d]), 0) / WEEK.length; close(filled(world, 150, want), game, 0.6, `${want} people for 150 seats`); }
 });
 test('freight pays the same when the same number of flights share it, and fares are the usual ones', () => {
-  for (const { kind, r } of pairs) {
-    const game = gameFreight(world, save, { craft: kind.craft, from: r.ends[0], to: r.ends[1], km: r.km }, 50), theirs = r.today / 2; close(freightOn(world, kind, r, 50, 1 + theirs), game.sales - game.handling, 0.01, `${kind.key} on ${r.id}`);
+  for (const [i, { kind, r }] of pairs.entries()) { const some = Math.round((kind.seats * (i % 5)) / 4);
+    const game = gameFreight(world, save, { craft: kind.craft, from: r.ends[0], to: r.ends[1], km: r.km }, some), theirs = r.today / 2; close(freightOn(world, kind, r, some, 1 + theirs), game.sales - game.handling, 0.01, `${kind.key} on ${r.id}`);
     const m = marketOf(world, ...r.ends); close(usualFare(world, r, START), r.ends.reduce((sum, x) => sum + m.fare(airportOf(world, x), START), 0) / 2, 0.01, r.id);
   }
 });

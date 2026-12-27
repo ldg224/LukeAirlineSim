@@ -57,6 +57,12 @@ test('a change made while saving still goes up', async () => {
   const cloud = fakeCloud(), pc = device(cloud), save = cloud.save; pc.play('one'); cloud.save = async (...a) => { const t = await save(...a); if (a[1].text === 'one') pc.play('two'); return t; };
   await pc.sync.settle(); assert.ok(isWaiting(pc.sync.note())); await pc.sync.settle(); assert.equal(cloud.kept.text, 'two');
 });
+test('an airline removed while it is being saved goes from the account too, and a slow old save never lands on a newer one', async () => {
+  const cloud = fakeCloud(), pc = device(cloud), save = cloud.save; pc.play('one'); cloud.save = async (...a) => { const done = await save(...a); pc.box.delete('save'); pc.sync.changed(false); return done; }; await pc.sync.settle(); assert.ok(isWaiting(pc.sync.note())); cloud.save = save; await pc.sync.settle(); assert.equal(cloud.kept, null); assert.ok(!isWaiting(pc.sync.note())); assert.deepEqual(pc.lost, []);
+  // The PC's save is held up on the way until the phone has saved: it is refused, and the PC says so.
+  const phone = device(cloud); pc.play('two'); await pc.sync.settle(); await phone.sync.settle(); let letGo; cloud.save = async (...a) => { cloud.save = save; await new Promise((go) => { letGo = go; }); return save(...a); };
+  pc.play('old'); const slow = pc.sync.settle(); while (!letGo) await new Promise(setImmediate); phone.play('new'); await phone.sync.settle(); letGo(); await slow; assert.equal(cloud.kept.text, 'new'); assert.equal(pc.has(), 'new'); assert.deepEqual(pc.lost, [true]);
+});
 test('a change made while a newer copy is on its way is told about, never dropped in silence', async () => {
   const cloud = fakeCloud(), pc = device(cloud), phone = device(cloud), load = cloud.load; pc.play('one'); await pc.sync.settle(); await phone.sync.settle(); pc.play('two'); await pc.sync.settle();
   let once = true; cloud.load = async () => { const got = await load(); if (once) { once = false; phone.play('mine'); } return got; }; await phone.sync.settle(); assert.deepEqual(phone.lost, [true]); assert.equal(phone.has(), 'two'); assert.equal(cloud.kept.text, 'two');
