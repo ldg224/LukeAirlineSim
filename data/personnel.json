@@ -21,6 +21,7 @@
     "office": { "name": "Office", "staff": "office staff", "one": "person", "many": "people", "weekly": 1450, "joining": 1500, "base": 3, "staffEach": 25, "airportsEach": 4 },
     "ground": { "name": "Ground Staff", "one": "person", "many": "people", "weekly": 1100, "joining": 1000, "base": 3, "seatsEach": 700 }
   },
+  "planners": { "about": "Maintenance planners, an office job nobody has to fill. weekly is what one costs, whatever the office is paid, and aircraftEach how many aircraft one looks after", "name": "Maintenance Planners", "one": "maintenance planner", "many": "maintenance planners", "weekly": 2000, "aircraftEach": 20 },
   "contract": { "perTurn": 130, "perSeat": 1.5 },
   "pay": { "about": "Pay beside the usual for the job. was is what older saves call their pay levels", "start": 1, "least": 0.8, "most": 1.5, "step": 0.01, "was": { "low": 0.9, "usual": 1, "good": 1.1, "top": 1.25 } },
   "mood": { "start": 50, "most": 100, "perPay": 250, "perShortage": 150, "aDay": 4, "sway": 0.05, "tellEvery": 10, "leaveBelow": 30, "leaveChance": 0.12, "leaveShare": 0.05, "looks": [{ "from": 70, "name": "Happy", "look": "is-good" }, { "from": 40, "name": "Settled", "look": "" }, { "from": 30, "name": "Unhappy", "look": "is-warn" }, { "from": 0, "name": "Leaving", "look": "is-bad" }] },

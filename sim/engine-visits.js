@@ -5,10 +5,10 @@ import { DAY, HOUR } from './clock.js';
 import { craftOf, typeOf } from './fleet.js';
 import { ageOfSet, bodyOfType, engineMake, familyOf, firstSet, fitsOn, isReady, lifeOf, usedOf } from './engines.js';
 import { forSale, marketOf, setWorth, stateOf, yearMs } from './aircraft-market.js';
-import { ENGINES, enginePrice, hourlyUpkeep, recordOf } from './maintenance.js';
+import { ENGINES, enginePrice, hourlyUpkeep, recordOf, stayOf, workOf } from './maintenance.js';
 import { soldUntil, stopsOf, weekOf } from './systems/maintenance.js';
 
-const rulesOf = (world) => world.maintenance.engines, isHeavy = (job) => job?.kind === 'medium' || job?.kind === 'big';
+const rulesOf = (world) => world.maintenance.engines;
 export const spareSets = (save) => save.maintenance.engines;
 // What the workshop and the hire come to for one visit. Both are already paid, a little with each flight.
 export function visitCost(world, plane) {
@@ -29,9 +29,9 @@ export const lessWork = (stops, job) => (job ? stops.flatMap((s) => (job.startsA
 // The night an aircraft's engines are changed, or null if it is too early to say. The last night long enough before they are due, or the first one after they are back. With none, it is after the last flight on sale, so nobody's booking is lost.
 function planVisit(world, save, plane, at) {
   const { visit } = rulesOf(world), r = recordOf(save, plane), back = r.out, ahead = visit.aheadDays * DAY, long = visit.changeHours * HOUR; if (!r.set || (back ? back.backAt > at + ahead : usedOf(world, r.set, at) < visit.lookFrom)) return null;
-  const from = back ? Math.max(at, back.backAt) : at, due = back ? from : engineDue(world, save, plane, at); if (due > at + ahead) return null;
+  const from = back ? Math.max(at, back.backAt) : at, due = back ? from : engineDue(world, save, plane, at), stay = stayOf(world, r); if (due > at + ahead) return null;
   // A medium or big check close by: both are done in one stay.
-  if (!back && isHeavy(r.job) && r.job.startsAt > at && r.job.startsAt <= due + ahead) { const { name, iata, startsAt, until, resumesAt } = r.job; return { kind: ENGINES, withCheck: true, name, iata, startsAt, until, resumesAt }; }
+  if (!back && stay && stay.startsAt > at && stay.startsAt <= due + ahead) { const { name, iata, startsAt, until, resumesAt } = stay; return { kind: ENGINES, withCheck: true, name, iata, startsAt, until, resumesAt }; }
   const sold = soldUntil(world, save, at), last = Math.max(sold, due) + world.maintenance.planDays * DAY + 2 * long, stops = lessWork(stopsOf(world, save, plane, at, last, null), r.job).map((s) => ({ ...s, from: Math.max(s.from, from) })), put = (s, resumesAt) => ({ kind: ENGINES, name: visit.name, iata: s.at, startsAt: s.from, until: s.from + long, resumesAt });
   const fits = stops.filter((s) => s.until - s.from >= long), night = (back ? null : fits.filter((s) => s.from <= due).at(-1)) ?? fits[0]; if (night) return put(night, night.from + long);
   const free = stops.filter((s) => s.until > s.from && s.from >= sold), after = (back ? null : free.filter((s) => s.from <= due).at(-1)) ?? free[0]; return after ? put(after, stops.find((s) => s.at === after.at && s.until >= after.from + long)?.until ?? after.from + long) : null;
@@ -39,10 +39,14 @@ function planVisit(world, save, plane, at) {
 const inTheWay = (save, plane, v) => save.flights.some((f) => f.aircraft === plane.id && !f.landed && f.plannedLeavesAt < v.until && f.plannedLandsAt > v.startsAt);
 // Takes a visit that hasn't started off the plan when it no longer fits: the check it went with has moved, or there is a flight or other work in its time.
 export function clearVisit(save, plane, at) {
-  const r = recordOf(save, plane), v = r?.visit; if (!v || v.startsAt <= at) return; const { job } = r;
-  if (v.withCheck ? job?.startsAt !== v.startsAt || job.until !== v.until : inTheWay(save, plane, v) || (job && (job.startsAt < v.until && job.until > v.startsAt)) || (!r.out && isHeavy(job) && job.startsAt > at)) delete r.visit;
+  const r = recordOf(save, plane), v = r?.visit; if (!v || v.startsAt <= at) return;
+  if (v.withCheck ? !workOf(r).some((x) => x.startsAt === v.startsAt && x.until === v.until) : inTheWay(save, plane, v) || workOf(r).some((x) => x.startsAt < v.until && x.until > v.startsAt)) delete r.visit;
 }
-export function bookVisit(world, save, plane, at) { const r = recordOf(save, plane); clearVisit(save, plane, at); if (r.visit || r.bare) return; const visit = planVisit(world, save, plane, at); if (visit) r.visit = visit; }
+export function bookVisit(world, save, plane, at) {
+  const r = recordOf(save, plane); clearVisit(save, plane, at); if (r.bare || (r.visit && (r.visit.withCheck || r.out || r.visit.startsAt <= at || !stayOf(world, r)))) return;
+  // One that has its own night moves into the stay of a big or medium check, if that is close enough.
+  const visit = planVisit(world, save, plane, at); if (visit && (!r.visit || visit.withCheck)) r.visit = visit;
+}
 
 const store = (save, set, more = {}) => { const { hired: _, readyAt: __, ...kept } = set, mine = save.maintenance; if (kept.id === undefined) kept.id = mine.nextId++; mine.engines = [...mine.engines, { ...kept, ...more }]; }, unstore = (save, set) => { save.maintenance.engines = save.maintenance.engines.filter((s) => s !== set); }, onto = ({ readyAt: _, was: __, ...set }) => set;
 // Changes the engines once the night is over. Hiring is already paid for with each flight: a spare of the player's own gives that back, and a third set of a make hired at once costs more.
@@ -68,7 +72,7 @@ export const hasWeek = (save, plane) => [...save.timetables, ...save.queued].som
 export function strip(world, save, out, planeId, now) {
   const plane = save.fleet.find((a) => a.id === planeId), mine = save.maintenance, r = recordOf(save, plane), why = r.bare ? 'bare' : cantTouch(world, save, plane, now) ?? (hasWeek(save, plane) ? 'week' : null); if (why) return { problem: { kind: why } };
   const from = Math.max(now, ...save.flights.filter((f) => f.aircraft === planeId && !f.landed).map((f) => f.landsAt)), readyAt = from + rulesOf(world).swapHours * HOUR; store(save, { ...r.set, first: false }, { readyAt, was: plane.registration });
-  r.set = null; r.bare = from; r.job = null; delete r.visit; mine.spares = mine.spares.filter((s) => s.aircraft !== planeId); note(world, plane, { at: now, kind: 'stripped' }); return { readyAt };
+  r.set = null; r.bare = from; r.job = null; delete r.stay; delete r.visit; mine.spares = mine.spares.filter((s) => s.aircraft !== planeId); note(world, plane, { at: now, kind: 'stripped' }); return { readyAt };
 }
 const note = (world, plane, entry) => { plane.log = [entry, ...(plane.log ?? [])].slice(0, world.fleetWork.keepLog); };
 // Puts a set on, and the one that was there into storage. The time an aircraft stood without engines doesn't count towards its checks.

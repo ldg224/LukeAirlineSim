@@ -8,7 +8,7 @@
 :root { --mt-limit: 13rem; }
 :root { --mt-engines: 6rem minmax(0, 1fr) 7.5rem 13rem; --mt-engine-h: 2.375rem; }
 :root[data-layout="phone"] { --mt-engines: 5rem minmax(0, 1fr) auto; }
-:root { --mt-pic-w: 6rem; --mt-pic-h: 2.375rem; --mt-line: minmax(0, 1fr) 9rem 13rem; --mt-days: 56rem; --mt-free: 5.5rem; --mt-facts: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); --mt-row: 4.25rem; --mt-reg: 17rem; --mt-meter: 3.5rem; --mt-check: 7rem; --mt-rule: 17rem minmax(0, 1fr); --mt-count: 3.5rem; --mt-new: 6rem minmax(0, 1fr); --mt-phone-cols: 2; }
+:root { --mt-pic-w: 6rem; --mt-pic-h: 2.375rem; --mt-line: minmax(0, 1fr) 9rem 13rem; --mt-facts: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); --mt-row: 4.25rem; --mt-reg: 17rem; --mt-meter: 3.5rem; --mt-check: 7rem; --mt-rule: 17rem minmax(0, 1fr); --mt-count: 3.5rem; --mt-new: 6rem minmax(0, 1fr); --mt-phone-cols: 2; }
 :root[data-layout="laptop"] { --mt-reg: 14rem; --mt-check: 5rem; --mt-pic-w: 5rem; --mt-pic-h: 2rem; }
-:root[data-size="tablet"] { --mt-reg: 9.5rem; --mt-check: 5rem; --mt-pic-w: 3.75rem; --mt-pic-h: 1.75rem; --mt-meter: 2rem; --mt-rule: minmax(0, 1fr); --mt-line: minmax(0, 1fr) 7rem 11rem; }
+:root[data-size="tablet"] { --mt-reg: 8.5rem; --mt-check: 5rem; --mt-pic-w: 3.75rem; --mt-pic-h: 1.75rem; --mt-rule: minmax(0, 1fr); --mt-line: minmax(0, 1fr) 7rem 11rem; }
 :root[data-layout="phone"] { --mt-line: minmax(0, 1fr) auto; --mt-facts: repeat(3, minmax(0, 1fr)); --mt-rule: minmax(0, 1fr); --mt-new: minmax(0, 1fr); --mt-pic-w: 5.5rem; }

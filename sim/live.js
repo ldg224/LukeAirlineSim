@@ -13,6 +13,7 @@ import { wayThere } from './stops.js';
 import { cabinsOn, seatBooked } from './seating.js';
 import { foldDays } from './days.js';
 import { cutShort } from './shorter.js';
+import { filledNow, isLiving, marketNow } from './living.js';
 import { systems, having, swayOf, marketWith, fareWith, holdOn, isGrounded, billsOn } from './systems.js';
 
 const plans = new WeakMap(), markets = new WeakMap();
@@ -24,6 +25,11 @@ export function planFor(world, plane, save) {
   return inside(known, craftKey(plane), () => { const craft = craftOf(world, plane); return plannerFor(world, craft, (a, b) => effectOn(world, { service }, craft, a, b).foodTimes, (a, b) => cleaningOn(world, { service }, a, b).takes); });
 }
 export const marketOf = (world, from, to) => remember(markets, world, routeId(from, to), () => marketFor(world, ...routeId(from, to).split('-').map((c) => airportOf(world, c))));
+// A route as the pages show it: who flies it and how many people travel now, where the other airlines run themselves, and today's real figures for an airline from before that.
+export function marketToday(world, save, from, to) {
+  const usual = marketOf(world, from, to); if (!isLiving(save)) return usual;
+  return { ...marketNow(world, save, usual, { from, to }, save.living.day), source: 'living', flightsKnown: true, seatsFilled: filledNow(world, save, routeId(from, to)) };
+}
 // The market on a route as this airline finds it: today's figures, and whatever the other airlines have done since.
 // normal asks for a usual week, without anything that only happens on some dates.
 export const marketAt = (world, save, from, to, at, day, normal = false) => marketWith(world, save, marketOf(world, from, to), { from, to, at, day, normal });

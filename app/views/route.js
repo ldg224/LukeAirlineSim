@@ -9,11 +9,11 @@ import { routeNote } from '../sister-note.js';
 import { craftCard, fixButtons, flightBox, placeBox, startDate, waitingWeek, weekOf } from '../planner.js';
 import { slotsFor } from '../../sim/slots.js';
 import { MINUTE, DAY, WEEK, weekday, localAt, minutesOf } from '../../sim/clock.js';
-import { airportOf, rivalFlights, routeId } from '../../sim/demand.js';
+import { airportOf, isGuess, rivalFlights, routeId } from '../../sim/demand.js';
 import { twoNumbers, settle, refMonday, hoursByDay } from '../../sim/timetable.js';
 import { tripAt, roomFor, fillAround } from '../../sim/placing.js';
 import { newNumberProblem, numbersFor } from '../../sim/network.js';
-import { airlineFares, planFor, marketOf, startOf, fareOn, hoursLeftAt, homeZone } from '../../sim/live.js';
+import { airlineFares, planFor, marketToday, startOf, fareOn, hoursLeftAt, homeZone } from '../../sim/live.js';
 import { workShare, profileOn } from '../../sim/service.js';
 import { limitFor, wayForward } from '../../sim/rights.js';
 import { routeChecks, canReach, rightsLeft, isFull, weekProblems, forecast, peopleIn, routeWeeks, whoCarries } from '../../sim/routes.js';
@@ -22,7 +22,7 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function showRoute(root, ctx, id) {
   const { world, save, fmt, fig, home } = ctx, { ui, routeMap } = world.settings, now = ctx.now(), airport = (iata) => airportOf(world, iata), city = (iata) => placeName(airport(iata)), code = save.airline.iata, zone = homeZone(world, save);
-  const known = save.routes.find((r) => r.id === routeId(...id.split('-'))), typed = id.split('-'), ends = known?.ends ?? (typed[1] === home.iata ? [typed[1], typed[0]] : typed), key = routeId(...ends), [A, B] = ends.map(airport), market = marketOf(world, ...ends), rivals = rivalFlights(market), cheapest = world.cabin.classes.at(-1);
+  const known = save.routes.find((r) => r.id === routeId(...id.split('-'))), typed = id.split('-'), ends = known?.ends ?? (typed[1] === home.iata ? [typed[1], typed[0]] : typed), key = routeId(...ends), [A, B] = ends.map(airport), market = marketToday(world, save, ...ends), rivals = rivalFlights(market), cheapest = world.cabin.classes.at(-1);
   const usual = [A, B].map((a) => market.fare(a, now)), rules = world.flying, fullDay = (d) => fmt.weekday((refMonday(now) + WEEK.indexOf(d)) * DAY, 'UTC'), clock = (m) => fmt.time(m * MINUTE, 'UTC');
 
   // The aircraft: one already on this route, then one with a draft for it, then one with nothing to do, then the first.
@@ -33,6 +33,7 @@ export function showRoute(root, ctx, id) {
   const take = () => { picked = null; const kept = plane && draftOf(plane); draft = !plane ? null : { aircraft: plane.id, ...fresh(), ...(kept && { legs: kept.legs, fares: { ...fresh().fares, ...kept.fares } }) }; };
   take();
   const plan = () => planFor(world, plane, save), fares = () => draft.fares[key], monday = refMonday(now);
+  const othersFly = () => save.timetables.filter((t) => t.aircraft !== plane.id).flatMap((t) => t.legs).filter((x) => routeId(x.from, x.to) === key).reduce((sum, x) => sum + x.days.length, 0);
   // Something the player changed and has not started yet.
   const changed = () => isChanged(save, draft, { [key]: { ends, fares: usual } });
   function keepDraft() { save.drafts = [...save.drafts.filter((d) => d.aircraft !== plane.id), ...(changed() ? [{ aircraft: plane.id, legs: draft.legs, fares: draft.fares }] : [])]; ctx.keep(); }
@@ -47,8 +48,8 @@ export function showRoute(root, ctx, id) {
     <div class="ends"><h1><b>${esc(placeName(A))}</b><span class="only-read"> to </span><svg viewBox="0 0 160 40" aria-hidden="true"><path d="M8 32Q80 -20 152 32"/><circle cx="8" cy="32" r="6"/><circle cx="152" cy="32" r="6"/></svg><b>${esc(placeName(B))}</b></h1><small>${places(A)}</small><small>${places(B)}</small></div>
     <div><div class="route-checks"></div><p class="rights"></p></div></div><div class="live-map"></div></section>
   <dl class="card strip route-strip">
-    <div><dt>Passengers a Week</dt><dd>${fig(fmt.whole(Math.round(market.peopleAWeek)))}</dd><p>Both Ways${market.source === 'official' ? '' : ', Estimate'}</p></div>
-    <div><dt>Rival Flights a Week</dt><dd>${fig(fmt.whole(rivals))}</dd><p>${!rivals ? 'No Rivals Fly It' : market.seatsFilled ? `${fmt.percent(market.seatsFilled)} of Seats Filled` : 'Both Ways, Estimate'}</p></div>
+    <div><dt>Passengers a Week</dt><dd>${fig(fmt.whole(Math.round(market.peopleAWeek)))}</dd><p>Both Ways${isGuess(market) ? ', Estimate' : ''}</p></div>
+    <div><dt>Rival Flights a Week</dt><dd>${fig(fmt.whole(rivals))}</dd><p>${!rivals ? 'No Rivals Fly It' : market.seatsFilled ? `${fmt.percent(market.seatsFilled)} of Seats Filled` : market.flightsKnown ? 'Both Ways' : 'Both Ways, Estimate'}</p></div>
     <div><dt>Usual Fare</dt><dd>${fig(fmt.money(usual[0]))}</dd><p>One Way, Estimate</p></div>
     <div><dt>Flight Time</dt><dd data-flight-time></dd><p>${fmt.km(market.km)}</p></div></dl>
   ${none ? `<section class="card"><header class="card-head"><h2>A Week of Flights</h2></header><p class="empty">${limitFor(world, home.country, A, B).allowed ? `<b>You Need an Aircraft First</b>Lease one that can fly ${fmt.km(market.km)}, then plan its week here. Look in the menu under Fleet, in Fleet Overview.` : '<b>Your Airline Can\'t Fly This Route</b>Choose one that starts or ends in your own country.'}</p></section>` : `<section class="card"><header class="card-head week-head"><div><h2>A Week of Flights</h2><ul class="key"></ul></div><div class="week-tools"><button class="button" type="button" data-clear>${icon('trash')}Clear the Week</button></div></header>
@@ -108,7 +109,7 @@ export function showRoute(root, ctx, id) {
     all('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === today)));
     $('.hop-list').innerHTML = week.filter((f) => WEEK[f.row] === today).map((f) => { const day = weekday(f.day); return `<li><button type="button" class="${looks(f)}" data-hop="${f.n}" data-on="${day}" aria-pressed="${isOpen('flight', f)}"><i></i><span><b>${fmt.time(f.leavesAt, f.zones[0])} to ${fmt.time(f.landsAt, f.zones[1])}</b><small>${esc(city(f.from))} to ${esc(city(f.to))}</small></span><span class="dim">${flying(f) ? 'Flying Now' : `${esc(code)} ${f.n}`}</span></button>${f.long ? `<button type="button" class="ground-row ${f.work.short ? 'is-wrong' : ''}" data-turn="${f.n}" data-on="${day}" aria-pressed="${isOpen('turn', f)}"><i></i><span>${fmt.whole(f.long)} min Turnaround</span>${icon('chevron-right')}</button>` : ''}</li>`; }).join('') || (draft.legs.length ? '<li class="empty">No Flights This Day</li>' : '');
     const no = draft.legs.length ? '' : cannot(plane), back = wiped.has(plane.id);
-    $('[data-empty]').innerHTML = draft.legs.length ? '' : no ? `<div class="week-empty"><p><b>${esc(no)}</b>${esc(plane.registration)} can't fly this route${fleet.length > 1 ? '. Choose another aircraft above' : ''}.</p>${back ? putBack : ''}</div>` : `<div class="week-empty"><p><b>${back ? 'Week Cleared' : 'No Flights Yet'}</b>${ctx.isPhone() ? 'Add a flight there and back below' : 'Point at the week to see what a flight there and back would earn, and click to add it'}. Or start from a full week and change it.</p><div class="actions">${back ? putBack : ''}<button type="button" class="button" data-fill>${icon('zap')}Fill the Week</button></div></div>`;
+    $('[data-empty]').innerHTML = draft.legs.length ? '' : no ? `<div class="week-empty"><p><b>${esc(no)}</b>${esc(plane.registration)} can't fly this route${fleet.length > 1 ? '. Choose another aircraft above' : ''}.</p>${back ? putBack : ''}</div>` : `<div class="week-empty"><p><b>${back ? 'Week Cleared' : 'No Flights Yet'}</b>${ctx.isPhone() ? 'Add a flight there and back below' : 'Point at the week to see what a flight there and back would earn, and click to add it'}. Or start from a full week and change it.${othersFly() ? ` Your other aircraft already fly here ${fmt.count(othersFly(), 'time', 'times')} a week, and new flights share their passengers.` : ''}</p><div class="actions">${back ? putBack : ''}<button type="button" class="button" data-fill>${icon('zap')}Fill the Week</button></div></div>`;
     $('[data-clear]').hidden = !draft.legs.length;
   }
 
@@ -159,7 +160,7 @@ export function showRoute(root, ctx, id) {
     const { trip } = tryAt({ row, minutes }) ?? {}; if (!trip || (trip.adds <= 0 && draft.legs.length)) return null;
     const back = layOut(trip.legs).find((f) => f.n === trip.second && f.row === row); return back && back.start + (back.landsAt - back.leavesAt) / MINUTE <= minutesOf(rules.fill.until) ? { row, minutes } : null;
   }
-  const effect = (trip) => (Math.abs(trip.adds) < 1000 / 2 ? 'Changes Little' : `${trip.adds > 0 ? 'Adds' : 'Loses'} About ${money(Math.abs(trip.adds))} a Week${draft.legs.length ? '' : ', Rent Included'}`), daysOf = ({ days }) => (days.length === WEEK.length ? 'Every Day' : 2 * days.length > WEEK.length ? `Not ${WEEK.filter((d) => !days.includes(d)).map(fullDay).join(' or ')}` : days.map(fullDay).join(', '));
+  const effect = (trip) => (Math.abs(trip.adds) < 1000 / 2 ? 'Changes Little' : `${trip.adds > 0 ? 'Adds' : 'Loses'} About ${money(Math.abs(trip.adds))} a Week${othersFly() ? ', Counting Your Other Flights Here' : draft.legs.length ? '' : ', Rent Included'}`), daysOf = ({ days }) => (days.length === WEEK.length ? 'Every Day' : 2 * days.length > WEEK.length ? `Not ${WEEK.filter((d) => !days.includes(d)).map(fullDay).join(' or ')}` : days.map(fullDay).join(', '));
   function reason({ why, problem: p, where }) {
     const say = { number: () => 'Choose a Free Flight Number First', away: () => `The Aircraft Is in ${city(where)} Then`, room: () => 'No Room for Both Ways Here', closed: () => `${city(p.where)} Is Closed ${p.hours.from} to ${p.hours.until}`, full: () => 'Too Full to Catch Up After a Delay', limit: () => 'No More Flights Allowed on This Route', range: () => 'Too Far for This Aircraft', runway: () => 'Runway Too Short for This Aircraft', rights: () => 'Not Allowed to Fly Here', start: () => `Can't Get Here From ${city(plane.at)}`, money: () => 'Nothing New Can Start While You Owe Money', other: () => p.title, soon: () => 'No Room for Both Ways Here', stuck: () => 'No Room for Both Ways Here' };
     return say[why]();
@@ -249,7 +250,7 @@ export function showRoute(root, ctx, id) {
     $('.sums tbody').innerHTML = [...Object.entries(f.made).filter(counts).map(billRow(1)), ...Object.entries(sums).filter(counts).map(billRow(-1))].join('') + row('Most Likely Profit', f.profit);
     const running = runs(plane), dirty = changed(), empty = !draft.legs.some((x) => x.days.length), ready = !problems.length && dirty && (!empty || running), next = running && save.flights.filter((x) => x.aircraft === plane.id && !x.left).sort((a, b) => a.leavesAt - b.leavesAt)[0], date = (ms, at) => `${fmt.weekday(ms, at)} at ${fmt.time(ms, at)}`;
     const begins = ready && !empty ? startOf(world, save, plane, draft.legs, ctx.now(), starts.from) : null;
-    const hint = problems.length ? 'Fix the problem in your week of flights first.' : begins ? `First ${running ? 'changed ' : ''}flight ${date(begins.at, begins.first.zones[0])}.${begins.empty ? emptyFirst(ctx, begins.empty) : running ? " Today's flights stay as they are." : slotsFor(world, save, draft, now).cost ? '' : ' Nothing to pay today.'}` : empty && !running ? (cannot(plane) ? '' : 'Your week needs at least one flight each way.') : empty ? "It stops after today's flights." : running && !dirty && !flies(draft.legs) ? `${plane.registration} flies other routes. Add a flight here, or choose another aircraft.` : next ? `Next flight ${date(next.leavesAt, airport(next.from).zone)}.` : '';
+    const hint = problems.length ? 'Fix the problem in your week of flights first.' : begins ? `First ${running ? 'changed ' : ''}flight ${date(begins.at, begins.first.zones[0])}.${begins.empty ? emptyFirst(ctx, begins.empty) : running ? " Today's flights stay as they are." : slotsFor(world, save, draft, now).cost || staffLine(ctx, draft) ? '' : ' Nothing to pay today.'}` : empty && !running ? (cannot(plane) ? '' : 'Your week needs at least one flight each way.') : empty ? "It stops after today's flights." : running && !dirty && !flies(draft.legs) ? `${plane.registration} flies other routes. Add a flight here, or choose another aircraft.` : next ? `Next flight ${date(next.leavesAt, airport(next.from).zone)}.` : '';
     const more = `${ready && !empty ? ` ${slotLine(ctx, draft)} ${staffLine(ctx, draft)}` : ''}${dirty && f.share ? routeNote(ctx, draft, key, f) : ''}`.trimEnd();
     $('.begin').innerHTML = `<div class="actions">${running && dirty ? '<button type="button" class="button" data-undo>Undo</button>' : ''}${running && !dirty ? (flies(draft.legs) ? pill('Flying', 'is-good', 'check') : '') : `<button type="button" class="button is-main" data-start ${ready ? '' : 'disabled'}>${!running ? 'Start Flying' : empty ? 'Stop Flying' : 'Save Changes'}</button>`}</div><p class="hint ${more ? 'is-long' : ''}">${esc(hint)}${more}</p>${flying ? `<p class="answer"><small>Likely Profit a Week</small><b class="${f.high < 0 ? 'bad' : ''}">${money(f.low)} to ${money(f.high)}</b></p>` : ''}`;
     starts.askIn($('.begin'));

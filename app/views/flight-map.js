@@ -3,7 +3,7 @@ import { esc, flightNumber, icon, pill, placeName, spaced } from '../dom.js';
 import { browser } from '../browser.js';
 import { logoOf, named } from '../tail.js';
 import { createMap, placeKeeper, readPlace } from '../map.js';
-import { pictureOfPlane, pictureOfType } from '../aircraft-picture.js';
+import { pictureOfPlane, pictureOfTheirs, pictureOfType } from '../aircraft-picture.js';
 import { planeShape } from '../plane-shape.js';
 import { airlineOf, typeOf } from '../../sim/airlines.js';
 import { airportOf } from '../../sim/demand.js';
@@ -40,8 +40,10 @@ export function show(root, ctx, focus = null, at = '') {
   map.showAirports();
   // Which aircraft is flying each of the other airlines' flights. Worked out only when somebody looks, and again each time the list is.
   let regs = new Map();
-  const regsOf = (id) => { if (!regs.has(id)) regs.set(id, new Map(planesOf(world, save, id, ctx.now()).filter((p) => p.flight).map((p) => [p.flight.number, p.registration]))); return regs.get(id); };
-  const regOf = (f) => f.registration ?? regsOf(f.airline).get(f.number) ?? '';
+  const regsOf = (id) => { if (!regs.has(id)) regs.set(id, new Map(planesOf(world, save, id, ctx.now()).filter((p) => p.flight).map((p) => [p.flight.number, p]))); return regs.get(id); };
+  const regOf = (f) => f.registration ?? regsOf(f.airline).get(f.number)?.registration ?? '';
+  // The other airline's aircraft, wearing the paint it has got to.
+  const picOfTheirs = (f) => pictureOfTheirs(world, flown(f), regsOf(f.airline).get(f.number) ?? { type: f.type }, 'sky-pic', { small: false });
   const words = (f) => { const x = flown(f), ends = [f.from, f.to].map((c) => airportOf(world, c)); return plain(`${f.number} ${f.number.slice(2)} ${x.name} ${x.iata} ${x.icao} ${ends.map((a) => `${a.iata} ${placeName(a)} ${a.name}`).join(' ')} ${typeOf(world, f.type).name} ${regOf(f)}`); };
   // Every word typed has to start a word of the flight's number, airline, airports or aircraft, so T7 never finds JT 719. Digits may come after letters, so 320 finds an A320.
   const starts = (text, w) => { for (let i = text.indexOf(w); i >= 0; i = text.indexOf(w, i + 1)) if (!i || /[^a-z\d]/.test(text[i - 1]) || (/\d/.test(w[0]) && /[a-z]/.test(text[i - 1]))) return true; return false; };
@@ -86,7 +88,7 @@ export function show(root, ctx, focus = null, at = '') {
       const zone = (iata) => (utc ? 'UTC' : airportOf(world, iata).zone), time = (ms, iata) => `<b>${fmt.time(ms, zone(iata))}</b><small>${fmt.day(ms, zone(iata))}</small>`, reg = regOf(f), late = f.lateMinutes >= world.flying.lateAfterMinutes, plane = f.airline ? null : save.fleet.find((a) => a.registration === reg), guess = '<abbr title="Estimate">est.</abbr>', tile = (name, body) => `<div><dt>${name}</dt><dd>${body}</dd></div>`;
       const { path, half } = planeShape(world, f.type), end = (iata, word, ms) => `<div><a href="#airports/${iata}"><b>${iata}</b><span>${city(iata)}</span></a><p><small>${word}</small>${time(ms, iata)}</p></div>`;
       redo(panel, `<header class="card-head"><div><h2>${flightNumber(f.number)}</h2><p>${named(flown(f))}</p></div>${late ? pill(`${fmt.lasts(f.lateMinutes * MINUTE)} Late`, 'is-bad', 'clock') : pill('On Time', 'is-good', 'check')}<button type="button" class="shut" data-close aria-label="Close ${flightNumber(f.number)}">${icon('x')}</button></header>
-        <div class="sky-body">${plane ? pictureOfPlane(world, save, plane, 'sky-pic', { small: false }) : pictureOfType(world, f.type, 'sky-pic', { small: false, freighter: Boolean(f.freight) })}
+        <div class="sky-body">${plane ? pictureOfPlane(world, save, plane, 'sky-pic', { small: false }) : f.airline ? picOfTheirs(f) : pictureOfType(world, f.type, 'sky-pic', { small: false, freighter: Boolean(f.freight) })}
         <div class="sky-ends">${end(f.from, 'Left', f.leavesAt)}${icon('arrow-right')}${end(f.to, 'Lands', f.landsAt)}</div><div class="sky-way"><div class="sky-bar ${f.airline ? 'is-theirs' : ''}" style="--c:${esc(flown(f).colour)}"><i></i><svg viewBox="${[-half, -half, 2 * half, 2 * half].join(' ')}" aria-hidden="true"><path d="${path}"/></svg></div><p class="sky-far"><span data-flown></span><span data-left></span></p></div>
         <dl class="tiles">${tile('Height', `<b><span data-feet></span>${guess}</b><small data-way></small>`)}${tile('Speed', `<b><span data-kmh></span>${guess}</b><small>Heading <span data-heading></span></small>`)}${tile('Aircraft', `<a href="#manufacturers/${f.type}">${esc(typeOf(world, f.type).name).replace(/\S+/g, '<span>$&</span>')}</a>${reg ? `<small><a href="${f.airline ? `#airlines/${f.airline}/fleet/${f.type}` : `#aircraft/${plane?.id}`}">${esc(reg)}</a></small>` : ''}`)}${tile(f.seats ? 'Seats' : 'On Board', `<b>${f.seats ? fmt.whole(f.seats) : f.freight ? 'Freight' : 'Nobody'}</b>${f.seats || f.freight ? '' : '<small>Flying empty to where it is needed</small>'}`)}</dl>
         <div class="segment sky-clock" role="group" aria-label="Times shown"><button type="button" data-utc="" aria-pressed="${!utc}">Local Times</button><button type="button" data-utc="1" aria-pressed="${utc}">UTC</button></div>

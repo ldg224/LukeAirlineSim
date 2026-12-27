@@ -4,7 +4,7 @@
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export async function flownNow(world) { const { marketsFrom } = await import('../sim/markets.js'), [home] = world.airports; return marketsFrom(world, home.iata, null).filter((x) => x.market.peopleAWeek > 0).map((x) => x.id).sort(); }
+export async function flownNow(world) { const { marketsFrom } = await import('../sim/markets.js'), [home] = world.airports; return marketsFrom(world, null, home.iata, null).filter((x) => x.market.peopleAWeek > 0).map((x) => x.id).sort(); }
 // How much of each limit between countries today's airlines use in a week, in the limit's own unit. With what data/rights.json says is left, that is all of it.
 export async function limitsFlown(world, routes) {
   const { airlinesOn } = await import('../sim/airlines.js'), { limitFor, usedBy } = await import('../sim/rights.js'), { airportOf, isAbroad } = await import('../sim/demand.js'), { craftOf } = await import('../sim/fleet.js'), day = Date.parse(world.rights.readOn) / (24 * 60 * 60 * 1000), flown = {}, nation = (c) => world.rights.countryFor[c] ?? c;

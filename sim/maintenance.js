@@ -17,6 +17,11 @@ export const recordOf = (save, plane) => save.maintenance.planes[plane.id], ownR
 // The rule an aircraft follows: its family's own, or else the airline's.
 export const ruleOf = (world, save, key, plane = null) => find(world.maintenance[key], ownRule(world, save, key, plane) ?? save.maintenance.rules[key]);
 
+// A medium or big check needs a hangar bay for all its days, so the player books it. It waits in stay until the day it starts, and is job from then on. Small ones go straight into job.
+export const needsBay = (world, kind) => world.maintenance.stays.checks.includes(kind);
+export const workOf = (r) => [r?.job, r?.stay].filter(Boolean);
+export const stayOf = (world, r) => workOf(r).find((job) => needsBay(world, job.kind)) ?? null;
+
 // Engines are inspected as part of the small check, or apart from it on an aircraft where the player asks for that. An inspection goes by the small check's rules: the same hours, places and airport rules.
 export const kindsOf = (world, save, plane) => (recordOf(save, plane)?.apart ? [...KINDS, world.maintenance.engines.inspection.id] : KINDS);
 export const goesLike = (world, kind) => (kind === world.maintenance.engines.inspection.id ? 'small' : kind);
@@ -68,7 +73,10 @@ export function checkCost(world, save, plane, kind, at) {
 }
 export const hangarOf = (world, h) => ({ ...world.maintenance.hangars[h.kind], ...h });
 // How many bays of a workshop other airlines are using on a day.
-export const busyBays = (world, save, shop, at) => Math.min(shop.bays, Math.floor(shop.bays * between(world.maintenance.busy.share, luck(world, save, `${shop.id}:${Math.floor(at / DAY)}`))));
+export function busyBays(world, save, shop, at) {
+  const { share, days, usualAircraft } = world.maintenance.busy, flying = save.living ? Math.min(1, Object.values(save.living.airlines).reduce((n, x) => n + x.planes.length, 0) / usualAircraft) : 1;
+  return Math.min(shop.bays, Math.floor(shop.bays * flying * between(share, luck(world, save, `${shop.id}:${Math.floor(at / DAY / days)}`))));
+}
 // Workshops and the hangars other airlines rent bays in. A place is reserved the same way at both.
 // Every workshop, then the other airlines' hangars, each called after its airline.
 const shops = new WeakMap();
@@ -83,17 +91,19 @@ export function barredBy(world, save, plane, kind, from, place) {
   if (own.checks && !find(airportChecks, own.checks).checks.includes(like)) return 'airport'; if (own.who && !find(airportWho, own.who).places.includes(placeKind(place))) return 'airport'; return limit !== null && place.cost > limit ? 'limit' : null;
 }
 const contractAt = (save, shop) => save.maintenance.contracts.find((c) => c.shop === shop.id);
-export const jobsAt = (save, place, from, until) => Object.values(save.maintenance.planes).filter((r) => r.job?.place === place && r.job.startsAt < until && r.job.until > from).length;
+export const jobsAt = (save, place, from, until) => Object.values(save.maintenance.planes).flatMap(workOf).filter((job) => job.place === place && job.startsAt < until && job.until > from);
+// The most of the player's aircraft that are at a place at the same moment, between two times. That can only go up when one arrives.
+export function mostAt(save, place, from, until) { const jobs = jobsAt(save, place, from, until); return Math.max(0, ...[from, ...jobs.map((job) => job.startsAt).filter((x) => x > from)].map((x) => jobs.filter((job) => job.startsAt <= x && job.until > x).length)); }
 
 // Every place that can do a check for an aircraft standing at one airport: the cost with the trip there and back, and how long it is away.
 export function placesFor(world, save, plane, kind, from, at) {
   const rules = world.maintenance, craft = craftOf(world, plane), body = bodyOf(world, plane), here = airportOf(world, from), base = checkCost(world, save, plane, kind, at), takes = hoursFor(world, save, plane, kind) * HOUR, like = goesLike(world, kind);
-  const away = (iata) => { const km = distanceKm(here, airportOf(world, iata), world.astronomy); return { km, cost: km ? 2 * fuelFor(world, craft, km) * perKg(world, at) * world.economy.costTimes.fuel * rules.ferry.costTimes : 0, ms: km ? 2 * (km / craft.cruiseKmh + rules.ferry.extraHours) * HOUR : 0 }; };
-  const make = (id, name, iata, price, times, more) => { const trip = away(iata), ms = Math.round(takes * times + trip.ms); return { id, name, iata, km: trip.km, cost: Math.round(base * price + trip.cost), trip: Math.round(trip.cost), ms, free: true, ...more(ms) }; }, reach = (x) => x.km <= Math.min(rules.ferry.farthestKm, craft.rangeKm);
-  const own = save.maintenance.hangars.map((h) => hangarOf(world, h)).filter((h) => h.readyAt <= at && h.checks.includes(like) && h.body === body).map((h) => make(`hangar-${h.id}`, h.name, h.iata, rules.hangars.price, 1, (ms) => ({ own: true, free: jobsAt(save, `hangar-${h.id}`, at, at + ms) < h.bays })));
-  const shops = shopsOf(world).filter((w) => w.bodies.includes(body) && (like === 'small' || w.heavy) && (!w.airline || contractAt(save, w))).map((w) => { const c = contractAt(save, w), mine = (ms) => jobsAt(save, w.id, at, at + ms); return make(w.id, w.name, w.iata, w.price * (c ? rules.contract.priceTimes : 1), w.takes, (ms) => ({ contract: Boolean(c), free: mine(ms) < (c?.bays ?? 0) || (!w.airline && busyBays(world, save, w, at) + Math.max(0, mine(ms) - (c?.bays ?? 0)) < w.bays) })); });
-  const out = make('call-out', rules.callOut.name, from, rules.callOut.price[like], rules.callOut.takes[like], () => ({ callOut: true }));
-  return [...own.filter(reach), ...shops.filter(reach), out];
+  const away = (iata) => { const km = distanceKm(here, airportOf(world, iata), world.astronomy); return { km, cost: km ? 2 * fuelFor(world, craft, km) * perKg(world, at) * world.economy.costTimes.fuel * rules.ferry.costTimes : 0, ms: km ? 2 * (km / craft.cruiseKmh + Math.ceil(km / craft.rangeKm) * rules.ferry.extraHours) * HOUR : 0 }; };
+  const make = (id, name, iata, price, times, more) => { const trip = away(iata), ms = Math.round(takes * times + trip.ms); return { id, name, iata, km: trip.km, cost: Math.round(base * price + trip.cost), trip: Math.round(trip.cost), ms, free: true, ...more(ms) }; }, reach = (x) => x.km <= Math.min(rules.ferry.farthestKm, needsBay(world, kind) ? Infinity : craft.rangeKm);
+  const own = save.maintenance.hangars.map((h) => hangarOf(world, h)).filter((h) => h.readyAt <= at && h.checks.includes(like) && h.body === body).map((h) => make(`hangar-${h.id}`, h.name, h.iata, rules.hangars.price, 1, (ms) => ({ own: true, free: mostAt(save, `hangar-${h.id}`, at, at + ms) < h.bays })));
+  const shops = shopsOf(world).filter((w) => w.bodies.includes(body) && (like === 'small' || w.heavy) && (!w.airline || contractAt(save, w))).map((w) => { const c = contractAt(save, w), mine = (ms) => mostAt(save, w.id, at, at + ms); return make(w.id, w.name, w.iata, w.price * (c ? rules.contract.priceTimes : 1), w.takes, (ms) => ({ contract: Boolean(c), free: mine(ms) < (c?.bays ?? 0) || (!w.airline && busyBays(world, save, w, at) + Math.max(0, mine(ms) - (c?.bays ?? 0)) < w.bays) })); });
+  const out = needsBay(world, kind) ? [] : [make('call-out', rules.callOut.name, from, rules.callOut.price[like], rules.callOut.takes[like], () => ({ callOut: true }))];
+  return [...own.filter(reach), ...shops.filter(reach), ...out];
 }
 
 // Finds the best time and place for a check. stops are where the aircraft stands and between which times: [{ at: airport, from, until }], the last one open ended.
@@ -106,7 +116,7 @@ export function planCheck(world, save, plane, kind, stops, soldUntil, only = nul
 }
 // Is this flight inside a check that was planned before it went on sale? It starts again from where the aircraft was left.
 // The same for a night when its engines are changed.
-export const isInCheck = (save, plane, flight) => { const r = save.maintenance?.planes[plane.id]; return [r?.job, r?.visit].some((job) => job && flight.leavesAt >= job.startsAt && flight.leavesAt < job.resumesAt); };
+export const isInCheck = (save, plane, flight) => { const r = save.maintenance?.planes[plane.id]; return [...workOf(r), r?.visit].some((job) => job && flight.leavesAt >= job.startsAt && flight.leavesAt < job.resumesAt); };
 
 // Engines.
 export const makesFor = (world, plane) => marketOf(world, typeOf(world, plane)).engines;

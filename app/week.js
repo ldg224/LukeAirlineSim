@@ -34,8 +34,11 @@ const onDays = (fullDay, days) => (days.length === WEEK.length ? 'every day' : d
 // A day and time in words, for something soon: "Today, 17:35", "Tomorrow, 06:10" or "Tue 29 Dec, 06:10".
 export const soonAt = ({ fmt }, ms, now, zone) => { const ahead = localAt(ms, zone).day - localAt(now, zone).day; return `${['Today', 'Tomorrow'][ahead] ?? fmt.day(ms, zone)}, ${fmt.time(ms, zone)}`; };
 // Who a planned week would have to hire, and what they cost, in a sentence. Empty when it needs nobody new.
-export function staffLine({ world, save, fmt, now }, draft) {
-  const h = hiringFor(world, save, draft, now()); if (!h) return ''; const groups = h.who.map((x) => (x.rating ? fmt.count(x.count, 'pilot', 'pilots') : `${fmt.whole(x.count)} ${staffName(world, x.group)}`));
+export function staffLine({ world, save, fmt, now, isPhone }, draft) {
+  const h = hiringFor(world, save, draft, now()); if (!h) return '';
+  // The start bar stays on screen on a phone, so there it gives only what they cost.
+  if (isPhone()) return `<b>New staff:</b> ${h.cost ? `${fmt.money(h.cost)} to hire and ` : ''}${fmt.money(h.weekly)} a week, not in the profit.`;
+  const groups = h.who.map((x) => (x.rating ? fmt.count(x.count, 'pilot', 'pilots') : `${fmt.whole(x.count)} ${staffName(world, x.group)}`));
   return `<b>New staff:</b> ${new Intl.ListFormat('en-AU').format(groups)}. They cost ${h.cost ? `${fmt.money(h.cost)} to hire and ` : ''}${fmt.money(h.weekly)} a week in wages, which the likely profit leaves out.`;
 }
 // Where an aircraft lands for fuel on a way from emptyWay: ", landing for fuel in Darwin and Adelaide", or nothing when it gets there in one go.

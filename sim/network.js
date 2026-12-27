@@ -9,7 +9,7 @@ import { effectOn, usualTimes } from './service.js';
 import { swaysOf } from './systems.js';
 import { airportOf, landingAppeal, leavingAppeal, routeId } from './demand.js';
 import { airportWeekly, flightMoney } from './costs.js';
-import { advance, bookedBy, carries, marketAt, marketOf, planFor } from './live.js';
+import { advance, bookedBy, carries, marketAt, marketToday, planFor } from './live.js';
 import { flownRoutes } from './routes.js';
 import { numbered, numbersTaken, flightsOn, partnerOf, refMonday } from './timetable.js';
 
@@ -142,7 +142,7 @@ export function renumberAll(before, list, wanted, clock, world) {
 
 // Why people choose one flight, each reason as how many times likelier it makes them: its times, its fare, its service, how fast it is, and what every other part of the airline adds. day is how many fly on that date beside a usual one.
 export function appealOf(world, save, f) {
-  const plane = planeOf(save, f.aircraft); if (!plane || !f.seats) return null; const { craft, ...plan } = planFor(world, plane, save), { appeal, demand } = world, market = marketOf(world, f.from, f.to), on = marketAt(world, save, f.from, f.to, f.plannedLeavesAt, f.day), a = airportOf(world, f.from), usual = market.fare(a, f.plannedLeavesAt), at = (ms, iata) => localAt(ms, airportOf(world, iata).zone).minutes;
+  const plane = planeOf(save, f.aircraft); if (!plane || !f.seats) return null; const { craft, ...plan } = planFor(world, plane, save), { appeal, demand } = world, market = marketToday(world, save, f.from, f.to), on = marketAt(world, save, f.from, f.to, f.plannedLeavesAt, f.day), a = airportOf(world, f.from), usual = market.fare(a, f.plannedLeavesAt), at = (ms, iata) => localAt(ms, airportOf(world, iata).zone).minutes;
   const worth = (pay, power = appeal.farePower) => (f.fare / Math.max(f.fare - pay, f.fare * demand.leastFeltShare)) ** power, cost = (price, normal, power) => (normal / price) ** power, reasons = [
     { id: 'leaves', times: leavingAppeal(world, at(f.plannedLeavesAt, f.from)) / demand.rivals.usualTimes }, { id: 'lands', times: landingAppeal(world, at(f.plannedLandsAt, f.to)) }, { id: 'fare', times: cost(f.fare, usual, appeal.farePower) }, { id: 'service', times: worth(effectOn(world, save, craft, f.from, f.to).fare) },
     ...(market.rivalFlightsAWeek ? [{ id: 'speed', times: Math.min(1, market.rivalHours / plan.trip(f.from, f.to).hours) ** appeal.travelTimePower }] : []), ...swaysOf(world, save, { from: f.from, to: f.to, day: f.day, at: f.plannedLeavesAt, craft }).map((x) => ({ id: x.id, times: x.times * worth(x.pay) }))];

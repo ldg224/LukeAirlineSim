@@ -51,3 +51,8 @@ export const nothingYet = (title, text) => `<section class="card"><header class=
 export const listMore = (fmt, shown, all, value = '') => (all > shown ? `<p class="list-more"><button type="button" class="button" data-more="${value}">Show More</button><span class="dim">${fmt.whole(shown)} of ${fmt.whole(all)}</span></p>` : '');
 // A flight number as people write it: two letters for the airline, a space, then the figures.
 export const spaced = (number) => String(number).replace(/(^|, )(..)(?=\d)/g, '$1$2 '), flightNumber = (number) => spaced(esc(number));
+// What a change does to a normal week's profit, said so it can't be read as the profit itself. by is already rounded, and before is the week's profit as it is.
+export function profitChange(fmt, by, before, step) {
+  const was = Math.round(before / step) * step, say = (v) => (v < 0 ? `a ${fmt.money(-v)} loss` : fmt.money(v));
+  return { label: by ? `${by < 0 ? 'Less' : 'More'} Profit a Week Than Now` : 'Profit a Week', figure: by ? fmt.money(Math.abs(by)) : 'No Change', both: by ? `${say(was)} now, ${say(was + by)} after` : `${say(was)} now` };
+}
