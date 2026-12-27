@@ -8,7 +8,9 @@ import { boardAt } from '../sim/boards.js';
 import { planesOf } from '../sim/rival-planes.js';
 import { straightThere, tripsFor, SORTS } from '../sim/trips.js';
 import { airportOf, isAbroad } from '../sim/demand.js';
-import { localAt, MINUTE } from '../sim/clock.js';
+import { DAY, HOUR, localAt, MINUTE } from '../sim/clock.js';
+import { bringForward, foundAirline } from '../sim/airline.js';
+import { advance } from '../sim/live.js';
 
 const now = Date.UTC(2026, 11, 28, 3), save = { seed: 'sky-test', airline: { iata: '9C', home: 'SYD' }, fleet: [], timetables: [], routes: [], flights: [], cancelled: [] };
 const day = localAt(now, airportOf(world, 'SYD').zone).day + 1, ask = { from: 'SYD', to: 'MEL', day, cabin: 'economy', people: 1, sort: 'best' };
@@ -28,6 +30,11 @@ test('nonstop flights share out everyone, and nobody sells more than they have',
 test('nearly every flight in the air has an aircraft of the airline’s own, and no aircraft is on two', () => {
   const home = { ...save, foundedAt: now }, sky = inTheAir(world, home, now), busiest = sky[0].airline, regs = new Map(planesOf(world, home, busiest, now).filter((p) => p.flight).map((p) => [p.flight.number, p.registration])), theirs = sky.filter((f) => f.airline === busiest);
   assert.ok(theirs.filter((f) => regs.has(f.number)).length >= theirs.length - 1); assert.equal(new Set(regs.values()).size, regs.size);
+});
+
+test('after The Great Reset every flight in the air names one of its airline’s aircraft', () => {
+  const start = Date.UTC(2027, 0, 4), later = start + 7 * DAY, after = { ...world, living: { ...world.living, on: true } }, home = advance(bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, start, after), after), later, after), sky = Array.from({ length: 24 }, (_, i) => inTheAir(after, home, later - i * HOUR)).flat();
+  assert.ok(sky.length); for (const f of sky) assert.ok(home.living.airlines[f.airline].planes.some((p) => p.registration === f.registration && p.type === f.type), `${f.number} ${f.registration}`);
 });
 
 test('a change leaves enough time and stays with one airline', () => {

@@ -18,7 +18,7 @@ export function inTheAir(world, save, now) {
       const about = day * DAY + f.leaves * MINUTE - offset(f.from); if (about - HOUR > now || about + (f.minutes + late.until) * MINUTE + HOUR < now) continue;
       const lateMinutes = howItGoes(world, save, f, day); if (lateMinutes === null) continue;
       const leavesAt = momentOf(day, f.leaves, zoneOf(f.from)) + lateMinutes * MINUTE, landsAt = leavesAt + f.minutes * MINUTE;
-      if (leavesAt <= now && landsAt > now) list.push({ id: `${f.number}-${day}`, airline: f.airline, number: f.number, from: f.from, to: f.to, leavesAt, landsAt, lateMinutes, type: f.type, seats: f.seats });
+      if (leavesAt <= now && landsAt > now) list.push({ id: `${f.number}-${day}`, airline: f.airline, number: f.number, from: f.from, to: f.to, leavesAt, landsAt, lateMinutes, type: f.type, seats: f.seats, ...(f.registration && { registration: f.registration }) });
     }
   }
   const mine = flyingNow(save, now).map((f) => { const plane = save.fleet.find((a) => a.id === f.aircraft), { craft } = planFor(world, plane, save); return { id: f.id, airline: null, number: `${save.airline.iata}${f.number}`, from: f.from, to: f.to, leavesAt: f.leavesAt, landsAt: f.landsAt, lateMinutes: f.lateMinutes, type: craft.type, seats: f.seats, ...(f.freight && { freight: true }), registration: plane.registration }; });

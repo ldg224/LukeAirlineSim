@@ -41,7 +41,7 @@ export function show(root, ctx, focus = null, at = '') {
   // Which aircraft is flying each of the other airlines' flights. Worked out only when somebody looks, and again each time the list is.
   let regs = new Map();
   const regsOf = (id) => { if (!regs.has(id)) regs.set(id, new Map(planesOf(world, save, id, ctx.now()).filter((p) => p.flight).map((p) => [p.flight.number, p.registration]))); return regs.get(id); };
-  const regOf = (f) => (f.airline ? regsOf(f.airline).get(f.number) : f.registration) ?? '';
+  const regOf = (f) => f.registration ?? regsOf(f.airline).get(f.number) ?? '';
   const words = (f) => { const x = flown(f), ends = [f.from, f.to].map((c) => airportOf(world, c)); return plain(`${f.number} ${f.number.slice(2)} ${x.name} ${x.iata} ${x.icao} ${ends.map((a) => `${a.iata} ${placeName(a)} ${a.name}`).join(' ')} ${typeOf(world, f.type).name} ${regOf(f)}`); };
   // Every word typed has to start a word of the flight's number, airline, airports or aircraft, so T7 never finds JT 719. Digits may come after letters, so 320 finds an A320.
   const starts = (text, w) => { for (let i = text.indexOf(w); i >= 0; i = text.indexOf(w, i + 1)) if (!i || /[^a-z\d]/.test(text[i - 1]) || (/\d/.test(w[0]) && /[a-z]/.test(text[i - 1]))) return true; return false; };
