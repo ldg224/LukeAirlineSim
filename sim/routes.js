@@ -68,7 +68,7 @@ export function weekProblems(world, save, { aircraft, legs }, now) {
 }
 
 // Every aircraft's flights in one week from the Monday the forecasts use.
-function layOut(world, save, weeks, now) {
+export function layOut(world, save, weeks, now) {
   const zone = homeZone(world, save), monday = refMonday(now), start = momentOf(monday, 0, zone), end = momentOf(monday + WEEK.length, 0, zone);
   return weeks.map(({ plane, legs }) => { const plan = planFor(world, plane, save); return { plane, plan, flights: flightsBetween(plan, legs, start, end) }; });
 }
@@ -78,7 +78,7 @@ export const forecast = (world, save, plan, id, now) => { const { aircraft, legs
 // One way on one route on one weekday of the week in all: its flights, what they cost and how many people want each.
 // Kept for as long as that week is, because the forecast of each route and the people who change planes both need it.
 const dayKept = new WeakMap();
-function oneDay(world, save, all, route, ends, i, now, real) {
+export function oneDay(world, save, all, route, ends, i, now, real) {
   if (!dayKept.has(all)) dayKept.set(all, new Map()); const known = dayKept.get(all), key = `${ends} ${i} ${real}`; if (known.get(key)?.route !== route) known.set(key, { route, day: dayFor(world, save, all, route, ends, i, now, real) }); return known.get(key).day;
 }
 function dayFor(world, save, all, route, [from, to], i, now, real) {
