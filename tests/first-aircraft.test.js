@@ -20,10 +20,12 @@ const now = Date.UTC(2026, 11, 27, 3), start = (home, at = now) => fillAll(world
 const take = (save, x, design = null) => act(save, now, world, 'orders', (_, mine, out) => takeUsed(world, mine, out, { id: x.id, finance: 'lease', years: world.orders.leaseUsed.usual, letters: nextLetters(world, mine), design }, now)).save;
 const planned = (save, to) => { const [plane] = save.fleet, home = save.airline.home, ends = [home, to]; return { plane, week: { aircraft: plane.id, legs: fillWeek(planFor(world, plane, save), home, to, [], now), fares: { [routeId(...ends)]: { ends, fares: airlineFares(world, save, ends, now) } } } }; };
 
+// Its last flight home, with nobody on board, was longer than any it can fly with a full cabin.
+const beyond = (x, { way }) => way?.legs.at(-1).km > typeFacts(world, x.type).rangeKm;
 test('with another cabin, it can first fly from home once the cabin is in and it has flown there', () => {
   const home = 'MEL', save = { ...start(home), cash: 1e10 }, zone = airportOf(world, home).zone, step = world.flying.stepMinutes; let seen = 0;
   for (const x of usedOn(world, save, now)) {
-    const design = world.cabin.starts.find((s) => s.aircraft === x.type && s.id !== x.came), refit = design && refitUsed(world, save, x, 'lease', design, now), ready = refit && !refit.why && readyFrom(world, save, x, home, now, { design, readyAt: refit.readyAt }); if (!ready || ready.way?.stops.length) continue;
+    const design = world.cabin.starts.find((s) => s.aircraft === x.type && s.id !== x.came), refit = design && refitUsed(world, save, x, 'lease', design, now), ready = refit && !refit.why && readyFrom(world, save, x, home, now, { design, readyAt: refit.readyAt }); if (!ready || ready.way?.stops.length || beyond(x, ready)) continue;
     // Somewhere to fly that takes as long to get ready for as going back would, and isn't where it is parked, so it has to come home first.
     const mine = take(save, x, design), [plane] = mine.fleet, plan = planFor(world, plane, mine), last = ready.way?.legs.at(-1), turn = (to) => last && plan.ground(last, { from: home, to }).minutes, to = last ? world.airports.find((a) => ![home, x.at, last.from].includes(a.iata) && plan.trip(home, a.iata).km < plan.craft.rangeKm && turn(a.iata) === turn(last.from)).iata : 'SYD';
     const at = localAt(ready.at, zone).minutes, legs = (m) => [newLeg(101, home, to, { at: m }), newLeg(102, to, home, { follows: 101 })]; assert.equal(startOf(world, mine, plane, legs(at), now).at, ready.at, `${x.id} from ${x.at}`); if (last) assert.ok(ready.way.legs[0].leavesAt >= refit.readyAt);
@@ -34,7 +36,7 @@ test('with another cabin, it can first fly from home once the cabin is in and it
 test('an aircraft can first fly from home exactly when the Used Market says', () => {
   const home = 'MEL', save = start(home), zone = airportOf(world, home).zone, list = usedOn(world, save, now), step = world.flying.stepMinutes;
   // Some that are home already, some close by and some far enough away to need fuel on the way.
-  const tried = list.map((x) => ({ x, ready: readyFrom(world, save, x, home, now) })).filter((y) => y.ready), some = [tried.find((y) => !y.ready.way), ...tried.filter((y) => y.ready.way && !y.ready.way.stops.length).slice(0, 6), ...tried.filter((y) => y.ready.way?.stops.length).slice(0, 4)]; assert.ok(some.length > 8);
+  const tried = list.map((x) => ({ x, ready: readyFrom(world, save, x, home, now) })).filter((y) => y.ready && !beyond(y.x, y.ready)), some = [tried.find((y) => !y.ready.way), ...tried.filter((y) => y.ready.way && !y.ready.way.stops.length).slice(0, 6), ...tried.filter((y) => y.ready.way?.stops.length).slice(0, 4)]; assert.ok(some.length > 8);
   for (const { x, ready } of some) {
     const mine = take(save, x), [plane] = mine.fleet, plan = planFor(world, plane, mine), last = ready.way?.legs.at(-1), turn = (to) => last && plan.ground(last, { from: home, to }).minutes;
     // Somewhere else to fly that takes as long to get ready for as going back would. From where it is parked it could start with passengers.
@@ -64,4 +66,8 @@ test('hiring and wages are said before starting exactly as midnight then charges
     // The message names the aircraft the player has, not the licence.
     const { name } = typeFacts(world, mine.fleet[0].type), note = later.notes.find((n) => n.kind === 'hired'), fmt = { count: (n, one, many) => `${n} ${n === 1 ? one : many}`, whole: String, money: String }; assert.ok(personnel.tells.hired(world, later, note, fmt).text.includes(`for the ${name}`));
   }
+});
+test('an aircraft that flew home further than it can with passengers is ready no later than the Used Market says', () => {
+  const home = 'MEL', to = 'SYD', save = start(home), zone = airportOf(world, home).zone, long = usedOn(world, save, now).map((x) => ({ x, ready: readyFrom(world, save, x, home, now) })).filter((y) => y.ready && beyond(y.x, y.ready)).slice(0, 6); assert.ok(long.length > 3);
+  for (const { x, ready } of long) { const mine = take(save, x), at = localAt(ready.at, zone).minutes; assert.equal(startOf(world, mine, mine.fleet[0], [newLeg(101, home, to, { at }), newLeg(102, to, home, { follows: 101 })], now).at, ready.at, `${x.id} from ${x.at}`); }
 });

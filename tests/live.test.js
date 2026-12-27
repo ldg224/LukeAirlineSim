@@ -6,7 +6,8 @@ import { availableParallelism } from 'node:os';
 import { world } from './load.js';
 import { airline, faresFor, start, week } from './made-up.js';
 import { bringForward, isUsableSave } from '../sim/airline.js';
-import { craftOf } from '../sim/fleet.js';
+import { craftOf, typeFacts } from '../sim/fleet.js';
+import { emptyKm } from '../sim/payload.js';
 import { plannerFor, closedFor } from '../sim/timetable.js';
 import { advance, emptyWay, startWeek, planFor, fareOn, bookedBy } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
@@ -154,6 +155,14 @@ test('an aircraft too far from its week flies there empty, landing for fuel on t
   const plane = save.fleet[0], way = emptyWay(world, save, plane, 'HBA'), codes = [at, ...way.stops, 'HBA']; assert.ok(way.stops.length); assert.deepEqual(way.legs.map((x) => [x.from, x.to]), codes.slice(1).map((iata, i) => [codes[i], iata]));
   way.legs.forEach((x, i) => { assert.ok(x.km <= plan.craft.rangeKm); assert.ok(!i || x.leavesAt > way.legs[i - 1].landsAt); }); assert.equal(way.cost, Math.round(add(way.legs, (x) => x.cost)));
   assert.equal(emptyWay(world, save, plane, at), null); assert.equal(emptyWay({ ...world, airports: world.airports.filter((a) => [at, 'HBA'].includes(a.iata)) }, save, plane, 'HBA'), null);
+});
+test('an empty aircraft goes as far as its full tanks take it, less a reserve, and never less far than with a full cabin', () => {
+  for (const type of world.aircraftTypes.types) {
+    const craft = { ...typeFacts(world, type.id) }, km = emptyKm(world, craft); assert.ok(km >= type.rangeKm, type.id); if (km > type.rangeKm) assert.ok(km * type.fuelKgPerKm < type.fuelKg, type.id);
+  }
+  // It crosses in one go what it couldn't with passengers, and still lands for fuel where even full tanks are too small.
+  const now = seasons[0][1], save = airline('SYD', ['atr72-chc'], now), [plane] = save.fleet, { craft } = planFor(world, plane, save), far = world.airports.map((a) => [a.iata, planFor(world, plane, save).trip(plane.at, a.iata).km]), reach = emptyKm(world, craft); assert.ok(reach > craft.rangeKm);
+  const ways = far.filter(([iata]) => iata !== plane.at).map(([iata, km]) => [km, emptyWay(world, save, plane, iata)]).filter(([, way]) => way); assert.ok(ways.some(([km]) => km > craft.rangeKm && km <= reach)); for (const [km, way] of ways) { assert.equal(way.stops.length === 0, km <= reach); way.legs.forEach((x) => assert.ok(x.km <= reach)); }
 });
 test('an aircraft sent through fuel stops ends up where its week starts, and is paid for once', () => {
   const now = seasons[0][1], save = airline('SYD', ['a321neo-sin'], now), { save: sent, start } = startWeek(save, week(save, 1, 'HBA', 'MEL', now), now, world), empty = sent.flights.filter((f) => !f.seats); assert.deepEqual(empty.map((f) => f.to), [...start.empty.stops, start.empty.to]);
