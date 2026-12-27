@@ -7,7 +7,7 @@ import { inOldPaint, paint, typeOf } from './fleet.js';
 import { equipmentFor, equipmentOf, equipmentPrice, isUsableEquipment } from './equipment.js';
 import { checkRegistration } from './systems/orders.js';
 import { cantTouch, storedMake, swapEngines } from './engine-visits.js';
-import { enginePrice, makesFor } from './maintenance.js';
+import { enginePrice, makesFor, workOf } from './maintenance.js';
 
 const flownBy = (save, plane) => save.flights.filter((f) => f.aircraft === plane.id && !f.landed);
 const note = (world, plane, entry) => { plane.log = [entry, ...(plane.log ?? [])].slice(0, world.fleetWork.keepLog); };
@@ -36,7 +36,7 @@ export function extendLease(world, save, out, planeId, years, now) {
 // Painting an aircraft that still wears its old colours, with nothing else being done to it. It starts once the aircraft is down.
 export function paintJob(world, save, plane, now) {
   const last = save.flights.find((f) => f.aircraft === plane.id && f.known && !f.landed), startsAt = last?.landsAt ?? now, readyAt = startsAt + world.market.repaint.days * DAY, care = save.maintenance?.planes[plane.id];
-  const why = !inOldPaint(plane) ? 'same' : forSale(save, plane.id) || plane.goesBack ? 'leaving' : plane.readyAt > now || [care?.job, care?.visit].some((job) => job && job.startsAt < readyAt && job.until > startsAt) ? 'busy' : null;
+  const why = !inOldPaint(plane) ? 'same' : forSale(save, plane.id) || plane.goesBack ? 'leaving' : plane.readyAt > now || [...workOf(care), care?.visit].some((job) => job && job.startsAt < readyAt && job.until > startsAt) ? 'busy' : null;
   return { startsAt, readyAt, why, lost: save.flights.filter((f) => f.aircraft === plane.id && f.seats && !f.known && f.leavesAt < readyAt).length };
 }
 export function paintNow(world, save, out, planeId, now) {

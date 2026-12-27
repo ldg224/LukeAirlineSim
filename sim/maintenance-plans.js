@@ -7,7 +7,7 @@ import { cameOf, craftOf, typeOf } from './fleet.js';
 import { conditionOf, leavingOf, levelNow, marketOf, newQuote, stateOf, valueOf, yearMs } from './aircraft-market.js';
 import { bookedBy, planFor } from './live.js';
 import { flightsBetween } from './timetable.js';
-import { barredBy, goesLike, kindsOf, hangarOf, shopsOf, bodyOf, checkCost, dueAt, familyOfType, faultChance, healthOf, hoursFor, placesFor, recordOf, ruleOf } from './maintenance.js';
+import { barredBy, goesLike, workOf, kindsOf, hangarOf, shopsOf, bodyOf, checkCost, dueAt, familyOfType, faultChance, healthOf, hoursFor, placesFor, recordOf, ruleOf } from './maintenance.js';
 import { soldUntil, stopsOf, weekOf } from './systems/maintenance.js';
 
 const without = (save, plane) => ({ ...save, maintenance: { ...save.maintenance, planes: { ...save.maintenance.planes, [plane.id]: { ...recordOf(save, plane), job: null } } } });
@@ -46,7 +46,7 @@ export function dropCheck(world, save, planeId, now) { const plane = save.fleet.
 
 // Every bay the player's aircraft use between two times, with what is in it. Their own and rented bays are always listed, even empty. bay is null at a place where none is held, one line for each aircraft there at once.
 export function baysBetween(world, save, from, until) {
-  const mine = save.maintenance, jobs = save.fleet.map((plane) => ({ plane, job: mine.planes[plane.id]?.job })).filter(({ job }) => job && job.startsAt < until && job.until > from).sort((a, b) => a.job.startsAt - b.job.startsAt || a.plane.id - b.plane.id);
+  const mine = save.maintenance, jobs = save.fleet.flatMap((plane) => workOf(mine.planes[plane.id]).map((job) => ({ plane, job }))).filter(({ job }) => job.startsAt < until && job.until > from).sort((a, b) => a.job.startsAt - b.job.startsAt || a.plane.id - b.plane.id);
   const held = [...mine.hangars.map((h) => ({ place: `hangar-${h.id}`, name: hangarOf(world, h).name, iata: h.iata, kind: 'own', bays: h.bays, readyAt: h.readyAt })), ...mine.contracts.map((c) => { const w = shopsOf(world).find((x) => x.id === c.shop); return { place: w.id, name: w.name, iata: w.iata, kind: w.airline ? 'rented' : 'reserved', bays: c.bays, readyAt: 0 }; })];
   const rows = held.flatMap(({ bays, ...x }) => Array.from({ length: bays }, (_, i) => ({ ...x, bay: i + 1, jobs: [] }))), clear = (row, job) => row.jobs.every((x) => x.job.until <= job.startsAt || x.job.startsAt >= job.until);
   for (const x of jobs) { let row = rows.find((r) => r.place === x.job.place && r.iata === x.job.iata && clear(r, x.job)); if (!row) { row = { place: x.job.place, name: x.job.name, iata: x.job.iata, kind: 'open', bay: null, readyAt: 0, jobs: [] }; rows.push(row); } row.jobs.push(x); }
@@ -69,8 +69,8 @@ export function coverFor(world, save, flight, at) {
   const plane = save.fleet.find((a) => a.id === flight.aircraft), latest = flight.plannedLeavesAt + world.flying.cancelled.afterMinutes * MINUTE, { sold } = bookedBy(world, flight, flight.plannedLeavesAt); if (!plane || !flight.seats || flight.instead) return null;
   for (const { aircraft } of save.maintenance.spares) {
     const spare = save.fleet.find((a) => a.id === aircraft); if (!spare || hasNoSeats(save, spare.id) || !mayCover(world, save, spare, plane)) continue;
-    const last = save.flights.filter((f) => f.aircraft === aircraft && !f.landed).sort((a, b) => a.plannedLeavesAt - b.plannedLeavesAt).at(-1), craft = craftOf(world, spare), job = recordOf(save, spare)?.job, ready = Math.max(at, last ? last.landsAt + world.flying.boardingMinutes * MINUTE : 0, spare.readyAt ?? 0);
-    if ((last?.to ?? spare.at) !== flight.from || ready > latest || craft.freight || craft.seats < sold || craft.rangeKm < flight.km || [job, recordOf(save, spare)?.visit].some((j) => j && j.startsAt < flight.plannedLandsAt && j.until > flight.plannedLeavesAt)) continue;
+    const last = save.flights.filter((f) => f.aircraft === aircraft && !f.landed).sort((a, b) => a.plannedLeavesAt - b.plannedLeavesAt).at(-1), craft = craftOf(world, spare), work = workOf(recordOf(save, spare)), ready = Math.max(at, last ? last.landsAt + world.flying.boardingMinutes * MINUTE : 0, spare.readyAt ?? 0);
+    if ((last?.to ?? spare.at) !== flight.from || ready > latest || craft.freight || craft.seats < sold || craft.rangeKm < flight.km || [...work, recordOf(save, spare)?.visit].some((j) => j && j.startsAt < flight.plannedLandsAt && j.until > flight.plannedLeavesAt)) continue;
     if ([flight.from, flight.to].every((iata) => airportOf(world, iata).runways.some((r) => r.lengthM >= craft.runwayM))) return spare;
   }
   return null;
