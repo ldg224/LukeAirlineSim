@@ -4,6 +4,7 @@ import { bindPicker, searchAirports } from '../picker.js';
 import { openBackup } from '../sisters.js';
 import { mayLiveIn } from '../../sim/systems/sisters.js';
 import { checkFounding, checkTaken, foundAirline } from '../../sim/airline.js';
+import { typeFacts } from '../../sim/fleet.js';
 import { countriesIn } from '../../sim/geo.js';
 import { codesFor, homesFor } from '../../sim/starting.js';
 
@@ -14,7 +15,7 @@ export function showFounding(root, { world, now, replaceSave, startAirline, noti
   const amountNow = () => Math.round(Number(root.querySelector('#amount')?.value)), amountWrong = () => { if (!parent) return ''; const n = amountNow(); return !(n >= leastMove) ? `Move ${fmt.money(leastMove)} or more.` : n > parent.cash ? `${parent.airline.name} has ${fmt.money(parent.cash)}.` : ''; };
   const rules = world.founding, input = { name: '', iata: '', icao: '', home: '', colour: rules.colour }, ids = ['name', 'iata', 'icao', 'home'];
   const field = (id, label, hint, extra) => `<div class="field"><label for="${id}">${label}</label>${extra}<p class="hint" id="${id}-hint">${hint}</p><p class="problem" id="${id}-problem"></p></div>`;
-  const free = (id) => `<span class="found-codes" data-free="${id}"></span>`, areas = rules.homes.areas.filter((x) => homesFor(world, x.name).some((y) => mayLive(y.airport))), [near] = world.leases.offers; let area = areas[0].name;
+  const free = (id) => `<span class="found-codes" data-free="${id}"></span>`, areas = rules.homes.areas.filter((x) => homesFor(world, x.name).some((y) => mayLive(y.airport))), first = typeFacts(world, rules.firstTypes[0]); let area = areas[0].name;
   root.innerHTML = `<main class="found">${photo(world.photos[rules.photo], 'found-photo')}
   <form class="found-form" novalidate>${logo(world.settings.game.name)}<h1>${parent ? 'Start Another Airline' : 'Start Your Airline'}</h1>
     <p class="lead">${parent ? `It gets its own aircraft, staff and accounts. Its home can be anywhere ${esc(parent.airline.name)} flies without crossing a border it needs rights for.` : `Pick a home anywhere in ${esc(world.region.name)}: ${fmt.whole(world.airports.length)} airports in ${fmt.whole(countriesIn(world.airports))} countries and territories.`}</p>
@@ -22,7 +23,7 @@ export function showFounding(root, { world, now, replaceSave, startAirline, noti
     <div class="field-row">${field('iata', 'Flight Code', `${fmt.whole(rules.iataLength)} characters, used in flight numbers<span data-example></span>.${free('iata')}`, `<input id="iata" class="code-input" autocomplete="off" maxlength="${rules.iataLength}" aria-describedby="iata-hint iata-problem">`)}
     ${field('icao', 'Radio Code', `${fmt.whole(rules.icaoLength)} letters, used by air traffic control.${free('icao')}`, `<input id="icao" class="code-input" autocomplete="off" maxlength="${rules.icaoLength}" aria-describedby="icao-hint icao-problem">`)}</div>
     ${field('home', 'Home Airport', 'Search by city, airport, country or code.', `<div class="picker search">${icon('search')}<input id="home" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="home-list" aria-describedby="home-hint home-problem"><ul id="home-list" role="listbox" aria-label="Matching airports" hidden></ul></div>`)}
-    <section class="found-homes"><h2>Good Places to Start</h2><div class="segment" role="group" aria-label="Part of the region">${areas.map((x) => `<button type="button" data-area="${esc(x.name)}">${esc(x.name)}</button>`).join('')}</div><div class="found-cards" data-homes></div><p class="hint">Routes one ${esc(near.name)} could fill with a flight a day each way, beside the airlines there now. Estimates.</p></section>
+    <section class="found-homes"><h2>Good Places to Start</h2><div class="segment" role="group" aria-label="Part of the region">${areas.map((x) => `<button type="button" data-area="${esc(x.name)}">${esc(x.name)}</button>`).join('')}</div><div class="found-cards" data-homes></div><p class="hint">Routes one ${esc(first.name)} could fill with a flight a day each way, beside the airlines there now. Estimates.</p></section>
     ${parent ? field('amount', 'Money to Move Across', `It comes from ${esc(parent.airline.name)}, which has ${fmt.money(parent.cash)}. You can move more later.`, `<input id="amount" type="number" inputmode="numeric" min="${leastMove}" value="${leastMove}" aria-describedby="amount-hint amount-problem">`) : ''}<button class="button is-main" type="submit">${parent ? 'Start This Airline' : `Start with ${fmt.money(world.economy.startingCash)}`}</button>
     ${parent ? '<p class="hint"><a href="#your-airlines">Go Back Without Starting One</a></p>' : `<p class="hint">Already have an airline? <label class="link-label">Bring Back a Backup<input type="file" id="restore" accept="application/json,.json" class="only-read"></label></p>`}
   </form></main>`;

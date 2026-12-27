@@ -38,6 +38,6 @@ test('a week of days adds up to about the week, and an airport figure says if it
   assert.equal(airportPeople(world, at('SYD')).known, true); assert.equal(airportPeople(world, at('SYD')).domestic, false); const guess = world.airports.map((a) => airportPeople(world, a)).filter((x) => !x.known); assert.ok(guess.length); assert.ok(guess.every((x) => x.people > 0));
 });
 test('a new airline sees the aircraft it could lease, and a limit with nothing used is all left', () => {
-  const list = craftsFor(world, airline(), at('MEL'), at('LST')); assert.equal(list.reduce((n, c) => n + c.count, 0), world.leases.offers.length); assert.ok(list.some((c) => c.checks.range.ok));
+  const list = craftsFor(world, airline(), at('MEL'), at('LST')); assert.equal(list.reduce((n, c) => n + c.count, 0), world.founding.firstTypes.length); assert.ok(list.some((c) => c.checks.range.ok));
   const limit = marketsFrom(world, 'MEL', 'MEL').map((x) => x.limit).find((l) => l.allowed && !l.unlimited); assert.equal(limitLeft(world, airline(), limit), Math.max(0, Math.floor(limit.left)));
 });

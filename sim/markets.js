@@ -5,6 +5,7 @@ import { airlinesOn, airlineOf, typeOf } from './airlines.js';
 import { limitFor } from './rights.js';
 import { planFor, marketOf } from './live.js';
 import { routeChecks, rightsLeft } from './routes.js';
+import { firstPlanes } from './fleet.js';
 
 const kept = new WeakMap(), once = (world, key, make) => { if (!kept.has(world.demand)) kept.set(world.demand, new Map()); const mine = kept.get(world.demand); if (!mine.has(key)) mine.set(key, make()); return mine.get(key); };
 const nameOf = (a) => a.city || a.name;
@@ -54,9 +55,9 @@ export function whoFlies(world, save, a, b, now, days, others = []) {
 // Passengers on each day of a normal week, both ways together.
 export const peopleByDay = (world, market) => WEEK.map((day) => ({ day, people: (market.peopleAWeek / WEEK.length) * world.demand.weekdayTimes[day] }));
 
-// Each kind of aircraft the airline has, or can lease before it has any, and what stops it flying here.
+// Each kind of aircraft the airline has, or a few it could start with before it has any, and what stops it flying here.
 export function craftsFor(world, save, a, b) {
-  const planes = save.fleet.length ? save.fleet : world.leases.offers.map((o) => ({ offer: o.id })), kinds = new Map();
+  const planes = save.fleet.length ? save.fleet : firstPlanes(world), kinds = new Map();
   for (const plane of planes) { const { craft, trip } = planFor(world, plane, save), known = kinds.get(craft.name) ?? { name: craft.name, seats: craft.seats, craft, checks: routeChecks(world, save, craft, a.iata, b.iata), ms: trip(a.iata, b.iata).ms, count: 0 }; known.count += 1; kinds.set(craft.name, known); }
   return [...kinds.values()];
 }

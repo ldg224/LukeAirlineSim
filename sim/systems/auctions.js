@@ -24,7 +24,7 @@ function closeBid(world, save, bid, at, out) {
 function closeSale(world, save, sale, out) {
   const plane = save.fleet.find((a) => a.id === sale.aircraft); if (!plane) return; const lot = saleOf(world, save, sale), end = standing(lot, null, lot.closes), about = { registration: plane.registration, aircraft: plane.id };
   if (!end.leader) { save.auctions.tried = { ...save.auctions.tried, [plane.id]: out.day0 }; out.tell('unsold', about); return; }
-  const fee = Math.round(end.price * world.auctions.sellerFee), gets = end.price - fee; save.fleet = save.fleet.filter((a) => a !== plane); if (plane.offer) save.orders.taken = [...save.orders.taken, plane.offer];
+  const fee = Math.round(end.price * world.auctions.sellerFee), gets = end.price - fee; save.fleet = save.fleet.filter((a) => a !== plane);
   out.receive('aircraft-sold', gets, { ...about, cost: plane.bought.price, boughtAt: plane.leasedAt }); out.tell('sold', { ...about, price: end.price, gets, winner: end.leader });
 }
 

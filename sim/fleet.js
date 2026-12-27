@@ -2,9 +2,7 @@ import { find } from './cabin.js';
 import { cabinFacts, cabinKey, isUsableCabin } from './fitting.js';
 import { isUsableEquipment, withEquipment } from './equipment.js';
 
-// Leasing aircraft. Each offer is one particular aircraft, so it leaves the market once it is yours.
-export const depositFor = (offer, leases) => offer.weekly * leases.depositWeeks;
-export const offersLeft = (save, leases) => leases.offers.filter((o) => !save.fleet.some((a) => a.offer === o.id));
+// The first four aircraft the game had can't be leased any more, but an older airline may still have one: plane.offer says which.
 
 export function checkLetters(letters, prefix, rules, fleet) {
   if (!new RegExp(rules.pattern).test(letters)) return `Use ${rules.letters} letters.`;
@@ -27,14 +25,6 @@ export function giveLetters(save, rules) {
   return { ...save, fleet: mend(save.fleet), ...(save.orders?.waiting ? { orders: { ...save.orders, waiting: mend(waiting) } } : {}) };
 }
 
-export function leaseAircraft(save, offer, registration, now, leases) {
-  const deposit = depositFor(offer, leases);
-  if (deposit > save.cash || !offersLeft(save, leases).includes(offer)) return null;
-  return { ...save, cash: save.cash - deposit, nextAircraftId: save.nextAircraftId + 1,
-    ledger: [...save.ledger, { at: now, kind: 'deposit', amount: -deposit, aircraft: save.nextAircraftId }],
-    fleet: [...save.fleet, { id: save.nextAircraftId, offer: offer.id, registration, leasedAt: now, deposit, weekly: offer.weekly, at: offer.at }] };
-}
-
 // What every aircraft of one type is like: the published facts, and what airports charge it by. Worked out once for each type.
 const known = new WeakMap();
 export function typeFacts(world, id) {
@@ -44,6 +34,8 @@ export function typeFacts(world, id) {
   const facts = { type: id, name: t.name, body: t.body, engines: t.engines, seats: t.typicalSeats, rangeKm: t.rangeKm, cruiseKmh: t.cruiseKmh, runwayM: t.runwayM, fuelKgPerKm: t.fuelKgPerKm, maxTakeOffTonnes: t.maxTakeOffKg / 1000, fireCategory, aisles: t.aisles, ...body };
   all.set(id, facts); return facts;
 }
+// What an airline with no aircraft yet can try routes, meals and the map with: kinds that are nearly always on the market, as they come.
+export const firstPlanes = (world) => world.founding.firstTypes.map((type) => ({ type, came: world.cabin.starts.find((s) => s.aircraft === type).id }));
 // The facts of one aircraft in the airline: its listing if it was one of the first four, and otherwise its type with its own age and place.
 export const listingOf = (world, plane) => world.leases.offers.find((o) => o.id === plane.offer) ?? { ...typeFacts(world, plane.type), id: plane.id, engines: plane.engines, hours: plane.hours, cycles: plane.cycles, built: new Date(plane.built).getUTCFullYear(), weekly: plane.weekly, at: plane.at };
 // The cabin a leased aircraft came with. It belongs to the company it is leased from.

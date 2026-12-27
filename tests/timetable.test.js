@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { world } from './load.js';
 import { DAY, WEEK, weekday, localAt, momentOf, minutesOf, isWithin, offsetAt } from '../sim/clock.js';
 import { foundAirline } from '../sim/airline.js';
-import { leaseAircraft } from '../sim/fleet.js';
+import { leaseAircraft } from './first-four.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { planFor, marketOf } from '../sim/live.js';
 import { fillWeek, check, settle, newLeg, flightsBetween, refMonday, canFollow, nextNumbers } from '../sim/timetable.js';

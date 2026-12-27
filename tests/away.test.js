@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { world, json } from './load.js';
 import { foundAirline } from '../sim/airline.js';
-import { leaseAircraft } from '../sim/fleet.js';
+import { leaseAircraft } from './first-four.js';
 import { craftOf } from '../sim/fleet.js';
 import { plannerFor, fillWeek } from '../sim/timetable.js';
 import { advance, startWeek, marketOf } from '../sim/live.js';

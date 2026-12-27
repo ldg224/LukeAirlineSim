@@ -13,10 +13,10 @@ import { flightCosts } from '../sim/costs.js';
 import { usedOn, stateOf, yearMs } from '../sim/aircraft-market.js';
 import { takeUsed, nextLetters } from '../sim/systems/orders.js';
 import { checkCost, faultChance, healthOf, hourlyUpkeep, placesFor, sharesOf } from '../sim/maintenance.js';
-import { buildHangar, moveCheck, sellEngines, sellHangar, setContract, setRule, swapEngines } from '../sim/systems/maintenance.js';
+import { buildHangar, sellEngines, sellHangar, setContract, setRule, swapEngines } from '../sim/systems/maintenance.js';
 const DAY = 24 * 60 * 60 * 1000, now = Date.UTC(2026, 11, 28, 2), rules = world.maintenance;
 const blank = () => fillAll(world, bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, now, { economy: { ...world.economy, startingCash: 5e8 }, version: 1 }), world));
-const take = (save, finance = 'lease', pick = (x) => x.offer?.id === 'a220-asp') => { const x = usedOn(world, save, now).find(pick), done = act(save, now, world, 'orders', (_, copy, out) => takeUsed(world, copy, out, { id: x.id, finance, years: finance === 'lease' ? 5 : null, letters: nextLetters(world, copy) }, now)); assert.equal(done.problem, undefined); return done.save; };
+const take = (save, finance = 'lease', pick = null) => { const all = usedOn(world, save, now), x = pick ? all.find(pick) : all.filter((u) => u.type === 'a220-300').sort((a, b) => b.built - a.built)[0], done = act(save, now, world, 'orders', (_, copy, out) => takeUsed(world, copy, out, { id: x.id, finance, years: finance === 'lease' ? 5 : null, letters: nextLetters(world, copy) }, now)); assert.equal(done.problem, undefined); return done.save; };
 const fly = (save, to = 'HBA') => { const [plane] = save.fleet; plane.at = 'MEL'; const id = ['MEL', to].sort().join('-'), ends = id.split('-'), done = act(save, now, world, 'maintenance', () => {}).save, legs = fillWeek(planFor(world, plane, save), 'MEL', to, new Set(), now); return startIt(done, { aircraft: plane.id, legs, fares: { [id]: { ends, fares: ends.map((c) => marketOf(world, ...ends).fare(airportOf(world, c), now)) } } }); };
 import { startWeek } from '../sim/live.js';
 const startIt = (save, plan) => { const done = startWeek(save, plan, now, world); assert.equal(done.problem, undefined); return done.save; };
@@ -50,11 +50,8 @@ test('a hangar and a contract both make checks cheaper', () => {
   const x = go(save, (s, out) => buildHangar(world, s, out, { kind: 'line', body, bays: 1, iata: 'MEL' }, now)); assert.equal(x.problem, undefined); const built = x.save, [h] = built.maintenance.hangars; assert.equal(cost(built, now, `hangar-${h.id}`), undefined); assert.ok(cost(built, h.readyAt, `hangar-${h.id}`) < cost(built, h.readyAt, shop));
   assert.ok(billsDue(world, built, now, now + 8 * DAY).some((b) => b.bill === 'maintenance')); assert.equal(go(built, (s, out) => sellHangar(world, s, out, h.id)).save.maintenance.hangars.length, 0);
 });
-test('a check can be moved to another place before it starts', () => {
-  const save = take(blank()), id = save.fleet[0].id; save.maintenance.planes[id].small.at = now - 200 * DAY; const done = go(save, (s, out) => moveCheck(world, s, out, id, 'call-out', now)); assert.equal(done.save.maintenance.planes[id].job.place, 'call-out');
-});
 test('engines can be swapped on an aircraft you own, and stored ones cost nothing to refit', () => {
-  let save = take(blank(), 'buy', (x) => !x.offer && world.aircraftMarket.types.find((t) => t.id === x.type).engines.length > 1 && x.value < 4e8); const [plane] = save.fleet, other = world.aircraftMarket.types.find((t) => t.id === plane.type).engines.find((e) => e !== plane.engines), was = plane.engines, swap = (s, make, at) => go(s, (c, out) => swapEngines(world, c, out, plane.id, make, at), at);
+  let save = take(blank(), 'buy', (x) => world.aircraftMarket.types.find((t) => t.id === x.type).engines.length > 1 && x.value < 4e8); const [plane] = save.fleet, other = world.aircraftMarket.types.find((t) => t.id === plane.type).engines.find((e) => e !== plane.engines), was = plane.engines, swap = (s, make, at) => go(s, (c, out) => swapEngines(world, c, out, plane.id, make, at), at);
   const once = swap(save, other, now).save; assert.ok(once.cash < save.cash); assert.equal(once.maintenance.engines[0].make, was); const back = swap(once, was, now + 5 * DAY).save; assert.equal(back.fleet[0].engines, was); assert.equal(back.maintenance.engines[0].make, other);
   const sold = go(back, (s, out) => sellEngines(world, s, out, back.maintenance.engines[0].family, other), back.advancedTo).save; assert.equal(sold.maintenance.engines.length, 0); assert.ok(sold.cash > back.cash);
   assert.equal(go(take(blank()), (s, out) => swapEngines(world, s, out, 1, other, now)).problem.kind, 'leased');

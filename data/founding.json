@@ -1,7 +1,8 @@
 { "photo": "sydney-runway", "name": { "min": 2, "max": 32 }, "iataLength": 2, "icaoLength": 3, "iataPattern": "^(?=.*[A-Z])[A-Z0-9]{2}$", "icaoPattern": "^[A-Z]{3}$",
   "colour": "#07402f",
   "codes": { "about": "How many free codes are offered at a time", "each": 6 },
-  "homes": { "about": "Homes to suggest. A route counts when one flight a day each way in the first aircraft for lease would find at least fullShare of its seats filled, beside the airlines flying it now. busiest is how many of the busiest airports are looked at, shown how many are offered, and shortestKm leaves out trips too short to fly", "flightsAWeek": 14, "fullShare": 0.7, "busiest": 110, "shown": 6, "shortestKm": 250,
+  "firstTypes": ["a220-300", "a321neo", "atr72-600", "saab340b"],
+  "homes": { "about": "Homes to suggest. A route counts when one flight a day each way in the first of firstTypes would find at least fullShare of its seats filled, beside the airlines flying it now. busiest is how many of the busiest airports are looked at, shown how many are offered, and shortestKm leaves out trips too short to fly", "flightsAWeek": 14, "fullShare": 0.7, "busiest": 110, "shown": 6, "shortestKm": 250,
     "areas": [
       { "name": "Australia", "countries": ["AU", "NF", "CX", "CC"] },
       { "name": "New Zealand", "countries": ["NZ"] },

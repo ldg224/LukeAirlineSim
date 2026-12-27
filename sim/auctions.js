@@ -28,7 +28,7 @@ export function standing({ start, raise, rivals }, yours, at) {
 export function lotAt(world, save, place, day) {
   const rules = world.auctions, seed = `${save.seed}:auction`, luck = (what) => chance(`${seed}:${place}:${what}`, world.chance), [least, most] = rules.days, days = least + Math.floor(luck('days') * (most - least + 1)), turn = Math.floor((day + Math.floor(luck('start') * days)) / days), from = turn * days - Math.floor(luck('start') * days), until = from + days, id = `${place}.${turn}`, key = `${seed}|${save.airline.home}|${id}`;
   if (!lots.has(world)) lots.set(world, new Map()); const kept = lots.get(world); if (kept.has(key)) return kept.get(key);
-  const opens = midnight(world, save, from), closes = midnight(world, save, until), all = usedOn(world, { ...save, seed, orders: { ...save.orders, taken: [] } }, from * DAY).filter((x) => !x.offer), x = all[Math.floor(((place + chance(`${seed}:${id}:which`, world.chance)) / rules.lots) * all.length)], raise = raiseOf(world, x.value);
+  const opens = midnight(world, save, from), closes = midnight(world, save, until), all = usedOn(world, { ...save, seed, orders: { ...save.orders, taken: [] } }, from * DAY), x = all[Math.floor(((place + chance(`${seed}:${id}:which`, world.chance)) / rules.lots) * all.length)], raise = raiseOf(world, x.value);
   const lot = { ...x, id, place, from, until, opens, closes, raise, start: Math.round((x.value * rules.startShare) / raise) * raise, rivals: rivalsFor(world, `${seed}:${id}`, x.type, x.value, 'buying', opens, closes) }; kept.set(key, lot); return lot;
 }
 export const openLots = (world, save, now) => { const day = dayAt(world, save, now); return Array.from({ length: world.auctions.lots }, (_, place) => lotAt(world, save, place, day)); };

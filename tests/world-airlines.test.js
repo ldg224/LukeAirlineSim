@@ -8,7 +8,7 @@ import { foundAirline, bringForward } from '../sim/airline.js';
 import { airportWeekly } from '../sim/costs.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { comingUp } from '../sim/finance.js';
-import { leaseAircraft } from '../sim/fleet.js';
+import { leaseAircraft } from './first-four.js';
 import { act, advance, billsDue, marketOf, planFor, startWeek } from '../sim/live.js';
 import { billsAhead, problemsToFix } from '../sim/summary.js';
 import { borrow } from '../sim/systems/loans.js';
