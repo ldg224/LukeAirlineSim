@@ -13,12 +13,12 @@ const START = Date.UTC(2027, 0, 4), on = { ...world, living: { ...world.living, 
 
 test('an airline from before keeps the names it knows, and one started afterwards has the new ones, whatever the setting says later', () => {
   assert.equal(worldFor(world, before), world); assert.equal(worldFor(on, before).airlines, world.airlines);
-  for (const from of [world, on]) for (const x of airlinesIn(worldFor(from, after))) { const was = airlineOf(world, x.id); assert.equal(x.name, was.after.name); assert.equal(x.square, x.id); assert.deepEqual([x.iata, x.home, x.kind, x.bases, x.dials], [was.iata, was.home, was.kind, was.bases, was.dials]); assert.ok(!('after' in x) && !('symbol' in x)); }
+  for (const from of [world, on]) for (const x of airlinesIn(worldFor(from, after))) { const was = airlineOf(world, x.id); assert.equal(x.name, was.after.name); assert.equal(x.square, x.id); assert.deepEqual([x.iata, x.home, x.kind, x.bases, x.dials], [was.iata, was.after.home ?? was.home, was.kind, was.after.bases ?? was.bases, was.dials]); assert.ok(!('after' in x) && !('symbol' in x)); }
   const there = worldFor(world, after); assert.equal(worldFor(world, after), there, 'it is made once'); assert.equal(airlinesFor(there, before), world.airlines, 'and leads back');
   assert.equal(airlinesFor(on, null), there.airlines, 'a new airline is checked against the names it will meet'); assert.equal(airlinesFor(world, null), world.airlines);
 });
 
-test('new names change no flight, fare or share', () => { const day = Math.floor(START / 864e5); for (const id of ['MEL-SYD', 'AKL-SYD', 'DPS-SIN']) assert.deepEqual(airlinesOn(worldFor(world, after), before, id, day), airlinesOn(world, before, id, day)); });
+test('new names change no flight, fare or share', () => { const day = Math.floor(START / 864e5); for (const id of ['MEL-SYD', 'BNE-SYD', 'DPS-SIN']) assert.deepEqual(airlinesOn(worldFor(world, after), before, id, day), airlinesOn(world, before, id, day)); });
 
 test('every airline has a name, a reason, a colour and a logo of its own, in two small files', () => {
   const list = airlinesIn(worldFor(world, after)), differ = (value) => assert.equal(new Set(list.map(value)).size, list.length);

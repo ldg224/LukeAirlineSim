@@ -134,14 +134,17 @@ export function closeOf(world, save, x, today) {
   let day = Math.max(today + 1, openFor(world, save, x), x.held?.until ?? 0); while (!closesOn(world, day)) day += 1; return day;
 }
 const inRound = (world, save, x, day) => day >= openFor(world, save, x) && !x.held;
-// Can an airline have it now, as listed? 'yours', 'held', 'offers' (it goes to the best offer, as every aircraft does for an airline that has had its one for the first week) or null when it can.
+// After getting a used aircraft, an airline waits before it can have another. The day it can again. What it takes in the first week, or what was held for it, doesn't count.
+export const waitsUntil = (world, save, airline) => (save.market.had?.[airline] ?? -Infinity) + world.market.rounds.restDays;
+// Can an airline have it now, as listed? 'yours', 'held', 'waits' (it had one too lately: an offer is fine again once it closes after the wait), 'offers' (it goes to the best offer, as every aircraft does for an airline that has had its one for the first week) or null when it can.
 export function cantTake(world, save, x, airline, day) {
   if (x.by && x.by === airline) return 'yours'; if (x.held && x.held.airline !== airline) return 'held'; const { firstWeek } = world.market;
-  if (isFirstWeek(world, save, day)) return (save.market.first[airline] ?? 0) >= firstWeek.most ? 'offers' : null; return x.held || x.free ? null : 'offers';
+  if (isFirstWeek(world, save, day)) return (save.market.first[airline] ?? 0) >= firstWeek.most ? 'offers' : null; if (x.held) return null; return (x.free ? day : closeOf(world, save, x, day)) < waitsUntil(world, save, airline) ? 'waits' : x.free ? null : 'offers';
 }
 // Every way an airline gets an aircraft ends here. It leaves the list, and in the first week it counts.
 export function handOver(world, save, x, airline, day) {
   takeOff(save, x.id); if (isFirstWeek(world, save, day)) save.market.first = { ...save.market.first, [airline]: (save.market.first[airline] ?? 0) + 1 };
+  else if (!x.held) save.market.had = { ...save.market.had, [airline]: day };
   for (const y of save.market.list) if (y.held?.airline === airline) y.held = null;
 }
 // For the airlines that run themselves: takes one as listed. The player's way is takeNow in sim/systems/market.js.
@@ -162,9 +165,9 @@ export function reasonOf(world, save, x) {
 // --- A round of offers ---
 // ask is where the others' offers come from. Works out who gets what: the highest offers beside what a new one of the type rents for go first, and an airline wins only so many a round. can says if the player could pay. Gives [{ listing, winner, offers }], where winner is { airline, kind, amount, level } or null.
 export function settle(world, save, day, can = () => true, ask = offersFrom) {
-  const { wins } = world.market.rounds, won = new Map(), all = save.market.list.filter((x) => inRound(world, save, x, day)).map((x) => {
-    const yours = save.market.offers.find((o) => o.listing === x.id), others = ask(world, save, x, day).filter((o) => o.weekly >= x.weekly).map((o) => ({ airline: o.airline, kind: 'lease', amount: o.weekly }));
-    return { listing: x, winner: null, offers: [...others, ...(yours && x.by !== YOU ? [{ airline: YOU, kind: yours.kind, amount: yours.amount, design: yours.design }] : [])].map((o) => ({ ...o, level: levelOfOffer(world, x, o), beside: (levelOfOffer(world, x, o) * x.weekly) / asNew(world, x.type), draw: luck(world, save, `${x.id}:${day}:${o.airline}`) })) };
+  const { wins } = world.market.rounds, won = new Map(), waits = (airline) => day < waitsUntil(world, save, airline), all = save.market.list.filter((x) => inRound(world, save, x, day)).map((x) => {
+    const yours = save.market.offers.find((o) => o.listing === x.id), others = ask(world, save, x, day).filter((o) => o.weekly >= x.weekly && !waits(o.airline)).map((o) => ({ airline: o.airline, kind: 'lease', amount: o.weekly }));
+    return { listing: x, winner: null, offers: [...others, ...(yours && x.by !== YOU && !waits(YOU) ? [{ airline: YOU, kind: yours.kind, amount: yours.amount, design: yours.design }] : [])].map((o) => ({ ...o, level: levelOfOffer(world, x, o), beside: (levelOfOffer(world, x, o) * x.weekly) / asNew(world, x.type), draw: luck(world, save, `${x.id}:${day}:${o.airline}`) })) };
   });
   for (const { of, offer } of all.flatMap((of) => of.offers.map((offer) => ({ of, offer }))).sort((a, b) => b.offer.beside - a.offer.beside || b.offer.draw - a.offer.draw || a.of.listing.id - b.of.listing.id)) {
     if (of.winner || (won.get(offer.airline) ?? 0) >= wins) continue; if (offer.airline === YOU && !can(of.listing, offer)) { of.short = true; continue; }
