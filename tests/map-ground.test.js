@@ -55,12 +55,13 @@ test('gliding from one place to another starts and ends where it should, and ris
   assert.ok(flight({ x: 0, y: 0, w: 1 }, { x: 500, y: 0, w: 1 }).at(1 / 2).w > 100);
 });
 test('with no address in the settings, or nobody answering, the plain coastline is drawn', async () => {
+  // The first square may only stand in while the real one is asked for, so each round waits for the last one: nothing is still at work when these are put back.
   const kept = [globalThis.fetch, globalThis.OffscreenCanvas, globalThis.Path2D], asked = [], pen = new Proxy({}, { get: () => () => pen, set: () => true });
   globalThis.OffscreenCanvas = class { getContext() { return pen; } }; globalThis.Path2D = Pen; globalThis.fetch = async (url) => { asked.push(url); if (String(url).startsWith('https:')) throw new Error('no internet'); return { ok: true, json: async () => json(url) }; };
   try {
     for (const source of [undefined, map.ground.source]) {
-      asked.length = 0; const given = [], hear = createHelper((square) => given.push(square)); hear({ start: { style: map.ground.drawing, outline: 'assets/map/outline.json', frame: frameOf(map), dots: 1, rules: { ...map.ground, source } } }); hear({ colours: Object.fromEntries(map.ground.colours.map((c) => [c, 'x'])), paint: 1 });
-      hear({ want: [{ key: 'a', z: 10, i: 924, j: 628, px: 512, plain: false, bare: true }] }); for (let n = 0; n < 100 && !given.length; n++) await new Promise((done) => { setTimeout(done, 10); }); assert.ok(given.length, 'drawn'); assert.equal(given[0].real, false); assert.equal(asked.some((url) => String(url).startsWith('https:')), Boolean(source));
+      asked.length = 0; let finish; const given = [], last = new Promise((done) => { finish = done; }), hear = createHelper((square) => { given.push(square); if (!square.waits) finish(); }); hear({ start: { style: map.ground.drawing, outline: 'assets/map/outline.json', frame: frameOf(map), dots: 1, rules: { ...map.ground, source } } }); hear({ colours: Object.fromEntries(map.ground.colours.map((c) => [c, 'x'])), paint: 1 });
+      hear({ want: [{ key: 'a', z: 10, i: 924, j: 628, px: 512, plain: false, bare: true }] }); await last; hear({ want: [] }); assert.ok(given.every((square) => !square.real)); assert.deepEqual(given.map((square) => square.waits), source ? [true, false] : [false]); assert.equal(asked.some((url) => String(url).startsWith('https:')), Boolean(source));
     }
   } finally { [globalThis.fetch, globalThis.OffscreenCanvas, globalThis.Path2D] = kept; }
 });
