@@ -25,6 +25,7 @@ test('the facts of a week add up', () => {
 test('a trip with several stops finds a time, flies in order and earns money on routes that were not open', () => {
   const stops = ['MEL', 'SYD', 'HBA', 'MEL'], at = timeFor(world, save, draft, stops, used, [...WEEK], now); assert.notEqual(at, null);
   const next = withTrip(world, plan, draft, tripLegs(world, stops, used, at, [...WEEK]), now); assert.deepEqual(weekProblems(world, save, next, now), []); assert.equal(new Set(next.legs.map((x) => x.n)).size, next.legs.length); assert.ok(!next.legs.slice(draft.legs.length).some((x) => used.includes(x.n)));
+  const chosen = tripLegs(world, stops, used, at, [...WEEK], [901, null, 900]).map((x) => x.n); assert.equal(chosen[0], 901); assert.equal(chosen[2], 900); assert.ok(![900, 901, ...used].includes(chosen[1]), 'the one left gets the next free');
   const fares = faresFor(world, save, next, now), result = weekResult(world, save, { ...next, fares }, now); assert.deepEqual(Object.keys(fares).sort(), ['HBA-MEL', 'HBA-SYD', 'MEL-SYD']); assert.ok(result.is !== result.was);
   const done = startWeek(save, { ...next, fares }, now, world); assert.equal(done.problem, undefined); const later = advance(done.save, now + 6 * DAY, world), flown = later.flights.filter((f) => f.route === 'HBA-SYD' && f.landed); assert.ok(flown.length >= 4); assert.ok(flown.every((f) => f.sold > 0)); assert.equal(later.cancelled.length, 0);
 });

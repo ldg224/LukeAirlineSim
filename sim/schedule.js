@@ -19,8 +19,9 @@ export function weekFacts(plan, legs, now) {
 }
 
 // The legs of a trip that calls at several airports in turn, each flight waiting for the one before it.
-export function tripLegs(world, stops, used, at, days) {
-  const taken = new Set(used), numbers = stops.slice(1).map(() => { const n = nextNumber(world, taken); taken.add(n); return n; });
+// given holds the numbers the player chose, one for each flight, with null for the next free one.
+export function tripLegs(world, stops, used, at, days, given = []) {
+  const taken = new Set([...used, ...given.filter((n) => n !== null)]), numbers = stops.slice(1).map((_, i) => { const n = given[i] ?? nextNumber(world, taken); taken.add(n); return n; });
   return stops.slice(1).map((to, i) => newLeg(numbers[i], stops[i], to, { at, days: [...days], extra: world.flying.fill.extraMinutes, follows: i ? numbers[i - 1] : null, with: numbers.length === 2 ? numbers[1 - i] : null }));
 }
 // The first time of day when a trip fits in the week on all of these days, or null.

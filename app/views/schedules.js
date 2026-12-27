@@ -6,12 +6,14 @@ import { bindPicker, searchAirports } from '../picker.js';
 import { droppedLine, allDay, axis, beginWeek, busyTimes, emptyFirst, isChanged, layOutWeek, pieces, place, problemText, refused, share, staffLine } from '../week.js';
 import { slotLine } from '../ground.js';
 import { weekNote } from '../sister-note.js';
+import { numberWrong } from '../numbers.js';
 import { craftCard, crewOf, fixButtons, flightBox, placeBox, queuedOf, startDate, waitingWeek, weekOf } from '../planner.js';
 import { MINUTE, DAY, WEEK, localAt, weekday } from '../../sim/clock.js';
 import { airportOf, routeId } from '../../sim/demand.js';
 import { homeZone, marketToday, startDates, planFor, startOf } from '../../sim/live.js';
 import { routeChecks, weekProblems } from '../../sim/routes.js';
-import { hoursByDay, numbersTaken, refMonday } from '../../sim/timetable.js';
+import { newNumberProblem, numbersFor } from '../../sim/network.js';
+import { hoursByDay, nextNumber, numbersTaken, refMonday } from '../../sim/timetable.js';
 import { copyDay, copyWeek, exchangeFlights, faresFor, ideasFor, labelsIn, noteOf, setNote, shiftWeek, tripsIn, tryExchange, timeFor, tripLegs, weekFacts, weekResult, withTrip } from '../../sim/schedule.js';
 
 export const styles = ['network.tokens', 'network', 'schedules.tokens', 'schedules', 'plane.tokens', 'plane', 'aircraft-picture'];
@@ -103,7 +105,12 @@ function showList(root, ctx) {
 function showWeek(root, ctx, id) {
   const { world, save, fmt, fig, home } = ctx, { ui } = world.settings, { moves, mostStops } = world.flying.wholeWeek, zone = homeZone(world, save), code = esc(save.airline.iata), airport = (iata) => airportOf(world, iata), city = (iata) => placeName(airport(iata)), fullDay = (d) => fmt.weekday((refMonday(ctx.now()) + WEEK.indexOf(d)) * DAY, 'UTC'), clock = (m) => fmt.time(m * MINUTE, 'UTC');
   const planeNow = () => save.fleet.find((a) => a.id === id), plan = () => planFor(world, planeNow(), save), running = () => runningOf(save, id), take = () => { const kept = draftOf(save, id); return { aircraft: id, legs: (kept ?? weekOf(save, id))?.legs ?? [], fares: kept?.fares ?? {} }; };
-  let draft = take(), week = [], problems = [], open = null, shut = () => { open = null; }, today = weekday(localAt(ctx.now(), zone).day), stops = [], days = [...WEEK], source = WEEK[0], copies = [], trip = null, ideas = null, part = { kind: 'swap', to: null, numbers: null, from: 0 }, every = false;
+  let draft = take(), week = [], problems = [], open = null, shut = () => { open = null; }, today = weekday(localAt(ctx.now(), zone).day), stops = [], days = [...WEEK], source = WEEK[0], copies = [], trip = null, ideas = null, asked = [], part = { kind: 'swap', to: null, numbers: null, from: 0 }, every = false;
+  // The flight numbers of the trip being added, one for each of its flights: the next free ones, unless the player picks others. asked is what they want, by flight.
+  const tripList = () => [base(), ...stops, base()], takenOn = (list, i) => numbersFor(world, save, draft, routeId(list[i], list[i + 1])).taken;
+  const numbersNow = (list) => { const given = list.slice(1).map((_, i) => asked[i] ?? null), taken = new Set(given.filter((n) => n !== null)); return given.map((n, i) => { if (n !== null) return n; const free = nextNumber(world, new Set([...takenOn(list, i), ...taken])); taken.add(free); return free; }); };
+  const oneWrong = (list, i) => { const n = asked[i] ?? null; if (n === null) return null; return newNumberProblem(world, save, draft, { taken: takenOn(list, i) }, n) ?? (asked.some((x, k) => k !== i && x === n) ? { why: 'same' } : null); };
+  const wrongNumber = (list) => list.slice(1).map((_, i) => oneWrong(list, i)).find(Boolean) ?? null;
   const used = () => numbersTaken(save, draft), base = () => (draft.legs.length ? weekFacts(plan(), draft.legs, ctx.now()).restsAt : startsAt());
   // A new week starts at home, or where the aircraft is when home is out of its reach.
   const startsAt = () => { const { at } = planeNow(), get = at !== home.iata && routeChecks(world, save, plan().craft, at, home.iata); return get && !(get.range.ok && get.runway.ok) ? at : home.iata; };
@@ -175,10 +182,16 @@ function showWeek(root, ctx, id) {
     $('[data-from]').textContent = `Leaves ${city(from)}, calls at up to ${fmt.whole(mostStops)} airports in turn, and comes back.`;
     $('.sc-stops').innerHTML = stops.length ? list.map((x, i) => `${i ? icon('arrow-right') : ''}<span class="sc-stop"><b>${x}</b><small>${esc(city(x))}</small>${i && i < list.length - 1 ? `<button type="button" data-unstop="${i - 1}" aria-label="Take ${esc(city(x))} out">${icon('x')}</button>` : ''}</span>`).join('') : '';
     $('.sc-next').hidden = full; $('[data-trip-days]').innerHTML = WEEK.map((d) => `<button type="button" data-trip-day="${d}" aria-label="${fullDay(d)}" aria-pressed="${days.includes(d)}">${d.slice(0, 2)}</button>`).join('');
-    if (!stops.length) { trip = null; $('[data-trip]').innerHTML = '<p class="hint">Choose the first stop to see when it fits and what it would make.</p>' + ideaList(); return; }
+    if (!stops.length) { trip = null; asked = []; $('[data-trip]').innerHTML = '<p class="hint">Choose the first stop to see when it fits and what it would make.</p>' + ideaList(); return; }
     trip ??= plotTrip(list);
-    $('[data-trip]').innerHTML = `<ul class="sc-legs">${list.slice(1).map((to, i) => { const go = plan().trip(list[i], to), m = marketToday(world, ctx.save, list[i], to); return `<li><span>${esc(city(list[i]))} to ${esc(city(to))}</span><small>${fmt.lasts(go.ms)}, ${fmt.whole(Math.round(m.peopleAWeek))} Passengers a Week</small></li>`; }).join('')}</ul>
-      ${trip.why ? `<p class="problem-box">${icon('circle-alert')}<span>${trip.why}</span></p>` : `<p class="verdict">${icon('check')}<span>Leaves ${esc(city(from))} at ${clock(trip.at)} and is back at ${trip.back}. <b class="${trip.adds < 0 ? 'bad' : 'good'}">${effect(trip.adds)}</b></span></p>`}<p class="actions"><button type="button" class="button" data-add ${trip.why ? 'disabled' : ''}>${icon('add')}Add Trip</button></p>`;
+    $('[data-trip]').innerHTML = `<ul class="sc-legs">${list.slice(1).map((to, i) => { const go = plan().trip(list[i], to), m = marketToday(world, ctx.save, list[i], to); return `<li><span>${esc(city(list[i]))} to ${esc(city(to))}<small>${fmt.lasts(go.ms)}, ${fmt.whole(Math.round(m.peopleAWeek))} Passengers a Week</small></span><span class="sc-number"><b>${code}</b><input id="trip-number${i}" data-trip-number="${i}" inputmode="numeric" autocomplete="off" maxlength="${String(world.flying.numbers.highest).length}" aria-label="Flight number, ${esc(city(list[i]))} to ${esc(city(to))}" aria-describedby="trip-number-says"></span></li>`; }).join('')}</ul><p class="sc-says bad" id="trip-number-says" role="status"></p>
+      ${trip.why ? `<p class="problem-box">${icon('circle-alert')}<span>${trip.why}</span></p>` : `<p class="verdict">${icon('check')}<span>Leaves ${esc(city(from))} at ${clock(trip.at)} and is back at ${trip.back}. <b class="${trip.adds < 0 ? 'bad' : 'good'}">${effect(trip.adds)}</b></span></p>`}<p class="actions"><button type="button" class="button" data-add ${trip.why ? 'disabled' : ''}>${icon('add')}Add Trip</button></p>`; drawNumbers();
+  }
+  // A number being typed is left as it is, so this only fills the others and says what is wrong.
+  function drawNumbers() {
+    const list = tripList(), now = numbersNow(list), bad = wrongNumber(list);
+    for (const input of all('[data-trip-number]')) { const i = Number(input.dataset.tripNumber), n = now[i]; if (input !== document.activeElement || (asked[i] ?? null) === null) input.value = Number.isNaN(n) ? '' : n; input.setAttribute('aria-invalid', String(Boolean(oneWrong(list, i)))); }
+    $('.sc-says').textContent = bad ? numberWrong(ctx, bad) : ''; const add = $('[data-add]'); if (add) add.disabled = Boolean(trip.why || bad);
   }
   function ideaList() {
     if (!draft.legs.length || problems.length || !days.length) return ''; if (!ideas) return '<p class="actions"><button type="button" class="button" data-ideas>Suggest Trips That Fit</button></p>';
@@ -188,7 +201,7 @@ function showWeek(root, ctx, id) {
     const now = ctx.now(), numbers = used(), p = planeNow(), first = withTrip(world, plan(), draft, tripLegs(world, list, numbers, 0, days), now), hard = weekProblems(world, save, first, now).filter((x) => ['rights', 'range', 'runway', 'limit', 'money'].includes(x.kind) || x.problem === 'range');
     if (hard.length) return { why: problemText(ctx, p, hard) }; if (!days.length) return { why: 'Choose at least one day.' };
     const at = timeFor(world, save, draft, list, numbers, days, now); if (at === null) return { why: problems.length ? 'Fix the problem in this week first.' : 'There is no room for this trip on these days. Try fewer days, or a shorter trip.' };
-    const next = withTrip(world, plan(), draft, tripLegs(world, list, numbers, at, days), now), landing = layOutWeek(plan(), next.legs, now, zone).find((f) => f.n === next.legs.at(-1).n), was = weekResult(world, save, draft, now).is; return { at, legs: next.legs, back: fmt.time(landing.landsAt, landing.zones[1]), adds: weekResult(world, save, next, now).is - was };
+    const next = withTrip(world, plan(), draft, tripLegs(world, list, numbers, at, days), now), landing = layOutWeek(plan(), next.legs, now, zone).find((f) => f.n === next.legs.at(-1).n), was = weekResult(world, save, draft, now).is; return { at, back: fmt.time(landing.landsAt, landing.zones[1]), adds: weekResult(world, save, next, now).is - was };
   }
 
   function drawAll() {
@@ -243,24 +256,26 @@ function showWeek(root, ctx, id) {
     drawFacts(); drawBoard(); drawTrip(); drawAll(); drawPart(); drawBar(); if (keep && !root.contains(document.activeElement)) root.querySelector(keep)?.focus({ preventScroll: true });
   }
   bindPicker($('#stop'), $('#stop-list'), { find: (text) => { const from = stops.at(-1) ?? base(); return searchAirports(world, text).filter((x) => x.code !== from).map((x) => { const c = routeChecks(world, save, plan().craft, from, x.code), why = !c.rights.ok ? 'Not Allowed' : !c.range.ok ? `${fmt.km(c.range.over)} Too Far` : !c.runway.ok ? (c.runway.ok === null ? 'Runway Not Recorded' : 'Runway Too Short') : ''; return { ...x, why, limit: c.limit, note: why || x.note }; }); }, nothing: 'No airport matches. Try a city or a 3-letter code.',
-    onPick: (x) => { $('#stop').value = ''; if (x.why) { ctx.notice(x.limit.allowed ? `${x.title}: ${x.why}.` : refused[x.limit.why] ?? refused.other); return; } stops = [...stops, x.code]; trip = null; drawTrip(); (stops.length < mostStops ? $('#stop') : $('[data-add]'))?.focus({ preventScroll: true }); } });
+    onPick: (x) => { $('#stop').value = ''; if (x.why) { ctx.notice(x.limit.allowed ? `${x.title}: ${x.why}.` : refused[x.limit.why] ?? refused.other); return; } stops = [...stops, x.code]; asked = []; trip = null; drawTrip(); (stops.length < mostStops ? $('#stop') : $('[data-add]'))?.focus({ preventScroll: true }); } });
   root.onclick = (e) => {
     const b = e.target.closest('button'), d = b?.dataset; if (!d) { if (open && !e.target.closest('.pop, .forecast')) { shut(); drawBoard(); } return; }
     if (d.hop || d.turn) { const next = { kind: d.hop ? 'flight' : 'turn', n: Number(d.hop ?? d.turn), day: d.on }; open = open?.kind === next.kind && open.n === next.n && open.day === next.day ? null : next; drawBoard(); $('.pop:not([hidden]) :is([data-time], [data-shut])')?.focus({ preventScroll: true }); }
     else if (d.shut !== undefined) { shut(); drawBoard(); } else if (d.removeTrip !== undefined) { const gone = new Set(tripOf(week.find((f) => f.n === open.n && weekday(f.day) === open.day)).map((f) => f.n)); shut(); change(draft.legs.filter((x) => !gone.has(x.n)).map((x) => (gone.has(x.follows) ? { ...x, follows: null, shift: 0 } : x))); }
     else if (fixes.press(d) || starts.press(d) || waits.press(d) || (open && box.press(d, open, shut))) return;
     else if (d.tab) { today = d.tab; shut(); drawBoard(); } else if (d.shift) { const legs = shiftWeek(plan(), draft.legs, Number(d.shift), ctx.now()); if (legs) change(legs); else ctx.notice('One flight has its own time on some days, and those would land on another date. Move it by itself.'); }
-    else if (d.tripDay) { days = WEEK.filter((x) => (x === d.tripDay ? !days.includes(x) : days.includes(x))); trip = null; ideas = null; drawTrip(); $(`[data-trip-day="${d.tripDay}"]`).focus({ preventScroll: true }); } else if (d.unstop) { stops = stops.filter((_, i) => i !== Number(d.unstop)); trip = null; drawTrip(); $('#stop').focus({ preventScroll: true }); }
-    else if (d.add !== undefined) { const { legs } = trip; stops = []; change(legs); ctx.notice('Trip added. Start or save the week to fly it.'); }
+    else if (d.tripDay) { days = WEEK.filter((x) => (x === d.tripDay ? !days.includes(x) : days.includes(x))); trip = null; ideas = null; drawTrip(); $(`[data-trip-day="${d.tripDay}"]`).focus({ preventScroll: true }); } else if (d.unstop) { stops = stops.filter((_, i) => i !== Number(d.unstop)); asked = []; trip = null; drawTrip(); $('#stop').focus({ preventScroll: true }); }
+    else if (d.add !== undefined) { const list = tripList(); if (wrongNumber(list)) return; const { legs } = withTrip(world, plan(), draft, tripLegs(world, list, used(), trip.at, days, numbersNow(list)), ctx.now()); stops = []; asked = []; change(legs); ctx.notice('Trip added. Start or save the week to fly it.'); }
     else if (d.copy) { copies = copies.includes(d.copy) ? copies.filter((x) => x !== d.copy) : [...copies, d.copy]; drawAll(); $(`[data-copy="${d.copy}"]`).focus({ preventScroll: true }); } else if (d.copyGo !== undefined) { const to = copies; copies = []; change(copyDay(draft.legs, source, to)); }
     else if (d.labelOff) { setNote(save, id, { labels: noteOf(save, id).labels.filter((_, i) => i !== Number(d.labelOff)) }); ctx.keep(); drawNote(); } else if (d.part) { part = { ...part, kind: d.part, to: null }; drawPart(); } else if (d.tripPick) { part.numbers = d.tripPick.split(',').map(Number); drawPart(); } else if (d.give) { part.to = part.to === Number(d.give) ? null : Number(d.give); drawPart(); $(`[data-give="${d.give}"]`)?.focus({ preventScroll: true }); } else if (d.every !== undefined) { every = !every; drawPart(); } else if (d.giveSafe) { part.from = Number(d.giveSafe); drawPart(); $('[data-give-on]').focus({ preventScroll: true }); } else if (d.giveGo !== undefined) give();
     else if (d.ideas !== undefined) { b.disabled = true; b.textContent = 'Looking...'; setTimeout(() => { ideas = ideasFor(world, save, draft, days, ctx.now()); drawTrip(); }); } else if (d.idea) { change(ideas[d.idea].legs); ctx.notice('Trip added. Start or save the week to fly it.'); }
     else if (d.undo !== undefined) { save.drafts = save.drafts.filter((x) => x.aircraft !== id); ctx.keep(); draft = take(); trip = null; shut(); starts.reset(); draw(); } else if (d.start !== undefined) { if (starts.holds()) { $('.begin [data-back-out]').focus({ preventScroll: true }); return; } if (beginWeek(ctx, planeNow(), draft, starts.from)) { draft = take(); trip = null; shut(); starts.reset(); } draw(); }
   };
-  root.onchange = (e) => { if (changeNote(e.target) || starts.changed(e.target) || (open && box.changed(e.target, open))) return; if (e.target.matches('[data-source]')) { source = e.target.value; copies = copies.filter((x) => x !== source); drawAll(); } else if (e.target.matches('[data-give-on]')) { part.from = Number(e.target.value); drawPart(); $('[data-give-on]').focus({ preventScroll: true }); } };
+  // Typing a number holds the others where they are, so only the one typed changes.
+  root.oninput = (e) => { if (!e.target.matches('[data-trip-number]')) return; const text = e.target.value.trim(); asked = numbersNow(tripList()); asked[e.target.dataset.tripNumber] = /^\d+$/.test(text) ? Number(text) : NaN; drawNumbers(); };
+  root.onchange = (e) => { if (e.target.matches('[data-trip-number]')) return; if (changeNote(e.target) || starts.changed(e.target) || (open && box.changed(e.target, open))) return; if (e.target.matches('[data-source]')) { source = e.target.value; copies = copies.filter((x) => x !== source); drawAll(); } else if (e.target.matches('[data-give-on]')) { part.from = Number(e.target.value); drawPart(); $('[data-give-on]').focus({ preventScroll: true }); } };
   ctx.relayout = draw; draw(); drawNote();
   // Only what moves with the clock is drawn again, so nothing the player is filling in is touched.
   const timer = setInterval(() => { if (open) return; drawBoard(); drawBar(); }, ui.daylightRefreshMs), onSize = () => drawBoard(); addEventListener('resize', onSize);
   const onKey = (e) => { if (e.key !== 'Escape' || !open) return; const was = open; shut(); drawBoard(); $(`.week [data-${was.kind === 'turn' ? 'turn' : 'hop'}="${was.n}"][data-on="${was.day}"]`)?.focus({ preventScroll: true }); }; document.addEventListener('keydown', onKey);
-  return () => { clearInterval(timer); document.removeEventListener('keydown', onKey); removeEventListener('resize', onSize); root.onclick = root.onchange = null; };
+  return () => { clearInterval(timer); document.removeEventListener('keydown', onKey); removeEventListener('resize', onSize); root.oninput = root.onclick = root.onchange = null; };
 }
