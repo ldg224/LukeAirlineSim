@@ -155,6 +155,11 @@ export function filledNow(world, save, id) {
   const r = routeCalled(world, id), rows = [...((r && skiesOf(world, save).on.get(r.n)?.values()) ?? [])].map((row) => ({ filled: save.living.airlines[row.id].routes[id]?.filled, seats: [...row.kinds.values()].reduce((sum, k) => sum + k.flights * k.kind.seats, 0) })).filter((x) => x.filled !== undefined), seats = rows.reduce((sum, x) => sum + x.seats, 0);
   return seats ? rows.reduce((sum, x) => sum + x.filled * x.seats, 0) / seats / 100 : null;
 }
+// How far a route has come back: the people a week there now and once everyone is back, both ways, and whether last week's kind of flying brings them back at full speed. null where nobody is missing.
+export function comingBack(world, save, id) {
+  const r = isLiving(save) && routeCalled(world, id); if (!r) return null; const { fullFlights } = world.living.people, now = r.people * backOn(world, save.living, r), flights = othersOn(world, save, r, YOU, save.living.day).flights + (yourFlights(world, save, save.living.day).get(r.n)?.flights ?? 0);
+  return Math.round(now) < Math.round(r.people) ? { now, all: r.people, flights, fullFlights } : null;
+}
 export function marketNow(world, save, usual, { from, to }, day) {
   const r = routeCalled(world, routeId(from, to)); if (!r) return { ...usual, rivalFlightsAWeek: 0, rivalsFly: 0, flown: false }; const others = othersOn(world, save, r, YOU, day);
   return { ...usual, peopleAWeek: r.people * backOn(world, save.living, r, day), rivalFlightsAWeek: others.pull / world.demand.rivals.usualTimes, rivalSeatsAWeek: others.seats, rivalsFly: others.flights, flown: others.flights > 0 };

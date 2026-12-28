@@ -25,7 +25,7 @@
  "keep": { "about": "How many weekly tables and how many days of moves are kept", "tables": 8, "movesDays": 28 },
  "people": {
   "about": "How the passengers come back, little by little. On the first day a route has as many as startPeople a week would be to the power of startPower, and never more than today. Each week somebody flies there, wakeAWeek of those still at home come back, in full from fullFlights a week. Without flights it is driftAWeek. Shares are kept as whole numbers out of outOf. triesOthers is how many of the people who find one airline full try another. The player's flights go back on sale when the others there change by more than noticePercent",
-  "startPeople": 600, "startPower": 0.5, "wakeAWeek": 0.2, "driftAWeek": 0.01, "fullFlights": 14, "outOf": 10000, "triesOthers": 0.6, "noticePercent": 10
+  "startPeople": 3750, "startPower": 0.5, "wakeAWeek": 0.2, "driftAWeek": 0.01, "fullFlights": 14, "outOf": 10000, "triesOthers": 0.6, "noticePercent": 10
  },
  "day": {
   "about": "How long an aircraft can be kept busy in a day, by its size. One trip there and back may be longer than that, up to longestHours. The first flight leaves from from, up to spreadMinutes later",

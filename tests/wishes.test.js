@@ -19,8 +19,9 @@ import { askOf, codeshareWorth, fairPay, feelingOf, feelingWord, fliesFor, ideas
 import { messages } from '../sim/story.js';
 import { feelingsCard } from '../app/wish.js';
 
-const on = { ...world, living: { ...world.living, on: true } }, START = Date.UTC(2027, 0, 4), { wishes: rules, partnerships: { pay } } = on, sent = (x) => JSON.parse(JSON.stringify(x));
+const on = { ...world, living: { ...world.living, on: true, people: { ...world.living.people, startPeople: 600 } } }, START = Date.UTC(2027, 0, 4), { wishes: rules, partnerships: { pay } } = on, sent = (x) => JSON.parse(JSON.stringify(x));
 const fmt = { whole: String, money: (n) => `$${n}`, percent: (n) => `${Math.round(n * 100)}%`, count: (n, a, b) => `${n} ${n === 1 ? a : b}` };
+// Few people are back on its route, so its aircraft has seats that a partner could help fill.
 // Three weeks in, with one aircraft that has just started flying Melbourne to Hobart, and a gate nobody uses.
 const save = (() => {
   let s = advance(bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, START, on), on), START + 3 * WEEK.length * DAY, on); const now = s.advancedTo; s = leaseAircraft(s, on.leases.offers.find((o) => o.id === 'a220-asp'), 'VH-TSA', now, on.leases); s.fleet[0].at = 'MEL';

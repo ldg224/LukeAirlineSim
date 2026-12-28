@@ -2,8 +2,15 @@
 // One cabin shows at a time, chosen by its tab. The before-you-open panel (app/before-open.js) is built from the same parts.
 import { esc } from './dom.js';
 import { demandLeft } from '../sim/demand-left.js';
+import { comingBack } from '../sim/living.js';
 
 export const otherFlights = (ctx, n) => (n ? `Other airlines fly ${ctx.fmt.count(n, 'flight', 'flights')} a week here.` : 'No other airline flies here.');
+// Says that a route is still growing, how far it has to go and what makes it grow. Nothing once everyone is back.
+function growing(ctx, id) {
+  const x = comingBack(ctx.world, ctx.save, id), { fmt } = ctx; if (!x) return '';
+  const how = x.flights >= x.fullFlights ? 'More come back every Monday while it is flown this often.' : `More come back every Monday, fastest with ${fmt.count(x.fullFlights, 'flight', 'flights')} a week or more, counting every airline and both ways.`;
+  return `<p class="demand-growing"><b>Demand Is Still Growing</b> ${fmt.whole(Math.round(x.now))} people a week travel here now, both ways. It can reach ${fmt.whole(Math.round(x.all))}. ${how}</p>`;
+}
 const sum = (list, value) => list.reduce((n, x) => n + value(x), 0);
 
 // One way in one cabin: a big figure, what it means, and its bar. Before a route is open the bar is the cabin's part of everyone travelling that way.
@@ -28,7 +35,7 @@ export function demandCard(box, ctx, look) {
     const figure = (id) => Math.round(sum(ways, (w) => w.cabins.find((c) => c.id === id)[open ? 'people' : 'left']));
     const tab = (k) => { const on = k.id === chosen, n = figure(k.id); return `<button type="button" role="tab" data-cabin="${k.id}" aria-selected="${on}" tabindex="${on ? 0 : -1}" style="--c:var(--class-${k.id})"><span>${esc(k.name)}</span><b>${open || n ? fmt.whole(n) : 'Used Up'}</b></button>`; };
     const held = box.contains(document.activeElement) && document.activeElement.dataset.cabin;
-    box.innerHTML = `<section class="card demand" aria-label="${esc(title)}"><header class="card-head"><div><h2>${esc(title)}</h2><p>${esc(words)}</p></div></header>${facts}
+    box.innerHTML = `<section class="card demand" aria-label="${esc(title)}"><header class="card-head"><div><h2>${esc(title)}</h2><p>${esc(words)}</p></div></header>${facts}${growing(ctx, [...ends].sort().join('-'))}
       ${cabins.length ? `<div class="demand-tabs" role="tablist" aria-label="Cabin">${cabins.map(tab).join('')}</div><div class="demand-ways" role="tabpanel" style="--c:var(--class-${chosen})">${ways.map((w) => direction(ctx, w, chosen, open)).join('')}</div>` : '<p class="demand-none dim">Nobody travels here.</p>'}</section>`;
     if (held) box.querySelector(`[data-cabin="${chosen}"]`)?.focus({ preventScroll: true });
   };

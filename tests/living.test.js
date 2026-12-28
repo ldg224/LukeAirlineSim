@@ -10,7 +10,7 @@ import { airportOf, isGuess, rivalFlights, routeId } from '../sim/demand.js';
 import { act, advance, marketAt, marketOf, marketToday, planFor, startWeek } from '../sim/live.js';
 import { takeNow } from '../sim/systems/market.js';
 import { fillWeek } from '../sim/timetable.js';
-import { airlinesNow, isLiving, onlyThoseIn, planesOf } from '../sim/living.js';
+import { airlinesNow, isLiving, onlyThoseIn, planesOf } from '../sim/living.js'; import { comingBack } from '../sim/living.js';
 import { giveWeek, firstFare, letGo, sitDown } from '../sim/living-mind.js';
 import { YOU, listed, startOfDay } from '../sim/market.js';
 import { kindOf, reaches, routeCalled, routesOf } from '../sim/living-costs.js';
@@ -103,7 +103,7 @@ test('no aircraft is in two places at once, and every turn at an airport is one 
   for (const id of ids) for (const x of planesAt(after, later, id, later.advancedTo)) { if (x.flight) assert.ok(x.flight.leavesAt <= later.advancedTo && x.flight.landsAt > later.advancedTo); if (x.next && x.flight) assert.equal(x.next.from, x.flight.to); }
 });
 test('the player finds the others there as they are, and only the people who are back', () => {
-  const id = [...weekOf(after, later, living.day).routes].sort((a, b) => b[1].length - a[1].length)[0][0], [from, to] = id.split('-'), then = marketAt(world, begin(world), from, to, later.advancedTo, living.day), now = marketAt(after, later, from, to, later.advancedTo, living.day), r = routeCalled(world, id);
+  const id = [...weekOf(after, later, living.day).routes].filter(([x]) => backOn(after, living, routeCalled(world, x)) < 1).sort((a, b) => b[1].length - a[1].length)[0][0], [from, to] = id.split('-'), then = marketAt(world, begin(world), from, to, later.advancedTo, living.day), now = marketAt(after, later, from, to, later.advancedTo, living.day), r = routeCalled(world, id);
   assert.ok(now.peopleAWeek < then.peopleAWeek); assert.ok(now.peopleAWeek > 0); assert.ok(now.rivalFlightsAWeek > 0); assert.equal(now.fare(airportOf(world, from), START), then.fare(airportOf(world, from), START)); assert.equal(routeId(from, to), r.id);
 });
 test('every page counts the rivals who really fly a route, and none on the first day', () => {
@@ -208,4 +208,11 @@ test('the airlines are saved in far fewer letters, and come back the same', () =
 test('few people being back after the reset does not take first aircraft suggestions away', () => {
   const far = bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'DRW', colour: '#07402f' }, START, after), after);
   assert.ok(usedOn(after, far, START).slice(0, 6).some((x) => bestWeek(after, far, x, START)));
+});
+
+test('a route says how far it has come back, and one flown before the start was raised never has fewer people than one nobody flew', () => {
+  const save = sent(later), id = 'MEL-PER', x = comingBack(after, save, id), { startPeople, startPower, outOf } = after.living.people;
+  assert.ok(x.now < x.all); assert.ok(x.now >= Math.min(x.all, x.all * (startPeople / x.all) ** startPower) - 1); assert.equal(Math.round(x.now), Math.round(marketToday(after, save, 'MEL', 'PER').peopleAWeek));
+  save.living.awake[id] = 1; assert.equal(comingBack(after, save, id).now >= x.all * (startPeople / x.all) ** startPower - 1, true);
+  save.living.awake[id] = outOf; assert.equal(comingBack(after, save, id), null); assert.equal(comingBack(after, { ...save, living: undefined }, id), null);
 });

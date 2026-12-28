@@ -18,3 +18,4 @@
 .demand-way .dim { font-size: var(--text-s); }
 [data-layout="phone"] .demand-ways { gap: var(--s2); }
 [data-layout="phone"] .demand-way { padding: var(--s3); }
+.demand-growing { margin: 0; padding: 0 var(--card-x) var(--s4); }

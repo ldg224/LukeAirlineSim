@@ -104,9 +104,9 @@ export function yourFlights(world, save, day) {
 export const firstBack = (world, people) => Math.min(1, (world.living.people.startPeople / people) ** world.living.people.startPower);
 // The share of today's passengers who are back on a route, from 0 to 1. Everyone was used to staying home, so people come back as somebody flies there, and very slowly by themselves.
 export function backOn(world, living, r, day = living.day) {
-  const known = living.awake[r.id]; if (known !== undefined) return known / world.living.people.outOf;
-  const { driftAWeek } = world.living.people, first = firstBack(world, r.people), weeks = Math.floor((mondayOf(day) - mondayOf(living.began)) / WEEK.length);
-  return 1 - (1 - first) * (1 - driftAWeek) ** weeks;
+  const { driftAWeek, outOf } = world.living.people, first = firstBack(world, r.people), weeks = Math.floor((mondayOf(day) - mondayOf(living.began)) / WEEK.length);
+  // A route somebody has flown never has fewer than one nobody has, even if it was flown while the world started with fewer people.
+  return Math.max((living.awake[r.id] ?? 0) / outOf, 1 - (1 - first) * (1 - driftAWeek) ** weeks);
 }
 // How strongly one flight draws people, beside a flight at the usual fare: by what its fare feels like once its service is counted.
 export function pullOf(world, kind, r, style, fare, usual) {
