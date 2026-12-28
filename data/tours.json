@@ -15,8 +15,9 @@
     { "on": "routes/*", "find": ".demand", "see": true, "text": "This is how many people fly here each week. Win as many of them as you can." },
     { "on": "routes/*", "find": "[data-open]", "text": "Opening a route costs a small fee. Then you can add its flights." },
     { "on": "routes/*", "find": "[data-new]", "text": "A new flight goes there and back. You choose its time, days and aircraft." },
-    { "on": "routes/*", "find": "[data-nf-confirm]", "text": "These are its two flight numbers. Keep them or type your own." },
-    { "on": "routes/*", "find": "[data-nf-start]", "beside": ".new-flight", "text": "Choose an aircraft and this shows what the flight would earn. If you like it, start flying." }
+    { "on": "routes/*", "find": "[data-confirm]", "text": "These are its two flight numbers. Keep them or type your own." },
+    { "on": "routes/*", "find": "[data-fill]", "beside": ".new-flight .week, .next-trip", "text": "Choose a time for the flight on the week below, or fill the whole week at once. You can move flights afterwards." },
+    { "on": "routes/*", "find": "[data-start]", "beside": ".new-flight", "text": "This is what the route would earn. If you like it, start flying.", "missing": "Confirm the flight numbers first." }
   ] },
   { "id": "landed", "after": "route", "stops": [
    { "go": "schedules", "text": "Schedules has each aircraft's week, and what is flying now." },
@@ -40,7 +41,7 @@
    { "on": "routes", "find": "[data-cards] a", "around": "ol, section", "text": "Choose a place in another country." },
    { "on": "routes/*", "find": ".route-checks", "see": true, "text": "Look for Allowed to Fly. Some countries limit how many flights you can have." },
     { "on": "routes/*", "find": "[data-new]", "text": "Add a flight for an aircraft with time free.", "missing": "Open the route first, or lease another aircraft if none can fly it." },
-    { "on": "routes/*", "find": "[data-nf-start]", "beside": ".new-flight", "text": "Check what it would earn, then start flying.", "missing": "Confirm the flight numbers first." }
+    { "on": "routes/*", "find": "[data-start]", "beside": ".new-flight", "text": "Check what it would earn, then start flying.", "missing": "Confirm the flight numbers first." }
   ] },
   { "id": "base", "after": "route", "stops": [
    { "go": "personnel", "text": "Crews are looked after in Personnel." },
