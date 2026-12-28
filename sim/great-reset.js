@@ -6,6 +6,7 @@ import { airportOf } from './demand.js';
 import { typeFacts } from './fleet.js';
 import { distanceKm } from './geo.js';
 import { isLiving } from './living.js';
+import { inShared } from './living-skies.js';
 import { newAirlines, withA } from './living-news.js';
 
 const WORD = /\{(\w+)\}/g;
@@ -22,9 +23,11 @@ export function oldJob(world, iata) {
 
 // ---- The first message, there from the moment the airline starts ----
 export const firstMessage = (at) => ({ notes: [{ id: 1, at, system: 'greatReset', kind: 'welcome' }], nextNoteId: 1 });
+// Where the others are real players, some of it is said differently.
+const among = (world, save, text) => (inShared(save) ? text.map((t) => world.greatReset.withPlayers.swap.find(([start]) => t.startsWith(start))?.[1] ?? t) : text);
 export function welcome(world, save) {
   const { title, from, page, text } = world.greatReset.message, home = save.airline.began ?? save.airline.home;
-  return { title, from, page, text: written(text, { home: airportOf(world, home).city, old: oldJob(world, home) }).join('\n\n') };
+  return { title, from, page, text: written(among(world, save, text), { home: airportOf(world, home).city, old: oldJob(world, home) }).join('\n\n') };
 }
 
 // ---- News ----
@@ -40,6 +43,6 @@ export const KINDS = Object.keys(WORDS);
 const plane = (world, type) => { const it = withA(typeFacts(world, type).name); return { plane: it, Plane: it[0].toUpperCase() + it.slice(1) }; };
 // Every story so far, in the shape sim/newsroom.js gives its own.
 export function resetStories(world, save, fmt) {
-  if (!wasThere(world, save)) return []; const { desk, at, first, later } = world.greatReset, story = (id, when, { headline, text, photo }, words) => ({ id, at: when, airline: null, own: false, near: false, routes: [], desk, picture: { photo }, headline: fill(headline, words), text: written(text, words) });
+  if (!wasThere(world, save)) return []; const { desk, at, first, later } = world.greatReset, story = (id, when, { headline, text, photo }, words) => ({ id, at: when, airline: null, own: false, near: false, routes: [], desk, picture: { photo }, headline: fill(headline, words), text: written(among(world, save, text), words) });
   return [story('began', save.foundedAt, first, { airlines: newAirlines(world) }), ...save.greatReset.told.map((x) => story(`began:${x.kind}`, x.at + at * HOUR, later[x.kind], WORDS[x.kind](world, x.facts, fmt)))];
 }

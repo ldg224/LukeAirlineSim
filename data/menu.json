@@ -31,7 +31,7 @@
       { "page": "market-overview", "name": "Market Overview" },
       { "page": "passenger-ratings", "name": "Passenger Ratings" }
     ] },
-    { "folder": "partners", "name": "Partnerships", "holds": [
+    { "folder": "partners", "name": "Partnerships", "onlyWithout": "players", "holds": [
       { "page": "partnerships", "name": "Overview", "title": "Partnerships Overview" },
       { "page": "codeshares", "name": "Codeshares" },
       { "page": "regional", "name": "Regional", "title": "Regional Partnerships" },

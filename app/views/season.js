@@ -5,8 +5,9 @@ import { movedBy, wayOf } from '../race.js';
 import { airlineOf } from '../../sim/airlines.js';
 import { YOU } from '../../sim/living-skies.js';
 import { startOfDay } from '../../sim/market.js';
-import { WEEK } from '../../sim/clock.js';
-import { goalsIn, progressOf, roundsOf, seasonNow, standings } from '../../sim/ladder.js';
+import { DAY, WEEK } from '../../sim/clock.js';
+import { inShared } from '../../sim/living-skies.js';
+import { closesAt, isOpen, goalsIn, progressOf, roundsOf, seasonNow, standings } from '../../sim/ladder.js';
 
 export const styles = ['season.tokens', 'season', 'world-overview.tokens', 'world-overview'];
 
@@ -31,10 +32,12 @@ export function show(root, ctx) {
   const banner = `<section class="card season-top">${photo(world.photos[season.photo], 'season-photo', `<div class="season-over"><p>Season ${fmt.whole(season.number)}</p><h2>${esc(season.name)}</h2><p>${when}</p></div>`)}<ol class="season-rounds">${steps}</ol></section>`;
 
   // ---- The ladder ----
+  // Among real players a round stays open for a while, so everybody has time to open the game.
+  const real = inShared(save), shuts = (n) => { const ms = closesAt(world, season.number, n); return `${fmt.weekday(ms, home.zone)} at ${fmt.time(ms, home.zone)}`; }, late = real && !before && [...Array(season.rounds).keys()].map((i) => i + 1).findLast((n) => now >= at(scoredOn(n - 1)) + WEEK.length * DAY && isOpen(world, season.number, n, now));
   const table = standings(rounds), was = new Map(standings(rounds.slice(0, -1)).map((x) => [x.airline, x.place])), moved = (x) => (rounds.length > 1 ? (was.has(x.airline) ? was.get(x.airline) - x.place : 'new') : null);
   const row = (x) => `<li class="${x.own ? 'is-own' : ''}"><span class="wo-place">${fmt.whole(x.place)}</span><span class="wo-moved" data-way="${wayOf(moved(x))}">${movedBy(fmt, moved(x))}</span><div>${who(x.airline)}</div><b>${fmt.whole(x.points)}<small> ${x.points === 1 ? 'Point' : 'Points'}</small></b></li>`;
   const waiting = before ? empty('The Season Hasn’t Begun', `The first round starts on ${date(season.begins)}.`) : on ? empty('No Points Yet', `The first ones come out on ${date(scoredOn(season.round))}. Your airline needs a full week of flights to join in.`) : empty('You Joined After the Last Round', `You are in from the start of the next season, on ${date(season.next)}.`);
-  const ladder = `<section class="card season-ladder">${head(on || before ? 'Ladder' : 'Final Ladder', 'Most points at the end wins the season.')}${table.length ? `<ol class="wo-list">${table.map(row).join('')}</ol>` : waiting}</section>`;
+  const ladder = `<section class="card season-ladder">${head(on || before ? 'Ladder' : 'Final Ladder', late ? `Results for Round ${fmt.whole(late)} can still come in until ${shuts(late)}.` : 'Most points at the end wins the season.')}${table.length ? `<ol class="wo-list">${table.map(row).join('')}</ol>` : waiting}</section>`;
 
   // ---- Your last round, or how points are won ----
   const last = rounds.at(-1), mine = last && own(last), value = (m, x) => (m.unit === 'marks' ? `${fmt.one(x)} of ${fmt.whole(rules.outOf[m.id])}` : `${m.unit === 'growth' && x > 0 ? '+' : ''}${fmt.whole(Math.round(x))}%${m.unit === 'growth' && x >= rules.growthMost ? ' or More' : ''}`);
@@ -52,6 +55,7 @@ export function show(root, ctx) {
     ['The Final Round', `Its points count ${many(rules.finalTimes)}.`],
     ['Winning', `Most points wins. The top ${fmt.whole(rules.trophies)} get a trophy. If airlines are level, the one with more first places is ahead.`],
     ['To Earn Points', `Fly at least ${fmt.whole(rules.minimumPeople)} passengers in the week. ${esc(growth.name)} of more than ${fmt.whole(rules.growthMost)}% counts as ${fmt.whole(rules.growthMost)}%.`],
+    ...(real ? [['Getting Your Points', `Open the game after each round ends, by ${shuts(Math.min(season.round, season.rounds))}. After that the round is closed, and results that weren’t in score nothing.`]] : []),
     ['Joining Late', 'You start scoring after your first full week.'],
     ['Season Goals', 'Extra things to aim for. They don’t add points.'],
   ];
@@ -66,7 +70,7 @@ export function show(root, ctx) {
   // ---- Champions ----
   const past = [...save.ladder?.past ?? []].reverse(), trophy = (x) => x.place !== null && x.place <= rules.trophies;
   const old = (x) => `<li><div><b>${seasonName(world, x.season)}</b><span>Season ${fmt.whole(x.season)}</span></div><div>${x.top.length ? who(x.top[0].airline) : ''}<span>Champion, ${points(x.top[0]?.points ?? 0)}</span></div><div class="season-got"><b>${trophy(x) ? icon('trophy') : ''}${x.place === null ? 'Not Placed' : `Place ${fmt.whole(x.place)}`}</b><span>${x.place === null ? '' : `of ${fmt.count(x.airlines, 'Airline', 'Airlines')}, `}${fmt.count(x.goals.length, 'Goal', 'Goals')} Met</span></div></li>`;
-  const champions = `<section class="card">${head('Champions', `Finish in the top ${fmt.whole(rules.trophies)} for a trophy.`)}${past.length ? `<ul class="season-list season-past">${past.map(old).join('')}</ul>` : empty('Nobody Has Won Yet', `The first champion you see here is decided on ${date(before || on ? season.ends : season.next + rules.weeks * WEEK.length)}.`)}</section>`;
+  const champions = `<section class="card">${head('Champions', `Finish in the top ${fmt.whole(rules.trophies)} for a trophy.`)}${past.length ? `<ul class="season-list season-past">${past.map(old).join('')}</ul>` : empty('Nobody Has Won Yet', `The first champion you see here is decided on ${date((before || on ? season.ends : season.next + rules.weeks * WEEK.length) + (real ? rules.closes.days : 0))}.`)}</section>`;
 
   root.innerHTML = `<div class="page">${pageHead('Season', 'Race the other airlines for points each week. Your airline, aircraft and money carry on to the next season.')}${banner}${works}<div class="pair season-pair">${table.length ? `${ladder}<div class="season-side">${measures}${goals}</div>` : `<div class="season-side">${ladder}${goals}</div>${measures}`}</div>${champions}</div>`;
   const fold = root.querySelector('[data-how]'); fold.ontoggle = () => { unfolded = fold.open; };

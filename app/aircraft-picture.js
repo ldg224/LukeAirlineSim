@@ -19,8 +19,8 @@ export function pictureOfPlane(world, save, plane, look = '', { small = true } =
 export function pictureOfListing(world, save, x, look = '', { small = true } = {}) { return planeOf(world, x.type) ? fit(`<span class="plane-box">${paintedFor(world, x.livery, x.type, { save, design: x.design, small, registration: x.registration, label: `${x.registration}, a ${typeName(world, x.type)}` })}</span>`, look) : pictureOfType(world, x.type, look, { small }); }
 // One of another airline's, with its registration, or a type in that airline's full design without one. Before The Great Reset theirs are plain white.
 const STEPS = { full: 'in its full design', tail: 'white with a painted tail', sticker: 'with a sticker on its old paint' };
-export function pictureOfTheirs(world, airline, { type, registration = '', paint = { step: 'full', was: null } }, look = '', { small = true } = {}) {
-  return airline.square && planeOf(world, type) ? fit(`<span class="plane-box">${paintedSoFar(world, airline, type, paint, { registration, small, label: registration && `${registration}, ${STEPS[paint.step]}` })}</span>`, look) : pictureOfType(world, type, look, { small });
+export function pictureOfTheirs(world, airline, { type, registration = '', paint = { step: airline.player ? 'sticker' : 'full', was: null } }, look = '', { small = true } = {}) {
+  return (airline.square || airline.player) && planeOf(world, type) ? fit(`<span class="plane-box">${paintedSoFar(world, airline, type, paint, { registration, small, label: registration && `${registration}, ${airline.player ? 'white with its name on' : STEPS[paint.step]}` })}</span>`, look) : pictureOfType(world, type, look, { small });
 }
 // One picture for a whole airline: its first painted aircraft, or its first one if none is. Nothing while it has no aircraft.
 export function pictureOfFleet(world, save, look = '', more = {}) { const best = save.fleet.find((plane) => isPainted(world, save, plane)) ?? save.fleet[0]; return best ? pictureOfPlane(world, save, best, look, more) : ''; }

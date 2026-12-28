@@ -74,12 +74,12 @@ export function playRound(world, save, day, times) {
 // The ladder after some rounds, best first: { airline, points, wins, people, place, own }.
 export function standings(rounds) {
   const all = new Map();
-  for (const { rows } of rounds) for (const { airline, points, wins, people } of rows) {
+  for (const { rows } of rounds) for (const { airline, key = airline, points, wins, people } of rows) {
     const sum = all.get(airline) ?? { airline, points: 0, wins: 0, people: 0 };
-    all.set(airline, { airline, points: sum.points + points, wins: sum.wins + wins, people: sum.people + people });
+    all.set(airline, { airline, key, points: sum.points + points, wins: sum.wins + wins, people: sum.people + people });
   }
-  return [...all.values()].sort((a, b) => b.points - a.points || b.wins - a.wins || b.people - a.people || (a.airline < b.airline ? -1 : 1))
-    .map((x, i) => ({ ...x, place: i + 1, own: x.airline === YOU }));
+  return [...all.values()].sort((a, b) => b.points - a.points || b.wins - a.wins || b.people - a.people || (a.key < b.key ? -1 : 1))
+    .map(({ key: _, ...x }, i) => ({ ...x, place: i + 1, own: x.airline === YOU }));
 }
 // The rounds of the season on now, or in the break the one that has just finished.
 export function roundsOf(world, save, season) {
@@ -89,10 +89,10 @@ export function roundsOf(world, save, season) {
 const beginsOn = (world, number) => firstDay(world) + (number - 1) * (world.ladder.weeks + world.ladder.breakWeeks) * WEEK.length;
 export const closesAt = (world, number, round) => (beginsOn(world, number) + round * WEEK.length) * DAY + world.ladder.closes.hours * HOUR;
 function together(world, save, number, mine) {
-  const { weeks, finalTimes } = world.ladder, sent = save.ladder?.sent ?? {}, others = Object.entries(save.living.airlines).flatMap(([airline, x]) => x.rounds.filter((r) => r.season === number).map((r) => ({ airline, ...r })));
+  const { weeks, finalTimes } = world.ladder, sent = save.ladder?.sent ?? {}, others = Object.entries({ ...save.living.airlines, ...save.living.kin }).flatMap(([airline, x]) => x.rounds.filter((r) => r.season === number).map((r) => ({ airline, ...r })));
   return Array.from({ length: weeks }, (_, i) => i + 1).flatMap((round) => {
-    const own = mine.find((x) => x.round === round)?.rows.find((x) => x.airline === YOU), closes = closesAt(world, number, round), at = sent[`${number}.${round}`];
-    const rows = [...(own && !(at > closes) ? [own] : []), ...others.filter((x) => x.round === round && x.at <= closes)].map(({ airline, people, values }) => ({ airline, people, values }));
+    const own = mine.find((x) => x.round === round)?.rows.find((x) => x.airline === YOU), me = save.living.me ?? YOU, closes = closesAt(world, number, round), at = sent[`${number}.${round}`];
+    const rows = [...(own && !(at > closes) ? [own] : []), ...others.filter((x) => x.round === round && x.at <= closes)].map(({ airline, people, values }) => ({ airline, key: airline === YOU ? me : airline, people, values }));
     return rows.length ? [{ round, day: beginsOn(world, number) + round * WEEK.length, rows: score(world, rows, round === weeks ? finalTimes : 1) }] : [];
   });
 }
