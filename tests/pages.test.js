@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { json, text, files } from './load.js';
-import { pagesIn } from '../app/pages.js';
+import { linesIn, pagesIn } from '../app/pages.js';
 
 const menu = json('data/menu.json'), pages = pagesIn(menu), foldersIn = (items) => items.flatMap((x) => (x.holds ? [x, ...foldersIn(x.holds)] : [])), folders = foldersIn(menu), once = (list) => assert.equal(new Set(list).size, list.length, list.find((x, i) => list.indexOf(x) !== i));
 const makes = /export (?:const|function) show\b|export \{ blank as show \}/;
@@ -29,7 +29,4 @@ test('a page brings in every rule it uses, because one that is missing stops it 
     for (const name of rules) if (new RegExp(`(?<![.\\w$'"-])${name}\\((?![^()]*\\) \\{)`).test(code)) assert.match(code, new RegExp(`import[^;]*\\b${name}\\b[^;]*from|(?:const|let|function\\*?) ${name}\\b|[,{([] ?${name}(?: = | ?[,}:)\\]])|\\b${name} = `), `${f} uses ${name}`);
   }
 });
-test('a page nobody needs says why in one full sentence or more, and the pages every airline needs are never marked', () => {
-  const optional = pages.filter((p) => p.optional !== undefined); assert.ok(optional.length); for (const p of optional) assert.match(p.optional, /^[A-Z][^<>]+\.$/, p.page);
-  for (const page of ['dashboard', 'season', 'used-market', 'order-new', 'routes', 'schedules', 'pricing']) assert.equal(pages.find((p) => p.page === page).optional, undefined, page);
-});
+test('only the pages every airline needs are marked important', () => assert.deepEqual(linesIn(menu).filter((x) => x.important).map((x) => x.page), ['order-new', 'used-market', 'routes', 'schedules', 'pricing']));

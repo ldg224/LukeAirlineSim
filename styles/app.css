@@ -40,10 +40,8 @@ main { min-width: 0; } #main { grid-area: main; } #main:focus { outline: 0; }
 
 /* Blocks */
 .page { display: grid; gap: var(--gap); padding: var(--gap) var(--page-x) var(--page-end); max-width: var(--page-max); margin: 0 auto; } .page > * { min-width: 0; }
-/* A page nobody needs: a quiet mark beside it in the menu, and a line above its heading. */
-.optional { flex: none; padding: 0 var(--s2); border: var(--line-w) solid var(--line); border-radius: var(--full); color: var(--ink-dim); font: var(--regular) var(--text-xs)/var(--leading-tight) var(--font); } .menu nav .optional { color: inherit; text-decoration: none; } :root:not([data-layout="phone"]) .menu nav .optional { position: absolute; left: calc(var(--menu-pad) - var(--menu-gutter)); width: var(--icon); padding: 0; text-align: center; } [data-layout="phone"] .menu nav .optional { margin-left: auto; } [data-layout="phone"] .menu nav .folder .optional { margin-right: var(--s3); } .menu nav button > .optional + .icon:last-child:last-child { margin-left: 0; }
-.menu nav .menu-word { position: relative; margin: 0 var(--menu-gutter); padding: var(--s2) 0 var(--s1) calc(var(--menu-pad) - var(--menu-gutter) + var(--icon) + var(--s3)); color: var(--menu-dim); font-size: var(--text-xs); }
-.optional-note { display: flex; align-items: baseline; gap: var(--s2); max-width: var(--page-max); margin: 0 auto; padding: var(--gap) var(--page-x) 0; color: var(--ink-dim); font-size: var(--text-note); }
+/* The mark on the pages every airline needs, in the menu. The only purple in the game. */
+.menu nav .must { flex: none; display: inline-flex; justify-content: center; gap: var(--s1); margin-left: auto; margin-right: var(--s3); min-width: var(--icon); padding: 0 var(--s1); border-radius: var(--full); background: var(--must); color: var(--must-ink); font: var(--bold) var(--text-xs)/var(--icon) var(--font); } .menu nav .sheet > ul > li > a > .must { margin-right: 0; } .menu nav button > .must { margin-right: 0; } .menu nav button[aria-expanded="false"] > .must + .icon:last-child { margin-left: 0; } .menu nav [aria-expanded="true"] > .must { display: none; }
 .card { background: var(--panel); border-radius: var(--round-l); box-shadow: 0 0 0 var(--line-w) var(--line), var(--shadow); min-width: 0; }
 .page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s4); padding-top: var(--s2); } .page-head p, .card-head p { color: var(--ink-dim); } .page-head h1 { margin-bottom: var(--s1); }
 /* An airline can have a 32-letter name with no spaces */

@@ -189,10 +189,7 @@ function draw(moved = false) {
   if (save && rest[0] === START && page.founds && !cantStart(world, save, sisters.count())) { document.title = world.settings.game.name; leave = showFounding(app, { ...ctx, parent: save }) ?? leave; scrollTo(0, 0); return; }
   if (!save) { document.title = world.settings.game.name; film = loadFilm(world); leave = showFounding(app, ctx) ?? leave; online?.foot(app.querySelector('.found-form')); scrollTo(0, 0); return; }
   shell(ctx.home);
-  const main = document.getElementById('main'), closed = save.loans?.closedAt && !world.loans.openWhenClosed.includes(page.page); let place = main;
-  // A page nobody needs says so above its heading (optional in data/menu.json). The page itself is drawn below that, so drawing it again never takes the line away.
-  if (page.optional && !rest.length && !closed) { main.innerHTML = `<p class="optional-note"><small class="optional">Optional</small><span>You can do well without this page. ${esc(page.optional)}</span></p><div></div>`; place = main.lastElementChild; }
-  leave = (closed ? showClosed : pageReady(page.page).show)(place, ctx, ...rest) ?? leave;
+  const main = document.getElementById('main'); leave = (save.loans?.closedAt && !world.loans.openWhenClosed.includes(page.page) ? showClosed : pageReady(page.page).show)(main, ctx, ...rest) ?? leave;
   shown = location.hash || '#'; document.title = `${main.querySelector('h1').textContent} - ${world.settings.game.name}`;
   scrollTo(0, 0); if (moved) main.focus({ preventScroll: true });
 }
