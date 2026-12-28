@@ -1,8 +1,8 @@
 {
  "about": "Airline Seasons: a season of weekly rounds against the other airlines, with a champion at the end. Everybody plays the same seasons. The airline, its aircraft and its money carry on from one season to the next, and only the points start again.",
  "estimate": ["everything"],
- "firstMonday": "2026-12-28",
- "firstMondayAbout": "The Monday the first season begins. All later seasons are counted from it. For testing now: set it to a Monday at or after the release before the game goes out",
+ "firstMonday": "2027-01-04",
+ "firstMondayAbout": "The Monday the first season begins. All later seasons are counted from it. Never change it once the game is out, or the seasons already played move",
  "weeks": 4, "breakWeeks": 1,
  "points": [10, 8, 6, 5, 4, 3, 2, 1],
  "pointsAbout": "Points for each place in each of the measures, every round. The last round counts finalTimes",
