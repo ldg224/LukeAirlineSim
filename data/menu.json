@@ -1,5 +1,6 @@
 [
   { "page": "dashboard", "showsCash": true, "count": "problems", "name": "Dashboard", "icon": "gauge", "tab": true },
+  { "page": "season", "name": "Season", "icon": "trophy" },
   { "page": "inbox", "count": "messages", "name": "Inbox", "icon": "mail" },
   { "page": "news", "name": "News", "icon": "newspaper" },
   { "folder": "fleet", "name": "Fleet", "icon": "plane", "tab": true, "holds": [

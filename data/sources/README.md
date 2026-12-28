@@ -133,6 +133,9 @@
 | pricing.json | When a cabin counts as mostly empty or sells out early, and the steps offered | Game design |
 | fares.json lowestPercent, highestPercent; chance.json | The fare slider's ends, and the fixed numbers that make luck repeatable | Game design |
 
+## Airline Seasons (`ladder.json`)
+All of it is our own estimate, set for play: the length of a season, the points, the goals and how far another airline's week can be from its usual. The other airlines' share of flights on time and quality are the ones in `airlines.json`.
+
 ## Known gaps in the route data
 - Airports with no figure, given a size band: most of the small Pacific islands, including Apia, Honiara, Nuku'alofa, Port Vila, Rarotonga, Tarawa, Dili, Majuro and Palau.
 - Only 43 of the 306 airports have overseas passengers separate from domestic. Singapore, Thailand, Auckland, Wellington, Christchurch, Nadi and Australia do. Bali, Jakarta, Kuala Lumpur and Manila have only a total.
