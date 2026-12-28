@@ -32,7 +32,7 @@ export function show(root, ctx) {
   const banner = `<section class="card season-top">${photo(world.photos[season.photo], 'season-photo', `<div class="season-over"><p>Season ${fmt.whole(season.number)}</p><h2>${esc(season.name)}</h2><p>${when}</p></div>`)}<ol class="season-rounds">${steps}</ol></section>`;
 
   // ---- The ladder ----
-  // Among real players a round stays open for a while, so everybody has time to open the game.
+  // Among real players a round stays open for a while, so everybody’s results have time to come in.
   const real = inShared(save), shuts = (n) => { const ms = closesAt(world, season.number, n); return `${fmt.weekday(ms, home.zone)} at ${fmt.time(ms, home.zone)}`; }, late = real && !before && [...Array(season.rounds).keys()].map((i) => i + 1).findLast((n) => now >= at(scoredOn(n - 1)) + WEEK.length * DAY && isOpen(world, season.number, n, now));
   const table = standings(rounds), was = new Map(standings(rounds.slice(0, -1)).map((x) => [x.airline, x.place])), moved = (x) => (rounds.length > 1 ? (was.has(x.airline) ? was.get(x.airline) - x.place : 'new') : null);
   const row = (x) => `<li class="${x.own ? 'is-own' : ''}"><span class="wo-place">${fmt.whole(x.place)}</span><span class="wo-moved" data-way="${wayOf(moved(x))}">${movedBy(fmt, moved(x))}</span><div>${who(x.airline)}</div><b>${fmt.whole(x.points)}<small> ${x.points === 1 ? 'Point' : 'Points'}</small></b></li>`;
@@ -55,7 +55,7 @@ export function show(root, ctx) {
     ['The Final Round', `Its points count ${many(rules.finalTimes)}.`],
     ['Winning', `Most points wins. The top ${fmt.whole(rules.trophies)} get a trophy. If airlines are level, the one with more first places is ahead.`],
     ['To Earn Points', `Fly at least ${fmt.whole(rules.minimumPeople)} passengers in the week. ${esc(growth.name)} of more than ${fmt.whole(rules.growthMost)}% counts as ${fmt.whole(rules.growthMost)}%.`],
-    ...(real ? [['Getting Your Points', `Open the game after each round ends, by ${shuts(Math.min(season.round, season.rounds))}. After that the round is closed, and results that weren’t in score nothing.`]] : []),
+    ...(real ? [['Getting Your Points', 'Your airline keeps flying and earns points by itself. You don’t have to open the game each week.']] : []),
     ['Joining Late', 'You start scoring after your first full week.'],
     ['Season Goals', 'Extra things to aim for. They don’t add points.'],
   ];
