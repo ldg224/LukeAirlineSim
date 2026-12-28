@@ -29,3 +29,7 @@ test('a page brings in every rule it uses, because one that is missing stops it 
     for (const name of rules) if (new RegExp(`(?<![.\\w$'"-])${name}\\((?![^()]*\\) \\{)`).test(code)) assert.match(code, new RegExp(`import[^;]*\\b${name}\\b[^;]*from|(?:const|let|function\\*?) ${name}\\b|[,{([] ?${name}(?: = | ?[,}:)\\]])|\\b${name} = `), `${f} uses ${name}`);
   }
 });
+test('a page nobody needs says why in one full sentence or more, and the pages every airline needs are never marked', () => {
+  const optional = pages.filter((p) => p.optional !== undefined); assert.ok(optional.length); for (const p of optional) assert.match(p.optional, /^[A-Z][^<>]+\.$/, p.page);
+  for (const page of ['dashboard', 'season', 'used-market', 'order-new', 'routes', 'schedules', 'pricing']) assert.equal(pages.find((p) => p.page === page).optional, undefined, page);
+});
