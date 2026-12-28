@@ -1,8 +1,8 @@
 // Real players in one world: their cards, what a wrong one can do, how they compete, and one ladder for everybody.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { world as raw } from './load.js';
-import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js'; import { act, advance } from '../sim/live.js'; import { marketToday } from '../sim/live.js';
+import { checkTaken, foundAirline, bringForward, isUsableSave } from '../sim/airline.js'; import { act, advance } from '../sim/live.js'; import { marketToday } from '../sim/live.js';
 import { DAY, HOUR, WEEK } from '../sim/clock.js'; import { YOU } from '../sim/living-skies.js'; import { onlyThoseIn } from '../sim/living.js'; import { worldFor } from '../sim/faces.js';
-import { cardOf, idFor, meet, metBy, readCard } from '../sim/players.js'; import { airlineOf, airlinesIn, airlinesAt, flightsOn, fleetOf } from '../sim/airlines.js'; import { planesOf } from '../sim/rival-planes.js';
+import { cardOf, facesIn, idFor, meet, metBy, readCard } from '../sim/players.js'; import { airlineOf, airlinesIn, airlinesAt, flightsOn, fleetOf } from '../sim/airlines.js'; import { planesOf } from '../sim/rival-planes.js';
 import { roundsOf, standings, closesAt } from '../sim/ladder.js'; import { everyAirline } from '../sim/world.js'; import { pack, unpack } from '../app/pack.js'; import { wordsFor } from '../sim/systems.js'; import { slotsTaken, timesAt } from '../sim/living-views.js';
 import { whoFlies } from '../sim/markets.js'; import { placesNow } from '../sim/race.js'; import { cantTake } from '../sim/market.js';
 import { takeListing, startWeek } from './players-help.js';
@@ -23,6 +23,10 @@ test('two players on one route share its passengers, see each other, and hear of
   assert.equal(planesOf(w, x, id, FIRST + 5 * HOUR).length, 1); assert.ok(timesAt(w, x, 'SYD', FIRST / DAY).length); assert.ok(slotsTaken(w, x, 'SYD').some((n) => n > 0));
   const note = x.notes.find((n) => n.system === 'living' && n.kind === 'joined'); assert.ok(note); assert.match(wordsFor(w, x, note, {}).title, /Second Air/); assert.ok(isUsableSave(JSON.parse(JSON.stringify(x)), 1, w)); assert.deepEqual(unpack(pack(x, 1)).living, JSON.parse(JSON.stringify(x.living))); assert.equal(Object.keys(y.living.airlines).length, 1);
   const [gone] = [act(x, FIRST + 3 * HOUR, w, 'living', (_, copy, out) => meet(base, copy, out, []))]; assert.equal(airlineOf(worldFor(base, gone.save), id).name, 'Second Air'); assert.equal(airlinesIn(worldFor(base, gone.save)).length, 0);
+});
+test('a name or a code that is flying is taken, for somebody who has no airline yet', () => {
+  const s = flying('Card Air', 'C1', 'CRD', 'MEL', 'SYD'), card = readCard(base, idFor('p0', s), JSON.parse(JSON.stringify({ ...cardOf(worldFor(base, s), s, FIRST), sent: {} }))), w = worldFor({ ...base, met: facesIn(base, [card]) }, null);
+  assert.deepEqual(Object.keys(checkTaken(w, { name: 'card air', iata: 'C1', icao: 'CRD' })), ['name', 'iata', 'icao']); assert.deepEqual(checkTaken(w, { name: 'Other Air', iata: 'O1', icao: 'OTH' }), {});
 });
 test('shares are what each really carried, and a used aircraft needs no offer', () => {
   const [x, y] = seeEach([flying('First Air', 'F1', 'FST', 'MEL', 'SYD'), flying('Second Air', 'S1', 'SEC', 'SYD', 'MEL', 90)].map((s) => fly(s, FIRST + 8 * DAY)), FIRST + 8 * DAY), w = worldFor(base, x), at = (c) => w.airports.find((a) => a.iata === c), who = whoFlies(w, x, at('MEL'), at('SYD'), FIRST + 8 * DAY, W);
