@@ -5,7 +5,8 @@ import { boxRoom, boxesADay, needsSlot } from './slots.js';
 import { airportOf } from './demand.js';
 import { flightOn, kindOf, routeCalled, routesOf } from './living-costs.js';
 import { paintsOf } from './living-paint.js';
-import { WAYS, YOU, dayOf, fareOf, momentOn, routeOfTrip, skiesOf, yourFlights } from './living-skies.js';
+import { legsOf } from './players.js';
+import { WAYS, YOU, inShared, dayOf, fareOf, momentOn, routeOfTrip, skiesOf, yourFlights } from './living-skies.js';
 
 const add = (list, value) => { let sum = 0; for (const x of list) sum += value(x); return sum; };
 // Kept while nobody's flights or fares change.
@@ -44,12 +45,17 @@ function legsOn(world, save, id, route, day) {
 }
 const codeOf = (world, id) => world.airlines.airlines.find((x) => x.id === id).iata;
 // The week's flights on one route, both ways. leaves and lands are minutes on the clocks of the two places, counted from midnight where it starts.
-export const flightsNow = (world, save, route, day) => onRoute(world, save, route).flatMap(({ airline, fareTimes }) => legsOn(world, save, airline, route, day).map(({ plane, n, from, to, leaves, lands, minutes }) => ({ airline, number: `${codeOf(world, airline)}${n}`, registration: plane.registration, from, to, leaves, lands, minutes, type: plane.type, seats: kindOf(world, plane).seats, fareTimes, days: WEEK }))).sort((a, b) => a.leaves - b.leaves || (a.number < b.number ? -1 : 1));
+export const flightsNow = (world, save, route, day) => (inShared(save) ? playersOn(world, save, route, day) : selfRun(world, save, route, day));
+// A player's flights have days of their own. Each is asked for on the first of its days in the week.
+function playersOn(world, save, route, day) {
+  const monday = mondayOf(day); return onRoute(world, save, route).flatMap(({ airline, fareTimes }) => save.living.airlines[airline].planes.flatMap((plane) => { const seen = new Set(); return WEEK.flatMap((_, i) => legsOf(world, airline, codeOf(world, airline), plane, monday + i)).filter((x) => x.route === route && !seen.has(x.number) && seen.add(x.number)).map(({ plane: p, airline: who, route: __, ...x }) => ({ airline: who, ...x, registration: p.registration, type: p.type, seats: kindOf(world, p).seats, fareTimes })); })).sort((a, b) => a.leaves - b.leaves || (a.number < b.number ? -1 : 1));
+}
+const selfRun = (world, save, route, day) => onRoute(world, save, route).flatMap(({ airline, fareTimes }) => legsOn(world, save, airline, route, day).map(({ plane, n, from, to, leaves, lands, minutes }) => ({ airline, number: `${codeOf(world, airline)}${n}`, registration: plane.registration, from, to, leaves, lands, minutes, type: plane.type, seats: kindOf(world, plane).seats, fareTimes, days: WEEK }))).sort((a, b) => a.leaves - b.leaves || (a.number < b.number ? -1 : 1));
 // Every turn on the ground at one airport: [{ airline, registration, type, arrives, leaves }]. arrives is null for the first flight of an aircraft's day and leaves for its last.
 export function timesAt(world, save, iata, day) {
   const all = [];
   for (const [airline, a] of Object.entries(save.living.airlines)) for (const plane of a.planes) {
-    if (plane.base !== iata && !plane.trips.some((t) => t.to === iata)) continue; const legs = numbered(world, save, airline, plane, day);
+    if (plane.legs ? !plane.legs.some((x) => x.from === iata || x.to === iata) : plane.base !== iata && !plane.trips.some((t) => t.to === iata)) continue; const legs = plane.legs ? legsOf(world, airline, codeOf(world, airline), plane, day) : numbered(world, save, airline, plane, day);
     legs.forEach((leg, i) => { const before = legs[i - 1], turn = (x, end) => x && { number: x.number, [end]: x[end], at: end === 'from' ? x.lands : x.leaves };
       if (leg.from === iata) all.push({ airline, registration: plane.registration, type: plane.type, arrives: before ? turn(before, 'from') : null, leaves: turn(leg, 'to') }); if (i === legs.length - 1 && leg.to === iata) all.push({ airline, registration: plane.registration, type: plane.type, arrives: turn(leg, 'from'), leaves: null }); });
   }
@@ -58,7 +64,9 @@ export function timesAt(world, save, iata, day) {
 // How many slots the other airlines use in each half hour of a day at one airport. They fly the same every day. Where more would like a time than there is room for, the last of them have the nearest one with room.
 export const slotsTaken = (world, save, iata) => keep(world, save, `slots ${iata}`, () => {
   const count = boxesADay(world), all = Array(count).fill(0), rooms = all.map((_, box) => boxRoom(world, iata, box)), round = 24 * 60, add1 = (at) => { all[Math.floor((((at % round) + round) % round) / world.slots.boxMinutes)] += 1; };
-  for (const [id, a] of Object.entries(save.living.airlines)) for (const plane of a.planes) { if (!plane.trips.length || (plane.base !== iata && !plane.trips.some((t) => t.to === iata))) continue; for (const leg of dayFor(world, save, id, plane, save.living.day)) { if (leg.from !== iata && leg.to !== iata) continue; if (needsSlot(world, iata, routeCalled(world, leg.route).abroad)) add1(leg.from === iata ? leg.leaves : leg.lands); } }
+  // Players don't fly the same every day, so theirs is an average one.
+  if (inShared(save)) { const monday = mondayOf(save.living.day); for (const [id, a] of Object.entries(save.living.airlines)) for (const plane of a.planes) for (let i = 0; i < WEEK.length && plane.legs.length; i++) for (const leg of legsOf(world, id, '', plane, monday + i)) for (const [end, at] of [[leg.from, leg.leaves], [leg.to, leg.lands]]) if (end === iata && needsSlot(world, iata, routeCalled(world, leg.route).abroad)) add1(at); for (let box = 0; box < count; box++) all[box] = Math.ceil(all[box] / WEEK.length); }
+  else for (const [id, a] of Object.entries(save.living.airlines)) for (const plane of a.planes) { if (!plane.trips.length || (plane.base !== iata && !plane.trips.some((t) => t.to === iata))) continue; for (const leg of dayFor(world, save, id, plane, save.living.day)) { if (leg.from !== iata && leg.to !== iata) continue; if (needsSlot(world, iata, routeCalled(world, leg.route).abroad)) add1(leg.from === iata ? leg.leaves : leg.lands); } }
   for (let box = 0; box < count; box++) for (let away = 1; away < count && all[box] > rooms[box]; away++) for (const to of [box - away, box + away]) { const moves = Math.min(all[box] - rooms[box], (rooms[to] ?? 0) - (all[to] ?? 0)); if (moves > 0) { all[to] += moves; all[box] -= moves; } }
   return all;
 });
@@ -70,6 +78,7 @@ export function planesAt(world, save, id, now) {
   const offset = (iata) => offsetAt(now, airportOf(world, iata).zone);
   // A late flight never leaves before the aircraft is back from the one before, and a trip whose first flight is cancelled isn't flown at all.
   const flownOn = (plane, day) => { const legs = numbered(world, save, id, plane, day), late = legs.map((leg) => howItGoes(world, save, { ...leg, days: WEEK }, day)); return legs.flatMap((leg, i) => { const first = i - (i % WAYS); return late.slice(first, first + WAYS).includes(null) ? [] : [{ number: leg.number, from: leg.from, to: leg.to, type: plane.type, leavesAt: day * DAY + (leg.leaves + late[i]) * MINUTE - offset(leg.from), minutes: leg.minutes }]; }); };
+  if (inShared(save)) return save.living.airlines[id].planes.map((plane) => { const day = Math.floor(now / DAY), flights = [day - 2, day - 1, day, day + 1, day + 2].flatMap((d) => legsOf(world, id, codeOf(world, id), plane, d).map((x) => { const leavesAt = d * DAY + x.leaves * MINUTE - offset(x.from); return { number: x.number, from: x.from, to: x.to, type: plane.type, leavesAt, landsAt: leavesAt + x.minutes * MINUTE }; })).sort((a, b) => a.leavesAt - b.leavesAt), at = flights.findLastIndex((f) => f.leavesAt <= now), last = flights[at]; return { registration: plane.registration, type: plane.type, builtAt: plane.built, hours: plane.hours, at: last?.to ?? plane.at, flight: last && last.landsAt > now ? last : null, next: flights[at + 1] ?? null }; });
   const paints = paintsOf(world, save, id);
   return save.living.airlines[id].planes.map((plane) => {
     const today = plane.base ? localAt(now, airportOf(world, plane.base).zone).day : 0, flights = []; if (plane.trips.length) for (let day = Math.max(today - 1, plane.readyAt); day <= today + 1; day++) for (const { minutes, ...f } of flownOn(plane, day)) { const leavesAt = Math.max(f.leavesAt, flights.at(-1)?.landsAt ?? 0); flights.push({ ...f, leavesAt, landsAt: leavesAt + minutes * MINUTE }); }

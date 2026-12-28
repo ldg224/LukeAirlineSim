@@ -1,0 +1,19 @@
+{
+ "about": "Real players in one world. Every airline a player has is put on a card that other players' games read (sim/players.js), and those airlines take the place of the computer's. on decides whether an airline that starts now is in that world. Our own estimates throughout.",
+ "estimate": ["everything"],
+ "on": true,
+ "card": {
+  "about": "What a card may hold, so a wrong or damaged one can't harm anyone else's game: aircraft, flights a week of one aircraft, routes, weeks and rounds kept, letters in any text, how deep and how long lists in a cabin may go, and how large any figure may be. pull is how strongly one flight may draw people beside a usual one, and percent the least and most a fare may be of the usual one",
+  "aircraft": 400, "legs": 200, "routes": 600, "weeks": 8, "rounds": 8, "letters": 400, "deep": 6, "list": 60, "figure": 10000000000000, "pull": 8, "percent": [10, 1000]
+ },
+ "sending": {
+  "about": "How the cards go round, in milliseconds. A changed card is sent afterMs after the change, and no sooner than everyMs after the last one. The others' are looked for every lookMs while the game is on screen. mostPlayers is how many are fetched at once, and mostBytes the largest card once squashed, which config/firestore.rules holds to as well",
+  "afterMs": 5000, "everyMs": 120000, "lookMs": 300000, "mostPlayers": 100, "mostBytes": 700000
+ },
+ "fresh": { "about": "What an airline is said to be like before it has any results: how much passengers like it out of 100, and flights on time in percent", "quality": 50, "onTime": 75 },
+ "kinds": {
+  "about": "What sort of airline a player's is called. The first that fits: no aircraft with more than seats seats, a front cabin of at least front of all its seats, or fares of at most percent of the usual ones",
+  "order": [{ "kind": "regional", "seats": 80 }, { "kind": "full", "front": 0.05 }, { "kind": "lowCost", "percent": 92 }],
+  "otherwise": "value"
+ }
+}

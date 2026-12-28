@@ -17,7 +17,7 @@ const seasonName = (world, number) => esc(world.ladder.seasons[(number - 1) % wo
 
 let unfolded = false;
 export function show(root, ctx) {
-  const { world, save, fmt, home } = ctx, { ladder: rules } = world, now = ctx.now(), season = seasonNow(world, save, now), rounds = save.ladder ? roundsOf(save, season) : [];
+  const { world, save, fmt, home } = ctx, { ladder: rules } = world, now = ctx.now(), season = seasonNow(world, save, now), rounds = save.ladder ? roundsOf(world, save, season) : [];
   const on = season.state === 'on', before = season.state === 'before', at = (day) => startOfDay(world, save, day), date = (day) => `${fmt.weekday(at(day), home.zone)}, ${fmt.shortDay(at(day), home.zone)}`;
   const who = (id) => (id === YOU ? named(save.airline) : `<a class="row-button" href="#airlines/${esc(id)}">${named(airlineOf(world, id))}</a>`), points = (n) => fmt.count(n, 'Point', 'Points');
   const scoredOn = (n) => season.begins + n * WEEK.length;

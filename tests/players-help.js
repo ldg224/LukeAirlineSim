@@ -1,0 +1,4 @@
+// A made-up player's airline with one aircraft and a week of flights, for tests/players.test.js.
+import { act } from '../sim/live.js'; import { DAY } from '../sim/clock.js'; import { worldFor } from '../sim/faces.js'; import { leaseAircraft } from './first-four.js'; import { bringForward } from '../sim/airline.js'; import { week } from './made-up.js'; import { startWeek as begin } from '../sim/live.js';
+export function takeListing(world, save, at) { const offer = world.leases.offers[0]; return bringForward(leaseAircraft(save, offer, `VH-${save.airline.icao}`, at, world.leases), worldFor(world, save)); }
+export function startWeek(world, save, to, percent) { const at = save.advancedTo + DAY / 24; const done = begin(save, week(save, save.nextAircraftId - 1, save.airline.home, to, at, { trips: 2, times: percent / 100, spare: 20 }), at, worldFor(world, save)); if (done.problem) throw new Error(JSON.stringify(done.problem)); return done.save; }

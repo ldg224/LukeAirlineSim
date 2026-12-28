@@ -65,6 +65,6 @@ export function showFounding(root, { world, now, replaceSave, startAirline, noti
     e.preventDefault(); tried = true; const problems = check(), first = ids.find((id) => problems[id]);
     if (first) { $(`#${first}`).focus(); return; }
     if (parent) { if (amountWrong()) { $('#amount').focus(); return; } const go = $('[type="submit"]'); go.disabled = true; sisters.start(input, amountNow()).then((done) => { if (done.problem) { go.disabled = false; notice('That airline couldn’t be started. Check the money and try again.'); } }, (error) => { console.error(error); go.disabled = false; notice(error.message); }); return; }
-    startAirline(foundAirline(input, now(), { economy: world.economy, version: world.settings.game.saveVersion, living: world.living, airports: world.airports }));
+    startAirline(foundAirline(input, now(), { economy: world.economy, version: world.settings.game.saveVersion, living: world.living, players: world.players, airports: world.airports }));
   };
 }

@@ -1,6 +1,6 @@
 // Airline Seasons: weekly rounds against the other airlines, points for each place, and a champion at the end. Every number is in data/ladder.json.
-import { DAY, WEEK, localAt, mondayOf } from './clock.js';
-import { YOU, isMonday, luck, routeOfTrip } from './living-skies.js';
+import { DAY, HOUR, WEEK, localAt, mondayOf } from './clock.js';
+import { YOU, inShared, isMonday, luck, routeOfTrip } from './living-skies.js';
 import { airlineOf } from './airlines.js';
 import { homeZone } from './live.js';
 import { startOfDay } from './market.js';
@@ -63,7 +63,7 @@ export function score(world, rows, times) {
 // The round for the week that has just finished, worked out on the Monday after it.
 export function playRound(world, save, day, times) {
   const { growthFloor, growthMost, decimals } = world.ladder, { table } = save.living, last = table.at(-1), before = new Map((table.at(-2)?.places ?? []).map((x) => [x.airline, x.people]));
-  const rows = last.places.filter((x) => x.people || x.airline === YOU).map(({ airline, people }) => {
+  const rows = last.places.filter((x) => (x.people && !inShared(save)) || x.airline === YOU).map(({ airline, people }) => {
     const was = before.get(airline), week = airline === YOU ? yourWeek(world, save, day) : rivalWeek(world, save, airline, day);
     const values = { ...week, growth: was === undefined ? null : Math.min(growthMost, (people - was) / Math.max(was, growthFloor) * 100) };
     for (const [id, x] of Object.entries(values)) values[id] = x === null ? null : round(x, decimals[id]);
@@ -82,7 +82,22 @@ export function standings(rounds) {
     .map((x, i) => ({ ...x, place: i + 1, own: x.airline === YOU }));
 }
 // The rounds of the season on now, or in the break the one that has just finished.
-export const roundsOf = (save, season) => (save.ladder?.season === season.number ? save.ladder.rounds : []);
+export function roundsOf(world, save, season) {
+  const mine = save.ladder?.season === season.number ? save.ladder.rounds : []; return inShared(save) ? together(world, save, season.number, mine) : mine;
+}
+// Among players each game works out its own airline's results, and the points come from putting everyone's side by side, so every player sees the same ladder. A result that came in too late counts for nothing. One of the player's own that hasn't gone up yet still shows.
+const beginsOn = (world, number) => firstDay(world) + (number - 1) * (world.ladder.weeks + world.ladder.breakWeeks) * WEEK.length;
+export const closesAt = (world, number, round) => (beginsOn(world, number) + round * WEEK.length) * DAY + world.ladder.closes.hours * HOUR;
+function together(world, save, number, mine) {
+  const { weeks, finalTimes } = world.ladder, sent = save.ladder?.sent ?? {}, others = Object.entries(save.living.airlines).flatMap(([airline, x]) => x.rounds.filter((r) => r.season === number).map((r) => ({ airline, ...r })));
+  return Array.from({ length: weeks }, (_, i) => i + 1).flatMap((round) => {
+    const own = mine.find((x) => x.round === round)?.rows.find((x) => x.airline === YOU), closes = closesAt(world, number, round), at = sent[`${number}.${round}`];
+    const rows = [...(own && !(at > closes) ? [own] : []), ...others.filter((x) => x.round === round && x.at <= closes)].map(({ airline, people, values }) => ({ airline, people, values }));
+    return rows.length ? [{ round, day: beginsOn(world, number) + round * WEEK.length, rows: score(world, rows, round === weeks ? finalTimes : 1) }] : [];
+  });
+}
+// Whether results for a round can still come in.
+export const isOpen = (world, number, round, now) => now <= closesAt(world, number, round);
 // How far along a goal is: { done, have, need }.
 export function progressOf(goal, rounds) {
   const mine = rounds.map(({ rows }) => rows.find((x) => x.airline === YOU)).filter(Boolean), add = (value) => mine.reduce((n, x) => n + value(x), 0);
@@ -90,8 +105,8 @@ export function progressOf(goal, rounds) {
   return { done: have >= need, have: Math.min(have, need), need };
 }
 // The final ladder, kept for good.
-function finish(world, ladder, out) {
-  const { season, rounds, past } = ladder; if (!rounds.length || past.some((x) => x.season === season)) return;
+function finish(world, save, out) {
+  const ladder = save.ladder, { season, past } = ladder, rounds = roundsOf(world, save, { number: season }); if (!rounds.length || past.some((x) => x.season === season)) return;
   const table = standings(rounds), me = table.find((x) => x.own);
   past.push({
     season, airlines: table.length, place: me?.place ?? null, points: me?.points ?? 0,
@@ -101,19 +116,28 @@ function finish(world, ladder, out) {
   out.tell('champion', { season, airline: table[0].airline, place: me?.place ?? table.length, of: table.length, points: me?.points ?? 0 });
 }
 export const fresh = () => ({ season: 0, scored: 0, rounds: [], past: [] });
+// Among players: a round is told once everyone's results are in, and the last one decides the season.
+function sharedLadder(world, save, day, out) {
+  const mine = save.ladder, { weeks, closes } = world.ladder, played = mine.rounds.find((x) => x.day + closes.days === day); if (!played) return;
+  if (played.round === weeks) { finish(world, save, out); return; }
+  const rounds = roundsOf(world, save, { number: mine.season }).filter((x) => x.round <= played.round), now = standings(rounds), me = now.find((x) => x.own); if (!me) return;
+  out.tell('round', { season: mine.season, round: played.round, points: rounds.find((x) => x.round === played.round)?.rows.find((x) => x.airline === YOU)?.points ?? 0, place: me.place, of: now.length });
+}
 // Each day, after the other airlines have had theirs. A round is played on a Monday, for the week before it.
 export function ladderDay(world, save, out) {
   const { day, table } = save.living, mine = save.ladder, week = seasonOn(world, day - WEEK.length);
-  if (mine.rounds.length && seasonOn(world, day - 1).number > mine.season) finish(world, mine, out);
+  if (inShared(save)) sharedLadder(world, save, day, out);
+  else if (mine.rounds.length && seasonOn(world, day - 1).number > mine.season) finish(world, save, out);
   if (!isMonday(day) || mine.scored >= day) return;
   mine.scored = day;
   if (week.state !== WAS_ON) return;
   // An airline founded today has no week behind it.
   if (table.at(-1)?.week !== mondayOf(day) / WEEK.length - 1) return;
-  if (mine.season !== week.number) { finish(world, mine, out); mine.season = week.number; mine.rounds = []; }
+  if (mine.season !== week.number) { finish(world, save, out); mine.season = week.number; mine.rounds = []; }
   const last = week.round === week.rounds;
   mine.rounds.push({ round: week.round, day, rows: playRound(world, save, day, last ? world.ladder.finalTimes : 1) });
-  if (last) { finish(world, mine, out); return; }
+  if (inShared(save)) return;
+  if (last) { finish(world, save, out); return; }
   const now = standings(mine.rounds), me = now.find((x) => x.own);
   out.tell('round', { season: week.number, round: week.round, points: mine.rounds.at(-1).rows.find((x) => x.airline === YOU).points, place: me.place, of: now.length });
 }
