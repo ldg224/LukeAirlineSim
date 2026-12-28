@@ -3,7 +3,7 @@ Run your own airline in Australia, New Zealand, the Pacific, Bali and South-East
 
 **Play:** https://ldg224.github.io/LukeAirlineSim/
 
-Lease or order aircraft, paint them, plan a week of flights and race nine other airlines, all of whom start from zero.
+Lease or order aircraft, paint them, plan a week of flights and race other players, all in one shared world.
 
 Your airline is saved in your account, so it opens on your computer and your phone. You need to sign in and be online. You can also download a backup from Settings.
 
