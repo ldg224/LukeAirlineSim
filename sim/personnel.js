@@ -6,6 +6,7 @@ import { craftOf, typeFacts, typeOf } from './fleet.js';
 import { familyOfType } from './maintenance.js';
 import { planFor } from './live.js';
 import { flightsBetween } from './timetable.js';
+import { isServed, profileOn, routeHours } from './service.js';
 
 const HOUR = 60 * 60 * 1000;
 export const GROUPS = ['pilots', 'crew', 'ground', 'office'];
@@ -18,7 +19,13 @@ export function flownWith(world, save, rating) { const names = [...new Set(save.
 export const staffName = (world, group) => world.personnel.groups[group].staff ?? world.personnel.groups[group].name.toLowerCase();
 export const tierOf = (world, rating) => world.personnel.tiers[typeFacts(world, world.aircraftTypes.types.find((t) => ratingOfType(world, t.id) === rating).id).body];
 export const pilotsOn = (world, hours) => world.personnel.pilots.long.reduce((n, x) => (hours >= x.fromHours ? x.each : n), world.personnel.pilots.each);
-export const crewOn = (world, craft) => Math.ceil(craft.seats / world.personnel.seatsPerCrew);
+// The law asks for one for so many seats. Front cabins, and a free meal and bar for everyone, need more. at is { save, from, to }, and without it only the law counts.
+export const crewOn = (world, craft, at) => crewWith(world, craft, at && profileOn(world, at.save, at.from, at.to), at && routeHours(world, at.from, at.to));
+export function crewWith(world, craft, profile, hours) {
+  const { seatsPerCrew, service } = world.personnel, least = Math.ceil(craft.seats / seatsPerCrew); if (!profile || !craft.cabins) return least;
+  const { cabins } = profile, free = (kind) => service.free.every((id) => { const x = cabins[kind].items[id]; return isServed(world.service, x, hours) && !x.sale; });
+  return Math.max(least, Math.ceil(count(craft.cabins.map((c) => c.seats / (world.service.cabins[c.class].posh ? service.front : free(c.class) ? service.full : seatsPerCrew)))));
+}
 export const isBase = (save, iata) => iata === save.airline.home || Boolean(save.personnel?.bases.includes(iata));
 
 const count = (list) => list.reduce((n, x) => n + x, 0);
@@ -44,10 +51,10 @@ export function needOf(world, save, timetables = save.timetables) {
   const rules = world.personnel, { reserve } = rules, mine = save.personnel, hours = {}, places = {}, away = [], ratings = new Set(), classes = new Set(); let crewHours = 0, flights = 0;
   for (const t of timetables) {
     const plane = save.fleet.find((a) => a.id === t.aircraft); if (!plane || !t.legs.some((x) => x.days.length)) continue;
-    const plan = planFor(world, plane, save), { craft } = plan, rating = ratingOf(world, plane), from = Math.max(save.advancedTo ?? 0, t.since ?? 0), week = flightsBetween(plan, t.legs, from, from + WEEK.length * DAY), cabin = crewOn(world, craft);
+    const plan = planFor(world, plane, save), { craft } = plan, rating = ratingOf(world, plane), from = Math.max(save.advancedTo ?? 0, t.since ?? 0), week = flightsBetween(plan, t.legs, from, from + WEEK.length * DAY), crewed = (f) => crewOn(world, craft, { save, from: f.from, to: f.to });
     ratings.add(rating); for (const c of craft.cabins) classes.add(c.class);
     week.forEach((f, i) => {
-      const pilots = pilotsOn(world, f.hours); hours[rating] = (hours[rating] ?? 0) + f.hours * pilots; crewHours += f.hours * cabin; flights += 1;
+      const pilots = pilotsOn(world, f.hours), cabin = crewed(f); hours[rating] = (hours[rating] ?? 0) + f.hours * pilots; crewHours += f.hours * cabin; flights += 1;
       const at = (places[f.from] ??= { turns: 0, seats: 0, contract: 0 }); at.turns += 1; at.seats += handledSeats(craft); at.contract += contractTurn(world, handledSeats(craft));
       const next = week[i + 1]?.leavesAt ?? week[0].leavesAt + WEEK.length * DAY; if (next - f.landsAt >= rules.nights.gapHours * HOUR) away.push({ iata: f.to, people: pilots + cabin });
     });
@@ -76,9 +83,9 @@ export const plannersWeekly = (world, mine) => plannersIn(mine) * world.personne
 export const caredFor = (world, save) => save.fleet.slice(0, plannersIn(save.personnel) * world.personnel.planners.aircraftEach);
 export const wagesWeekly = (world, mine) => count(GROUPS.map((g) => groupWeekly(world, mine, g))) + plannersWeekly(world, mine);
 // Paid for each hour flown, on top of the weekly wage.
-export function flyingPay(world, save, craft, plane, hours) {
+export function flyingPay(world, save, craft, plane, hours, ends) {
   const mine = save.personnel, rating = ratingOf(world, plane), pay = (g) => (mine ? payTimes(world, mine, g) : world.economy.costTimes.crew), those = mine && tallyOf(mine)[rating], pilots = those ? (those.times / those.n) * world.economy.costTimes.crew : pay('pilots');
-  return hours * (pilotsOn(world, hours) * tierOf(world, rating).perHour * pilots + crewOn(world, craft) * world.personnel.groups.crew.perHour * pay('crew'));
+  return hours * (pilotsOn(world, hours) * tierOf(world, rating).perHour * pilots + crewOn(world, craft, ends && { save, ...ends }) * world.personnel.groups.crew.perHour * pay('crew'));
 }
 
 // Your campuses together: how many can be on a course, what they cost a week, and which licences have a simulator.

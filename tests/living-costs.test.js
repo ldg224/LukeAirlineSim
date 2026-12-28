@@ -12,7 +12,7 @@ import { fillWeek } from '../sim/timetable.js';
 import { cleaningCost, seatsPerHour } from '../sim/cabin-care.js';
 import { flownNow, limitsFlown } from '../tools/living-routes.mjs';
 import { DAY, WEEK } from '../sim/clock.js';
-import { careOn, classesOn, cleansFor, enginesHour, filled, flightOn, freightOn, fuelPrice, kindOf, officeFor, reaches, routesOf, sellOn, usualFare, weeklyFor } from '../sim/living-costs.js';
+import { careOn, classesOn, cleansFor, enginesHour, filled, flightOn, freightOn, fuelPrice, kindOf, moreCrew, officeFor, reaches, routesOf, sellOn, usualFare, weeklyFor } from '../sim/living-costs.js';
 
 const START = Date.UTC(2027, 0, 4), save = bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, START, world), world), { routes } = routesOf(world);
 const kinds = world.cabin.starts.map((s) => kindOf(world, { type: s.aircraft, came: s.id, engines: world.aircraftMarket.types.find((t) => t.id === s.aircraft).engines[0], built: START, checkedAt: START, hours: 0, cycles: 0 }));
@@ -25,7 +25,7 @@ const both = ({ kind, r }, by, what) => [0, 1].reduce((sum, x) => { const [from,
 test('the routes in the file are the ones flown today: if this fails, run node tools/living-routes.mjs', async () => { const now = await flownNow(world); assert.deepEqual(routes.map((r) => r.id), now); assert.deepEqual(world.livingRoutes.flown, await limitsFlown(world, now)); assert.ok(routes.every((r) => r.people > 0 && r.market.peopleAWeek === marketOf(world, ...r.ends).peopleAWeek)); });
 test('an empty flight costs exactly what it costs the player, for every cabin there is', () => {
   assert.ok(pairs.length > 1500);
-  for (const p of pairs) { const f = flightOn(world, p.kind, p.r), game = both(p, {}, ({ spent }) => total(spent)) - gameFreight(world, save, { craft: p.kind.craft, from: p.r.ends[0], to: p.r.ends[1], km: p.r.km }, 0).handling; const engines = f.hours * enginesHour(world, p.kind, START, START); close((f.fixed + engines + f.fuelKg * fuelPrice(world, START)) / game, 1, 1e-9, `${p.kind.key} on ${p.r.id}`); }
+  for (const p of pairs) { const f = flightOn(world, p.kind, p.r), game = both(p, {}, ({ spent }) => total(spent)) - gameFreight(world, save, { craft: p.kind.craft, from: p.r.ends[0], to: p.r.ends[1], km: p.r.km }, 0).handling; const engines = f.hours * enginesHour(world, p.kind, START, START); close((f.fixed + engines + f.fuelKg * fuelPrice(world, START) + moreCrew(world, p.kind, p.r, world.service.usual) * f.hours * world.personnel.groups.crew.perHour * world.economy.costTimes.crew) / game, 1, 1e-9, `${p.kind.key} on ${p.r.id}`); }
 });
 test('a full aircraft brings in what it does for the player besides its fares', () => {
   const money = ({ made, spent }) => made.extras - spent.service - spent.selling - spent.airports, crowd = 1e6;

@@ -7,7 +7,7 @@ import { ageOf } from './aircraft-market.js';
 import { craftOf } from './fleet.js';
 import { flightHours } from './geo.js';
 import { fareFor } from './live.js';
-import { careOf, careOn, classesOn, cleansFor, enginesHour, flightOn, freightOn, fuelPrice, kindOf, officeFor, routeCalled, routesOf, sellOn, usualFare, weeklyFor } from './living-costs.js';
+import { careOf, careOn, moreCrewCost, classesOn, cleansFor, enginesHour, flightOn, freightOn, fuelPrice, kindOf, officeFor, routeCalled, routesOf, sellOn, usualFare, weeklyFor } from './living-costs.js';
 import { effectOn } from './service.js';
 import { limitOn, limitedOn } from './living-limits.js';
 import { usedBy } from './rights.js';
@@ -132,7 +132,7 @@ export function weekOn(world, { r, people, kinds, others, percent, style, at }) 
   return all;
 }
 // What one flight costs before anyone boards, today.
-export const costOf = (world, kind, r, engines, at, style, extra = enginesHour(world, kind, engines, at)) => { const f = flightOn(world, kind, r); return f.fixed + f.fuelKg * fuelPrice(world, at) + f.hours * extra + careOn(world, kind, r, style); };
+export const costOf = (world, kind, r, engines, at, style, extra = enginesHour(world, kind, engines, at)) => { const f = flightOn(world, kind, r); return f.fixed + f.fuelKg * fuelPrice(world, at) + f.hours * extra + careOn(world, kind, r, style) + moreCrewCost(world, kind, r, style); };
 // What is left of a week's flying after the days an aircraft spends having new seats fitted.
 export const fliesFor = (world, kind, style, hours) => 1 - careOf(world, kind, style).lost * hours;
 // The hours an aircraft flies and the flights it makes in a week.

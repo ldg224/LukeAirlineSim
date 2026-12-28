@@ -12,7 +12,7 @@ import { perKg } from './fuel.js';
 import { flightHours } from './geo.js';
 import { fuelFor, groundTime } from './ground.js';
 import { hourlyUpkeep } from './maintenance.js';
-import { contractTurn, crewOn, flyingPay, handledSeats, pilotsOn, ratingOf, tierOf } from './personnel.js';
+import { contractTurn, crewOn, crewWith, flyingPay, handledSeats, pilotsOn, ratingOf, tierOf } from './personnel.js';
 import { wantedShares } from './seating.js';
 import { boardingOf, cabinEffect, newProfile, routeHours, seatCare, usualTimes, workShare } from './service.js';
 
@@ -61,10 +61,13 @@ function flightFor(world, kind, r) {
 // How an airline's style of service keeps this cabin: level is how it cleans, boards whether passengers use the back door too, seatsHour what new seats cost for each hour in the air, lost the share of a week spent fitting them for each hour flown, and feel what passengers think of it all, on average.
 export const careOf = (world, kind, style) => (kind.care[style] ??= careFor(world, kind, style));
 function careFor(world, kind, style) {
-  const profile = newProfile(world, 1, style, style), level = cleaningOf(world, profile), { cost, ground } = seatsPerHour(world, kind.type, kind.plane.cabin ?? world.cabin.starts.find((s) => s.id === kind.plane.came), level); return { level, boards: boardingOf(world, profile).rear, seatsHour: cost, lost: ground / (WEEK.length * 24), feel: averageFeel(world, level), costs: [], turns: [] };
+  const profile = newProfile(world, 1, style, style), level = cleaningOf(world, profile), { cost, ground } = seatsPerHour(world, kind.type, kind.plane.cabin ?? world.cabin.starts.find((s) => s.id === kind.plane.came), level); return { level, boards: boardingOf(world, profile).rear, seatsHour: cost, lost: ground / (WEEK.length * 24), feel: averageFeel(world, level), costs: [], turns: [], crew: [] };
 }
 // What seats and cleaning add to one flight, and how many minutes longer or shorter than usual the aircraft is on the ground after it.
 export function careOn(world, kind, r, style) { const care = careOf(world, kind, style), { hours } = flightOn(world, kind, r); return (care.costs[r.n] ??= hours * care.seatsHour + cleaningCost(world, care.level, kind.seats, hours)); }
+// Cabin crew this style needs above the legal least, whom every flight already pays for. They cost their hours in the air and their part of the weekly wages.
+export const moreCrew = (world, kind, r, style) => crewWith(world, kind.craft, profileOf(world, style), r.hours) - crewOn(world, kind.craft);
+export function moreCrewCost(world, kind, r, style) { const care = careOf(world, kind, style), { hours } = flightOn(world, kind, r), { reserve, hoursAWeek, groups: { crew, office } } = world.personnel, weekly = ((1 + reserve.base) / hoursAWeek) * (crew.weekly + office.weekly / office.staffEach); return (care.crew[r.n] ??= moreCrew(world, kind, r, style) * hours * (crew.perHour + weekly) * world.economy.costTimes.crew); }
 export function cleansFor(world, kind, r, style) {
   const care = careOf(world, kind, style), doors = care.boards ? kind.craft.passengerDoors + (kind.craft.rearDoors ?? 0) : kind.craft.passengerDoors; if (care.level.takes === 1 && doors === kind.craft.passengerDoors) return 0; const flight = { ms: flightOn(world, kind, r).hours * HOUR, km: r.km, abroad: r.abroad }, minutes = (times, open) => groundTime(world, kind.craft, flight, flight, 1, times, open, open).minutes; return (care.turns[r.n] ??= minutes(care.level.takes, doors) - minutes(1));
 }
@@ -78,7 +81,7 @@ const profileOf = (world, style) => keep(world, 'style', style, () => newProfile
 // The game's own answer for one class on a flight of some hours, with this share of people flying for work. It changes at whole steps of the day's service and runs straight between them, so it is worked out at both ends of a short stretch of hours and read off in between.
 // The figures come with a meal for everyone and with none, because an aircraft may not have room for them all.
 const partFor = (world, style, id, screens, wifi, hours, work) => {
-  const share = world.economy.costTimes.service, at = { hours, work, screens, wifi: wifi !== 'none' }, [all, none] = [1, 0].map((covered) => cabinEffect(world, profileOf(world, style), id, { ...at, covered })), net = (e) => e.sold + e.fees - (e.food + e.other) * share;
+  const share = world.economy.costTimes.service, at = { hours, work, screens, wifi: wifi !== 'none' }, [all, none] = [1, 0].map((covered) => cabinEffect(world, profileOf(world, style), id, { ...at, covered })), net = (e) => e.sold + e.fees - (e.food + e.other) * share - (e.sell - 1) * world.flightCosts.sellingPerPassenger * world.economy.costTimes.selling;
   return { net: net(all), bare: net(none), worth: all.worth, plain: none.worth, meals: all.meals };
 };
 // Every cabin with the same screens and wifi shares these, so each kind keeps its own way to them.

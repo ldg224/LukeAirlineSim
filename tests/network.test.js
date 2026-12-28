@@ -35,7 +35,7 @@ test('each flight is on exactly one day', () => {
 });
 test('what a flight is likely to make is what it makes, and a landed one is what it made', () => {
   const later = advance(running, now + 9 * DAY, world); let same = 0;
-  for (const f of running.flights.filter((x) => !x.left && x.plannedLeavesAt < now + 8 * DAY)) { const real = flightById(later, f.id), guess = outlook(world, running, f); assert.equal(guess.sure, false); assert.equal(guess.sold, real.sold); assert.ok(Math.abs(guess.profit - real.profit) <= Math.abs(real.profit) * 0.02 + 50, `${f.id} ${guess.profit} ${real.profit}`); same += 1; }
+  for (const f of running.flights.filter((x) => !x.left && x.plannedLeavesAt < now + 8 * DAY)) { const real = flightById(later, f.id), guess = outlook(world, running, f); assert.equal(guess.sure, false); assert.equal(guess.sold, real.sold); assert.ok(Math.abs(guess.profit - real.profit) <= real.sales * 0.01 + 50, `${f.id} ${guess.profit} ${real.profit}`); same += 1; }
   assert.ok(same > 50); const done = running.flights.find((f) => f.landed); assert.deepEqual(outlook(world, running, done), { sold: done.sold, sales: done.sales, money: done.money, profit: done.profit, sure: true });
 });
 test('the parts of the weekly bills add up to the bills', () => {

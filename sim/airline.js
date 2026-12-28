@@ -6,6 +6,7 @@ import { firstService, isUsableService, completeService } from './service.js';
 import { changeService } from './live.js';
 import { giveLetters, isUsableAircraft } from './fleet.js';
 import { allUsable, fillAll } from './systems.js';
+import { keptNeed, needOf } from './personnel.js';
 import { airlinesIn, whoHasCode } from './airlines.js';
 import { newWorld } from './living.js';
 import { firstMessage } from './great-reset.js';
@@ -29,7 +30,7 @@ export function checkTaken(world, input, now = {}) {
   return problems;
 }
 
-export function foundAirline(input, now, { economy, version, living, players, airports, cabin }) {
+export function foundAirline(input, now, { economy, version, living, players, airports, cabin, fares }) {
   return {
     version,
     foundedAt: now,
@@ -39,6 +40,7 @@ export function foundAirline(input, now, { economy, version, living, players, ai
     currency: economy.currency,
     nextCabinId: 1,
     ...(cabin?.priceCut && { priceCut: cabin.priceCut.number }),
+    ...(fares?.level && { fareLevel: fares.level.number }),
     cabins: [],
     nextAircraftId: 1,
     fleet: [],
@@ -52,11 +54,22 @@ export function foundAirline(input, now, { economy, version, living, players, ai
 // What flying needs in a save. The seed decides the airline's luck, and comes from when it was founded, so a backup always plays out the same way.
 const freshPlans = (at, iata) => ({ seed: `${iata}${at}`, advancedTo: at, stations: [], routes: [], timetables: [], drafts: [], queued: [], days: [], milestones: {}, notes: [], cancelled: [], books: {} });
 
+// Every fare the player has set, on routes and in plans, moved by as much as the usual fare has since it was { base, perKm }.
+function faresFrom(world, save, was) {
+  const old = { ...world, fares: { ...world.fares, ...was } }, move = (r) => ({ ...r, fares: r.fares.map((v, i) => { const ends = r.ends.map((x) => airportOf(world, x)), usual = (w) => marketFor(w, ...ends).fare(ends[i], save.advancedTo); return Math.max(1, Math.round((v * usual(world)) / usual(old))); }) });
+  return { ...save, routes: save.routes.map(move), drafts: save.drafts.map((d) => (d.fares ? { ...d, fares: Object.fromEntries(Object.entries(d.fares).map(([id, x]) => [id, move(x)])) } : d)) };
+}
+// The usual fare came down once, so an airline from before that is no dearer or cheaper beside it than it was. Its service may need more cabin crew now, who join at no cost.
+function newFares(world, save) {
+  const { level } = world.fares; if (save.fareLevel === level.number) return save;
+  const { personnel: mine } = save, need = mine && keptNeed(needOf(world, save)), now = { ...faresFrom(world, save, level.was), fareLevel: level.number, ...(mine && { personnel: { ...mine, need, crew: mine.crew + Math.max(0, need.crew - mine.need.crew), office: mine.office + Math.max(0, need.office - mine.need.office) } }) };
+  return changeService(now, now.service, now.advancedTo, world).save;
+}
+
 // Saves from before service profiles get the first profile. The usual fare went up then, because bags and food bring in less, so their fares go up by the same share.
 function withService(save, world) {
-  if (save.service) return fillAll(world, { ...save, service: completeService(world, save.service) });
-  const old = { ...world, fares: { ...world.fares, ...world.fares.before } }, move = (r) => ({ ...r, fares: r.fares.map((v, i) => { const ends = r.ends.map((x) => airportOf(world, x)), usual = (w) => marketFor(w, ...ends).fare(ends[i], save.advancedTo); return Math.round((v * usual(world)) / usual(old)); }) });
-  const service = firstService(world), now = fillAll(world, { ...save, service, routes: save.routes.map(move), drafts: save.drafts.map((d) => (d.fares ? { ...d, fares: Object.fromEntries(Object.entries(d.fares).map(([id, x]) => [id, move(x)])) } : d)) });
+  if (save.service) return newFares(world, fillAll(world, { ...save, service: completeService(world, save.service) }));
+  const service = firstService(world), now = fillAll(world, { ...faresFrom(world, save, world.fares.before), service, fareLevel: world.fares.level.number });
   // Seats still to be sold go on sale at the new fare. Anyone who has booked keeps their price.
   return changeService(now, service, now.advancedTo, world).save;
 }

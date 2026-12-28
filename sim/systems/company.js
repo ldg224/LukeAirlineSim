@@ -14,7 +14,7 @@ export const company = {
     && (mine.hubs === undefined || (Array.isArray(mine.hubs) && mine.hubs.length <= rules.hubsMost && mine.hubs.every(place))) && (mine.numbers === undefined || (rules.numbers.some((x) => x.id === mine.numbers.id) && text(mine.numbers.start, world.fleetWork.numberMax))); },
   // Selling costs already include what agents charge, so doing without them takes some of that away.
   sway: (world, save, { from, to }) => { const { agents } = world.airlineRules; return save.company?.noAgents ? { times: isAbroad(world, airportOf(world, from), airportOf(world, to)) ? agents.overseasTimes : agents.homeTimes } : null; },
-  costs: (world, save, flight, sold) => (save.company?.noAgents ? { selling: -world.airlineRules.agents.saves * world.flightCosts.sellingPerPassenger * world.economy.costTimes.selling * sold } : null),
+  costs: (world, save, flight, sold) => (save.company?.noAgents ? { selling: -world.airlineRules.agents.saves * world.flightCosts.sellingPerPassenger * world.economy.costTimes.selling * (flight.sell ?? 1) * sold } : null),
   changed(world, save, { kind, aircraft }, out) { if (kind !== 'aircraft-joined') return; const plane = save.fleet.find((a) => a.id === aircraft.id), number = plane && !plane.number && nextNumber(world, save, plane, out.at); if (number) plane.number = number; },
 };
 

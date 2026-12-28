@@ -1,8 +1,8 @@
 {
  "currency": "AUD",
  "includesGst": false,
- "base": 184,
- "perKm": 0.105,
+ "base": 115,
+ "perKm": 0.062,
  "busyRouteTimes": 0.8,
  "busyAboveRivalFlightsAWeek": 150,
  "lowestPercent": 50,
@@ -10,6 +10,7 @@
  "internationalAddsCharges": true,
  "freight": {"about": "Freight and mail carried under the floor, for each passenger, before GST", "perPassenger": 8},
  "before": {"about": "The usual fare in airlines saved before service profiles. Their fares are moved by the same share when they open", "base": 160, "perKm": 0.08},
+ "level": {"about": "The usual fare came down on 29 Dec 2026, so that a sensible airline keeps about 30 cents of each dollar. An airline saved before that has its own fares moved by the same share, once. was is the usual fare before", "number": 1, "was": {"base": 184, "perKm": 0.105}},
  "publishedCheck": {"what": "Average discounted return fare, short regional routes", "returnFare": 392},
  "estimate": ["includesGst", "base", "perKm", "busyRouteTimes", "busyAboveRivalFlightsAWeek", "internationalAddsCharges", "lowestPercent", "highestPercent", "freight"]
 }

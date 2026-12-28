@@ -159,5 +159,5 @@ export function loadOf(world, save, f) {
 export function crewAndGates(world, save, f) {
   const plane = planeOf(save, f.aircraft); if (!plane) return null; const { craft, ...plan } = planFor(world, plane, save), monday = mondayOf(f.day) * DAY, dayAt = (ms, iata) => weekday(localAt(ms, airportOf(world, iata).zone).day), stops = (iata) => gatePlan(world, save, iata, monday);
   const from = stops(f.from).find((t) => t.next === f.number && dayAt(t.leavesAt, f.from) === dayAt(f.plannedLeavesAt, f.from)), to = stops(f.to).find((t) => t.n === f.number && dayAt(t.landsAt, f.to) === dayAt(f.plannedLandsAt, f.to));
-  return { pilots: pilotsOn(world, plan.trip(f.from, f.to).hours), crew: f.seats ? crewOn(world, craft) : 0, from: from?.gate ?? null, to: to?.gate ?? null };
+  return { pilots: pilotsOn(world, plan.trip(f.from, f.to).hours), crew: f.seats ? crewOn(world, craft, { save, from: f.from, to: f.to }) : 0, from: from?.gate ?? null, to: to?.gate ?? null };
 }

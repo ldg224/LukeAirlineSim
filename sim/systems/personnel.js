@@ -42,7 +42,7 @@ export const personnel = {
     const hotels = hotelsWeekly(world, save, mine.need.away), more = [['wages', wagesWeekly(world, mine)], ['crew', hotels + mine.bases.length * world.personnel.bases.weekly], ['training', schoolOf(world, mine).weekly]]; return [...list, ...more.filter(([, amount]) => amount > 0).map(([bill, amount]) => ({ bill, amount: Math.round(amount) }))];
   },
   // Flying pay goes with each flight, and so does a contractor on the ground.
-  costs: (world, save, f) => ({ crew: flyingPay(world, save, f.craft, f.plane, f.hours), ...(save.personnel?.ground[f.from] === undefined ? { ground: contractTurn(world, handledSeats(f.craft)) } : {}) }),
+  costs: (world, save, f) => ({ crew: flyingPay(world, save, f.craft, f.plane, f.hours, { from: f.from, to: f.to }), ...(save.personnel?.ground[f.from] === undefined ? { ground: contractTurn(world, handledSeats(f.craft)) } : {}) }),
   sway: (world, save) => { const { mood } = world.personnel; return { pay: 0, times: save.personnel ? 1 + ((Math.round(servingMood(save.personnel) / mood.tellEvery) * mood.tellEvery - mood.start) / mood.start) * mood.sway : 1 }; },
   holds(world, save, plane, f) {
     const mine = save.personnel, rules = world.personnel; if (!mine?.need || !(f.seats || f.freight)) return null; const rating = ratingOf(world, plane), missing = (key, have, need) => chance(`${save.seed}:${key}:${f.id}`, world.chance) < shortOf(have, need);

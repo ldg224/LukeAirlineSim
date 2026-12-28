@@ -34,7 +34,7 @@ const answer = (kind, yes) => { for (const a of world.airlines.airlines) { const
 
 test('partners bring people, a codeshare more than an interline deal, and never without limit', () => {
   const big = 'bluegum', one = feedTimes(world, withDeal({ kind: 'interline', airline: big }), 'MEL', 'HBA', day), two = feedTimes(world, withDeal({ kind: 'codeshare', airline: big }), 'MEL', 'HBA', day); assert.equal(feedTimes(world, save, 'MEL', 'HBA', day), 1); assert.ok(one > 1 && two > one);
-  const all = { ...save, partnerships: { ...save.partnerships, deals: world.airlines.airlines.map((a, i) => ({ id: i + 1, kind: 'codeshare', airline: a.id, since: 0 })) } }; assert.ok(feedTimes(world, all, 'MEL', 'HBA', day) <= 1 + rules.feedMost + 1e-9); assert.ok(profit(all) < profit(save) * 1.2, 'the money level holds'); assert.ok(commissionFrom(world, save, big, day) > 0);
+  const all = { ...save, partnerships: { ...save.partnerships, deals: world.airlines.airlines.map((a, i) => ({ id: i + 1, kind: 'codeshare', airline: a.id, since: 0 })) } }; assert.ok(feedTimes(world, all, 'MEL', 'HBA', day) <= 1 + rules.feedMost + 1e-9); assert.ok(profit(all) < profit(save) * 1.25, 'the money level holds'); assert.ok(commissionFrom(world, save, big, day) > 0);
 });
 test('a yes signs and pays, a no costs nothing and can be asked again later', () => {
   const good = answer('interline', true), after = advance(good.save, now + 6 * DAY, world); assert.equal(after.partnerships.deals.length, 1); assert.equal(after.partnerships.asks.length, 0);
