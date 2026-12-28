@@ -8,7 +8,7 @@ const flying = () => { let s = airline('MEL', ['a220-asp', 'a220-asp'], now); co
 test('closing a route stops its flights after today, looks after who had booked, and leaves the others alone', () => {
   const s = flying(), at = s.advancedTo, { save, dropped, others, problem } = closeRoute(s, id, at, world); assert.equal(problem, undefined); assert.deepEqual(others, []); good(save);
   assert.ok(!save.timetables.some((t) => on(t, id))); assert.deepEqual(save.timetables, s.timetables.filter((t) => !on(t, id))); assert.ok(isClosed(save, id)); assert.equal(isOpen(save, id), false); assert.deepEqual(openRoutes(save).map((r) => r.id), [routeId('MEL', 'SYD')]);
-  assert.ok(dropped.lost > 0 && dropped.lost === dropped.moved + dropped.left); assert.equal(dropped.cost, dropped.left * world.flying.droppedByChange.perPassenger); assert.equal(Math.round(s.cash - save.cash), dropped.cost);
+  assert.ok(dropped.lost > 0 && dropped.lost === dropped.moved + dropped.left); assert.ok(dropped.left > 0); assert.equal(dropped.cost, 0); assert.equal(save.cash, s.cash, 'closing is free');
   const still = save.flights.filter((f) => f.route === id && !f.landed); assert.ok(still.every((f) => f.plannedLeavesAt < at + DAY)); assert.ok(save.cancelled.length >= s.cancelled.length);
   const later = advance(save, at + 9 * DAY, world); good(later); assert.ok(!later.flights.some((f) => f.route === id && f.plannedLeavesAt > at + DAY)); assert.ok(later.flights.some((f) => f.route === routeId('MEL', 'SYD') && f.landed));
   assert.deepEqual(sent(later.books), sent(advance(advance(save, at + 4 * DAY, world), at + 9 * DAY, world).books), 'the same live or caught up');

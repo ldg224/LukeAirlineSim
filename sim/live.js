@@ -245,8 +245,8 @@ const bookingsOn = (world, save, mine, now) => save.flights.filter((f) => mine.h
 // After the player has changed what an aircraft flies: everyone who had booked and lost their seat gets one on another of the airline's flights that way that day, at the fare they paid. Whoever can't is looked after and flown by
 // someone else, as when a flight is cancelled. had is from bookingsOn, before the change. Gives { lost, moved, left, cost, flights, safe }: safe is the first midnight after the last flight somebody loses a seat on.
 // Only for what the player chose. Checks, faults and changes to the game itself come through layAgain and cost nothing.
-function lookAfter(world, save, had, now, whyOf = () => world.flying.droppedByChange.why) {
-  const { perPassenger } = world.flying.droppedByChange, flights = new Map(save.flights.map((f) => [f.id, f])), out = { lost: 0, moved: 0, left: 0, cost: 0, flights: 0, safe: null }, stranded = []; let last = 0;
+function lookAfter(world, save, had, now, whyOf = () => world.flying.droppedByChange.why, perPassenger = world.flying.droppedByChange.perPassenger) {
+  const flights = new Map(save.flights.map((f) => [f.id, f])), out = { lost: 0, moved: 0, left: 0, cost: 0, flights: 0, safe: null }, stranded = []; let last = 0;
   for (const was of [...had].sort((a, b) => inOrder(a.f, b.f))) {
     const f = flights.get(was.f.id), has = f ? bookedBy(world, f, now) : { sold: 0 }, lost = Math.max(0, was.sold - has.sold); if (!lost) continue;
     const each = was.sales / was.sold, short = Object.fromEntries(Object.entries(was.by ?? {}).map(([kind, n]) => [kind, Math.max(0, n - (has.by?.[kind] ?? 0))])), near = (x) => Math.abs(x.plannedLeavesAt - was.f.plannedLeavesAt); let left = lost;
@@ -506,7 +506,7 @@ export function closeWeeks(before, id, cut, clock, world) {
     if (q) { const then = layWeek(world, save, { aircraft, legs: next ?? q.legs, fares: {}, from: q.cut, later: true, fair: q.fair }, now, kept); if (then.problem) return { save: before, ...then, aircraft }; }
   }
   save.drafts = save.drafts.filter((d) => !d.legs.some((x) => routeId(x.from, x.to) === id)); save.opened = (save.opened ?? []).filter((x) => x !== id); save.routes = save.routes.map((r) => (r.id === id ? { ...r, closed: now } : r));
-  const dropped = lookAfter(world, save, had, now, () => world.flying.droppedByChange.closed); tellAll(world, save, now, [...mine].map((aircraft) => ({ kind: 'week-started', aircraft })));
+  const { closed: why, closedPerPassenger } = world.flying.droppedByChange, dropped = lookAfter(world, save, had, now, () => why, closedPerPassenger); tellAll(world, save, now, [...mine].map((aircraft) => ({ kind: 'week-started', aircraft })));
   forgetFares(save); tellChanges(world, save, now, was); return { save, dropped };
 }
 
