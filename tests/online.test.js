@@ -89,6 +89,7 @@ function fakeFirebase() {
     if (url.startsWith(rules.addresses.tokens)) return answer(200, { id_token: 'id2', refresh_token: 'r1', expires_in: '3600' });
     const sent = JSON.parse(body);
     if (what === 'signInWithPassword') return sent.password === 'rightpass' ? answer(200, { localId: 'me', email: sent.email, idToken: 'id1', refreshToken: 'r1', expiresIn: '3600' }) : answer(400, { error: { code: 400, message: 'INVALID_LOGIN_CREDENTIALS' } });
+    if (what === 'runQuery') return answer(200, [{ readTime: 'now' }]);
     if (what === 'batchGet') fire.asked += sent.documents.length;
     if (what === 'batchGet') return answer(200, sent.documents.map((name) => (docs.has(name) ? { found: docs.get(name) } : { missing: name })));
     if (what === 'commit') {

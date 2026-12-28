@@ -9,7 +9,9 @@ import { airportOf } from '../demand.js';
 import { enginesOn } from '../engines.js';
 import { typeFacts, typeOf } from '../fleet.js';
 import { firstPicks, airlinesNow, giveTo, isLiving } from '../living.js';
-import { YOU, add, brandNew, bringBack, cantTake, closeOf, closesOn, comeBack, depositOf, handOver, isFirstWeek, listingOf, priceLike, putUp, recordOf, rentAgain, settle, startOfDay, takeListed, takeOff } from '../market.js';
+import { YOU, add, brandNew, bringBack, cantTake, closeOf, closesOn, comeBack, depositOf, firstList, handOver, isFirstWeek, listingOf, priceLike, putUp, recordOf, rentAgain, settle, startOfDay, takeListed, takeOff } from '../market.js';
+import { inShared } from '../living-skies.js';
+import { refresh } from '../shared-market.js';
 import { liveryOf } from './brand.js';
 import { giveUp } from './orders.js';
 import { fitCabin } from './seats.js';
@@ -22,14 +24,9 @@ export function recordFrom(world, save, plane, at) {
   const type = typeOf(world, plane), { built, checkedAt } = stateOf(world, plane, at), set = enginesOn(world, save, plane) ?? {}, came = plane.came ?? world.cabin.starts.find((s) => s.aircraft === type).id;
   return recordOf({ ...plane, type, built, checkedAt, came, engines: { make: set.make ?? plane.engines, built: set.built ?? built, hours: Math.round(set.hours ?? plane.hours), first: set.first ?? !plane.engineBuilt }, ...(plane.wears === undefined ? { livery: liveryOf(save, plane.id) ? YOU : null, design: liveryOf(save, plane.id)?.id } : { livery: plane.wears, design: plane.wearsDesign }) });
 }
-// The first aircraft, as they stood on the day of the reset.
-function firstList(world, save, day) {
-  const now = startOfDay(world, save, day), ago = (years) => Math.round(now - years * yearMs(world));
-  for (const x of world.reset.aircraft) add(world, save, { ...x, built: ago(x.years), checkedAt: ago(x.sinceCheck), engines: { make: x.engines.make, built: ago(x.engines.years), hours: Math.round((x.hours * x.engines.years) / x.years), first: x.engines.first }, came: x.cabin, cabin: null, livery: x.was, past: [{ airline: x.was, until: now }] }, { at: x.at, day, because: { id: 'reset', facts: { airline: x.was } } });
-}
 function begin(world, save) {
   const day = save.living.began, live = { ...save, market: { list: [], next: 1, offers: [], results: [], first: {}, slot: 0, lines: {}, makers: [], short: 0 } };
-  firstList(world, live, day); bringBack(world, live, { airline: YOU, home: save.airline.home, day }); live.market.short = 0; return live.market;
+  if (inShared(save)) refresh(world, live, save.foundedAt); else firstList(world, live, day); bringBack(world, live, { airline: YOU, home: save.airline.home, day }); live.market.short = 0; return live.market;
 }
 
 // It becomes one of the player's. deal is { kind, amount, design }.
@@ -61,8 +58,9 @@ function sold(world, save, x, winner, at, day, out) {
 
 export const market = {
   data: ['market', 'reset', 'old-airlines'],
-  fill: (world, save, mine) => (isLiving(save) ? mine ?? begin(world, save) : undefined),
-  usable: (world, mine) => [mine.list, mine.offers, mine.results, mine.makers].every(Array.isArray) && whole(mine.next, mine.slot, mine.short) && mine.list.every((x) => typeof x.id === 'string' && whole(x.day, x.weekly, x.value, x.built, x.checkedAt, x.hours, x.cycles) && typeof x.registration === 'string' && world.aircraftTypes.types.some((t) => t.id === x.type) && world.cabin.starts.some((s) => s.id === x.came) && world.airports.some((a) => a.iata === x.at) && Number.isFinite(x.engines?.built) && Array.isArray(x.past) && typeof x.because?.id === 'string') && mine.offers.every((o) => typeof o.listing === 'string' && whole(o.amount)),
+  // One from before real players shared a list gets the shared one.
+  fill(world, save, mine) { if (!isLiving(save)) return undefined; if (!mine) return begin(world, save); if (!inShared(save) || mine.shared === world.market.shared.list) return mine; const next = { ...save, market: structuredClone(mine) }; refresh(world, next, save.advancedTo); return next.market; },
+  usable: (world, mine) => [mine.list, mine.offers, mine.results, mine.makers, mine.taken ?? [], mine.took ?? []].every(Array.isArray) && whole(mine.next, mine.slot, mine.short) && mine.list.every((x) => typeof x.id === 'string' && whole(x.day, x.weekly, x.value, x.built, x.checkedAt, x.hours, x.cycles) && typeof x.registration === 'string' && world.aircraftTypes.types.some((t) => t.id === x.type) && world.cabin.starts.some((s) => s.id === x.came) && world.airports.some((a) => a.iata === x.at) && Number.isFinite(x.engines?.built) && Array.isArray(x.past) && typeof x.because?.id === 'string') && mine.offers.every((o) => typeof o.listing === 'string' && whole(o.amount)),
   // One that is going back flies nothing more once it is down.
   grounded: (world, save, plane) => Boolean(plane.goesBack),
   holds: (world, save, plane, flight) => (plane.goesBack ? { until: flight.leavesAt + yearMs(world), why: world.market.goesBack.why } : null),
@@ -70,10 +68,11 @@ export const market = {
     if (!isLiving(save)) return; leaveNow(world, save, at, out); const mine = save.market, day = today(world, save, at), gone = (x) => day >= x.day + world.market.daysForSale;
     // The player's stay held until their first aircraft. A hold for anybody else runs out.
     for (const x of mine.list) if (x.held && x.held.airline !== YOU && x.held.until <= day) x.held = null;
-    if (isFirstWeek(world, save, day)) for (const { airline, listing } of firstPicks(world, save, day)) takeListed(world, save, { id: listing, airline, day });
+    if (inShared(save)) refresh(world, save, at);
+    else if (isFirstWeek(world, save, day)) for (const { airline, listing } of firstPicks(world, save, day)) takeListed(world, save, { id: listing, airline, day });
     else if (closesOn(world, day)) round(world, save, at, day, out);
     for (const x of mine.list.filter((y) => gone(y) && !y.held)) { takeOff(save, x.id); if (x.by === YOU) out.tell('unsold', { registration: x.registration, aircraft: x.aircraft }); }
-    comeBack(world, save, day);
+    if (!inShared(save)) comeBack(world, save, day);
     for (const m of mine.makers.filter((y) => y.dueDay <= day)) {
       mine.makers = mine.makers.filter((y) => y !== m); const there = airlinesNow(world, save).includes(m.airline), { home } = airlineOf(world, m.airline), aircraft = { ...brandNew(world, save, m.type, home, day, `new:${m.airline}:${day}:${mine.makers.length}`), livery: m.airline };
       if (there) giveTo(world, save, m.airline, { ...aircraft, weekly: m.weekly, at: home }, day); else add(world, save, { ...aircraft, livery: null }, { at: home, day, because: { id: 'not-collected', facts: { airline: m.airline } } });
@@ -128,7 +127,8 @@ export function sellOne(world, save, planeId, now) {
 }
 export function keepIt(save, planeId) { const x = save.market.list.find((y) => y.aircraft === planeId); if (!x) return { problem: { kind: 'gone' } }; takeOff(save, x.id); return {}; }
 // An aircraft the player sells to a leasing company, or hands back, goes on the list for everybody.
-export function letGo(world, save, plane, now) { if (isLiving(save)) putUp(world, save, { aircraft: recordFrom(world, save, plane, now), airline: YOU, day: today(world, save, now), because: { id: 'gave-up' }, at: plane.at }); }
+// Not among real players, whose list only has what every game can work out.
+export function letGo(world, save, plane, now) { if (isLiving(save) && !inShared(save)) putUp(world, save, { aircraft: recordFrom(world, save, plane, now), airline: YOU, day: today(world, save, now), because: { id: 'gave-up' }, at: plane.at }); }
 // Selling or handing back an aircraft that is in the air: its other flights are cancelled now, and it leaves at the first midnight it is on the ground.
 export function leaveLater(world, save, out, planeId, now) {
   const plane = save.fleet.find((a) => a.id === planeId), trip = save.flights.find((f) => f.aircraft === planeId && f.left && !f.landed), { amount } = leavingOf(world, save, plane, now);

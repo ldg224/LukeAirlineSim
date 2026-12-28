@@ -2,6 +2,7 @@ rules_version = '2';
 // Who can open what in the game's online store. An airline is one document named after its owner, with the saves themselves in numbered pieces under it, and a list of which pieces to join.
 // Only the owner can read, write or remove it. Nobody can list airlines, and everything not named here is shut.
 // players has one public card for each player (sim/players.js): anyone signed in can read them, only its owner can change it, and the store itself writes down when.
+// market has who took each used aircraft.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null && request.auth.token.firebase.sign_in_provider == 'password'; }
@@ -17,6 +18,13 @@ service cloud.firestore {
       allow list: if signedIn() && request.query.limit <= 100;
       allow delete: if isOwner(uid);
       allow create, update: if isOwner(uid) && request.resource.data.keys().hasOnly(['data', 'at']) && request.resource.data.data is bytes && request.resource.data.data.size() <= 700000 && request.resource.data.at == request.time;
+    }
+    // Used aircraft that are taken (app/online/claims.js). by is the airline, whose name starts with its owner's. The first one in has it: nobody can change it, and only its owner can remove it.
+    match /market/{name} {
+      allow get: if signedIn();
+      allow list: if signedIn() && request.query.limit <= 1000;
+      allow delete: if signedIn() && resource.data.by.matches(request.auth.uid + '-[0-9]+');
+      allow create: if signedIn() && name.matches('[a-z0-9]{1,20}-[0-9]{1,6}') && request.resource.data.keys().hasOnly(['by', 'at']) && request.resource.data.by is string && request.resource.data.by.size() <= 100 && request.resource.data.by.matches(request.auth.uid + '-[0-9]+') && request.resource.data.at == request.time;
     }
     match /airlines/{uid} {
       allow get, delete: if isOwner(uid);

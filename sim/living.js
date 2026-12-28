@@ -67,6 +67,8 @@ export function sameWorld(world, from, save) {
   if (!isLiving(from)) return {}; const { living, market, gates } = structuredClone({ living: from.living, market: from.market, gates: from.gates }), others = (list, who) => list.filter((x) => who(x) !== YOU);
   const mine = { living: { ...living, table: living.table.map((week) => ({ ...week, places: others(week.places, (x) => x.airline) })), sold: {} }, gates: { moved: Object.fromEntries(others(Object.entries(gates?.moved ?? {}), ([, who]) => who)) },
     market: { ...market, had: Object.fromEntries(others(Object.entries(market.had ?? {}), ([who]) => who)), list: others(market.list, (x) => x.by).map((x) => (x.held?.airline === YOU ? { ...x, held: null } : x)), offers: [], results: others(market.results, (x) => x.winner.airline).map((x) => ({ ...x, yours: null })) } };
+  // Among real players, what is held for one airline is only ever its own, and what the first one took is taken.
+  if (inShared(from)) Object.assign(mine.market, { list: mine.market.list.filter((x) => Number(x.id) < world.market.shared.ownFrom), taken: [...(market.taken ?? []), ...(market.took ?? [])], took: [] });
   bringBack(world, { ...save, ...mine }, { airline: YOU, home: save.airline.home, day: living.day }); return mine;
 }
 export function firstDay(world, save) { const { living } = save; if (inShared(save)) return living; if (!Object.keys(living.airlines).length && !living.gone.length) for (const id of notYet(world, save)) if (!isFar(world, id)) join(world, save, id, living.began); return save.living; }

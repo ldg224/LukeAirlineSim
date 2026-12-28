@@ -21,7 +21,7 @@ import { airlinesNow, giveTo, offersFrom, planesOf } from './living.js';
 export const YOU = 'you';
 const typeOfId = (world, id) => find(world.aircraftTypes.types, id);
 const between = ([from, to], share) => from + (to - from) * share, hundreds = (n) => Math.round(n / 100) * 100;
-const zoneOf = (world, save) => airportOf(world, save.airline.home).zone, luck = (world, save, what) => chance(`${save.seed}:market:${what}`, world.chance);
+const zoneOf = (world, save) => save.zone ?? airportOf(world, save.airline.home).zone, luck = (world, save, what) => chance(`${save.seed}:market:${what}`, world.chance);
 export const startOfDay = (world, save, day) => momentOf(day, 0, zoneOf(world, save));
 export const listed = (world, save) => save.market.list;
 export const listingOf = (save, id) => save.market.list.find((x) => x.id === id) ?? null;
@@ -79,6 +79,12 @@ export function putUp(world, save, { aircraft, airline, day, because, at = aircr
   return add(world, save, { ...aircraft, past: [...(aircraft.past ?? []), { airline, until: startOfDay(world, save, day) }] }, { at, day, because });
 }
 
+// The first aircraft, as they stood on the day of the reset.
+export function firstList(world, save, day) {
+  const now = startOfDay(world, save, day), ago = (years) => Math.round(now - years * yearMs(world));
+  for (const x of world.reset.aircraft) add(world, save, { ...x, built: ago(x.years), checkedAt: ago(x.sinceCheck), engines: { make: x.engines.make, built: ago(x.engines.years), hours: Math.round((x.hours * x.engines.years) / x.years), first: x.engines.first }, came: x.cabin, cabin: null, livery: x.was, past: [{ airline: x.was, until: now }] }, { at: x.at, day, because: { id: 'reset', facts: { airline: x.was } } });
+}
+
 // --- Aircraft coming back from overseas ---
 // None that one airline had made for itself.
 const cabinsOf = (world, type) => world.cabin.starts.filter((s) => s.aircraft === type && !s.like);
@@ -116,7 +122,8 @@ export function comeBack(world, save, day) {
 export function bringBack(world, save, { airline, home, day }) {
   const { count, days } = world.market.held, held = { airline, until: day + days }, at = startOfDay(world, save, day), made = [], as = airline === YOU ? save : { ...save, airline: { ...save.airline, home }, cash: world.economy.startingCash, fleet: [], timetables: [], queued: [], drafts: [], routes: [], flights: [] };
   const suits = (list, most) => { const known = new Map(list.map((x) => [x.id, x])); return goodFirst(world, as, Math.max(at, save.foundedAt), list.map((x) => pricesNow(world, x, at)), most).map((y) => known.get(y.x.id)); };
-  for (const x of suits(save.market.list.filter((y) => !y.held && !y.by && !save.market.offers.some((o) => o.listing === y.id)), count)) { x.held = held; made.push(x); }
+  // Everybody sees the shared list, so nothing on it is held for one airline: all of its aircraft are brought.
+  if (!inShared(save)) for (const x of suits(save.market.list.filter((y) => !y.held && !y.by && !save.market.offers.some((o) => o.listing === y.id)), count)) { x.held = held; made.push(x); }
   // One of each other type is thought of, and only the ones that suit are really brought. Where fewer types suit, more of the same come.
   for (let turn = 0; turn < count && made.length < count; turn++) {
     const types = new Set(turn ? [] : made.map((x) => x.type)), thought = { ...save, market: { ...save.market, list: [] } };
@@ -138,7 +145,7 @@ const inRound = (world, save, x, day) => day >= openFor(world, save, x) && !x.he
 // After getting a used aircraft, an airline waits before it can have another. The day it can again. What it takes in the first week, or what was held for it, doesn't count.
 export const waitsUntil = (world, save, airline) => (save.market.had?.[airline] ?? -Infinity) + world.market.rounds.restDays;
 // Can an airline have it now, as listed? 'yours', 'held', 'waits' (it had one too lately: an offer is fine again once it closes after the wait), 'offers' (it goes to the best offer, as every aircraft does for an airline that has had its one for the first week) or null when it can.
-// Real players have a list each (inShared), so nobody else is after an aircraft and it can always be taken as listed.
+// Real players share one list (inShared, sim/shared-market.js) without offers: whoever takes an aircraft first has it, as listed.
 export function cantTake(world, save, x, airline, day) {
   if (x.by && x.by === airline) return 'yours'; if (x.held && x.held.airline !== airline) return 'held'; if (inShared(save)) return null; const { firstWeek } = world.market;
   if (isFirstWeek(world, save, day)) return (save.market.first[airline] ?? 0) >= firstWeek.most ? 'offers' : null; if (x.held) return null; return (x.free ? day : closeOf(world, save, x, day)) < waitsUntil(world, save, airline) ? 'waits' : x.free ? null : 'offers';
@@ -147,6 +154,8 @@ export function cantTake(world, save, x, airline, day) {
 export function handOver(world, save, x, airline, day) {
   takeOff(save, x.id); if (isFirstWeek(world, save, day)) save.market.first = { ...save.market.first, [airline]: (save.market.first[airline] ?? 0) + 1 };
   else if (!x.held) save.market.had = { ...save.market.had, [airline]: day };
+  // What was held is for everyone now, except among real players, where nobody else ever saw it.
+  if (inShared(save)) { if (!x.held && !x.by) save.market.took = [...(save.market.took ?? []), x.id]; save.market.list = save.market.list.filter((y) => y.held?.airline !== airline); return; }
   for (const y of save.market.list) if (y.held?.airline === airline) y.held = null;
 }
 // For the airlines that run themselves: takes one as listed. The player's way is takeNow in sim/systems/market.js.

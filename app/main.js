@@ -133,8 +133,15 @@ async function openAirline(at, show) {
 }
 const goToDashboard = () => { history.replaceState(null, '', '#dashboard'); draw(true); };
 
+// The Used Market with other players (sim/shared-market.js). fresh gives whether the list changed. take writes an aircraft down for the open airline before it is bought.
+const sharedMarket = {
+  async fresh() { catchUp(); const ids = () => save?.market?.list.map((x) => x.id).join(), was = ids(); await players.freshMarket(); return was !== ids(); },
+  async take(x) { const mine = save, got = await players.takeUsed(mine, x); if (got && save !== mine) { players.giveBack(x); throw new Error('Your airline has just changed on another device. Try again.'); } return got; },
+  giveBack: (x) => players.giveBack(x),
+};
+
 function context() {
-  return { world, save, past, fmt, fig, now, notice, keep, planOf, setTheme, theme: () => root.dataset.theme, home: save && world.airports.find((a) => a.iata === save.airline.home), isPhone, online, redraw: () => draw(true), refreshMenu: showCount,
+  return { world, save, past, fmt, fig, now, notice, keep, planOf, setTheme, theme: () => root.dataset.theme, shared: players && sharedMarket, home: save && world.airports.find((a) => a.iata === save.airline.home), isPhone, online, redraw: () => draw(true), refreshMenu: showCount,
     go: (hash) => { location.hash = hash; },
     // The one way a page changes a part of the airline: brings it up to date, makes the change, and saves. Gives back { problem } if it couldn't be done.
     act: (system, change) => { const done = act(save, now(), world, system, change); if (!done.problem) { Object.assign(save, done.save); keep(); showCount(); } return done; },
@@ -148,7 +155,7 @@ function context() {
       start: async (input, amount) => { const done = await sisters.start(input, amount); if (!done.problem) await openAirline(done.at, () => arrive()); return done; } },
     // A new airline gets a moment of its own on the way to its dashboard.
     startAirline: async (next) => {
-      if (past) { sisters.clear(); past = null; } take(next); const at = homeNow();
+      if (past) { sisters.clear(); past = null; } take(next); meetPlayers(); const at = homeNow();
       const words = { home: placeName(at), airports: fmt.whole(world.airports.length), countries: fmt.whole(countriesIn(world.airports)), cash: fmt.money(save.cash) };
       const shown = await playFilm(app, { world, loading: film, words, mostWaitMs: world.settings.film.mostWaitMs });
       return arrive(shown);

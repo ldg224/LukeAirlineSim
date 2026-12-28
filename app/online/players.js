@@ -2,17 +2,22 @@
 // saves() gives every airline of the player, met(cards) is told whenever others' cards have come, and both are main.js's. A look or a card that fails is tried again later: the game goes on without it.
 import { cardOf, idFor, readCard } from '../../sim/players.js';
 import { worldFor } from '../../sim/faces.js';
+import { DAY } from '../../sim/clock.js';
+import { makeClaims } from './claims.js';
 
 export function makePlayers({ world, cloud, now, saves, met }) {
-  const rules = world.players.sending, uid = () => cloud.account()?.uid, all = new Map(); let since = null, looked = false, last = { text: '', plain: '', at: 0 }, timer, busy = Promise.resolve();
+  const rules = world.players.sending, uid = () => cloud.account()?.uid, all = new Map(), claims = makeClaims({ world, cloud, now }); let checked = 0, since = null, looked = false, last = { text: '', plain: '', at: 0 }, timer, busy = Promise.resolve();
   const inTurn = (job) => { const next = busy.then(job); busy = next.catch(() => {}); return next; }, quiet = (error) => { if (!error.kind) console.error(error); };
   const airlinesOf = (text) => { try { const { airlines } = JSON.parse(text); return Array.isArray(airlines) ? airlines.slice(0, world.sisters.most).filter((x) => x && typeof x === 'object') : []; } catch { return []; } };
   // Each card is read once, when it comes.
   const take = ({ player, at, text }) => { all.set(player, { at, cards: airlinesOf(text).map((raw) => readCard(world, `${player}-${raw.founded}`, raw)).filter(Boolean) }); if (!since || at > since) since = at; };
   const mine = () => all.get(uid())?.cards ?? [], sentOf = (id) => Object.fromEntries((mine().find((c) => c.id === id)?.rounds ?? []).map((r) => [`${r.season}.${r.round}`, r.at]));
   // What one of the player's airlines should know: others' cards, and the player's own others.
-  function forSave(save) { const id = idFor(uid(), save), others = [...all].filter(([player]) => player !== uid()).flatMap(([, x]) => x.cards); return { others, me: { id, sent: sentOf(id), kin: mine().filter((c) => c.id !== id), stamp: [...all].map(([player, { at }]) => `${player}${at}`).sort().join(' ') } }; }
-  const look = () => inTurn(async () => { const found = await cloud.cards(looked ? since : null, rules.mostPlayers); for (const x of found) take(x); looked = true; if (found.length) await met(); }).catch(quiet);
+  function forSave(save) { const id = idFor(uid(), save), others = [...all].filter(([player]) => player !== uid()).flatMap(([, x]) => x.cards); return { others, me: { id, sent: sentOf(id), kin: mine().filter((c) => c.id !== id), taken: claims.others(id), stamp: `${[...all].map(([player, { at }]) => `${player}${at}`).sort().join(' ')} ${Math.floor(save.advancedTo / DAY)} ${claims.stamp(id)}` } }; }
+  // One that fails doesn't stop the other.
+  const lookAtClaims = async () => { checked = now(); try { await claims.look(); } catch (error) { quiet(error); } };
+  // met is told every time: a new day changes the Used Market though nobody sent anything, and it does nothing when all is as it was.
+  const look = () => inTurn(async () => { const [found] = await Promise.all([cloud.cards(looked ? since : null, rules.mostPlayers), lookAtClaims()]); for (const x of found) take(x); looked = true; await met(); }).catch(quiet);
 
   // What only creeps along isn't worth a card of its own.
   const plain = (airlines) => JSON.stringify(airlines.map(({ planes, routes, quality, onTime, awake, ...x }) => ({ ...x, planes: planes.map(({ hours, cycles, engines, at, ...p }) => p), routes: Object.entries(routes).map(([id, { filled, ...r }]) => [id, r]) })));
@@ -24,7 +29,11 @@ export function makePlayers({ world, cloud, now, saves, met }) {
   }).catch(quiet);
   setInterval(() => { if (!document.hidden) look(); }, rules.lookMs);
   return {
-    look, forSave, everyone: () => [...all.values()].flatMap((x) => x.cards),
+    look, forSave,
+    // The Used Market, as it is this moment: asked for when somebody opens it, but not again straight after.
+    freshMarket: () => inTurn(async () => { if (now() - checked > rules.marketMs) await lookAtClaims(); await met(); }).catch(quiet),
+    // One used aircraft for one of the player's airlines, before it is paid for. Gives false when somebody else was first. Throws when nobody can tell.
+    takeUsed: (save, x) => inTurn(async () => { const mine = await claims.take(x, idFor(uid(), save)); if (!mine) await met(); return mine; }), giveBack: (x) => inTurn(() => claims.giveBack(x)).catch(quiet), everyone: () => [...all.values()].flatMap((x) => x.cards),
     // Something may have changed. Soon after, and never too often.
     changed() { if (timer) return; timer = setTimeout(() => { timer = null; send(); }, Math.max(rules.afterMs, last.at + rules.everyMs - now())); },
   };

@@ -14,6 +14,7 @@ import { YOU, inShared, yourFlights } from './living-skies.js';
 import { playerWeek } from './world.js';
 import { isLogo } from './systems/company.js';
 import { checkFounding } from './airline.js';
+import { refresh } from './shared-market.js';
 
 const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0), whole = Number.isInteger, real = Number.isFinite, two = (n) => Math.round(n * 100) / 100;
 export const idFor = (player, save) => `${player}-${save.foundedAt}`;
@@ -87,9 +88,9 @@ export function readCard(world, id, raw) {
 
 // ---- Meeting them ----
 // Puts the airlines of the cards in the world, as they are now, and says what changed: the routes they opened and left, who started and who is gone. cards are what readCard gave, stamp is their version, and mine is when the player's own rounds went up.
-// me is { id, sent, kin }: what this airline is called on its own card, and the cards of the player's other airlines, which are on the ladder too. They compete by sim/systems/sisters.js, so they are kept apart.
+// me is { id, sent, kin }: what this airline is called on its own card, and the cards of the player's other airlines, which are on the ladder too. They compete by sim/systems/sisters.js, so they are kept apart. taken are the used aircraft others have.
 // For act(…, 'living', …): the third thing given is out. stamp says which cards these were.
-export function meet(world, save, out, cards, { id: me, sent = {}, kin = [], stamp } = {}) {
+export function meet(world, save, out, cards, { id: me, sent = {}, kin = [], taken, stamp } = {}) {
   // A new object, because what was worked out from the old one is kept by it.
   const living = save.living = structuredClone(save.living), { day } = living, here = new Map(cards.map((c) => [c.id, c])), yours = new Set(save.routes.map((r) => r.id)), touched = new Set(), first = !living.met, tell = (kind, airline, more = {}) => living.moves.push({ day, airline, kind, ...more });
   const next = { ...living.airlines }, gone = { ...living.past }; living.met = true;
@@ -106,7 +107,7 @@ export function meet(world, save, out, cards, { id: me, sent = {}, kin = [], sta
   }
   living.airlines = next; living.past = gone; living.kin = kinOf(kin); living.me = me; living.stamp = stamp; living.faces = facesKey(world, next, gone, living.kin);
   if (save.ladder) save.ladder.sent = { ...save.ladder.sent, ...sent };
-  tableAgain(save); if (touched.size) out.resell(...touched); return {};
+  refresh(world, save, save.advancedTo, taken); tableAgain(save); if (touched.size) out.resell(...touched); return {};
 }
 // What is still said of an airline that is gone, so that old news and old ladders can name it.
 const faceOnly = ({ lounges, wants, why, cabins, ...face }) => ({ ...face, lounges: [], wants: [], gone: true });
