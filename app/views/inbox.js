@@ -13,8 +13,8 @@ let topic = '', only = 'all', wants = false;
 
 export function show(root, ctx, id) {
   const { world, save, fmt, home } = ctx, { rows, topics, otherTopic } = world.story, kinds = [...topics, otherTopic], nameOf = (key) => kinds.find((t) => t.id === key).name; let most = rows;
-  // true: only reading, so another device needn't be told.
-  const change = (id, isRead) => { mark(save, id, isRead); ctx.keep(true); ctx.refreshMenu(); };
+  // Reading is a change like any other. Kept as though only the clock had moved, it went to the account once an hour, and loading the page again brought every message back unread.
+  const change = (id, isRead) => { mark(save, id, isRead); ctx.keep(); ctx.refreshMenu(); };
   const one = id && messages(world, save, fmt).find((m) => m.id === Number(id)); if (one) return showOne(one);
 
   function showOne(m) {
@@ -46,7 +46,7 @@ export function show(root, ctx, id) {
   $('.page').onclick = (e) => {
     const d = e.target.closest('button')?.dataset; if (!d) return;
     if (d.only) { only = d.only; most = rows; draw(); $(`[data-only="${only}"]`).focus(); } else if (d.more !== undefined) { most += rows; draw(); }
-    else if (d.all !== undefined) { markAllRead(save); ctx.keep(true); ctx.refreshMenu(); draw(); }
+    else if (d.all !== undefined) { markAllRead(save); ctx.keep(); ctx.refreshMenu(); draw(); }
     else if (d.mark) { const m = messages(world, save, fmt).find((x) => x.id === Number(d.mark)); change(m.id, m.fresh); draw(); $(`[data-mark="${d.mark}"]`)?.focus(); }
   };
   draw();

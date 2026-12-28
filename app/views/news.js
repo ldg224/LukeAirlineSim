@@ -54,8 +54,8 @@ function feed(box, ctx, yours) {
     if ('older' in d) { older(rules.weeksMore); draw(); } else if (d.fold) { if (!open.delete(d.fold)) open.add(d.fold); draw(); box.querySelector(`[data-fold="${CSS.escape(d.fold)}"]`)?.focus(); } else if (d.drop) { ctx.act('news', (mine) => takeDown(mine, Number(d.drop))); draw(); ctx.notice('Your announcement has been taken down.'); }
   };
   draw();
-  // true: only looking, so another device needn't be told.
-  if (!yours) { save.news.seen = now; ctx.keep(true); }
+  // Saved at once when something here was new, or it would be new again after loading the page again. true: nothing was, so another device needn't be told.
+  if (!yours) { save.news.seen = now; ctx.keep(!found.some((s) => !s.own && s.at > seen)); }
   return () => { for (const m of maps) m.destroy(); };
 }
 

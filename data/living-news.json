@@ -17,6 +17,13 @@
       "leads": ["{airline} is one of the {airlines} new airlines, and it's setting up in {home}. Nobody has been on it yet.", "One of the {airlines} new airlines is based in {home}. {airline} has money in the bank and no planes."],
       "ends": ["First flights will follow as soon as it has an aircraft and somewhere to go."] }
   },
+  "ownWithPlayers": {
+    "about": "What own says instead where the other airlines are real players. They start whenever they like, so nobody counts them",
+    "founded": {
+      "headlines": ["Meet {airline}", "{airline} Is Open for Business"],
+      "leads": ["{airline} is a new airline, and it's setting up in {home}. Nobody has been on it yet.", "There's a new airline in {home}. {airline} has money in the bank and no planes."],
+      "ends": ["First flights will follow as soon as it has an aircraft and somewhere to go."] }
+  },
   "stories": {
     "closed-cannot-pay": {
       "headlines": ["{airline} Has Gone Broke", "It's Over for {airline}"],

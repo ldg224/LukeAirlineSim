@@ -5,6 +5,7 @@ import { DAY, HOUR, WEEK } from '../sim/clock.js'; import { YOU } from '../sim/l
 import { cardOf, facesIn, idFor, meet, metBy, readCard } from '../sim/players.js'; import { airlineOf, airlinesIn, airlinesAt, flightsOn, fleetOf } from '../sim/airlines.js'; import { planesOf } from '../sim/rival-planes.js';
 import { roundsOf, standings, closesAt } from '../sim/ladder.js'; import { everyAirline } from '../sim/world.js'; import { pack, unpack } from '../app/pack.js'; import { wordsFor } from '../sim/systems.js'; import { slotsTaken, timesAt } from '../sim/living-views.js';
 import { whoFlies } from '../sim/markets.js'; import { placesNow } from '../sim/race.js'; import { cantTake } from '../sim/market.js';
+import { storiesIn } from '../sim/newsroom.js';
 import { takeListing, startWeek } from './players-help.js';
 const FIRST = Date.UTC(2027, 0, 4), base = onlyThoseIn({ ...raw, version: 1, living: { ...raw.living, on: true }, players: { ...raw.players, on: true }, ladder: { ...raw.ladder, firstMonday: '2027-01-04' } }), W = WEEK.length;
 const begin = (name, iata, icao, home, at = FIRST - 2 * DAY) => { const w = worldFor(base, null); return bringForward(foundAirline({ name, iata, icao, home, colour: '#07402f' }, at, { ...w, economy: w.economy }), w); };
@@ -14,6 +15,13 @@ const stamps = (s, now) => Object.fromEntries((s.ladder?.rounds ?? []).map((r) =
 const flying = (name, iata, icao, home, to, percent = 100) => startWeek(base, takeListing(base, begin(name, iata, icao, home), FIRST - 2 * DAY + HOUR), to, percent);
 
 test('a new world has nobody in it but the player', () => { const s = fly(begin('Alone Air', 'A1', 'ALO', 'MEL'), FIRST + 20 * DAY), w = worldFor(base, s); assert.equal(airlinesIn(w).length, 0); assert.equal(everyAirline(w, s, s.advancedTo).length, 1); assert.ok(isUsableSave(JSON.parse(JSON.stringify(s)), 1, w)); });
+test('the News never counts the airlines of a world of real players', () => {
+  for (const [name, iata, icao, home] of [['Alone Air', 'A1', 'ALO', 'PER'], ['Other Air', 'O1', 'OTH', 'MEL'], ['Third Air', 'T1', 'THI', 'SYD'], ['Fourth Air', 'F4', 'FOU', 'BNE']]) {
+    const s = begin(name, iata, icao, home), [met] = seeEach([s, begin('Second Air', 'S1', 'SEC', 'SYD')], FIRST - DAY); assert.ok(met.living.shared);
+    const told = storiesIn(worldFor(base, met), met, FIRST - DAY, 0, { count: (n, one, many) => `${n} ${n === 1 ? one : many}` }); assert.ok(told.some((x) => x.own));
+    for (const x of told) assert.doesNotMatch(`${x.headline} ${x.text.join(' ')}`, /new airlines|[{}]|undefined/i);
+  }
+});
 test('a card says nothing private', () => { const s = flying('Card Air', 'C1', 'CRD', 'MEL', 'SYD'), text = JSON.stringify(cardOf(worldFor(base, s), s, FIRST)); for (const word of ['cash', 'ledger', 'weekly', 'deposit', 'loans', 'email', 'seed', 'books']) assert.ok(!text.includes(`"${word}"`), word); });
 test('two players on one route share its passengers, see each other, and hear of it', () => {
   const a = flying('First Air', 'F1', 'FST', 'MEL', 'SYD'), b = flying('Second Air', 'S1', 'SEC', 'SYD', 'MEL', 80), [met0] = seeEach([a, begin('Second Air', 'S1', 'SEC', 'SYD')], FIRST + HOUR), id = idFor('p1', b), alone = marketToday(worldFor(base, a), a, 'MEL', 'SYD');

@@ -6,6 +6,7 @@ import { airportOf } from './demand.js';
 import { perLitre, usualPerLitre } from './fuel.js';
 import { resetStories, wasThere } from './great-reset.js';
 import { isLiving } from './living.js';
+import { inShared } from './living-skies.js';
 import { newAirlines, othersNews, sayAll } from './living-news.js';
 import { timeline } from './story.js';
 
@@ -39,7 +40,7 @@ export function storiesIn(world, save, now, back, fmt) {
   const isOld = isLiving(save) && before - week >= save.foundedAt && change(at - week) * Math.sign(move) >= rules.fuelMove;
   if (before >= save.foundedAt && Math.abs(move) >= rules.fuelMove && !isOld) tell(`fuel:${monday}`, move > 0 ? 'fuelUp' : 'fuelDown', { percent: fmt.percent(Math.abs(move)), price: fmt.cents(price), usual: fmt.cents(usualPerLitre(world)) }, { at, fuel: true });
   // ---- Your own airline
-  const own = wasThere(world, save) ? world.livingNews.own : {};
+  const { own: alone, ownWithPlayers } = world.livingNews, own = !wasThere(world, save) ? {} : inShared(save) ? ownWithPlayers : alone;
   for (const x of timeline(world, save)) {
     if (mondayOf(localAt(x.at, zone).day) !== monday || !rules.stories[x.kind]) continue; const ends = x.route?.ends ?? x.route?.id.split('-'), key = `own:${x.kind}:${x.route?.id ?? x.name ?? ''}`;
     tell(key, x.kind, { airline: save.airline.name, airlines: newAirlines(world), home: city(save.airline.home), from: ends && city(ends[0]), to: ends && city(ends[1]), name: x.name, count: fmt.count(save.routes.filter((r) => r.openedAt <= x.at).length, 'route', 'routes'), days: fmt.count(Math.max(1, Math.floor((x.at - save.foundedAt) / DAY)), 'day', 'days') }, { at: x.at, own: true, routes: x.route ? [x.route.id] : [], picture: x.route ? { map: [x.route.id] } : null }, own[x.kind]);
