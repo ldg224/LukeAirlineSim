@@ -28,7 +28,7 @@ export function drawMenu(nav, options, kept = null) {
   const chosen = stored(key, {}), holds = (x) => linesIn([x]).some((line) => isOn(line, page)), id = (x) => `menu-${esc(x.folder)}`;
   const heart = (x) => `<button type="button" class="like" data-like="${esc(x.page)}" aria-pressed="${likes(x.page)}" aria-label="Favourite ${esc(x.title ?? x.name)}">${icon(likes(x.page) ? 'heart-full' : 'heart')}</button>`;
   // The pages every airline needs (important in data/menu.json) have a mark. A closed folder has it too when one of them is inside. A phone has room for the word.
-  const needed = (x) => linesIn([x]).some((line) => line.important), must = `<em class="must" role="img" aria-label="Important" title="Important">${isPhone ? '! Important' : '!'}</em>`;
+  const needed = (x) => linesIn([x]).some((line) => line.important), must = `<em class="must" role="img" aria-label="Important" title="Important">${isPhone ? 'Important' : '!'}</em>`;
   // A favourite is marked as the page you are on in one place only: among the favourites.
   const link = (x, name = x.name, current = isOn(x, page) && !likes(page)) => `<a href="#${esc(x.page)}" ${current ? 'aria-current="page"' : ''}>${x.icon ? icon(x.icon) : ''}<span>${esc(name)}</span>${x.important ? must : ''}${x.count ? `<em class="count" data-count="${esc(x.count)}" hidden></em>` : ''}</a>`;
   const button = (x, open, arrow) => `<button type="button" data-folder="${esc(x.folder)}" class="${holds(x) ? 'has-page' : ''}" aria-expanded="${open}" aria-controls="${id(x)}">${x.icon ? icon(x.icon) : ''}<span>${esc(x.name)}</span>${arrow && needed(x) ? must : ''}${arrow}</button>`;

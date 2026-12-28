@@ -40,8 +40,8 @@ main { min-width: 0; } #main { grid-area: main; } #main:focus { outline: 0; }
 
 /* Blocks */
 .page { display: grid; gap: var(--gap); padding: var(--gap) var(--page-x) var(--page-end); max-width: var(--page-max); margin: 0 auto; } .page > * { min-width: 0; }
-/* The mark on the pages every airline needs, in the menu. The only purple in the game. */
-.menu nav .must { flex: none; display: inline-flex; justify-content: center; gap: var(--s1); margin-left: auto; margin-right: var(--s3); min-width: var(--icon); padding: 0 var(--s1); border-radius: var(--full); background: var(--must); color: var(--must-ink); font: var(--bold) var(--text-xs)/var(--icon) var(--font); } .menu nav .sheet > ul > li > a > .must { margin-right: 0; } .menu nav button > .must { margin-right: 0; } .menu nav button[aria-expanded="false"] > .must + .icon:last-child { margin-left: 0; } .menu nav [aria-expanded="true"] > .must { display: none; }
+/* The mark on the pages every airline needs, in the menu. The only purple in the game. It is plain type straight after the name: in a filled shape at the edge it looked like something waiting to be done. */
+.menu nav .must { flex: none; margin: 0 0 0 calc(var(--s1) - var(--s3)); color: var(--must); font: var(--regular) var(--text-xs)/var(--leading-tight) var(--font); } .menu nav :is(a, button):has(> .must) > span { flex: 0 1 auto; } .menu nav .folder button > .must { margin: 0; } .menu nav [aria-expanded="true"] > .must { display: none; }
 .card { background: var(--panel); border-radius: var(--round-l); box-shadow: 0 0 0 var(--line-w) var(--line), var(--shadow); min-width: 0; }
 .page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s4); padding-top: var(--s2); } .page-head p, .card-head p { color: var(--ink-dim); } .page-head h1 { margin-bottom: var(--s1); }
 /* An airline can have a 32-letter name with no spaces */
