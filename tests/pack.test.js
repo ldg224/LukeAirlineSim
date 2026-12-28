@@ -7,3 +7,9 @@ const save = { version: 1, cash: 5, airline: { name: 'Test, "Air"' }, flights: [
 
 test('a big save comes back exactly as it was, and is far smaller', () => { const small = pack(save, 1); assert.deepEqual(unpack(small), save); assert.ok(small.length < JSON.stringify(save).length * 0.5); });
 test('a small save and a backup stay plain', () => { assert.equal(pack(save, 1e9), JSON.stringify(save)); assert.deepEqual(unpack(JSON.stringify(save, null, 2)), save); });
+test('what a flight doesn’t have stays missing in a big save, so an airline with only economy opens again', () => {
+  const one = { ...save, flights: save.flights.map((f) => ({ ...f, cabins: undefined, money: { ...f.money, extras: undefined } })) }, back = unpack(pack(one, 1));
+  assert.deepEqual(back, JSON.parse(JSON.stringify(one))); assert.ok(back.flights.every((f) => !('cabins' in f)));
+  // One packed before that was so has null there, and is put right as it opens.
+  const old = JSON.parse(pack({ ...save, flights: save.flights.map((f) => ({ ...f, cabins: null })) }, 1)); assert.ok(unpack(JSON.stringify(old)).flights.every((f) => !('cabins' in f)));
+});
