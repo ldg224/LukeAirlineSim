@@ -74,10 +74,10 @@ function withBooks(save, world) {
 function numberNotes(save) { if (save.notes?.some((n) => !Number.isInteger(n.id))) save.notes = save.notes.map((n) => (Number.isInteger(n.id) ? n : { ...n, lot: n.id, id: (save.nextNoteId = (save.nextNoteId ?? 0) + 1) })); }
 
 // Older saves have no fleet, flights or list of payments. The payments can be worked out: the starting money, then each deposit.
-// Cabin prices were cut, so an airline from before gets a share of what it had paid for them back, once. Cabin work is everything paid as a refit except engines, winglets, tanks and freighters.
+// Cabin prices were cut, so an airline from before gets a share of what it had paid for them back, once for each cut, less what it got back before. Cabin work is everything paid as a refit except engines, winglets, tanks and freighters.
 function refundCabins(world, save) {
   const rule = world.cabin.priceCut; if (!rule || save.priceCut === rule.number) return save;
-  const paid = -save.ledger.reduce((sum, x) => (x.bill === 'refits' && x.work !== 'equipment' ? sum + x.amount : sum), 0), back = Math.round(paid * rule.refundShare);
+  const paid = -save.ledger.reduce((sum, x) => ((x.bill === 'refits' && x.work !== 'equipment') || x.bill === 'cabin-refund' ? sum + x.amount : sum), 0), back = Math.round(paid * rule.refundShare);
   if (back <= 0) return { ...save, priceCut: rule.number };
   return { ...save, priceCut: rule.number, cash: save.cash + back, ledger: [...save.ledger, { at: save.advancedTo ?? save.lastOpenedAt, kind: 'income', bill: 'cabin-refund', amount: back }] };
 }

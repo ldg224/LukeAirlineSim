@@ -18,6 +18,7 @@ export function wantedShares(world, a, b) {
 }
 
 // The cabins of one flight from the front, each with its seats, its fare and the share of the people choosing this flight who want it.
+// feels is the fare as it feels to them, moved to the size of an Economy fare.
 // People whose cabin isn't on this aircraft take the next one back. When a cabin costs more than usual for what it gives, some of its people move one back and some stay away.
 export function cabinsOn(world, save, craft, id, fare, more = 0, n) {
   const [a, b] = id.split('-'), rules = world.cabinFares, seats = (kind) => craft.cabins.reduce((sum, c) => sum + (c.class === kind ? c.seats : 0), 0);
@@ -27,7 +28,7 @@ export function cabinsOn(world, save, craft, id, fare, more = 0, n) {
     const here = share + waiting; if (!room) { waiting = here; return []; }
     const price = cabinFare(world, save, id, kind, fare, n), times = usualTimes(world, kind, a, b), felt = feels(price, service.cabins.find((c) => c.id === kind).pay + more * times) / times;
     const want = Math.max(0, here * (usual / felt) ** rules.classes[kind].power); waiting = (here - want) * rules.movesShare;
-    return [{ id: kind, seats: room, fare: price, share: want }];
+    return [{ id: kind, seats: room, fare: price, share: want, feels: felt }];
   });
   // On an aircraft with only the last cabin there is nothing to choose, so everybody who wants the flight wants that cabin.
   return list.length === 1 && list[0].id === mine.at(-1).id ? [{ ...list[0], share: 1 }] : list;

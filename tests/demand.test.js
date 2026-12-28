@@ -86,3 +86,13 @@ test('people who find the other airlines full come to this one, where it is know
   // With seats for half of them, half as many come.
   const half = out({ rivalSeatsAWeek: theirs * WEEK.length }); assert.ok(Math.abs(all(half) - all(today) - (theirs * world.living.people.triesOthers) / 2) < 1e-9);
 });
+test('however many people a route has, a fare far above usual leaves seats empty and earns less', () => {
+  const { tooDear } = world.demand, usual = 200, market = { peopleAWeek: 1e6, rivalFlightsAWeek: 200, rivalHours: 1.5 }, flight = { leaves: 720, lands: 810, seats: 100, hours: 1.5 };
+  const sold = (times, more) => shareOut(world, market, usual, 'Mon', [{ ...flight, fare: usual * times, ...more }]).want[0], money = (times) => sold(times) * times;
+  assert.equal(sold(1), 100); assert.equal(sold(tooDear.from), 100); assert.ok(money(1) < money(tooDear.from));
+  for (const [less, more] of [[tooDear.from, 1.4], [1.4, 1.8]]) { assert.ok(sold(more) < sold(less)); assert.ok(money(more) < money(less)); }
+  // Good service lets a fare go higher, and each cabin goes by its own fare.
+  assert.ok(sold(1.4, { pay: usual * 0.2 }) > sold(1.4));
+  const { by } = shareOut(world, market, usual, 'Mon', [{ ...flight, fare: usual, cabins: [{ id: 'business', seats: 10, share: 0.2, feels: usual * 2 }, { id: 'economy', seats: 90, share: 0.8, feels: usual }] }]);
+  assert.ok(by[0].business < 10); assert.equal(by[0].economy, 90);
+});
