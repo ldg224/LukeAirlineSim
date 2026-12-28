@@ -26,8 +26,8 @@ function guessedGates(world, iata, known) {
   const from = known ? Math.max(0, ...known.gates.map((g) => parseInt(g[0]) || 0)) : 0, count = known ? known.more ?? 0 : Math.min(most, Math.max(least, Math.round(airportPeople(world, a).people / peoplePerGate)));
   return Array.from({ length: count }, (_, i) => [String(from + i + 1), terminal, every && !((i + 1) % every) ? order.at(-2) : order[0], 2, '']);
 }
-// The gates your flights and deals can use: all but the ones in a terminal only one other airline uses.
-export const gatesAt = (world, iata) => allGatesAt(world, iata).filter((g) => !g.held);
+// The gates your flights and deals can use: all but the ones in a terminal only one other airline uses. After The Great Reset no airline has a terminal to itself, and those gates are for rent like others (holderOf).
+export const gatesAt = (world, iata) => (world.living?.on ? allGatesAt(world, iata) : allGatesAt(world, iata).filter((g) => !g.held));
 const serves = (gate, abroad) => gate.either || gate.abroad === abroad;
 const sizes = (world) => Object.keys(world.gates.sizes);
 export const sizeFor = (world, wingspanM) => sizes(world).find((s) => wingspanM < world.gates.sizes[s]) ?? sizes(world).at(-1);

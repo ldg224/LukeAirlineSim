@@ -1,7 +1,7 @@
 // Airport gates among real players: one set for everybody, the first to rent one has it, and nobody can take them all.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { world as raw } from './load.js';
 import { bringForward, foundAirline, isUsableSave } from '../sim/airline.js'; import { act } from '../sim/live.js'; import { DAY, HOUR } from '../sim/clock.js'; import { onlyThoseIn } from '../sim/living.js'; import { worldFor } from '../sim/faces.js';
-import { cardOf, idFor, meet, metBy, readCard } from '../sim/players.js'; import { gatesAt, gatesHeld, holderOf, isForRent, mostGates, rentOf, rentsGates } from '../sim/gates.js'; import { leaveGate, loseGate, rentGate } from '../sim/systems/gates.js'; import { wordsFor } from '../sim/systems.js'; import { makeGates, gateName } from '../app/online/gates.js';
+import { cardOf, idFor, meet, metBy, readCard } from '../sim/players.js'; import { allGatesAt, gatesAt, gatesHeld, holderOf, isForRent, mostGates, rentOf, rentsGates } from '../sim/gates.js'; import { leaveGate, loseGate, rentGate } from '../sim/systems/gates.js'; import { wordsFor } from '../sim/systems.js'; import { makeGates, gateName } from '../app/online/gates.js';
 
 const base = onlyThoseIn({ ...raw, version: 1, living: { ...raw.living, on: true }, players: { ...raw.players, on: true } }), T = Date.parse(base.market.shared.from) + 5 * DAY;
 const begin = (iata, home) => { const w = worldFor(base, null); return { ...bringForward(foundAirline({ name: `Air ${iata}`, iata, icao: `X${iata[0]}R`, home, colour: '#07402f' }, T, w), w), cash: 1e8 }; };
@@ -17,6 +17,9 @@ test('a gate somebody rents shows their name to the others, who can’t rent it 
 });
 test('every player sees the same gates for rent, at every airport', () => {
   const met = meets(b, 'b', [card(has, 'a')]); for (const { iata } of base.gates.airports.filter((x) => rentsGates(base, x.iata))) { const w = worldFor(base, met); assert.deepEqual(gatesAt(w, iata).filter((x) => isForRent(w, iata, x.id)).map((x) => x.id), free(iata), iata); assert.equal(mostGates(w, met, iata), Math.max(1, Math.floor(free(iata).length / base.gates.perPlayer.oneIn))); }
+});
+test('every gate the page says is for rent can be rented', () => {
+  for (const { iata } of base.gates.airports.filter((x) => rentsGates(base, x.iata))) for (const x of allGatesAt(base, iata)) assert.equal(holderOf(worldFor(base, a), iata, x, a) === 'offered', !rent(a, x.id, iata).problem, `${iata} ${x.id}`);
 });
 test('one player can only rent their share of an airport, all their airlines together', () => {
   const most = mostGates(base, a, 'MEL'), list = free('MEL'); let s = a; for (const id of list.slice(0, most)) s = rent(s, id).save; assert.equal(gatesHeld(s, 'MEL'), most); assert.equal(rent(s, list[most]).problem.kind, 'most'); assert.equal(rent(s, free('SYD')[0], 'SYD').problem, undefined);
