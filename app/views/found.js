@@ -8,7 +8,7 @@ import { typeFacts } from '../../sim/fleet.js';
 import { countriesIn } from '../../sim/geo.js';
 import { codesFor, homesFor } from '../../sim/starting.js';
 
-export function showFounding(root, { world, now, replaceSave, startAirline, notice, fmt, parent, past, sisters }) {
+export function showFounding(root, { world, now, takeNames, replaceSave, startAirline, notice, fmt, parent, past, sisters }) {
   // With a parent, it founds another airline of the player's, with money from that one and a home where it may fly.
   const { leastMove } = world.sisters, mayLive = (a) => !parent || mayLiveIn(world, parent.airline.home, a.iata), family = parent ? [parent.airline, ...parent.sisters.others] : [], same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
   const ours = (input) => Object.fromEntries(['name', 'iata', 'icao'].flatMap((key) => (input[key] && family.some((x) => same(x[key], input[key])) ? [[key, 'One of your airlines has this already.']] : [])));
@@ -28,10 +28,10 @@ export function showFounding(root, { world, now, replaceSave, startAirline, noti
     ${parent ? '<p class="hint"><a href="#your-airlines">Go Back Without Starting One</a></p>' : `<p class="hint">Already have an airline? <label class="link-label">Bring Back a Backup<input type="file" id="restore" accept="application/json,.json" class="only-read"></label></p>`}
   </form></main>`;
   const $ = (s) => root.querySelector(s), homeBox = $('#home');
-  let tried = false;
+  let tried = false; const lost = {};
   const check = () => {
     // Something another airline has is said at once. The rest waits until the player tries to start.
-    const taken = { ...checkTaken(world, input), ...ours(input) }, problems = { ...checkFounding(input, rules, world.airports), ...taken }, shown = tried ? problems : taken;
+    const taken = { ...Object.fromEntries(Object.entries(lost).filter(([id, was]) => was === input[id]).map(([id]) => [id, 'Another player has just taken this. Choose another.'])), ...checkTaken(world, input), ...ours(input) }, problems = { ...checkFounding(input, rules, world.airports), ...taken }, shown = tried ? problems : taken;
     for (const id of ids) { $(`#${id}-problem`).textContent = shown[id] ?? ''; $(`#${id}`).setAttribute('aria-invalid', Boolean(shown[id])); }
     $('[data-example]').textContent = input.iata.length === rules.iataLength ? `, such as ${input.iata} ${world.flying.firstNumber}` : ''; if (parent) { const wrong = amountWrong(); $('#amount-problem').textContent = wrong; $('#amount').setAttribute('aria-invalid', Boolean(wrong)); } return problems;
   };
@@ -61,10 +61,13 @@ export function showFounding(root, { world, now, replaceSave, startAirline, noti
   if (parent) $('#amount').oninput = check; else $('#restore').onchange = async (e) => {
     try { await replaceSave(openBackup(world, await e.target.files[0].text())); } catch (error) { notice(wrongBackup(world, error)); e.target.value = ''; }
   };
-  $('form').onsubmit = (e) => {
-    e.preventDefault(); tried = true; const problems = check(), first = ids.find((id) => problems[id]);
+  // The list of airlines is a few minutes old at most, so the online store has the last word on who was first.
+  const stillFree = async (at) => { if (!takeNames) return true; const gone = await takeNames(input, at); for (const id of gone) lost[id] = input[id]; if (gone.length) { check(); $(`#${gone[0]}`)?.focus(); } return !gone.length; };
+  $('form').onsubmit = async (e) => {
+    e.preventDefault(); const start = $('[type="submit"]'); if (start.disabled) return; tried = true; const problems = check(), first = ids.find((id) => problems[id]);
     if (first) { $(`#${first}`).focus(); return; }
-    if (parent) { if (amountWrong()) { $('#amount').focus(); return; } const go = $('[type="submit"]'); go.disabled = true; sisters.start(input, amountNow()).then((done) => { if (done.problem) { go.disabled = false; notice('That airline couldn’t be started. Check the money and try again.'); } }, (error) => { console.error(error); go.disabled = false; notice(error.message); }); return; }
-    startAirline(foundAirline(input, now(), { economy: world.economy, version: world.settings.game.saveVersion, living: world.living, players: world.players, airports: world.airports }));
+    if (parent) { if (amountWrong()) { $('#amount').focus(); return; } start.disabled = true; try { if (!(await stillFree(now()))) { start.disabled = false; return; } const done = await sisters.start(input, amountNow()); if (done.problem) { start.disabled = false; notice('That airline couldn’t be started. Check the money and try again.'); } } catch (error) { console.error(error); start.disabled = false; notice(error.message); } return; }
+    const at = now(); start.disabled = true; try { if (!(await stillFree(at))) { start.disabled = false; return; } } catch (error) { console.error(error); start.disabled = false; notice(error.message); return; }
+    startAirline(foundAirline(input, at, { economy: world.economy, version: world.settings.game.saveVersion, living: world.living, players: world.players, airports: world.airports }));
   };
 }

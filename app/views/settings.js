@@ -32,6 +32,11 @@ export function show(root, ctx) {
     e.preventDefault(); const next = { ...a, name: $('#name').value, iata: $('#iata').value.toUpperCase(), icao: $('#icao').value.toUpperCase() }, about = $('#about').value.trim();
     const [first] = Object.entries({ ...checkFounding(next, rules, world.airports), ...checkTaken(world, next, a) });
     if (first) { $('.problem').textContent = `${root.querySelector(`label[for="${first[0]}"]`).textContent}: ${first[1]}`; $(`#${first[0]}`).focus(); return; }
+    if (ctx.takeNames) {
+      let gone; try { gone = await ctx.takeNames(next, save.foundedAt); } catch (error) { $('.problem').textContent = error.message; return; }
+      if (gone.length) { $('.problem').textContent = `${root.querySelector(`label[for="${gone[0]}"]`).textContent}: Another player has just taken this. Choose another.`; $(`#${gone[0]}`).focus(); return; }
+      if (!root.contains(e.target)) return;
+    }
     Object.assign(a, next, { name: next.name.trim() }); mineNow.about = about; keep(); redraw(); notice('Changes saved.');
   };
   const set = (change, said) => { const { problem } = ctx.act('company', change); if (problem) return problem; const { scrollY: top } = window, { id } = document.activeElement; redraw(); scrollTo(0, top); if (id) document.getElementById(id)?.focus({ preventScroll: true }); if (said) notice(said); return null; };
