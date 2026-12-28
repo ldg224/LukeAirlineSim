@@ -17,6 +17,7 @@ import { catchingUp, inTurns } from './catch-up.js';
 import { problemsToFix, forward } from '../sim/summary.js';
 import { advance, act, inSteps } from '../sim/live.js';
 import { showAway } from './views/away.js';
+import { loseGate } from '../sim/systems/gates.js';
 import { unread } from '../sim/story.js';
 import { noticesFrom } from '../sim/systems.js';
 import { HOUR, MINUTE } from '../sim/clock.js';
@@ -140,9 +141,18 @@ const sharedMarket = {
   async take(x) { const mine = save, got = await players.takeUsed(mine, x); if (got && save !== mine) { players.giveBack(x); throw new Error('Your airline has just changed on another device. Try again.'); } return got; },
   giveBack: (x) => players.giveBack(x),
 };
+// The gates real players share, in the same way (app/online/gates.js). x is { at, gate }.
+const sharedGates = {
+  async take(x) { const mine = save, got = await players.takeGate(mine, x); if (got && save !== mine) { players.giveGate(x); throw new Error('Your airline has just changed on another device. Try again.'); } return got; },
+  giveBack: (x) => players.giveGate(x),
+};
+// Somebody else had these first. Another airline of the player's hears of it once it is open.
+function lostGates(lost) {
+  if (!save || following) return; for (const { by, at, gate } of lost) { const x = by === players.idOf(save) && save.gates.list.find((y) => y.at === at && y.gate === gate); if (!x) continue; const done = act(save, now(), world, 'gates', (mine, copy, out) => loseGate(world, copy, mine, out, x.id)); if (!done.problem) Object.assign(save, done.save); } keep(true); showCount();
+}
 
 function context() {
-  return { world, save, past, fmt, fig, now, notice, keep, planOf, setTheme, theme: () => root.dataset.theme, shared: players && sharedMarket, takeNames: players?.takeNames, home: save && world.airports.find((a) => a.iata === save.airline.home), isPhone, online, redraw: () => draw(true), refreshMenu: showCount,
+  return { world, save, past, fmt, fig, now, notice, keep, planOf, setTheme, theme: () => root.dataset.theme, shared: players && sharedMarket, sharedGates: players && sharedGates, takeNames: players?.takeNames, home: save && world.airports.find((a) => a.iata === save.airline.home), isPhone, online, redraw: () => draw(true), refreshMenu: showCount,
     go: (hash) => { location.hash = hash; },
     // The one way a page changes a part of the airline: brings it up to date, makes the change, and saves. Gives back { problem } if it couldn't be done.
     act: (system, change) => { const done = act(save, now(), world, system, change); if (!done.problem) { Object.assign(save, done.save); keep(); showCount(); } return done; },
@@ -219,7 +229,7 @@ try {
   sisters = makeSisters({ world, now, opening: () => following, current: () => save, swap: (next) => Object.assign(save, next), changed: (flown) => online?.changed(flown), past: (name) => { past = name; }, unread: () => notice(`Your saved airline could not be read. ${online ? 'Reload the page to try again.' : 'A copy has been kept in this browser.'}`) });
   online = await openOnline(app, { world, fmt, now, notice, newer: follow });
   sisters.again(true); save = await readSave();
-  if (online && world.players.on) { players = makePlayers({ world, cloud: online.cloud, now, saves: async () => (save ? (await sisters.all()).map((x) => x.save).filter(inShared) : []), met: () => { if (shownYet) meetPlayers(); } }); await players.look(); meetPlayers(save?.advancedTo); shownYet = true; }
+  if (online && world.players.on) { players = makePlayers({ world, cloud: online.cloud, now, saves: async () => (save ? (await sisters.all()).map((x) => x.save).filter(inShared) : []), met: () => { if (shownYet) meetPlayers(); }, lostGates }); await players.look(); meetPlayers(save?.advancedTo); shownYet = true; }
   addEventListener('hashchange', visit); app.addEventListener('pointerover', getReady);
   tapNotes();
   // The same airline open in another tab: follow what was done there.

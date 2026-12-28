@@ -9,6 +9,7 @@ import { airportOf, airportPeople } from './demand.js';
 import { craftOf, typeOf } from './fleet.js';
 import { planFor } from './live.js';
 import { flightsBetween, refMonday } from './timetable.js';
+import { inShared } from './living-skies.js';
 
 const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0);
 export const gateAirport = (world, iata) => world.gates.airports.find((a) => a.iata === iata);
@@ -49,6 +50,11 @@ function rentedOut(world, iata) {
 export const gateKey = (iata, id) => `${iata} ${id}`;
 // After The Great Reset nobody had one on the first day, so all of those are for rent.
 export function holderOf(world, iata, gate, save) { const moved = save?.gates?.moved?.[gateKey(iata, gate.id)]; if (moved) return moved; const today = gate.held ?? rentedOut(world, iata).get(gate.id) ?? null; return today && save?.living ? 'offered' : today; }
+// Real players rent from one set of gates (inShared). What the others have comes from their cards, into save.gates.moved, and each gate is written down online before it is rented (app/online/gates.js).
+export const isForRent = (world, iata, id) => gatesAt(world, iata).some((g) => g.id === id && holderOf(world, iata, g, { living: {} }) === 'offered');
+// How many gates one player can have at an airport, all their airlines together, and how many they have.
+export function mostGates(world, save, iata) { if (!inShared(save)) return Infinity; const { oneIn, least } = world.gates.perPlayer; return Math.max(least, Math.floor(gatesAt(world, iata).filter((g) => isForRent(world, iata, g.id)).length / oneIn)); }
+export const gatesHeld = (save, iata) => (save.gates?.list ?? []).filter((x) => x.at === iata).length + Object.entries(save.gates?.moved ?? {}).filter(([key, who]) => key.startsWith(gateKey(iata, '')) && save.living?.kin?.[who]).length;
 // The share of its day a rented gate has to be used, or the airport takes it back. It grows as the airport runs out of gates to rent.
 export function minimumUse(world, save, iata) {
   const all = gatesAt(world, iata).map((g) => holderOf(world, iata, g, save)).filter(Boolean), left = all.filter((x) => x === 'offered').length - (save.gates?.list ?? []).filter((x) => x.at === iata && !save.gates.moved?.[gateKey(iata, x.gate)]).length;

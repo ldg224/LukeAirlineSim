@@ -52,7 +52,7 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
   // Anything that changes the account asks for the password again, because the browser may have been left open.
   const sure = async (password) => { await signIn(account.email, password); return token.id; };
 
-  const player = (uid) => `${docs}/players/${uid}`, claimed = (name) => `${docs}/market/${name}`, named = (key) => `${docs}/names/${key}`;
+  const player = (uid) => `${docs}/players/${uid}`, claimed = (name) => `${docs}/market/${name}`, named = (key) => `${docs}/names/${key}`, gated = (key) => `${docs}/gates/${key}`;
   const docs = `projects/${rules.project}/databases/(default)/documents`, airline = (uid) => `${docs}/airlines/${uid}`, part = (uid, i) => `${airline(uid)}/parts/${i}`;
   async function store(what, body, waitMs) {
     // A small save still gets there if the page is closed while it is being sent. Browsers only allow that for small ones.
@@ -100,7 +100,7 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
       const head = await this.head(uid);
       if (head) await commit([{ delete: airline(uid), ...still(head) }, ...dropAll(uid, head)]);
       await commit([{ delete: player(uid) }]);
-      const mine = (await Promise.all(['market', 'names'].map((kind) => ofPlayer(kind, uid)))).flat(); if (mine.length) await commit(mine.map((name) => ({ delete: name })));
+      const mine = (await Promise.all(['market', 'names', 'gates'].map((kind) => ofPlayer(kind, uid)))).flat(); if (mine.length) await commit(mine.map((name) => ({ delete: name })));
       await accounts('delete', { idToken: id }); account = token = null; have = new Map();
     },
     // ---- The cards other players see (sim/players.js) ----
@@ -125,6 +125,9 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
     // ---- Airline names and codes that are taken (app/online/names.js) ----
     claimNameFor: (key, by) => first(named(key), by), dropName: (key) => commit([{ delete: named(key) }], rules.waitMs),
     namesOf: async (uid) => (await ofPlayer('names', uid)).map((name) => name.slice(named('').length)),
+    // ---- Airport gates that are rented (app/online/gates.js) ----
+    claimGate: (key, by) => first(gated(key), by), dropGate: (key) => commit([{ delete: gated(key) }], rules.waitMs),
+    gatesOf: async (uid) => (await ofPlayer('gates', uid)).map((name) => name.slice(gated('').length)),
     // What is kept online, without fetching the airlines themselves.
     async head(uid) { const found = (await read([airline(uid)], rules.waitMs)).get(airline(uid)); return found && headOf(found); },
     // Only fetches the pieces that aren't here already. whole fetches every one of them, to be sure of what is online.

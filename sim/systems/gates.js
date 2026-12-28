@@ -1,7 +1,7 @@
 // Gates and terminals. What this can plug into is listed at the top of sim/systems.js, and the rules are in sim/gates.js.
 import { DAY, WEEK } from '../clock.js';
 import { airportOf } from '../demand.js';
-import { gatesAt, gateKey, gatePlan, holderOf, minimumUse, pickKey, refundable, rentOf, ownShare, useOf } from '../gates.js';
+import { gatesAt, gateKey, gatePlan, gatesHeld, holderOf, minimumUse, mostGates, pickKey, refundable, rentOf, ownShare, useOf } from '../gates.js';
 import { refMonday } from '../timetable.js';
 
 const whole = Number.isInteger, due = (x, day) => day > x.since && !((day - x.since) % WEEK.length);
@@ -35,11 +35,13 @@ export const gates = {
   tells: {
     short: (world, save, x, fmt) => ({ title: `Use Gate ${nameOf(world, x.place, x.gate)} or Lose It`, text: `${airportOf(world, x.place).city} wants its rented gates used at least ${fmt.percent(x.need)} of the day. You have ${fmt.whole(world.gates.warnDays)} days to use it more.`, page: 'stations' }),
     lost: (world, save, x) => ({ title: `Gate ${nameOf(world, x.place, x.gate)} Is Gone`, text: `${airportOf(world, x.place).city} took it back because it was used too little. The rent has stopped.`, page: 'stations' }),
+    taken: (world, save, x) => ({ title: `Gate ${nameOf(world, x.place, x.gate)} Is Another Airline’s`, text: `They rented it at ${airportOf(world, x.place).city} before you did. You have the last week’s rent back, and can rent another gate there.`, page: 'stations' }),
   },
 };
 
 export function rentGate(world, save, mine, out, { at, gate }) {
   const g = gatesAt(world, at).find((x) => x.id === gate); if (!g || holderOf(world, at, g, save) !== 'offered' || mine.list.some((x) => x.at === at && x.gate === gate)) return { problem: { kind: 'gone' } };
+  if (gatesHeld(save, at) >= mostGates(world, save, at)) return { problem: { kind: 'most' } };
   const weekly = rentOf(world, g); if (!out.canPay(weekly)) return { problem: { kind: 'cash', short: weekly - save.cash } };
   mine.list = [...mine.list, { id: mine.nextId++, at, gate, since: out.day, weekly, paidAt: out.at }]; out.pay('gates', weekly, { airport: at }); count(world, save, mine, out); return { gate: g };
 }
@@ -47,6 +49,8 @@ export function leaveGate(world, save, mine, out, id) {
   const x = mine.list.find((y) => y.id === id); if (!x) return { problem: { kind: 'gone' } }; if (isLent(save, x)) return { problem: { kind: 'lent' } };
   const back = refundable(world, x, out.at); drop(mine, x); if (back) out.receive('gates', x.weekly, { airport: x.at }); count(world, save, mine, out); return { gate: x, back };
 }
+// Another player turned out to have it first: the last week's rent comes back.
+export function loseGate(world, save, mine, out, id) { const x = mine.list.find((y) => y.id === id); if (!x) return { problem: { kind: 'gone' } }; drop(mine, x); out.receive('gates', x.weekly, { airport: x.at }); out.tell('taken', { place: x.at, gate: x.gate }); count(world, save, mine, out); return {}; }
 // A lease that changes hands. takes and gives are gate ids: one, the other or both.
 export function moveGate(world, save, mine, out, { airport: at, airline, takes, gives }) {
   if (gives) { mine.list = mine.list.filter((x) => !(x.at === at && x.gate === gives)); mine.moved[gateKey(at, gives)] = airline; }

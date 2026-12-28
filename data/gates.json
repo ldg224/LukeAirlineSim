@@ -22,6 +22,7 @@
  "minimumAbout": "Use it or lose it: the share of a gate's day that has to be used, by the share of the airport's domestic gates still for rent. Below it for warnDays, after graceDays with the gate, the airport takes it back. Set for the game",
  "graceDays": 7,
  "warnDays": 14,
+ "perPlayer": {"oneIn": 3, "least": 1, "about": "Among real players: one player can rent at most one in every oneIn of the gates an airport rents out, all their airlines together, and always at least least. Set for the game (the user, 28 Dec 2026)"},
  "refundMinutes": 30,
  "refundAbout": "A gate given up within refundMinutes of renting it costs nothing",
  "order": {"time": "In Time Order", "people": "The Fullest Aircraft", "quick": "The Shortest Stops"},

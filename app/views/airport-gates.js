@@ -7,8 +7,9 @@ import { DAY, WEEK } from '../../sim/clock.js';
 import { airlineOf } from '../../sim/airlines.js';
 import { airportWeekly } from '../../sim/costs.js';
 import { carries, planFor } from '../../sim/live.js';
+import { inShared } from '../../sim/living-skies.js';
 import { refMonday } from '../../sim/timetable.js';
-import { allGatesAt, fits, gateAirport, gatePlan, gateUse, holderOf, minimumUse, refundable, rentOf, rentsGates, sizeFor, turnsToPay, useOf } from '../../sim/gates.js';
+import { allGatesAt, fits, gateAirport, gatePlan, gatesHeld, gateUse, holderOf, minimumUse, mostGates, refundable, rentOf, rentsGates, sizeFor, turnsToPay, useOf } from '../../sim/gates.js';
 import { leaveGate, openStation, rentGate } from '../../sim/systems/gates.js';
 
 const STATES = { you: 'Yours', short: 'At Risk', offered: 'For Rent', theirs: 'Other Airlines', shared: 'Shared' }, boards = { bridge: 'By Bridge', bus: 'By Bus', walk: 'Walk Out' };
@@ -73,24 +74,31 @@ export function gatesPart(box, ctx, a, wanted, opened) {
     } else if (g.kind === 'offered' && !station()) {
       end = ask === 'station' ? askStation(ctx, a) : '<p>You need a station here before you can rent a gate.</p><p class="actions"><button type="button" class="button is-main" data-ask="station">Open Station</button></p>';
     } else if (g.kind === 'offered') {
-      const home = save.flights.filter((f) => f.landed && carries(f) && !f.abroad && (f.from === iata || f.to === iata) && f.landsAt > ctx.now() - WEEK.length * DAY), need = home.length ? turnsToPay(world, g, sum(home, (f) => f.sold) / home.length) : null, left = plan.filter((t) => !t.abroad && !t.own).length, no = flown.length && !ok.length ? 'None of your aircraft fit.' : rent(g) > save.cash ? 'You do not have enough cash.' : '';
-      end = `<p>Your own gate means no waiting, so people pay about ${fmt.money(world.gates.worth)} more at each end of a flight inside the country.${need === null ? '' : ` It needs about ${fmt.whole(need)} stops a week to pay for itself, and you have ${fmt.whole(left)} on shared gates.`}${least ? ` It has to be used at least ${fmt.percent(least)} of the day, or the airport takes it back.` : ''}</p>
+      const home = save.flights.filter((f) => f.landed && carries(f) && !f.abroad && (f.from === iata || f.to === iata) && f.landsAt > ctx.now() - WEEK.length * DAY), need = home.length ? turnsToPay(world, g, sum(home, (f) => f.sold) / home.length) : null, left = plan.filter((t) => !t.abroad && !t.own).length, most = mostGates(world, save, iata), no = gatesHeld(save, iata) >= most ? `You have ${fmt.count(most, 'gate', 'gates')} here, the most one player can rent at this airport.` : flown.length && !ok.length ? 'None of your aircraft fit.' : rent(g) > save.cash ? 'You do not have enough cash.' : '';
+      end = `<p>Your own gate means no waiting, so people pay about ${fmt.money(world.gates.worth)} more at each end of a flight inside the country.${need === null ? '' : ` It needs about ${fmt.whole(need)} stops a week to pay for itself, and you have ${fmt.whole(left)} on shared gates.`}${least ? ` It has to be used at least ${fmt.percent(least)} of the day, or the airport takes it back.` : ''}${inShared(save) ? ` Nobody else can rent it while it is yours. One player can rent up to ${fmt.count(most, 'gate', 'gates')} here.` : ''}</p>
         <p class="hint">${no || `The first week is paid now. Change your mind within ${fmt.whole(world.gates.refundMinutes)} minutes and you get it back. What a gate costs, and is worth, are our estimates.`}</p><p class="actions"><button type="button" class="button is-main" data-rent="${esc(g.id)}" ${no ? 'disabled' : ''}>Rent Gate ${esc(g.name)}</button></p>`;
-    } else if (g.held) end = '<p>Only this airline uses the terminal.</p>'; else if (g.kind === 'theirs') end = station() ? `<p class="actions"><a class="button" href="#gate-deals">Share, Take Over or Swap${icon('chevron-right')}</a></p>` : '<p>Once you have a station here, you can ask to share it, take it over or swap.</p>'; else end = '<p>Any airline can be given this gate. Your flights get one by themselves.</p>';
+    } else if (g.held) end = '<p>Only this airline uses the terminal.</p>'; else if (g.kind === 'theirs' && inShared(save)) end = '<p>Only this airline can use the gate. You can rent it once they give it up.</p>'; else if (g.kind === 'theirs') end = station() ? `<p class="actions"><a class="button" href="#gate-deals">Share, Take Over or Swap${icon('chevron-right')}</a></p>` : '<p>Once you have a station here, you can ask to share it, take it over or swap.</p>'; else end = '<p>Any airline can be given this gate. Your flights get one by themselves.</p>';
     return `<header><div><h2 id="gate-title">Gate ${esc(g.name)}</h2>${terminals > 1 ? `<p>${esc(g.terminal)}</p>` : ''}</div><button type="button" data-close aria-label="Close">${icon('x')}</button></header><dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${end}`;
   }
   const popup = () => box.querySelector('.gates-box');
   function show(id) { const g = all().find((x) => x.id === id); if (!g) return; open = id; popup().innerHTML = oneGate(g); drawMap(); if (!popup().open) popup().showModal(); }
-  const PROBLEMS = { cash: 'You do not have enough cash.', gone: 'That gate has gone.', lent: 'Another airline is using that gate. End the deal first.' };
+  const PROBLEMS = { cash: 'You do not have enough cash.', gone: 'That gate has gone.', most: 'You have as many gates here as one player can rent.', lent: 'Another airline is using that gate. End the deal first.' };
   function run(change, done) { const { problem, answer } = ctx.act('gates', change); ask = null; popup().close(); frame(); drawMap(); drawList(); ctx.notice(problem ? PROBLEMS[problem.kind] ?? 'That could not be done.' : done(answer)); }
 
+  // Among real players a gate is written down as yours before it is paid for.
+  async function rentIt(id) {
+    const x = { at: iata, gate: id }, rentNow = () => run((mine, save, out) => { const done = rentGate(world, save, mine, out, x); if (done.problem) ctx.sharedGates?.giveBack(x); return done; }, (a) => `Gate ${a.gate.name} is yours from now on.`); if (!ctx.sharedGates || !inShared(ctx.save)) { rentNow(); return; }
+    const button = popup().querySelector('[data-rent]'), says = popup().querySelector('.hint'); button.disabled = true; let got; try { got = await ctx.sharedGates.take(x); } catch (error) { if (button.isConnected) { button.disabled = false; says.textContent = error.message; } return; }
+    if (!box.isConnected) { if (got) ctx.sharedGates.giveBack(x); return; }
+    if (got) rentNow(); else { popup().close(); frame(); drawMap(); drawList(); ctx.notice('Another player has just rented that gate. Choose another one.'); }
+  }
   box.addEventListener('click', (e) => {
     if (e.target === popup()) { popup().close(); return; } const d = e.target.closest('button')?.dataset; if (!d) return; const back = (s) => box.querySelector(s)?.focus({ preventScroll: true });
     if (d.only) { view.only = d.only; view.pages = 1; box.querySelectorAll('[data-only]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.only === d.only))); drawMap(); drawList(); }
     else if (d.sort) { view.down = view.by === d.sort ? !view.down : d.sort === 'rent'; view.by = d.sort; drawList(); back(`[data-sort="${d.sort}"]`); } else if (d.more !== undefined) { view.pages += 1; drawList(); }
     else if (d.gate) { ask = null; show(d.gate); } else if (d.close !== undefined) popup().close(); else if (d.ask) { ask = d.ask; show(open); popup().querySelector('.actions button')?.focus(); } else if (d.keep !== undefined) { ask = null; show(open); popup().querySelector('.actions button')?.focus(); }
     else if (d.open !== undefined) { const problem = openHere(ctx, a); ask = null; if (problem) popup().close(); else { opened(); show(open); } popup().querySelector('.actions button')?.focus(); }
-    else if (d.rent) run((mine, save, out) => rentGate(world, save, mine, out, { at: iata, gate: d.rent }), (x) => `Gate ${x.gate.name} is yours from now on.`); else if (d.leave) run((mine, save, out) => leaveGate(world, save, mine, out, Number(d.leave)), (x) => (x.back ? 'You gave the gate up and got the rent back.' : 'You gave the gate up.'));
+    else if (d.rent) rentIt(d.rent); else if (d.leave) run((mine, save, out) => leaveGate(world, save, mine, out, Number(d.leave)), (x) => (x.back ? 'You gave the gate up and got the rent back.' : 'You gave the gate up.'));
   });
   box.addEventListener('change', (e) => { const set = { 'gates-size': 'size', 'gates-flights': 'flights' }[e.target.id]; if (!set) return; view[set] = e.target.value; view.pages = 1; drawMap(); drawList(); });
   box.classList.add('gates-card'); frame(); popup().addEventListener('close', () => { const last = open; open = null; ask = null; drawMap(); (map?.node.contains(document.activeElement) ? null : box.querySelector(`.row-button[data-gate="${CSS.escape(last ?? '')}"]`))?.focus({ preventScroll: true }); });

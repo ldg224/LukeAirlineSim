@@ -2,7 +2,7 @@ rules_version = '2';
 // Who can open what in the game's online store. An airline is one document named after its owner, with the saves themselves in numbered pieces under it, and a list of which pieces to join.
 // Only the owner can read, write or remove it. Nobody can list airlines, and everything not named here is shut.
 // players has one public card for each player (sim/players.js): anyone signed in can read them, only its owner can change it, and the store itself writes down when.
-// market has who took each used aircraft, and names who has each airline name and code.
+// market has who took each used aircraft, and names who has each airline name and code, and gates who rents each airport gate.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null && request.auth.token.firebase.sign_in_provider == 'password'; }
@@ -32,6 +32,13 @@ service cloud.firestore {
       allow list: if signedIn() && request.query.limit <= 1000;
       allow delete: if signedIn() && resource.data.by.matches(request.auth.uid + '-[0-9]+');
       allow create: if signedIn() && key.size() <= 100 && key.matches('(iata-[A-Z0-9]{2}|icao-[A-Z]{3}|name-.+)') && request.resource.data.keys().hasOnly(['by', 'at']) && request.resource.data.by is string && request.resource.data.by.size() <= 100 && request.resource.data.by.matches(request.auth.uid + '-[0-9]+') && request.resource.data.at == request.time;
+    }
+    // Airport gates that are rented (app/online/gates.js), in the same way: the airport, then the gate.
+    match /gates/{key} {
+      allow get: if signedIn();
+      allow list: if signedIn() && request.query.limit <= 1000;
+      allow delete: if signedIn() && resource.data.by.matches(request.auth.uid + '-[0-9]+');
+      allow create: if signedIn() && key.size() <= 100 && key.matches('[A-Z]{3} .+') && request.resource.data.keys().hasOnly(['by', 'at']) && request.resource.data.by is string && request.resource.data.by.size() <= 100 && request.resource.data.by.matches(request.auth.uid + '-[0-9]+') && request.resource.data.at == request.time;
     }
     match /airlines/{uid} {
       allow get, delete: if isOwner(uid);
