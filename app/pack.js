@@ -5,7 +5,7 @@ const LISTS = ['flights', 'ledger', 'days', 'months', 'dayTotals', 'cancelled', 
 function rowsOf(list) {
   const shapes = new Map(), rows = list.map((x) => {
     const row = [0]; let names = '';
-    for (const key of Object.keys(x)) { const v = x[key]; if (v === undefined) continue; const inner = isGroup(v) ? Object.keys(v) : []; if (inner.length) for (const k of inner) { if (v[k] === undefined) continue; names += `,${key}.${k}`; row.push(v[k]); } else { names += `,${key}`; row.push(v); } }
+    for (const key of Object.keys(x)) { const v = x[key]; if (v === undefined) continue; const inner = isGroup(v) ? Object.keys(v).filter((k) => v[k] !== undefined) : []; if (inner.length) for (const k of inner) { names += `,${key}.${k}`; row.push(v[k]); } else { names += `,${key}`; row.push(v); } }
     if (!shapes.has(names)) shapes.set(names, shapes.size); row[0] = shapes.get(names); return row;
   });
   return { names: [...shapes.keys()].map((x) => x.slice(1).split(',')), rows };
