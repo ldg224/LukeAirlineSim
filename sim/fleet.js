@@ -5,13 +5,13 @@ import { isUsableEquipment, withEquipment } from './equipment.js';
 // The first four aircraft the game had can't be leased any more, but an older airline may still have one: plane.offer says which.
 
 export function checkLetters(letters, prefix, rules, fleet) {
-  if (!new RegExp(rules.pattern).test(letters)) return `Use ${rules.letters} letters.`;
-  return fleet.some((a) => a.registration === prefix + letters) ? 'You already have an aircraft with those letters.' : '';
+  if (!new RegExp(rules.pattern).test(letters)) return `Use ${rules.letters} letters or numbers.`;
+  return fleet.some((a) => a.registration === prefix + letters) ? 'You already have an aircraft with that registration.' : '';
 }
 
-// The airline's radio code if it is free, then the next letters along. Every last letter comes first, and a big airline that uses those up moves on the letter before it.
+// The airline's radio code if it is free, then the next letters along. Every last letter comes first, and a big airline that uses those up moves on the letter before it. Numbers are only used after a start that has one.
 export function suggestLetters(start, prefix, rules, fleet) {
-  const all = rules.alphabet, size = all.length, stem = start.slice(0, -1), from = all.indexOf(start.slice(-1)), stems = size ** stem.length, place = [...stem].reduce((sum, x) => sum * size + all.indexOf(x), 0);
+  const all = [...start].every((x) => rules.alphabet.includes(x)) ? rules.alphabet : rules.typed, size = all.length, stem = start.slice(0, -1), from = all.indexOf(start.slice(-1)), stems = size ** stem.length, place = [...stem].reduce((sum, x) => sum * size + all.indexOf(x), 0);
   for (let n = 0; n < stems; n++) {
     const next = Array.from(stem, (_, i) => all[Math.floor(((place + n) % stems) / size ** (stem.length - 1 - i)) % size]).join('');
     for (let i = 0; i < size; i++) { const letters = next + all[(from + i) % size]; if (!checkLetters(letters, prefix, rules, fleet)) return letters; }
