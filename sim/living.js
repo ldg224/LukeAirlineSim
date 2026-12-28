@@ -92,6 +92,8 @@ function close(world, save, id, day, because) {
 }
 // New owners start it again, from nothing.
 function comebacks(world, save, day) { const { gone } = save.living; for (const { id, day: since } of gone.filter((x) => x.back && x.back <= day)) { own(save).gone = save.living.gone.filter((x) => x.id !== id); arrive(world, save, id, day, 'new-owners', { since }); } }
+// The order of The Race: most aircraft, then most people.
+export const byStanding = (a, b) => b.aircraft - a.aircraft || b.people - a.people || (a.airline < b.airline ? -1 : 1);
 // Monday: last week's money for everyone, how full they flew, who came back to flying and the table.
 function newWeek(world, save, day) {
   const living = own(save), { people: p, work, keep } = world.living, { airlines, filled } = weekForAll(world, save, day - 1), skies = skiesOf(world, save), you = yourFlights(world, save, day - 1), rows = [], gates = gatesWeek(world, save, day);
@@ -105,7 +107,7 @@ function newWeek(world, save, day) {
   }
   // Nobody flew these last week, so only a few more came back by themselves.
   for (const [id, share] of Object.entries(living.awake)) { const { n } = routeCalled(world, id); if (!skies.on.has(n) && !you.has(n)) living.awake[id] = Math.round(share + (p.outOf - share) * p.driftAWeek); }
-  rows.push({ airline: YOU, ...yourWeek(world, save, day) }); rows.sort((a, b) => b.aircraft - a.aircraft || b.people - a.people || (a.airline < b.airline ? -1 : 1));
+  rows.push({ airline: YOU, ...yourWeek(world, save, day) }); rows.sort(byStanding);
   living.table = [...living.table, { week: mondayOf(day) / WEEK.length - 1, places: rows }].slice(-keep.tables); living.moves = living.moves.filter((x) => x.day > day - keep.movesDays);
 }
 // What a week of flying leaves on an aircraft. Its big check is done when it is due, and is paid for week by week.

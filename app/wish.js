@@ -6,7 +6,7 @@ import { airlineOf } from '../sim/airlines.js';
 import { DAY, localAt } from '../sim/clock.js';
 import { airportOf } from '../sim/demand.js';
 import { daysSince } from '../sim/live.js';
-import { tableOf } from '../sim/living-views.js';
+import { placesNow } from '../sim/race.js';
 import { planesOf } from '../sim/living.js';
 import { flightsAt, regionalWeek } from '../sim/partnerships.js';
 import { answerOffer, askForMore, incomeFor, weeklyFor } from '../sim/systems/partnerships.js';
@@ -49,7 +49,7 @@ export function showWish(box, ctx, id, note) {
   }
   // Who is asking, and what has happened between the two airlines.
   function about() {
-    const home = placeName(airportOf(world, airline.home)), table = tableOf(world, ctx.save), place = table.find((x) => x.airline === airline.id)?.place, ends = [...new Set(ctx.save.routes.flatMap((r) => r.ends))].map((x) => [x, flightsAt(world, ctx.save, airline.id, x, day())]).filter(([, n]) => n);
+    const home = placeName(airportOf(world, airline.home)), table = ctx.save.living ? placesNow(world, ctx.save) : [], place = table.find((x) => x.airline === airline.id)?.place, ends = [...new Set(ctx.save.routes.flatMap((r) => r.ends))].map((x) => [x, flightsAt(world, ctx.save, airline.id, x, day())]).filter(([, n]) => n);
     const facts = [['Based In', esc(home)], ['Aircraft', fmt.whole(planesOf(world, ctx.save, airline.id).length)], ...(place ? [['Place in The Race', `${fmt.whole(place)} of ${fmt.whole(table.length)}`]] : []), ...ends.map(([x, n]) => [`Flights from ${esc(placeName(airportOf(world, x)))}`, `${fmt.whole(n)}<small>a week</small>`])], feel = feelingsOf(ctx, airline.id, 'It will remember your answer.');
     return `<section class="card wish-about"><header class="card-head"><h2>About ${esc(airline.name)}</h2></header><dl>${facts.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl><div class="wish-feel wish-why"><p><span>How It Feels About You</span><b>${feel.word}</b></p>${feel.why}</div></section>`;
   }
