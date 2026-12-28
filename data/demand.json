@@ -46,5 +46,6 @@
   "speeds": [{"upToSeats": 90, "cruiseKmh": 500}, {"upToSeats": 1000, "cruiseKmh": 830}]
  },
  "leastFeltShare": 0.4,
+ "tooDear": {"about": "However many people want to fly, some seats stay empty once a fare is far above the usual one. Up to from times its usual fare a cabin can fill. Above that the most it can fill is (from x usual / fare) ^ power, with the fare as it feels after what its service and seats are worth to people. A power over 1 means that going dearer than from never earns more on a full route. Our own estimate, for balance (28 Dec 2026)", "from": 1.15, "power": 2},
  "forecastSwing": 0.06
 }

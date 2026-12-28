@@ -7,7 +7,7 @@
  "points": [10, 8, 6, 5, 4, 3, 2, 1],
  "pointsAbout": "Points for each place in each of the measures, every round. The last round counts finalTimes",
  "finalTimes": 2,
- "closes": { "about": "Among real players, how many hours after the Monday begins (in universal time) a result can still come in, and how many days after it the round is told and the season decided. 65 hours is the end of Wednesday in the furthest west of the region. A weekly job outside the game sends in the results of players who have not opened it", "hours": 65, "days": 4 },
+ "closes": { "about": "Among real players, how many hours after the Monday begins (in universal time) a result can still come in, and how many days after it the round is told and the season decided. earlyHours is how long before that Monday the week can already be over, in the furthest east. 65 hours is the end of Wednesday in the furthest west of the region. A weekly job outside the game sends in the results of players who have not opened it", "hours": 65, "days": 4, "earlyHours": 14 },
  "minimumPeople": 200, "minimumAbout": "Passengers an airline has to fly in a week before it can earn points",
  "growthFloor": 500, "growthMost": 25, "growthAbout": "Growth is in percent of the passengers the week before, or of growthFloor if it was fewer. Growing by growthMost or more all counts the same, so an airline that has only just started doesn't beat one that grows well",
  "decimals": { "onTime": 1, "happy": 1, "full": 1, "growth": 1 },

@@ -8,10 +8,14 @@ const paid = (bill, amount, more) => ({ at: now, kind: 'spend', bill, amount, ..
 // An airline as it was saved before the cut, having paid for cabins and for other things.
 const older = () => { const { priceCut: _, ...save } = found(); return { ...save, cash: 1000000, ledger: [...save.ledger, paid('refits', -600000, { aircraft: 1 }), paid('refits', -400001, { order: 1 }), paid('refits', -250000, { aircraft: 1, work: 'equipment' }), paid('wages', -5000)] }; };
 
-test('an older airline gets back half of what it paid for cabins, once, on a line of its own', () => {
-  const before = older(), lines = before.ledger.length, after = bringForward(before, world), line = after.ledger.at(-1);
-  assert.equal(after.cash, 1000000 + 500001); assert.deepEqual([line.bill, line.kind, line.amount], ['cabin-refund', 'income', 500001]); assert.equal(before.ledger.length, lines); assert.ok(isUsableSave(after, 1, world));
+test('an older airline gets back most of what it paid for cabins, once, on a line of its own', () => {
+  const back = Math.round(1000001 * world.cabin.priceCut.refundShare), before = older(), lines = before.ledger.length, after = bringForward(before, world), line = after.ledger.at(-1);
+  assert.equal(after.cash, 1000000 + back); assert.deepEqual([line.bill, line.kind, line.amount], ['cabin-refund', 'income', back]); assert.equal(before.ledger.length, lines); assert.ok(isUsableSave(after, 1, world));
   const again = bringForward(after, world); assert.equal(again.cash, after.cash); assert.equal(again.ledger.length, after.ledger.length);
+});
+test('one that got something back at an earlier cut gets the rest of its share, not all of it again', () => {
+  const save = { ...older(), priceCut: world.cabin.priceCut.number - 1 }; save.ledger = [...save.ledger, { at: now, kind: 'income', bill: 'cabin-refund', amount: 500001 }];
+  assert.equal(bringForward(save, world).cash, 1000000 + Math.round(500000 * world.cabin.priceCut.refundShare));
 });
 test('a new airline, and one that never paid for a cabin, get nothing back', () => {
   const fresh = found(); assert.equal(fresh.priceCut, world.cabin.priceCut.number);

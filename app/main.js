@@ -29,9 +29,10 @@ import { openOnline } from './online/online.js';
 import { makePlayers } from './online/players.js';
 import { facesIn, inShared, meet, metBy } from '../sim/players.js';
 import { tapNotes } from './tap-notes.js';
+import { clock as serverClock } from './online/clock.js';
 
 const app = document.getElementById('app'), root = document.documentElement, noticeBox = document.getElementById('notice');
-const now = () => Date.now(), START = 'start';
+const { now } = serverClock, START = 'start';
 let world, save, online, players, sisters, following = false, flying = false, turn = 0, past = null, fmt, fig, clock, film, shownYet = false, shown = '#', screen = {}, leave = () => {}, noticeTimer;
 
 function notice(message) {
@@ -141,7 +142,7 @@ const sharedMarket = {
 };
 
 function context() {
-  return { world, save, past, fmt, fig, now, notice, keep, planOf, setTheme, theme: () => root.dataset.theme, shared: players && sharedMarket, home: save && world.airports.find((a) => a.iata === save.airline.home), isPhone, online, redraw: () => draw(true), refreshMenu: showCount,
+  return { world, save, past, fmt, fig, now, notice, keep, planOf, setTheme, theme: () => root.dataset.theme, shared: players && sharedMarket, takeNames: players?.takeNames, home: save && world.airports.find((a) => a.iata === save.airline.home), isPhone, online, redraw: () => draw(true), refreshMenu: showCount,
     go: (hash) => { location.hash = hash; },
     // The one way a page changes a part of the airline: brings it up to date, makes the change, and saves. Gives back { problem } if it couldn't be done.
     act: (system, change) => { const done = act(save, now(), world, system, change); if (!done.problem) { Object.assign(save, done.save); keep(); showCount(); } return done; },
@@ -230,7 +231,7 @@ try {
   tell();
   // Saving a big airline takes a moment, so the page is shown first. Closing the game before then loses nothing: it is worked out again.
   if (save) setTimeout(() => { keep(true); markSeen(); }, world.settings.ui.settleMs);
-  setInterval(() => { if (following) return; if (save && isLong(save.advancedTo)) wake(); else catchUp(); markSeen(); }, world.settings.ui.dashboardRefreshMs);
+  setInterval(() => { if (following) return; if (players && serverClock.isApart(online.clockApartMs)) players.look(); if (save && isLong(save.advancedTo)) wake(); else catchUp(); markSeen(); }, world.settings.ui.dashboardRefreshMs);
   addEventListener('pagehide', markSeen);
 } catch (error) {
   console.error(error); clearInterval(clock);

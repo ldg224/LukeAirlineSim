@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { world as raw } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js'; import { advance } from '../sim/live.js';
 import { DAY, WEEK } from '../sim/clock.js'; import { YOU } from '../sim/living-skies.js';
-import { seasonOn, standings, score, goalsIn, seasonNow } from '../sim/ladder.js'; import { wordsFor } from '../sim/systems.js'; import { newSister } from '../sim/systems/sisters.js';
+import { entersFor, seasonOn, standings, score, goalsIn, seasonNow } from '../sim/ladder.js'; import { wordsFor } from '../sim/systems.js'; import { newSister } from '../sim/systems/sisters.js';
 const W = WEEK.length, FIRST = Date.UTC(2027, 0, 4), world = { ...raw, version: 1, living: { ...raw.living, on: true }, ladder: { ...raw.ladder, firstMonday: '2027-01-04' } };
 const first = FIRST / DAY, L = world.ladder, whole = L.weeks + L.breakWeeks;
 const begin = (at = FIRST + 1000) => bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, at, world), world);
@@ -35,5 +35,8 @@ test('a second airline has a ladder of its own, and starts it with nothing', () 
   const parent = to(begin(), 2 * W + 2), was = JSON.stringify(parent.ladder), note = { n: 1, amount: 2e7, found: { at: parent.advancedTo, name: 'Second Air', iata: 'Z9', icao: 'SEC', home: 'BNE', colour: '#07402f' } };
   const second = bringForward(newSister(world, parent, note, 1), world); assert.deepEqual(second.ladder, { season: 0, scored: 0, rounds: [], past: [] }); assert.ok(isUsableSave(JSON.parse(JSON.stringify(second)), 1, world));
   const next = to(second, 3 * W + 1); assert.equal(next.ladder.rounds.length, 1); const mine = next.ladder.rounds[0].rows.find((x) => x.airline === YOU); assert.equal(mine.people, 0); assert.equal(mine.points, 0); assert.equal(JSON.stringify(parent.ladder), was);
+});
+test('each player has one airline in the season, the first they started', () => {
+  const all = ['a-200', 'a-100', 'b-c-300', 'b-c-1000']; assert.equal(entersFor(all, 'a-200'), 'a-100'); assert.equal(entersFor(all, 'a-100'), 'a-100'); assert.equal(entersFor(all, 'b-c-1000'), 'b-c-300'); assert.equal(entersFor([], 'x-1'), 'x-1');
 });
 test('growing very fast counts the same as growing well', () => { const played = to(begin(), 2 * W + 1); for (const { rows } of played.ladder.rounds) for (const x of rows) assert.ok(x.values.growth === null || x.values.growth <= L.growthMost); });

@@ -4,6 +4,7 @@
 import { browser, read, readText, takeOver, writeText } from '../store.js';
 import { unpack } from '../pack.js';
 import { isUsableSave } from '../../sim/airline.js';
+import { clock } from './clock.js';
 import { CloudError, makeCloud } from './cloud.js';
 import { early } from './early.js';
 import { isWaiting, makeSync } from './sync.js';
@@ -29,7 +30,7 @@ export async function openOnline(root, { world, fmt, now, notice, newer }) {
     return { many: more.length > 0, name: s.airline.name + (more.length ? ` and ${fmt.whole(more.length)} More` : ''), iata: s.airline.iata, home: s.airline.home, cash: sum((x) => x.cash), fleet: sum((x) => (x.fleet ?? []).length), at: Math.max(...all.map((x) => x.lastOpenedAt || x.foundedAt)), text: more.length ? text : airlines.partsOf(text)[saveKey] }; };
   const onScreen = async () => facts(await airlines.text());
   const download = ({ text, iata }) => { const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: `${game.backupName}-${iata}-${new Date(now()).toISOString().split('T')[0]}.json` }); link.click(); URL.revokeObjectURL(link.href); };
-  let sooner = await early; const cloud = sooner?.cloud ?? makeCloud({ rules, now, renewed: (account) => store(keys.account, account) });
+  let sooner = await early; const cloud = sooner?.cloud ?? makeCloud({ rules, now, hear: clock.hear, renewed: (account) => store(keys.account, account) });
   const screens = makeScreens(root, { world, fmt, rules, cloud, download, factsOf: async () => facts(await old.text()) });
   let sync, played, playing = false, stopped = false, misses = 0, leaving = false, closing = false, late = false, timer, due = Infinity;
   const unsaved = () => Boolean(sync) && isWaiting(sync.note()), show = () => { for (const look of watchers) look(); };
@@ -108,13 +109,14 @@ export async function openOnline(root, { world, fmt, now, notice, newer }) {
   await enter(); playing = true; played = airlines.played();
 
   // Looks for a newer copy often while the game is being looked at, and at once when the player comes back to it.
-  let looked = now(); const look = () => { if (document.hidden) return; looked = now(); settle(); }, back = () => { if (now() - looked > rules.lookAgainMs) look(); };
+  // How long ago is counted on the computer's clock: the other one can stand still while the computer sleeps.
+  let looked = Date.now(); const look = () => { if (document.hidden) return; looked = Date.now(); settle(); }, back = () => { if (Date.now() - looked > rules.lookAgainMs) look(); };
   setInterval(look, rules.checkEveryMs); addEventListener('online', settle); addEventListener('offline', () => { stop(new CloudError('offline', '')); plan(rules.retryMs); });
   for (const what of ['focus', 'pageshow', 'pointermove', 'pointerdown', 'keydown']) addEventListener(what, back, { passive: true, capture: true });
   // Back from another app or tab: nothing can be pressed until the newest copy is there, which is usually at once.
   document.addEventListener('visibilitychange', async () => {
-    if (document.hidden) { if (unsaved()) settle(); return; } if (now() - looked < rules.lookAgainMs) return;
-    const at = document.activeElement; looked = now(); root.inert = true; try { await settle(); } finally { root.inert = false; if (at?.isConnected) at.focus({ preventScroll: true }); }
+    if (document.hidden) { if (unsaved()) settle(); return; } if (Date.now() - looked < rules.lookAgainMs) return;
+    const at = document.activeElement; looked = Date.now(); root.inert = true; try { await settle(); } finally { root.inert = false; if (at?.isConnected) at.focus({ preventScroll: true }); }
   });
   addEventListener('beforeunload', (e) => { if (!closing && unsaved()) e.preventDefault(); });
   // Signed out, or in as someone else, in another tab.
@@ -127,7 +129,7 @@ export async function openOnline(root, { world, fmt, now, notice, newer }) {
     // Opening another of the airlines isn't a change either, but the next device should open the same one, so it goes up at once.
     changed: (flown = false) => { const turned = airlines.played() !== played; played = airlines.played(); sync.changed(flown, turned); if (!flown || turned) { plan(rules.saveAfterMs); show(); } },
     // Whether the page is on its way out for good, so nothing more is written for this player.
-    over: () => closing,
+    over: () => closing, clockApartMs: rules.clockApartMs,
     // Signs out once everything is saved.
     signOut() { leaving = true; settle(); },
     async deleteAccount(password) { await sync.inTurn(() => cloud.deleteAccount(password)); goodbye(true); },

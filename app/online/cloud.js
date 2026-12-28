@@ -20,7 +20,8 @@ const SAY = [
 ];
 const OFFLINE = 'The online service can’t be reached. Check your connection, then try again.';
 
-export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis), renewed = () => {} }) {
+// hear is told the store's own time with every answer (clock.js).
+export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis), renewed = () => {}, hear = () => {} }) {
   // have is every piece of the copy last fetched or saved, by name.
   let account = null, token = null, have = new Map();
   async function ask(url, options, waitMs = rules.waitMs) {
@@ -51,11 +52,11 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
   // Anything that changes the account asks for the password again, because the browser may have been left open.
   const sure = async (password) => { await signIn(account.email, password); return token.id; };
 
-  const player = (uid) => `${docs}/players/${uid}`, claimed = (name) => `${docs}/market/${name}`;
+  const player = (uid) => `${docs}/players/${uid}`, claimed = (name) => `${docs}/market/${name}`, named = (key) => `${docs}/names/${key}`;
   const docs = `projects/${rules.project}/databases/(default)/documents`, airline = (uid) => `${docs}/airlines/${uid}`, part = (uid, i) => `${airline(uid)}/parts/${i}`;
   async function store(what, body, waitMs) {
     // A small save still gets there if the page is closed while it is being sent. Browsers only allow that for small ones.
-    const url = `${rules.addresses.store}/${docs}:${what}`, send = async () => { const sent = post(body, { Authorization: `Bearer ${await idToken()}` }); return ask(url, { ...sent, keepalive: what === 'commit' && sent.body.length < rules.closingLetters }, waitMs); };
+    const url = `${rules.addresses.store}/${docs}:${what}`, send = async () => { const sent = post(body, { Authorization: `Bearer ${await idToken()}` }); const got = await ask(url, { ...sent, keepalive: what === 'commit' && sent.body.length < rules.closingLetters }, waitMs); hear(Array.isArray(got) ? got.findLast((x) => x.readTime)?.readTime : got.commitTime); return got; };
     // A key can be cancelled before it runs out. One new key is worth trying before giving up.
     try { return await send(); } catch (error) { if (/RESOURCE_EXHAUSTED/.test(error.code)) throw new CloudError('limit', 'Online saving has reached its free limit for today.', error.code); if (!/UNAUTHENTICATED/.test(error.code)) throw error; token = null; return send(); }
   }
@@ -66,6 +67,18 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
   // Every write says which copy it replaces, so a copy saved by another device in the meantime is never written over.
   const commit = async (writes, waitMs = rules.sendWaitMs) => {
     try { return await store('commit', { writes }, waitMs); } catch (error) { if (/FAILED_PRECONDITION|ALREADY_EXISTS|NOT_FOUND|ABORTED/.test(error.code)) throw new CloudError('changed', 'Another device saved first.', error.code); throw error; }
+  };
+  // Writes one thing down for an airline, unless it is written down already. Gives who has it.
+  async function first(name, by) {
+    try { await commit([{ update: { name, fields: { by: { stringValue: by } } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }], rules.waitMs); return by; } catch (error) {
+      // The answer may have been lost on the way back, and the store refuses a second one in more than one way, so what is written there decides.
+      const there = (await read([name], rules.waitMs)).get(name); if (there) return there.fields.by.stringValue; throw error;
+    }
+  }
+  // Everything of one kind that is written down for a player's airlines, by its full name. ':' comes straight after the digits.
+  const ofPlayer = async (kind, uid) => {
+    const side = (op, value) => ({ fieldFilter: { field: { fieldPath: 'by' }, op, value: { stringValue: value } } });
+    return (await store('runQuery', { structuredQuery: { from: [{ collectionId: kind }], where: { compositeFilter: { op: 'AND', filters: [side('GREATER_THAN_OR_EQUAL', `${uid}-`), side('LESS_THAN', `${uid}-:`)] } }, limit: rules.mostParts } })).filter((x) => x.document).map((x) => x.document.name);
   };
   const still = (head) => ({ currentDocument: head ? { updateTime: head.time } : { exists: false } });
 
@@ -87,7 +100,7 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
       const head = await this.head(uid);
       if (head) await commit([{ delete: airline(uid), ...still(head) }, ...dropAll(uid, head)]);
       await commit([{ delete: player(uid) }]);
-      const mine = (await this.claims(new Date(0).toISOString(), rules.mostParts)).filter((x) => x.by.startsWith(`${uid}-`)); if (mine.length) await commit(mine.map((x) => ({ delete: claimed(x.name) })));
+      const mine = (await Promise.all(['market', 'names'].map((kind) => ofPlayer(kind, uid)))).flat(); if (mine.length) await commit(mine.map((name) => ({ delete: name })));
       await accounts('delete', { idToken: id }); account = token = null; have = new Map();
     },
     // ---- The cards other players see (sim/players.js) ----
@@ -107,13 +120,11 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
       return found.filter((x) => x.document).map(({ document: d }) => ({ name: d.name.split('/').at(-1), by: d.fields.by.stringValue, at: d.fields.at.timestampValue }));
     },
     // Writes one down for an airline, unless it is written down already. Gives who has it.
-    async claim(name, by) {
-      try { await commit([{ update: { name: claimed(name), fields: { by: { stringValue: by } } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }], rules.waitMs); return by; } catch (error) {
-        // The answer may have been lost on the way back, and the store refuses a second one in more than one way, so what is written there decides.
-        const there = (await read([claimed(name)], rules.waitMs)).get(claimed(name)); if (there) return there.fields.by.stringValue; throw error;
-      }
-    },
+    claim: (name, by) => first(claimed(name), by),
     unclaim: (name) => commit([{ delete: claimed(name) }], rules.waitMs),
+    // ---- Airline names and codes that are taken (app/online/names.js) ----
+    claimNameFor: (key, by) => first(named(key), by), dropName: (key) => commit([{ delete: named(key) }], rules.waitMs),
+    namesOf: async (uid) => (await ofPlayer('names', uid)).map((name) => name.slice(named('').length)),
     // What is kept online, without fetching the airlines themselves.
     async head(uid) { const found = (await read([airline(uid)], rules.waitMs)).get(airline(uid)); return found && headOf(found); },
     // Only fetches the pieces that aren't here already. whole fetches every one of them, to be sure of what is online.
