@@ -24,7 +24,7 @@
   "bodies": {
     "turboprop": { "name": "Propeller", "many": "Propeller Aircraft", "passengerDoors": 1, "holdDoors": 1, "b747Equivalents": 0.45 },
     "regional": { "name": "Small Jet", "many": "Small Jets", "passengerDoors": 1, "holdDoors": 2, "b747Equivalents": 0.45 },
-    "narrow": { "name": "One Aisle", "many": "One Aisle Jets", "passengerDoors": 1, "holdDoors": 2, "b747Equivalents": 0.45 },
+    "narrow": { "name": "One Aisle", "many": "One Aisle Jets", "passengerDoors": 1, "rearDoors": 0.5, "holdDoors": 2, "b747Equivalents": 0.45 },
     "wide": { "name": "Two Aisles", "many": "Two Aisle Jets", "passengerDoors": 2, "holdDoors": 2, "b747Equivalents": 0.8 }
   }
 }

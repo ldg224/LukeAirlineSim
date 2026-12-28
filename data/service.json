@@ -66,8 +66,17 @@
  ],
  "bags": {"most": 3, "cost": 3.4, "weightKg": 23, "feeTo": 150, "takers": [[0.5, 0.5], [1.5, 0.6], [4, 0.8], [7, 0.95]], "takersLostPerDollar": 0.0038, "includedWorth": 1.5, "secondWorth": [[1, 0.8], [4, 2], [8, 5]], "thirdWorth": 0.3, "secondTakers": 0.3, "thirdTakers": 0.15},
  "seatFee": {"feeTo": 99, "takers": 0.42, "takersLostPerDollar": 0.00625},
+ "boarding": {
+  "about": "How passengers get on and off. rear is whether stairs at the back door are used as well as the front one. They only help an aircraft with a rearDoors figure (data/orders.json). walk is what going outside to the back stairs takes off what an average Economy passenger will pay, in dollars, and people who care more about service mind it more",
+  "ways": [
+   {"id": "front", "name": "Front Door", "line": "Everyone uses the front door, straight from the terminal.", "rear": false, "walk": 0},
+   {"id": "both", "name": "Both Doors", "line": "Stairs at the back as well. It’s quicker, but people walk outside.", "rear": true, "walk": 0.6}
+  ],
+  "usual": "front",
+  "byStyle": {"bare": "both", "low": "both", "everyday": "front", "full": "front", "best": "front"}
+ },
  "feeNotice": {"about": "How much of a fee people count when they choose an airline. Most overlook some of it on a short trip, and compare the whole price on a long one", "byHours": [[1, 0.72], [3, 0.86], [6, 1.1]], "lostShare": 0.5, "scoreShare": 0.1},
- "travellers": {"business": {"careTimes": 1.95, "bagTimes": 0.75, "noticeTimes": 1}, "holiday": {"careTimes": 0.5, "bagTimes": 1.1, "noticeTimes": 1}},
+ "travellers": {"business": {"careTimes": 1.95, "bagTimes": 0.75, "noticeTimes": 1}, "holiday": {"careTimes": 0.35, "bagTimes": 1.1, "noticeTimes": 1}},
  "cabins": {"first": {"short": "First", "careTimes": 4.5, "posh": true, "seatFee": false, "fullShare": 1.35},
   "business": {"short": "Business", "careTimes": 3, "posh": true, "seatFee": false, "fullShare": 1.25}, "premium": {"short": "Premium", "careTimes": 1.7, "posh": true, "seatFee": false, "fullShare": 1.12}, "plus": {"short": "Legroom", "careTimes": 1.15, "posh": false, "seatFee": true, "fullShare": 1.1}, "economy": {"short": "Economy", "careTimes": 1, "posh": false, "seatFee": true, "fullShare": 1.1}},
  "says": {

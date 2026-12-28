@@ -5,7 +5,7 @@ import { airportOf, routeId } from '../../sim/demand.js';
 import { planFor, changeService } from '../../sim/live.js';
 import { flownRoutes, placesFrom, tryService, matchedFares, weekProfit } from '../../sim/routes.js';
 import { accessOf, tiersOf } from '../../sim/lounges.js';
-import { newProfile, profileOn, profileEffect, cabinOn, routeHours, stepAt, bandAt, isServed, shownIn, leaveOut, withoutProfile } from '../../sim/service.js';
+import { boardingChoices, boardingOf, newProfile, profileOn, workShare, profileEffect, cabinOn, routeHours, stepAt, bandAt, isServed, shownIn, leaveOut, withoutProfile } from '../../sim/service.js';
 import { firstPlanes, typeFacts, typeOf } from '../../sim/fleet.js';
 import { openRoutes } from '../../sim/open-routes.js';
 import { cleaningChoices, cleaningOf } from '../../sim/cabin-care.js';
@@ -121,6 +121,11 @@ export function show(root, ctx, id) {
     const minutes = Math.max(1, Math.round(now.minutes)), points = now.points - usual.points;
     return section({ name: 'Cleaning', line: 'The whole aircraft, after every flight.' }, `<ul class="svcs"><li class="svc is-broad"><span class="svc-name"><b>${now.name}</b><small>${now.line}</small></span>${picks('Cleaning', list.map((x) => [x.id, x.name]), now.id, 'data-clean')}</li></ul><dl class="sv-sum">${one('Time to Clean', fmt.count(minutes, 'Minute', 'Minutes'))}${one('Cost of Each Flight', beside(Math.round(now.cost), fmt.money, 'More', 'Less'))}${one('Comfort, Once It Settles', beside(points, (v) => v.toFixed(2), 'Higher', 'Lower'))}${one('Seats Last About', `${fmt.one(now.seatYears)} Years`)}</dl>`);
   }
+  // So is the way people get on and off.
+  function boarding(p, picks) {
+    const at = trip(), list = boardingChoices(world, at.craft, cabin, workShare(world, at.a, at.b)), now = list.find((x) => x.id === boardingOf(world, p).id), rear = list.some((x) => x.helps), one = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
+    return section({ name: 'Boarding', line: 'How everyone gets on and off.' }, `<ul class="svcs"><li class="svc is-broad"><span class="svc-name"><b>${now.name}</b><small>${rear ? now.line : 'It makes no difference on this aircraft. Only jets with one aisle can use stairs at the back door.'}</small></span>${picks('Boarding', list.map((x) => [x.id, x.name]), now.id, 'data-board')}</li></ul><dl class="sv-sum">${one('Time Getting Off and On', fmt.count(Math.max(1, Math.round(now.minutes)), 'Minute', 'Minutes'))}${one('What People Will Pay', now.walk ? `${fmt.cents(now.walk)} Less` : 'The Usual')}</dl>`);
+  }
   const tierNow = (p, kind) => tiersOf(world, save)[accessOf(world, save, p, kind)]?.id ?? null;
   function builder() {
     const p = current(), shown = shownIn(world, p), gone = classes.filter((x) => !shown.includes(x)); if (!shown.some((x) => x.id === cabin)) cabin = shown.at(-1).id;
@@ -133,6 +138,7 @@ export function show(root, ctx, id) {
       ${section({ name: 'Screens and Wi-Fi', line: 'These only count on aircraft that have them.' }, `<ul class="svcs">${wide('Films and Shows', onBoard((x) => rules.library.needsScreens.includes(x.screens), 'On seat screens'), `<span class="grade fare"><input type="range" min="0" max="${films.length - 1}" data-library value="${c.library}" aria-label="Films and shows" aria-valuetext="${films[c.library].name}" style="--v:${c.library / (films.length - 1)}"><b>${films[c.library].name}</b></span>`)}${flag({ id: 'stream', ...rules.stream })}${wide('Wi-Fi', onBoard((x) => x.wifi !== 'none', 'On aircraft that have it'), `<span class="pay">${picks('Wi-Fi', [['none', 'Off'], ['free', 'Free'], ['sale', 'For Sale']], c.wifi, 'data-wifi')}${c.wifi === 'sale' ? cash('data-wifi-price', c.wifiPrice, rules.sale.priceFrom, rules.wifi.priceTo, 'Wi-Fi price') : ''}</span>`)}</ul>`)}
       ${section({ name: 'At the Airport', line: 'Paid to the airport for each passenger.' }, `<ul class="svcs">${rules.airport.map(flag).join('')}${wide('Lounge Access', 'Where you have a lounge of this tier or below', choose('data-lounge', [['', 'None'], ...[...tiersOf(world, save)].reverse().map((t) => [t.id, t.name])], tierNow(p, cabin) ?? '', 'Lounge access'))}${wide('Checked Bags', `${fmt.whole(rules.bags.weightKg)} kg each, included in the fare`, `<span class="pay">${picks('Checked bags included', Array.from({ length: rules.bags.most + 1 }, (_, i) => [i, i || 'None']), c.bags, 'data-bags')}</span>`)}</ul>`)}
       ${cleaning(p, picks)}
+      ${boarding(p, picks)}
     </div><aside class="card trip-card" aria-live="polite"></aside></div><section class="card forecast service-bar" aria-label="Effect"></section></div>`;
     drawTrip(placeStops()); drawBar();
   }
@@ -166,7 +172,7 @@ export function show(root, ctx, id) {
     for (const li of root.querySelectorAll('[data-item]')) { const d = find(items, li.dataset.item), cost = li.querySelector('.svc-cost'); if (cost && c.items[d.id].on) cost.innerHTML = costOf(d); }
     clearTimeout(timer); timer = setTimeout(drawBar, ui.settleMs);
   }
-  const KEYS = ['on', 'pay', 'style', 'cabin', 'flight', 'pickFlight', 'band', 'ask', 'bar', 'wifi', 'bags', 'flag', 'from', 'long', 'tick', 'pick', 'grip', 'match', 'copy'], attr = (key) => `data-${key.replace(/[A-Z]/g, (x) => `-${x.toLowerCase()}`)}`;
+  const KEYS = ['on', 'pay', 'style', 'cabin', 'flight', 'pickFlight', 'band', 'ask', 'bar', 'wifi', 'bags', 'flag', 'clean', 'board', 'from', 'long', 'tick', 'pick', 'grip', 'match', 'copy'], attr = (key) => `data-${key.replace(/[A-Z]/g, (x) => `-${x.toLowerCase()}`)}`;
   function draw() {
     clearTimeout(timer); const f = document.activeElement?.dataset ?? {}, extra = f.sale !== undefined ? `[data-sale="${f.sale}"]` : f.n !== undefined ? `[data-n="${f.n}"]` : '', key = KEYS.find((x) => f[x] !== undefined);
     if (editing === null) list(); else builder();
@@ -182,7 +188,7 @@ export function show(root, ctx, id) {
     if (d.shut !== undefined) { const back = making ? '[data-make]' : `[data-ask="${asking}"]`; shut(); draw(); root.querySelector(back)?.focus(); return; }
     if (d.from !== undefined) making = { ...making, name: typedName(), from: d.from }; else if (d.long) making = { ...making, name: typedName(), band: Number(d.long) }; else if (d.ask) asking = asking === d.ask ? null : d.ask;
     else if (d.cabin) cabin = d.cabin; else if (d.flight) flight = d.flight;
-    else if (d.on) edit((_, c) => { const s = c.items[d.on]; s.on = !s.on; }); else if (d.pay) edit((_, c) => { c.items[d.pay].sale = d.sale === '1'; }); else if (d.style) edit((_, c) => { c.items[d.style].style = Number(d.n); }); else if (d.flag) edit((_, c) => { c[d.flag] = !c[d.flag]; }); else if (d.wifi) edit((_, c) => { c.wifi = d.wifi; }); else if (d.bags) edit((_, c) => { c.bags = Number(d.bags); }); else if (d.clean) edit((x) => { x.cleaning = d.clean; });
+    else if (d.on) edit((_, c) => { const s = c.items[d.on]; s.on = !s.on; }); else if (d.pay) edit((_, c) => { c.items[d.pay].sale = d.sale === '1'; }); else if (d.style) edit((_, c) => { c.items[d.style].style = Number(d.n); }); else if (d.flag) edit((_, c) => { c[d.flag] = !c[d.flag]; }); else if (d.wifi) edit((_, c) => { c.wifi = d.wifi; }); else if (d.bags) edit((_, c) => { c.bags = Number(d.bags); }); else if (d.clean) edit((x) => { x.cleaning = d.clean; }); else if (d.board) edit((x) => { x.boarding = d.board; });
     else if (d.bar) { const { free, sale } = rules.bars[Number(d.bar)]; edit((_, c) => { for (const key of barItems) Object.assign(c.items[key], { on: free.includes(key) || sale.includes(key), sale: sale.includes(key) }); }); }
     else if (d.undo !== undefined) { work = null; if (editing !== null && !find(save.service.profiles, editing)) ctx.go('#service'); else ctx.redraw(); return; } else if (d.save !== undefined) { keep(); return; }
     else if (d.remove !== undefined || d.add) { const kind = d.add ?? cabin, p = leaveOut(world, current(), kind, !d.add); work.service = { ...work.service, profiles: work.service.profiles.map((x) => (x.id === editing ? p : x)) }; if (d.add) cabin = kind; }
