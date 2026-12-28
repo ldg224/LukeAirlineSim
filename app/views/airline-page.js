@@ -65,7 +65,7 @@ export function showAirline(root, ctx, x, part = '', only = '') {
     const cat = world.cabin, name = (id) => cat.classes.find((c) => c.id === id).name;
     function draw() {
       box.innerHTML = fleet.map(({ type, aircraft }) => {
-        const c = cabinOf(world, x, type), seats = seatsIn(world, x, typeOf(world, type)), head = `<header class="card-head"><div><h2>${typeName(type)}</h2><p>${fmt.count(seats, 'Seat', 'Seats')}${c && c.plan.seats !== seats ? `, ${fmt.whole(c.plan.seats)} in This Drawing` : ''}</p></div><a href="#airlines/${x.id}/fleet/${type}">See ${fmt.whole(aircraft)} Aircraft</a></header>`;
+        const c = cabinOf(world, x, type), seats = x.player && c ? c.plan.seats : seatsIn(world, x, typeOf(world, type)), head = `<header class="card-head"><div><h2>${typeName(type)}</h2><p>${fmt.count(seats, 'Seat', 'Seats')}${c && c.plan.seats !== seats ? `, ${fmt.whole(c.plan.seats)} in This Drawing` : ''}</p></div><a href="#airlines/${x.id}/fleet/${type}">See ${fmt.whole(aircraft)} Aircraft</a></header>`;
         if (!c) return `<section class="card">${head}${nothing('No Seat Plan Yet', 'There is no drawing of this aircraft\'s cabin.')}</section>`;
         // A class with a food space in the middle is still one line.
         const together = joined(c.design), seatsOf = planCabin(together, c.body, cat).cabins;

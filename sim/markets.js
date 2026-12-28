@@ -5,6 +5,7 @@ import { airlinesOn, airlineOf, typeOf } from './airlines.js';
 import { limitFor } from './rights.js';
 import { limitNow } from './living-limits.js';
 import { isLiving } from './living.js';
+import { WAYS, inShared } from './living-skies.js';
 import { planFor, marketOf, marketToday } from './live.js';
 import { routeChecks, rightsLeft } from './routes.js';
 import { firstPlanes } from './fleet.js';
@@ -50,11 +51,12 @@ export function myShares(world, save, now, days) {
 // How much of an agreement between two countries is still free, once this airline's own flights are counted.
 export function limitLeft(world, save, limit) { const [t] = save.timetables; return Math.max(0, Math.floor(t ? rightsLeft(world, save, t.aircraft, t.legs, limit) : limitNow(world, save, limit).left)); }
 
-// Who carries the passengers, with this airline first. others are the saves of the player's other airlines, by their own flights too. The rest share what those leave.
+// Who carries the passengers, with this airline first. Real players are counted by who they really carried, so the shares needn't make a whole. others are the saves of the player's other airlines, by their own flights too. The rest share what those leave.
 export function whoFlies(world, save, a, b, now, days, others = []) {
   const id = routeId(a.iata, b.iata), part = (s) => ({ share: myShares(world, s, now, days).get(id) ?? 0, flights: s.timetables.reduce((n, t) => n + t.legs.filter((x) => routeId(x.from, x.to) === id).reduce((m, x) => m + x.days.length, 0), 0) }), { share, flights } = part(save);
   const fareTimes = (s) => { const r = s.routes.find((x) => x.id === id); return r ? r.fares[r.ends.indexOf(a.iata)] / marketOf(world, a.iata, b.iata).fare(a, now) : null; }, yours = others.map((s) => ({ airline: s.airline, yours: true, fareTimes: fareTimes(s), ...part(s) })).filter((x) => x.share || x.flights), left = Math.max(0, 1 - share - yours.reduce((n, x) => n + x.share, 0));
-  return { share, flights, rivals: [...yours, ...airlinesOn(world, save, id, localAt(now, a.zone).day).map((r) => ({ airline: airlineOf(world, r.airline), type: typeOf(world, r.type), flights: 2 * r.flights, fareTimes: r.fareTimes, share: r.share * left }))].sort((x, y) => y.share - x.share) };
+  const all = inShared(save) ? marketToday(world, save, a.iata, b.iata).peopleAWeek : 0, partOf = (r) => (inShared(save) ? Math.min(1, (WAYS * r.passengers) / all) : r.share * left);
+  return { share, flights, rivals: [...yours, ...airlinesOn(world, save, id, localAt(now, a.zone).day).map((r) => ({ airline: airlineOf(world, r.airline), type: typeOf(world, r.type), flights: 2 * r.flights, fareTimes: r.fareTimes, share: partOf(r) }))].sort((x, y) => y.share - x.share) };
 }
 
 // Passengers on each day of a normal week, both ways together.

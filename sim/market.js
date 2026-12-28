@@ -15,6 +15,7 @@ import { airportOf } from './demand.js';
 import { find } from './cabin.js';
 import { goodFirst } from './first-aircraft.js';
 import { airlineOf } from './airlines.js';
+import { inShared } from './living-skies.js';
 import { airlinesNow, giveTo, offersFrom, planesOf } from './living.js';
 
 export const YOU = 'you';
@@ -137,8 +138,9 @@ const inRound = (world, save, x, day) => day >= openFor(world, save, x) && !x.he
 // After getting a used aircraft, an airline waits before it can have another. The day it can again. What it takes in the first week, or what was held for it, doesn't count.
 export const waitsUntil = (world, save, airline) => (save.market.had?.[airline] ?? -Infinity) + world.market.rounds.restDays;
 // Can an airline have it now, as listed? 'yours', 'held', 'waits' (it had one too lately: an offer is fine again once it closes after the wait), 'offers' (it goes to the best offer, as every aircraft does for an airline that has had its one for the first week) or null when it can.
+// Real players have a list each (inShared), so nobody else is after an aircraft and it can always be taken as listed.
 export function cantTake(world, save, x, airline, day) {
-  if (x.by && x.by === airline) return 'yours'; if (x.held && x.held.airline !== airline) return 'held'; const { firstWeek } = world.market;
+  if (x.by && x.by === airline) return 'yours'; if (x.held && x.held.airline !== airline) return 'held'; if (inShared(save)) return null; const { firstWeek } = world.market;
   if (isFirstWeek(world, save, day)) return (save.market.first[airline] ?? 0) >= firstWeek.most ? 'offers' : null; if (x.held) return null; return (x.free ? day : closeOf(world, save, x, day)) < waitsUntil(world, save, airline) ? 'waits' : x.free ? null : 'offers';
 }
 // Every way an airline gets an aircraft ends here. It leaves the list, and in the first week it counts.

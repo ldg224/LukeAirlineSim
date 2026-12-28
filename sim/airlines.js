@@ -11,7 +11,8 @@ const once = (build) => { const made = new WeakMap(); return (world) => { if (!m
 const stepOf = (list, km) => list.find((x) => km <= x.upToKm).times;
 
 export const airlinesIn = (world) => world.airlines.airlines;
-const byId = once((world) => new Map(airlinesIn(world).map((x) => [x.id, x])));
+// An airline that is gone can still be named.
+const byId = once((world) => new Map([...world.airlines.gone ?? [], ...airlinesIn(world)].map((x) => [x.id, x])));
 export const airlineOf = (world, id) => byId(world).get(id);
 // Which airline has a two or three-letter code, or null if it is free. A new airline can't take one that another has.
 const byCode = once((world) => new Map(airlinesIn(world).flatMap((x) => [[x.iata, x], [x.icao, x]])));

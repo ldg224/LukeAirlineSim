@@ -15,6 +15,8 @@ import { needsSlot } from './slots.js';
 import { swayOf } from './systems.js';
 
 export const YOU = 'you', WAYS = 2;
+// Whether the other airlines are real players' (sim/players.js), and don't run themselves.
+export const inShared = (save) => Boolean(save?.living?.shared);
 const add = (list, value) => { let sum = 0; for (const x of list) sum += value(x); return sum; }, clamp = (n, from, until) => Math.min(until, Math.max(from, n));
 export const luck = (world, save, name) => chance(`${save.seed}:living:${name}`, world.chance);
 // The moment a day starts, as far as prices go.
@@ -48,7 +50,8 @@ export const flightsFor = (perDay) => perDay * WAYS * WEEK.length;
 const built = new WeakMap();
 export function skiesOf(world, save) {
   const { living } = save, known = built.get(living); if (known) return known;
-  const skies = { on: new Map(), used: new Map(), moves: new Map(), changes: 0 }; built.set(living, skies); for (const [id, a] of Object.entries(living.airlines)) for (const plane of a.planes) place(world, skies, id, plane, 1); return skies;
+  const skies = { on: new Map(), used: new Map(), moves: new Map(), changes: 0 }; built.set(living, skies); for (const [id, a] of Object.entries(living.airlines)) { for (const plane of a.planes) if (plane.legs) placeLegs(world, skies, id, plane); else place(world, skies, id, plane, 1); if (living.shared) for (const [route, { pull, seats }] of Object.entries(a.routes)) Object.assign(skies.on.get(routeCalled(world, route)?.n)?.get(id) ?? {}, { pull, seats }); }
+  return skies;
 }
 // The ends of a route where every landing and take-off on it needs a slot.
 export const slotEnds = (world, r) => (r.slots ??= r.ends.filter((x) => needsSlot(world, x, r.abroad)));
@@ -63,6 +66,16 @@ export function place(world, skies, id, plane, times) {
     for (const iata of slotEnds(world, r)) { const m = skies.moves.get(iata) ?? skies.moves.set(iata, { all: 0, by: new Map() }).get(iata), n = times * WAYS * trip.perDay; m.all += n; m.by.set(id, (m.by.get(id) ?? 0) + n); }
     row.flights += times * flightsFor(trip.perDay); if (flights > 0) row.kinds.set(kind.key, { kind, flights }); else row.kinds.delete(kind.key);
     if (!row.kinds.size) here.delete(id); if (!here.size) skies.on.delete(r.n);
+  }
+}
+// The same for a player's aircraft, whose week has flights of its own. How strongly they draw people was worked out in that player's game, and is on the route.
+function placeLegs(world, skies, id, plane) {
+  const kind = kindOf(world, plane), me = aboutAirline(world, id);
+  for (const { from, to, days } of plane.legs) {
+    const r = routeCalled(world, routeId(from, to)); if (!r) continue; const here = skies.on.get(r.n) ?? skies.on.set(r.n, new Map()).get(r.n), row = here.get(id) ?? here.set(id, { id, flights: 0, kinds: new Map() }).get(id), n = days.length, perDay = n / flightsFor(1);
+    const limit = limitedOn(world, me, r); if (limit) skies.used.set(limit.group, (skies.used.get(limit.group) ?? 0) + takesOf(limit, kind, perDay));
+    for (const iata of slotEnds(world, r)) { const m = skies.moves.get(iata) ?? skies.moves.set(iata, { all: 0, by: new Map() }).get(iata), a = WAYS * perDay; m.all += a; m.by.set(id, (m.by.get(id) ?? 0) + a); }
+    row.flights += n; row.kinds.set(kind.key, { kind, flights: (row.kinds.get(kind.key)?.flights ?? 0) + n });
   }
 }
 export const isThere = (skies, r, id) => Boolean(skies.on.get(r.n)?.has(id));
@@ -104,7 +117,8 @@ export const fareOf = (living, id, r) => living.airlines[id].routes[r.id]?.fare 
 export function othersOn(world, save, r, id, day) {
   const usual = usualFare(world, r, momentOn(day)), here = skiesOf(world, save).on.get(r.n), you = id === YOU ? null : yourFlights(world, save, day).get(r.n), all = { pull: you?.pull ?? 0, seats: you?.seats ?? 0, flights: you?.flights ?? 0, lowest: you?.percent ?? Infinity, who: you ? YOU : null };
   if (here) for (const row of here.values()) if (row.id !== id) {
-    const { style } = aboutAirline(world, row.id), percent = fareOf(save.living, row.id, r), fare = (usual * percent) / 100; for (const { kind, flights } of row.kinds.values()) { all.pull += flights * pullOf(world, kind, r, style, fare, usual); all.seats += flights * kind.seats; }
+    const percent = fareOf(save.living, row.id, r); if (row.pull !== undefined) { all.pull += row.pull; all.seats += row.seats; all.flights += row.flights; if (percent < all.lowest) { all.lowest = percent; all.who = row.id; } continue; }
+    const { style } = aboutAirline(world, row.id), fare = (usual * percent) / 100; for (const { kind, flights } of row.kinds.values()) { all.pull += flights * pullOf(world, kind, r, style, fare, usual); all.seats += flights * kind.seats; }
     all.flights += row.flights; if (percent < all.lowest) { all.lowest = percent; all.who = row.id; }
   }
   return all;

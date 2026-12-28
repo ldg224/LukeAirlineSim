@@ -13,7 +13,9 @@ export async function loadWorld() {
   const [settings, ...parts] = await Promise.all([read('config/settings.json'), ...names.map((n) => read(`data/${n}.json`))]);
   const data = Object.fromEntries(names.map((n, i) => [camel(n), parts[i]]));
   // A folder marked hidden in data/menu.json isn't in the game yet, so its pages can't be opened either.
-  return onlyThoseIn({ settings, figures: await read(settings.figures), ...data, menu: data.menu.filter((x) => !x.hidden) });
+  // Nor one that only makes sense without something that is on, such as real players.
+  const shown = (list) => list.filter((x) => !x.hidden && !(x.onlyWithout && data[x.onlyWithout].on)).map((x) => (x.holds ? { ...x, holds: shown(x.holds) } : x));
+  return onlyThoseIn({ settings, figures: await read(settings.figures), ...data, menu: shown(data.menu) });
 }
 
 // takeOver gives some of the names the browser keeps things under to another store, so what they hold is never written in the browser.

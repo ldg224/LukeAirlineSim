@@ -29,7 +29,7 @@ export function checkTaken(world, input, now = {}) {
   return problems;
 }
 
-export function foundAirline(input, now, { economy, version, living, airports, cabin }) {
+export function foundAirline(input, now, { economy, version, living, players, airports, cabin }) {
   return {
     version,
     foundedAt: now,
@@ -45,7 +45,7 @@ export function foundAirline(input, now, { economy, version, living, airports, c
     flights: [],
     ledger: [{ at: now, kind: 'founding', amount: economy.startingCash }],
     ...freshPlans(now, input.iata),
-    ...(living?.on ? { living: newWorld(localAt(now, airports.find((a) => a.iata === input.home).zone).day), ...firstMessage(now) } : {}),
+    ...(living?.on ? { living: newWorld(localAt(now, airports.find((a) => a.iata === input.home).zone).day, players?.on), ...firstMessage(now) } : {}),
   };
 }
 

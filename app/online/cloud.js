@@ -51,6 +51,7 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
   // Anything that changes the account asks for the password again, because the browser may have been left open.
   const sure = async (password) => { await signIn(account.email, password); return token.id; };
 
+  const player = (uid) => `${docs}/players/${uid}`;
   const docs = `projects/${rules.project}/databases/(default)/documents`, airline = (uid) => `${docs}/airlines/${uid}`, part = (uid, i) => `${airline(uid)}/parts/${i}`;
   async function store(what, body, waitMs) {
     // A small save still gets there if the page is closed while it is being sent. Browsers only allow that for small ones.
@@ -85,7 +86,19 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
       const id = await sure(password), { uid } = account;
       const head = await this.head(uid);
       if (head) await commit([{ delete: airline(uid), ...still(head) }, ...dropAll(uid, head)]);
+      await commit([{ delete: player(uid) }]);
       await accounts('delete', { idToken: id }); account = token = null; have = new Map();
+    },
+    // ---- The cards other players see (sim/players.js) ----
+    // Everyone's, or only the ones sent since the last time: [{ player, at, text }]. A card that can't be read is left out.
+    async cards(since, most) {
+      const found = await store('runQuery', { structuredQuery: { from: [{ collectionId: 'players' }], ...(since ? { where: { fieldFilter: { field: { fieldPath: 'at' }, op: 'GREATER_THAN', value: { timestampValue: since } } } } : {}), orderBy: [{ field: { fieldPath: 'at' }, direction: since ? 'ASCENDING' : 'DESCENDING' }], limit: most } });
+      return (await Promise.all(found.filter((x) => x.document).map(async ({ document: d }) => { try { return { player: d.name.split('/').at(-1), at: d.fields.at.timestampValue, text: await unsquash(d.fields.data.bytesValue) }; } catch { return null; } }))).filter(Boolean);
+    },
+    // Puts up the player's own. The store writes down when.
+    async sendCard(uid, text, mostLetters) {
+      const data = await squash(text); if (data.length > mostLetters) throw new CloudError('refused', 'This airline is too big for others to see.');
+      await commit([{ update: { name: player(uid), fields: { data: { bytesValue: data } } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] }]);
     },
     // What is kept online, without fetching the airlines themselves.
     async head(uid) { const found = (await read([airline(uid)], rules.waitMs)).get(airline(uid)); return found && headOf(found); },

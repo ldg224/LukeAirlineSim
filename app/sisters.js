@@ -6,6 +6,7 @@ import { readText } from './store.js';
 import { isUsableSave, bringForward } from '../sim/airline.js';
 import { worldFor } from '../sim/faces.js';
 import { isLiving } from '../sim/living.js';
+import { inShared } from '../sim/living-skies.js';
 import { inTurns } from './catch-up.js';
 import { HOUR } from '../sim/clock.js';
 import { act, inSteps } from '../sim/live.js';
@@ -13,14 +14,15 @@ import { cantClose, crossOff, idOf, learn, newSister, receive, send, summaryOf }
 
 const OPEN = 'list', FIRST = 1;
 // An airline from before The Great Reset can't be played in the world after it. It is recognised, so the player is told why.
-const isFromBefore = (world, save) => world.living.on && !isLiving(save);
+// Nor can one that flew among the computer's airlines, now that the others are real players.
+export const isFromBefore = (world, save) => world.living.on && (!isLiving(save) || Boolean(world.players?.on && !inShared(save)));
 // Every airline in a backup, the first one first. A backup of one airline is that airline by itself, and one downloaded with an account has them by the name they are saved under.
 export function openBackup(world, text) {
   const { game } = world.settings, found = unpack(text), parts = found.parts && Object.entries(found.parts).filter(([key]) => key === game.saveKey || Number(key.slice(game.sistersKey.length))).sort(([a], [b]) => (b === game.saveKey) - (a === game.saveKey) || (a < b ? -1 : 1)).map(([, value]) => unpack(value));
   const all = found.airlines ?? parts ?? [found]; if (!all.length || all.length > world.sisters.most || new Set(all.map(idOf)).size < all.length || !all.every((s) => isUsableSave(s, game.saveVersion, world))) throw new Error('Not a backup'); if (all.some((s) => isFromBefore(world, s))) throw Object.assign(new Error('An airline from before the reset'), { isOld: true }); return all;
 }
 // What to tell a player whose backup couldn't be opened.
-export const wrongBackup = (world, error) => (error.isOld ? 'That airline flew before The Great Reset, so it can’t be opened now.' : `That file is not a ${world.settings.game.name} backup.`);
+export const wrongBackup = (world, error) => (error.isOld ? (world.players?.on ? 'That airline is from before everyone started again together, so it can’t be opened now.' : 'That airline flew before The Great Reset, so it can’t be opened now.') : `That file is not a ${world.settings.game.name} backup.`);
 export const backupOf = (all) => JSON.stringify(all.length > 1 ? { airlines: all } : all[0], null, 2);
 
 // past(name) is told when the airline to open is from before The Great Reset: it stays where it is until another is started.

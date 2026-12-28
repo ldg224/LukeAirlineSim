@@ -1,0 +1,55 @@
+// Real players in one world: their cards, what a wrong one can do, how they compete, and one ladder for everybody.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { world as raw } from './load.js';
+import { checkTaken, foundAirline, bringForward, isUsableSave } from '../sim/airline.js'; import { act, advance } from '../sim/live.js'; import { marketToday } from '../sim/live.js';
+import { DAY, HOUR, WEEK } from '../sim/clock.js'; import { YOU } from '../sim/living-skies.js'; import { onlyThoseIn } from '../sim/living.js'; import { worldFor } from '../sim/faces.js';
+import { cardOf, facesIn, idFor, meet, metBy, readCard } from '../sim/players.js'; import { airlineOf, airlinesIn, airlinesAt, flightsOn, fleetOf } from '../sim/airlines.js'; import { planesOf } from '../sim/rival-planes.js';
+import { roundsOf, standings, closesAt } from '../sim/ladder.js'; import { everyAirline } from '../sim/world.js'; import { pack, unpack } from '../app/pack.js'; import { wordsFor } from '../sim/systems.js'; import { slotsTaken, timesAt } from '../sim/living-views.js';
+import { whoFlies } from '../sim/markets.js'; import { placesNow } from '../sim/race.js'; import { cantTake } from '../sim/market.js';
+import { takeListing, startWeek } from './players-help.js';
+const FIRST = Date.UTC(2027, 0, 4), base = onlyThoseIn({ ...raw, version: 1, living: { ...raw.living, on: true }, players: { ...raw.players, on: true }, ladder: { ...raw.ladder, firstMonday: '2027-01-04' } }), W = WEEK.length;
+const begin = (name, iata, icao, home, at = FIRST - 2 * DAY) => { const w = worldFor(base, null); return bringForward(foundAirline({ name, iata, icao, home, colour: '#07402f' }, at, { ...w, economy: w.economy }), w); };
+const fly = (save, to) => advance(save, to, worldFor(base, save));
+const seeEach = (saves, now, sent = {}) => { const cards = saves.map((s, i) => readCard(base, idFor(`p${i}`, s), JSON.parse(JSON.stringify({ ...cardOf(worldFor(base, s), s, now), sent: sent[i] ?? stamps(s, now) })))); assert.ok(cards.every(Boolean)); return saves.map((s, i) => { const others = cards.filter((x, j) => j !== i), w = worldFor(base, metBy(base, s, others)), done = act(s, now, w, 'living', (_, copy, out) => meet(w, copy, out, others, { id: idFor(`p${i}`, s), sent: sent[i] ?? stamps(s, now) })); assert.ok(!done.problem, JSON.stringify(done.problem)); return done.save; }); };
+const stamps = (s, now) => Object.fromEntries((s.ladder?.rounds ?? []).map((r) => [`${s.ladder.season}.${r.round}`, now]));
+const flying = (name, iata, icao, home, to, percent = 100) => startWeek(base, takeListing(base, begin(name, iata, icao, home), FIRST - 2 * DAY + HOUR), to, percent);
+
+test('a new world has nobody in it but the player', () => { const s = fly(begin('Alone Air', 'A1', 'ALO', 'MEL'), FIRST + 20 * DAY), w = worldFor(base, s); assert.equal(airlinesIn(w).length, 0); assert.equal(everyAirline(w, s, s.advancedTo).length, 1); assert.ok(isUsableSave(JSON.parse(JSON.stringify(s)), 1, w)); });
+test('a card says nothing private', () => { const s = flying('Card Air', 'C1', 'CRD', 'MEL', 'SYD'), text = JSON.stringify(cardOf(worldFor(base, s), s, FIRST)); for (const word of ['cash', 'ledger', 'weekly', 'deposit', 'loans', 'email', 'seed', 'books']) assert.ok(!text.includes(`"${word}"`), word); });
+test('two players on one route share its passengers, see each other, and hear of it', () => {
+  const a = flying('First Air', 'F1', 'FST', 'MEL', 'SYD'), b = flying('Second Air', 'S1', 'SEC', 'SYD', 'MEL', 80), [met0] = seeEach([a, begin('Second Air', 'S1', 'SEC', 'SYD')], FIRST + HOUR), id = idFor('p1', b), alone = marketToday(worldFor(base, a), a, 'MEL', 'SYD');
+  const [x, y] = seeEach([met0, b], FIRST + 2 * HOUR), w = worldFor(base, x), there = marketToday(w, x, 'MEL', 'SYD');
+  assert.equal(airlineOf(w, id).name, 'Second Air'); assert.ok(there.rivalFlightsAWeek > alone.rivalFlightsAWeek); assert.ok(there.flown);
+  assert.equal(flightsOn(w, x, 'MEL-SYD', FIRST / DAY).length, b.timetables[0].legs.length); assert.equal(fleetOf(w, x, id, FIRST / DAY)[0].aircraft, 1); assert.equal(airlinesAt(w, x, 'SYD', FIRST / DAY).length, 1);
+  assert.equal(planesOf(w, x, id, FIRST + 5 * HOUR).length, 1); assert.ok(timesAt(w, x, 'SYD', FIRST / DAY).length); assert.ok(slotsTaken(w, x, 'SYD').some((n) => n > 0));
+  const note = x.notes.find((n) => n.system === 'living' && n.kind === 'joined'); assert.ok(note); assert.match(wordsFor(w, x, note, {}).title, /Second Air/); assert.ok(isUsableSave(JSON.parse(JSON.stringify(x)), 1, w)); assert.deepEqual(unpack(pack(x, 1)).living, JSON.parse(JSON.stringify(x.living))); assert.equal(Object.keys(y.living.airlines).length, 1);
+  const [gone] = [act(x, FIRST + 3 * HOUR, w, 'living', (_, copy, out) => meet(base, copy, out, []))]; assert.equal(airlineOf(worldFor(base, gone.save), id).name, 'Second Air'); assert.equal(airlinesIn(worldFor(base, gone.save)).length, 0);
+});
+test('a name or a code that is flying is taken, for somebody who has no airline yet', () => {
+  const s = flying('Card Air', 'C1', 'CRD', 'MEL', 'SYD'), card = readCard(base, idFor('p0', s), JSON.parse(JSON.stringify({ ...cardOf(worldFor(base, s), s, FIRST), sent: {} }))), w = worldFor({ ...base, met: facesIn(base, [card]) }, null);
+  assert.deepEqual(Object.keys(checkTaken(w, { name: 'card air', iata: 'C1', icao: 'CRD' })), ['name', 'iata', 'icao']); assert.deepEqual(checkTaken(w, { name: 'Other Air', iata: 'O1', icao: 'OTH' }), {});
+});
+test('shares are what each really carried, and a used aircraft needs no offer', () => {
+  const [x, y] = seeEach([flying('First Air', 'F1', 'FST', 'MEL', 'SYD'), flying('Second Air', 'S1', 'SEC', 'SYD', 'MEL', 90)].map((s) => fly(s, FIRST + 8 * DAY)), FIRST + 8 * DAY), w = worldFor(base, x), at = (c) => w.airports.find((a) => a.iata === c), who = whoFlies(w, x, at('MEL'), at('SYD'), FIRST + 8 * DAY, W);
+  assert.equal(who.rivals.length, 1); assert.ok(who.share > 0 && who.rivals[0].share > 0 && who.share + who.rivals[0].share < 0.5); assert.ok(Math.abs(who.rivals[0].share - who.share) < who.share);
+  const race = placesNow(w, x); assert.equal(race.length, 2); assert.ok(race.every((r) => r.people > 0)); assert.ok(y.living.table.every((t) => t.places.length === 2));
+  const free = x.market.list.find((l) => !l.held && !l.by); assert.equal(cantTake(w, x, free, YOU, x.living.day), null);
+});
+test('a wrong or nasty card harms nobody', () => {
+  const s = flying('Good Air', 'G1', 'GOD', 'MEL', 'SYD'), good = JSON.parse(JSON.stringify({ ...cardOf(worldFor(base, s), s, FIRST), sent: {} })), read = (change) => readCard(base, 'x-1', { ...structuredClone(good), ...change }); assert.ok(read({}).planes.length);
+  for (const bad of [null, 5, 'x', [], {}, { ...good, home: 'ZZZ' }, { ...good, colour: 'red;}' }, { ...good, iata: '<b>' }, { ...good, founded: 'x' }, { ...good, name: '' }]) assert.equal(readCard(base, 'x-1', bad), null);
+  assert.equal(readCard(base, '"><img', good), null); assert.ok(!/[<>"']/.test(read({ name: '<img src=x onerror="a()">Air' }).face.name)); assert.equal(read({ logo: 'https://x.example/a.png' }).face.logo, undefined); assert.equal(read({ logo: 'javascript:1' }).face.logo, undefined);
+  assert.equal(read({ planes: 'x' }).planes.length, 0); assert.equal(read({ planes: [null, {}, { ...good.planes[0], type: 'x' }, { ...good.planes[0], hours: 'x' }] }).planes.length, 0); assert.equal(read({ planes: [good.planes[0], good.planes[0]] }).planes.length, 1);
+  assert.equal(read({ planes: [{ ...good.planes[0], legs: [{ n: 1, from: 'MEL', to: 'MEL', at: 600, days: ['mon'] }, { n: 2, from: 'MEL', to: 'SYD', at: -5, days: [] }] }] }).planes[0].legs.length, 0);
+  const route = Object.keys(good.routes)[0], x = read({ routes: { [route]: { fare: 1e9, flights: 1e9, seats: 1e9, pull: 1e9, filled: 900 }, 'XXX-YYY': { fare: 1 } } }).routes; assert.deepEqual(Object.keys(x), [route]); assert.equal(x[route].flights, good.routes[route].flights); assert.ok(x[route].pull <= x[route].flights * base.players.card.pull); assert.equal(x[route].fare, 100); assert.equal(x[route].filled, undefined);
+  assert.equal(read({ rounds: [{ season: 1, round: 1, people: 9e9, values: { full: 400, happy: 'x' } }], sent: { '1.1': 5 } }).rounds[0].values.full, null); assert.equal(read({ rounds: [{ season: 1, round: 99, people: 1, values: {} }] }).rounds.length, 0);
+});
+test('everybody sees the same ladder, and a late result counts for nothing', () => {
+  let all = [flying('One Air', 'O1', 'ONE', 'MEL', 'SYD'), flying('Two Air', 'T2', 'TWO', 'BNE', 'SYD', 90), flying('Three Air', 'T3', 'THR', 'PER', 'ADL', 120)]; const monday = FIRST + W * DAY + 12 * HOUR; all = seeEach(all, FIRST + HOUR); all = seeEach(all.map((s) => fly(s, monday)), monday);
+  const ladder = (s, i) => standings(roundsOf(base, s, { number: 1 })).map((x) => [x.airline === YOU ? idFor(`p${i}`, s) : x.airline, x.points, x.place]); assert.equal(ladder(all[0], 0).length, 3); assert.deepEqual(ladder(all[1], 1), ladder(all[0], 0)); assert.deepEqual(ladder(all[2], 2), ladder(all[0], 0));
+  const now = closesAt(base, 1, 1) + HOUR, late = seeEach(all, now, { 0: stamps(all[0], monday), 1: stamps(all[1], monday), 2: stamps(all[2], now) }); for (const [i, s] of late.entries()) { assert.equal(ladder(s, i).length, 2); assert.deepEqual(ladder(s, i), ladder(late[0], 0)); }
+});
+test('a whole season ends with one champion for everybody, live or caught up', () => {
+  let all = seeEach([flying('One Air', 'O1', 'ONE', 'MEL', 'SYD'), flying('Two Air', 'T2', 'TWO', 'BNE', 'SYD', 90)], FIRST + HOUR), sent = [{}, {}]; for (let w = 1; w <= base.ladder.weeks; w++) { const at = FIRST + w * W * DAY + 14 * HOUR; all = all.map((s) => fly(s, at)); sent = sent.map((x, i) => ({ ...stamps(all[i], at), ...x })); all = seeEach(all, at, sent); }
+  const end = FIRST + (base.ladder.weeks * W + 5) * DAY, once = all.map((s) => fly(s, end)); let live = all[0]; for (let d = 1; d <= 5; d++) live = fly(live, FIRST + (base.ladder.weeks * W + d) * DAY); assert.deepEqual(live.ladder, once[0].ladder);
+  const top = once.map((s, i) => { const [x] = s.ladder.past; assert.ok(x, 'a champion'); const [t] = x.top; return [t.airline === YOU ? idFor(`p${i}`, s) : t.airline, t.points]; }); assert.deepEqual(top[0], top[1]); assert.ok(once[0].notes.some((n) => n.kind === 'champion') && once[0].notes.some((n) => n.kind === 'round'));
+});

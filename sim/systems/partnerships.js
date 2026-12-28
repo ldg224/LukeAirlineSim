@@ -9,6 +9,7 @@ import { loungeFacts } from '../lounges.js';
 import { recount } from './lounges.js';
 import { moveGate } from './gates.js';
 import { airlinesNow, isLiving, planesOf } from '../living.js';
+import { inShared } from '../living-skies.js';
 import { leadOf, moreFor, remember, rivalFor, wishFor, wishKind } from '../wishes.js';
 
 const whole = Number.isInteger, real = Number.isFinite, today = (world, save, at) => localAt(at, airportOf(world, save.airline.home).zone).day;
@@ -117,7 +118,7 @@ export const partnerships = {
       if (d.kind === 'host') { const l = save.lounges?.list.find((x) => x.id === d.lounge); if (!l) { mine.deals = mine.deals.filter((x) => x !== d); file(world, mine, d, 'ended', out.day); out.tell('ended', { airline: d.airline, deal: d.kind }); } }
     }
     for (const d of mine.deals.filter((x) => x.ends <= out.day)) { endDeal(world, save, mine, out, d.id, 'finished'); out.tell('finished', { airline: d.airline, deal: d.kind }); }
-    (living ? comeWishing : comeAsking)(world, save, mine, out, day); if (changed) out.resell();
+    if (!inShared(save)) (living ? comeWishing : comeAsking)(world, save, mine, out, day); if (changed) out.resell();
   },
   bills: (world, save, at, day) => (save.partnerships?.deals ?? []).filter((d) => isWeekDay(d.since, day)).map((d) => ({ bill: 'partners', amount: weeklyFor(world, save, d, today(world, save, at)) })).filter((b) => b.amount),
   tells: { ...Object.fromEntries([['agreed', 'Said Yes', 'has agreed to your deal. It starts today.'], ['signed', 'Said Yes', 'has agreed to your deal. It starts on the date you chose.'], ['begun', 'Deal Started', 'and you start your deal today.'], ['refused', 'Said No', "doesn't want this deal now. You can ask again in a few weeks."], ['unpaid', 'Deal Not Signed', "agreed, but there wasn't enough cash to sign."], ['ended', 'Deal Ended', 'has stopped using your lounge, because it closed.'], ['finished', 'Deal Finished', 'and you have reached the last day of your deal.'], ['replaced', 'Deal Ended', 'has stopped flying a route for you, because you fly it yourself now.'], ['gone', 'Deal Not Started', 'agreed, but what the deal was about has changed since you asked.'], ['offer', 'Offers You a Deal', 'has sent you an offer. Answer it in Partnerships Overview.']].map(([kind, title, text]) => [kind, (world, save, note) => { const { name } = airlineOf(world, note.airline); return { title: `${name}: ${title}`, text: `${name} ${text}`, page: kind === 'offer' ? 'partnerships' : KINDS[note.deal] }; }])),

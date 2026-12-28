@@ -2,7 +2,7 @@
 import { DAY, HOUR, MINUTE, WEEK, localAt, mondayOf, offsetAt, weekday } from './clock.js';
 import { airlineOf, airlinesIn, fleetOf, flightsOn, networkOf, seatsIn, typeOf } from './airlines.js';
 import { howItGoes } from './boards.js';
-import { deckOf, fillFloor, find, joined, planCabin, rowsThatFit, spacesFor } from './cabin.js';
+import { layoutCalled, deckOf, fillFloor, find, joined, planCabin, rowsThatFit, spacesFor } from './cabin.js';
 import { chance } from './chance.js';
 import { airportOf } from './demand.js';
 import { planesAt } from './living-views.js';
@@ -19,6 +19,8 @@ function withRoom(design, last, wanted, body, cat) {
 }
 // The layout an airline has in one of its aircraft: the ready-made one that suits its kind best, with rows added or taken out until it holds as many seats as the airline sells. Null when nobody has drawn that aircraft's cabin.
 export function cabinOf(world, airline, typeId) {
+  // A real player's is the one on the first aircraft of that type.
+  if (airline.player) { const has = airline.cabins?.[typeId], frame = world.aircraft.find((a) => a.id === typeId), design = has && joined(typeof has === 'string' ? layoutCalled(world.cabin, has) : has); return design && frame ? { design, body: frame, plan: planCabin(design, frame, world.cabin) } : null; }
   const cat = world.cabin, body = world.aircraft.find((a) => a.id === typeId), choices = cat.starts.filter((s) => s.aircraft === typeId && (!s.like || s.like === airline.id)); if (!body || !choices.length) return null;
   const classes = (s) => joined(s).cabins.map((c) => c.class).join(), start = choices.find((s) => s.like) ?? world.airlines.kinds[airline.kind].cabins.map((want) => choices.find((s) => classes(s) === want)).find(Boolean) ?? choices[0];
   let design = joined(start); const sized = planCabin(design, body, cat).cabins.map((c) => c.seats), last = sized.indexOf(Math.max(...sized)); let main = design.cabins[last]; const seat = find(cat.seats, main.seat), seats = seatsIn(world, airline, typeOf(world, typeId)), first = planCabin(design, body, cat), across = first.cabins[last].seats / main.rows, others = first.seats - first.cabins[last].seats;

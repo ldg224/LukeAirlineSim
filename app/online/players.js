@@ -1,0 +1,31 @@
+// The other players: sends the player's own card when something on it changes, and looks for everyone else's (sim/players.js says what is on one). Only with accounts on.
+// saves() gives every airline of the player, met(cards) is told whenever others' cards have come, and both are main.js's. A look or a card that fails is tried again later: the game goes on without it.
+import { cardOf, idFor, readCard } from '../../sim/players.js';
+import { worldFor } from '../../sim/faces.js';
+
+export function makePlayers({ world, cloud, now, saves, met }) {
+  const rules = world.players.sending, uid = () => cloud.account()?.uid, all = new Map(); let since = null, looked = false, last = { text: '', plain: '', at: 0 }, timer, busy = Promise.resolve();
+  const inTurn = (job) => { const next = busy.then(job); busy = next.catch(() => {}); return next; }, quiet = (error) => { if (!error.kind) console.error(error); };
+  const airlinesOf = (text) => { try { const { airlines } = JSON.parse(text); return Array.isArray(airlines) ? airlines.slice(0, world.sisters.most).filter((x) => x && typeof x === 'object') : []; } catch { return []; } };
+  // Each card is read once, when it comes.
+  const take = ({ player, at, text }) => { all.set(player, { at, cards: airlinesOf(text).map((raw) => readCard(world, `${player}-${raw.founded}`, raw)).filter(Boolean) }); if (!since || at > since) since = at; };
+  const mine = () => all.get(uid())?.cards ?? [], sentOf = (id) => Object.fromEntries((mine().find((c) => c.id === id)?.rounds ?? []).map((r) => [`${r.season}.${r.round}`, r.at]));
+  // What one of the player's airlines should know: others' cards, and the player's own others.
+  function forSave(save) { const id = idFor(uid(), save), others = [...all].filter(([player]) => player !== uid()).flatMap(([, x]) => x.cards); return { others, me: { id, sent: sentOf(id), kin: mine().filter((c) => c.id !== id), stamp: [...all].map(([player, { at }]) => `${player}${at}`).sort().join(' ') } }; }
+  const look = () => inTurn(async () => { const found = await cloud.cards(looked ? since : null, rules.mostPlayers); for (const x of found) take(x); looked = true; if (found.length) await met(); }).catch(quiet);
+
+  // What only creeps along isn't worth a card of its own.
+  const plain = (airlines) => JSON.stringify(airlines.map(({ planes, routes, quality, onTime, awake, ...x }) => ({ ...x, planes: planes.map(({ hours, cycles, engines, at, ...p }) => p), routes: Object.entries(routes).map(([id, { filled, ...r }]) => [id, r]) })));
+  const send = () => inTurn(async () => {
+    // Without having seen the last one, nobody could tell when its rounds went up.
+    if (!looked) return; const at = now(), airlines = (await saves()).map((save) => { const card = cardOf(worldFor(world, save), save, at), known = sentOf(idFor(uid(), save)); return { ...card, sent: Object.fromEntries(card.rounds.map((r) => { const key = `${r.season}.${r.round}`; return [key, known[key] ?? at]; })) }; });
+    const text = JSON.stringify({ airlines }), short = plain(airlines); if (text === last.text || (short === last.plain && at - last.at < rules.hourlyMs)) return;
+    await cloud.sendCard(uid(), text, rules.mostLetters); last = { text, plain: short, at }; all.set(uid(), { at: String(at), cards: airlines.map((raw) => readCard(world, `${uid()}-${raw.founded}`, raw)).filter(Boolean) }); await met();
+  }).catch(quiet);
+  setInterval(() => { if (!document.hidden) look(); }, rules.lookMs);
+  return {
+    look, forSave, everyone: () => [...all.values()].flatMap((x) => x.cards),
+    // Something may have changed. Soon after, and never too often.
+    changed() { if (timer) return; timer = setTimeout(() => { timer = null; send(); }, Math.max(rules.afterMs, last.at + rules.everyMs - now())); },
+  };
+}

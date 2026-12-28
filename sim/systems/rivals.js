@@ -2,6 +2,7 @@
 import { airportOf, marketFor, routeId } from '../demand.js';
 import { airlineOf, airlinesIn, airlinesOn, changesIn, saleOf, salePull, weekNumber } from '../airlines.js';
 import { WEEK, localAt, weekday } from '../clock.js';
+import { inShared } from '../living-skies.js';
 
 const today = (world, save, at) => localAt(at, airportOf(world, save.airline.home).zone).day;
 
@@ -15,7 +16,7 @@ export const rivals = {
   },
   // A new week for them starts on Monday. The player hears about it when it touches one of the player's routes.
   daily(world, save, at, out) {
-    const day = today(world, save, at); if (weekday(day) !== WEEK[0] || !save.routes.length) return;
+    const day = today(world, save, at); if (weekday(day) !== WEEK[0] || !save.routes.length || inShared(save)) return;
     // After The Great Reset they change their minds on any day (sim/living.js, which puts the player's seats back on sale), and the player hears on Monday who came and went for good that week.
     if (save.living) {
       const mine = new Set(save.routes.map((r) => r.id)), { opened, closed } = changesIn(world, save, day - 1), once = (list, stays) => [...new Map(list.filter((x) => mine.has(x.route) && Boolean(x.flights) === stays).map((x) => [`${x.airline} ${x.route}`, x])).values()];

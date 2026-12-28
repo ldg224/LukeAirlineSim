@@ -7,14 +7,16 @@ import { kindOf, routeCalled, routesOf } from './living-costs.js';
 import { bringBack, listed, putUp, takeListed } from './market.js';
 import { gatesWeek } from './living-gates.js';
 import { letGo, offerFor, pickFrom, sitDown, sitsOn } from './living-mind.js';
-import { YOU, aboutAirline, backOn, flyingOf, isMonday, luck, momentOn, othersOn, place, skiesOf, weekForAll, yourFlights } from './living-skies.js';
+import { tableAgain } from './players.js';
+import { YOU, inShared, aboutAirline, backOn, flyingOf, isMonday, luck, momentOn, othersOn, place, skiesOf, weekForAll, yourFlights } from './living-skies.js';
 
 export const isLiving = (save) => Boolean(save?.living);
 // The world as it is on the day everything starts again. day is a whole day at the player's home.
-export const newWorld = (day) => ({ day, began: day, airlines: {}, gone: [], awake: {}, moves: [], table: [], sold: {} });
+// shared is true in the world where the others are real players.
+export const newWorld = (day, shared = false) => ({ ...(shared ? { shared } : {}), day, began: day, airlines: {}, gone: [], awake: {}, moves: [], table: [], sold: {} });
 // The world with only the airlines that are in it after The Great Reset (who in data/living.json), so nothing else needs to know that there are others. An alliance keeps the members that are left, if there are still two, and the hangars of the others are shut. everyone is who flies today, for what follows from that: which gates there are to rent.
 export function onlyThoseIn(world) {
-  const { on, who } = world.living; if (!on || !who) return world; const here = new Set(who);
+  const { on, who } = world.living, players = world.players?.on; if (!on || !(who || players)) return world; const here = new Set(players ? [] : who);
   return { ...world, airlines: { ...world.airlines, airlines: world.airlines.airlines.filter((x) => here.has(x.id)), everyone: world.airlines.airlines }, maintenance: { ...world.maintenance, airlineHangars: world.maintenance.airlineHangars.filter((x) => here.has(x.airline)) }, alliances: { ...world.alliances, alliances: world.alliances.alliances.map((a) => ({ ...a, members: a.members.filter((id) => here.has(id)) })).filter((a) => a.members.length > 1) } };
 }
 const today = (world, save, at) => localAt(at, airportOf(world, save.airline.home).zone).day;
@@ -31,7 +33,7 @@ export const planesOf = (world, save, id) => save.living?.airlines[id]?.planes ?
 // ---- With the Used Market ----
 const note = (save, day, more) => save.living.moves.push({ day, ...more });
 // What the airlines offer for one aircraft when a round closes: [{ airline, weekly }], never below its listed rent. day is the same for every aircraft of a round.
-export const offersFrom = (world, save, listing, day) => Object.keys(save.living.airlines).flatMap((airline) => { const weekly = offerFor(world, save, airline, listing, day); return weekly ? [{ airline, weekly }] : []; });
+export const offersFrom = (world, save, listing, day) => (inShared(save) ? [] : Object.keys(save.living.airlines).flatMap((airline) => { const weekly = offerFor(world, save, airline, listing, day); return weekly ? [{ airline, weekly }] : []; }));
 // Puts an aircraft an airline has won or had delivered into its fleet, and takes the deposit. It flies a few days later.
 export function giveTo(world, save, id, aircraft, day) {
   const mine = own(save).airlines[id], { readyFrom, readyWithin } = world.living.start, plane = { ...aircraft, deposit: world.leases.depositWeeks * aircraft.weekly, until: day + Math.round(world.orders.yearDays), trips: [], base: null, since: day, poor: 0, made: 0, readyAt: aircraft.readyAt ?? day + readyFrom + Math.floor(readyWithin * luck(world, save, `${id}:${aircraft.registration}:${day}:ready`)) };
@@ -39,6 +41,7 @@ export function giveTo(world, save, id, aircraft, day) {
 }
 // Who takes which of the first aircraft on one day of the first week: [{ airline, listing }]. The player always chooses first, because nobody else sits down on the first day.
 export function firstPicks(world, save, day) {
+  if (inShared(save)) return [];
   const list = listed(world, save).filter((x) => !x.held), picks = [];
   for (const id of inTurn(world, save, day)) { if (save.living.airlines[id].planes.length || !sitsOn(world, save, id, day).sits) continue; const listing = pickFrom(world, save, id, list, day); if (listing) { list.splice(list.indexOf(listing), 1); picks.push({ airline: id, listing: listing.id }); } }
   return picks;
@@ -66,7 +69,7 @@ export function sameWorld(world, from, save) {
     market: { ...market, had: Object.fromEntries(others(Object.entries(market.had ?? {}), ([who]) => who)), list: others(market.list, (x) => x.by).map((x) => (x.held?.airline === YOU ? { ...x, held: null } : x)), offers: [], results: others(market.results, (x) => x.winner.airline).map((x) => ({ ...x, yours: null })) } };
   bringBack(world, { ...save, ...mine }, { airline: YOU, home: save.airline.home, day: living.day }); return mine;
 }
-export function firstDay(world, save) { const { living } = save; if (!Object.keys(living.airlines).length && !living.gone.length) for (const id of notYet(world, save)) if (!isFar(world, id)) join(world, save, id, living.began); return save.living; }
+export function firstDay(world, save) { const { living } = save; if (inShared(save)) return living; if (!Object.keys(living.airlines).length && !living.gone.length) for (const id of notYet(world, save)) if (!isFar(world, id)) join(world, save, id, living.began); return save.living; }
 function newcomers(world, save, day) {
   const { living } = save, { joinEveryDays } = world.living.start, waiting = notYet(world, save), age = day - living.began;
   if (!age || age % joinEveryDays) return; const next = waiting.map((id) => ({ id, turn: luck(world, save, `${id}:joins`) })).sort((a, b) => a.turn - b.turn)[0]; if (!next) return;
@@ -96,19 +99,29 @@ function comebacks(world, save, day) { const { gone } = save.living; for (const 
 export const byStanding = (a, b) => b.aircraft - a.aircraft || b.people - a.people || (a.airline < b.airline ? -1 : 1);
 // Monday: last week's money for everyone, how full they flew, who came back to flying and the table.
 function newWeek(world, save, day) {
-  const living = own(save), { people: p, work, keep } = world.living, { airlines, filled } = weekForAll(world, save, day - 1), skies = skiesOf(world, save), you = yourFlights(world, save, day - 1), rows = [], gates = gatesWeek(world, save, day);
+  const living = own(save), { work, keep } = world.living, { airlines, filled } = weekForAll(world, save, day - 1), skies = skiesOf(world, save), you = yourFlights(world, save, day - 1), rows = [], gates = gatesWeek(world, save, day);
   for (const [id, week] of airlines) {
     const mine = living.airlines[id]; mine.last = week.profit + (gates.get(id) ?? 0); mine.cash += mine.last; mine.planes.forEach((plane, i) => { plane.made = week.planes[i]; if (plane.trips.length) plane.poor = plane.made < work.poorShare * plane.weekly ? plane.poor + 1 : 0; flown(world, plane, day); });
     rows.push({ airline: id, aircraft: mine.planes.length, people: week.people, profit: mine.last });
   }
   for (const [n, fill] of filled) for (const [id, percent] of fill) { const route = living.airlines[id].routes[routesOf(world).routes[n].id]; route.filled = percent; delete route.seen; }
+  wakeUp(world, save, day, skies, you);
+  rows.push({ airline: YOU, ...yourWeek(world, save, day) }); rows.sort(byStanding);
+  living.table = [...living.table, { week: mondayOf(day) / WEEK.length - 1, places: rows }].slice(-keep.tables); living.moves = living.moves.filter((x) => x.day > day - keep.movesDays);
+}
+// Who came back to flying in the week before a Monday, on every route.
+function wakeUp(world, save, day, skies, you) {
+  const { living } = save, { people: p } = world.living;
   for (const n of new Set([...skies.on.keys(), ...you.keys()])) {
     const r = routesOf(world).routes[n], flights = [...(skies.on.get(n)?.values() ?? [])].reduce((sum, x) => sum + x.flights, 0) + (you.get(n)?.flights ?? 0), was = backOn(world, living, r, day - 1); living.awake[r.id] = Math.round(p.outOf * (was + (1 - was) * Math.max(p.driftAWeek, p.wakeAWeek * Math.min(1, flights / p.fullFlights))));
   }
   // Nobody flew these last week, so only a few more came back by themselves.
   for (const [id, share] of Object.entries(living.awake)) { const { n } = routeCalled(world, id); if (!skies.on.has(n) && !you.has(n)) living.awake[id] = Math.round(share + (p.outOf - share) * p.driftAWeek); }
-  rows.push({ airline: YOU, ...yourWeek(world, save, day) }); rows.sort(byStanding);
-  living.table = [...living.table, { week: mondayOf(day) / WEEK.length - 1, places: rows }].slice(-keep.tables); living.moves = living.moves.filter((x) => x.day > day - keep.movesDays);
+}
+// Monday where the others are players: they work out their own weeks, and those go in the table as they come (sim/players.js).
+function sharedWeek(world, save, day) {
+  const living = own(save), { keep } = world.living; wakeUp(world, save, day, skiesOf(world, save), yourFlights(world, save, day - 1));
+  living.table = [...living.table, { week: mondayOf(day) / WEEK.length - 1, places: [{ airline: YOU, ...yourWeek(world, save, day) }] }].slice(-keep.tables); living.moves = living.moves.filter((x) => x.day > day - keep.movesDays); tableAgain(save);
 }
 // What a week of flying leaves on an aircraft. Its big check is done when it is due, and is paid for week by week.
 function flown(world, plane, day) {
@@ -122,6 +135,7 @@ function yourWeek(world, save, day) {
 // One day for every airline. Anything that changes who the player's passengers can choose from puts those flights back on sale.
 export function liveDay(world, save, at, out) {
   const day = today(world, save, at), living = own(save); if (day <= living.day) return; living.day = day;
+  if (inShared(save)) { if (isMonday(day) && day > living.began) sharedWeek(world, save, day); if (isMonday(day)) sellAgainWhere(world, save, day, out); return; }
   if (isMonday(day) && day - living.began > 0) { newWeek(world, save, day); reckon(world, save, day); }
   newcomers(world, save, day); comebacks(world, save, day);
   for (const id of inTurn(world, save, day)) { const { sits, first } = sitsOn(world, save, id, day); if (sits) sitDown(world, save, id, day, first); }
