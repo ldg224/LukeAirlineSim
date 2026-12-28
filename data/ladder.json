@@ -1,0 +1,37 @@
+{
+ "about": "Airline Seasons: a season of weekly rounds against the other airlines, with a champion at the end. Everybody plays the same seasons. The airline, its aircraft and its money carry on from one season to the next, and only the points start again.",
+ "estimate": ["everything"],
+ "firstMonday": "2026-12-28",
+ "firstMondayAbout": "The Monday the first season begins. All later seasons are counted from it. For testing now: set it to a Monday at or after the release before the game goes out",
+ "weeks": 4, "breakWeeks": 1,
+ "points": [10, 8, 6, 5, 4, 3, 2, 1],
+ "pointsAbout": "Points for each place in each of the measures, every round. The last round counts finalTimes",
+ "finalTimes": 2,
+ "minimumPeople": 200, "minimumAbout": "Passengers an airline has to fly in a week before it can earn points",
+ "growthFloor": 500, "growthMost": 25, "growthAbout": "Growth is in percent of the passengers the week before, or of growthFloor if it was fewer. Growing by growthMost or more all counts the same, so an airline that has only just started doesn't beat one that grows well",
+ "decimals": { "onTime": 1, "happy": 1, "full": 1, "growth": 1 },
+ "outOf": { "onTime": 100, "happy": 5, "full": 100, "growth": null },
+ "luck": { "about": "How far another airline's week can be from its usual, up or down: points of a percent for flights on time, marks out of 5 for its passengers", "onTime": 6, "happy": 0.3 },
+ "measures": [
+  { "id": "onTime", "name": "Flights On Time", "unit": "percent", "how": "The share of your flights that arrive on time." },
+  { "id": "happy", "name": "Happy Passengers", "unit": "marks", "how": "The marks your passengers give you, out of 5." },
+  { "id": "full", "name": "Full Flights", "unit": "percent", "how": "The share of your seats that are sold." },
+  { "id": "growth", "name": "Growth", "unit": "growth", "how": "How many more passengers you flew than the week before." }
+ ],
+ "seasons": [
+  { "name": "The Reef Season", "photo": "reef" },
+  { "name": "The Strait Season", "photo": "bass-strait" },
+  { "name": "The River Season", "photo": "murray-river" },
+  { "name": "The Sunset Season", "photo": "jet-sunset" }
+ ],
+ "goalsEach": 3,
+ "goals": [
+  { "id": "on-time", "name": "Right On Time", "measure": "onTime", "atLeast": 85, "rounds": 2 },
+  { "id": "points", "name": "Fifty On The Board", "points": 50 },
+  { "id": "full", "name": "Nearly Full", "measure": "full", "atLeast": 80, "rounds": 2 },
+  { "id": "happy", "name": "Crowd Favourite", "measure": "happy", "atLeast": 4, "rounds": 2 },
+  { "id": "wins", "name": "Best In The Region", "wins": 1 },
+  { "id": "growth", "name": "On The Way Up", "measure": "growth", "atLeast": 10, "rounds": 2 }
+ ],
+ "trophies": 3, "trophiesAbout": "How many places at the end of a season earn a trophy"
+}
