@@ -9,6 +9,7 @@ import { isLiving } from '../../sim/living.js';
 import { storiesIn, weeksOfNews } from '../../sim/newsroom.js';
 import { news } from '../../sim/story.js';
 import { photoOf, postProblem, postsLeft, publish, takeDown } from '../../sim/systems/news.js';
+import { openRoutes } from '../../sim/open-routes.js';
 import { eventWords } from '../events.js';
 
 export const styles = ['story.tokens', 'story', 'news.tokens', 'news'];
@@ -81,7 +82,7 @@ function changes(root, ctx) {
   // Airlines after The Great Reset change their fares one route at a time, so there are no sales to show.
   const { world, save, fmt, home } = ctx, shown = SHOW.filter(([key]) => key !== 'sale' || !isLiving(save)); if (!shown.some(([key]) => key === only)) only = '';
   const { newsPerWeek } = world.story, weeks = news(world, save, ctx.now()), open = new Set(), city = (c) => esc(placeName(airportOf(world, c)));
-  const mine = new Set(save.routes.map((r) => r.id)), between = (id) => `<a href="#market-overview/${id}">${id.split('-').map(city).join(' to ')}</a>`, list = (ids) => { const names = [...ids].sort((a, b) => mine.has(b) - mine.has(a)).map(between); return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]; };
+  const mine = new Set(openRoutes(save).map((r) => r.id)), between = (id) => `<a href="#market-overview/${id}">${id.split('-').map(city).join(' to ')}</a>`, list = (ids) => { const names = [...ids].sort((a, b) => mine.has(b) - mine.has(a)).map(between); return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]; };
   const words = { opened: (x) => `Started flying ${list(x.routes)}.`, closed: (x) => `Stopped flying ${list(x.routes)}.`, sale: (x) => `Took ${fmt.percent(x.percentOff / 100)} off every fare until Sunday.` }, titles = { opened: (x) => (x.routes.length > 1 ? `${fmt.whole(x.routes.length)} New Routes` : 'New Route'), closed: (x) => (x.routes.length > 1 ? `${fmt.whole(x.routes.length)} Routes Dropped` : 'Route Dropped'), sale: () => 'Sale' };
   root.innerHTML = `<div class="story-tools"><p class="dim">${isLiving(save) ? 'Airlines can change their routes on any day.' : 'New timetables start each Monday.'}</p><span class="segment" role="group" aria-label="Show">${shown.map(([key, name]) => `<button type="button" data-only="${key}">${name}</button>`).join('')}</span></div><div data-weeks class="story-weeks"></div>`;
   function draw() {

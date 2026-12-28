@@ -14,6 +14,7 @@ import { YOU, inShared, yourFlights } from './living-skies.js';
 import { playerWeek } from './world.js';
 import { isLogo } from './systems/company.js';
 import { checkFounding } from './airline.js';
+import { openRoutes } from './open-routes.js';
 import { isGivenId, refresh } from './shared-market.js';
 
 const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0), whole = Number.isInteger, real = Number.isFinite, two = (n) => Math.round(n * 100) / 100;
@@ -104,7 +105,7 @@ export function readCard(world, id, raw) {
 // For act(…, 'living', …): the third thing given is out. stamp says which cards these were.
 export function meet(world, save, out, cards, { id: me, sent = {}, kin = [], taken, stamp } = {}) {
   // A new object, because what was worked out from the old one is kept by it.
-  const living = save.living = structuredClone(save.living), { day } = living, here = new Map(cards.map((c) => [c.id, c])), yours = new Set(save.routes.map((r) => r.id)), touched = new Set(), first = !living.met, tell = (kind, airline, more = {}) => living.moves.push({ day, airline, kind, ...more });
+  const living = save.living = structuredClone(save.living), { day } = living, here = new Map(cards.map((c) => [c.id, c])), yours = new Set(openRoutes(save).map((r) => r.id)), touched = new Set(), first = !living.met, tell = (kind, airline, more = {}) => living.moves.push({ day, airline, kind, ...more });
   const next = { ...living.airlines }, gone = { ...living.past }; living.met = true;
   const flying = (a, id) => a?.routes[id], differs = (a, b) => ['fare', 'flights', 'seats', 'pull'].some((key) => a?.[key] !== b?.[key]);
   for (const id of Object.keys(next)) if (!here.has(id)) { for (const r of Object.keys(next[id].routes)) if (yours.has(r)) touched.add(r); gone[id] = faceOnly(next[id].face); tell('closed', id, { because: { id: 'player', facts: {} } }); delete next[id]; }

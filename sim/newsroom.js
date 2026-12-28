@@ -8,6 +8,7 @@ import { resetStories, wasThere } from './great-reset.js';
 import { isLiving } from './living.js';
 import { inShared } from './living-skies.js';
 import { newAirlines, othersNews, sayAll } from './living-news.js';
+import { openRoutes } from './open-routes.js';
 import { timeline } from './story.js';
 
 const add = (list, value) => list.reduce((n, x) => n + value(x), 0);
@@ -15,7 +16,7 @@ export const weeksOfNews = (world, save, now) => { const zone = airportOf(world,
 
 // Newest first: { id, at, airline, own, near, headline, text, routes, picture, desk }. back is how many weeks ago. airline is null for your own, for the fuel desk and for The Great Reset, which says so in desk. picture is { photo }, { map } with routes, { off } for a sale or null.
 export function storiesIn(world, save, now, back, fmt) {
-  const rules = world.news, zone = airportOf(world, save.airline.home).zone, monday = mondayOf(localAt(now, zone).day) - back * WEEK.length, luck = (id, what) => chance(`${save.seed}:news:${id}:${what}`, world.chance), city = (c) => airportOf(world, c).city, mine = new Set(save.routes.map((r) => r.id)), all = [];
+  const rules = world.news, zone = airportOf(world, save.airline.home).zone, monday = mondayOf(localAt(now, zone).day) - back * WEEK.length, luck = (id, what) => chance(`${save.seed}:news:${id}:${what}`, world.chance), city = (c) => airportOf(world, c).city, mine = new Set(openRoutes(save).map((r) => r.id)), all = [];
   const pick = (id, what, list) => list[Math.floor(luck(id, what) * list.length)], tell = (id, kind, words, more, set = rules.stories[kind]) => {
     const write = (text) => text.replace(/\{(\w+)\}/g, (_, key) => words[key]);
     all.push({ id, airline: null, own: false, near: false, routes: [], picture: null, at: monday * DAY + luck(id, 'at') * rules.spreadHours * HOUR, ...more, headline: write(pick(id, 'headline', set.headlines)), text: [write(pick(id, 'lead', set.leads)), set.ends ? write(pick(id, 'end', set.ends)) : ''].filter(Boolean) });

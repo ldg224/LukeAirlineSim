@@ -3,6 +3,7 @@ import { esc, icon, placeName } from './dom.js';
 import { bindPicker, searchAirports } from './picker.js';
 import { createLiveMap } from './livemap.js';
 import { airportOf, rivalFlights, routeId, isGuess } from '../sim/demand.js';
+import { openRoutes } from '../sim/open-routes.js';
 import { aircraftToTry, destinationsFrom } from '../sim/routes.js';
 
 let chosenHub = null, shown = 0;
@@ -23,7 +24,7 @@ export function openRouteCard(host, ctx) {
     <div data-cards></div>`;
   const $ = (s) => host.querySelector(s), map = createLiveMap($('[data-map]'), { ...world, settings: { ...world.settings, liveMap: { ...world.settings.liveMap, ...routeMap } } });
   // A destination already flown, or opened and waiting for flights, is listed higher up the page.
-  const taken = (a) => { const id = routeId(hub.iata, a.iata); return save.routes.some((r) => r.id === id) || (save.opened ?? []).includes(id); };
+  const taken = (a) => { const id = routeId(hub.iata, a.iata); return openRoutes(save).some((r) => r.id === id) || (save.opened ?? []).includes(id); };
   const reach = (n) => { const all = crafts.length, many = fmt.whole(all); if (!owned) return n === all ? 'Any Starter Aircraft Can Reach It' : `${fmt.whole(n)} of ${many} Starter Aircraft Can Reach It`; if (all === 1) return 'Your Aircraft Can Reach It'; return n === all ? `All ${many} of Your Aircraft Can Reach It` : `${fmt.whole(n)} of Your ${many} Aircraft Can Reach It`; };
   const card = ({ a, market: m, able }, i, most) => {
     const rivals = rivalFlights(m), fact = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;

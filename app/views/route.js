@@ -7,6 +7,7 @@ import { refused } from '../week.js';
 import { renumberWrong } from '../numbers.js';
 import { placeBox } from '../planner.js';
 import { newFlight } from '../new-flight.js';
+import { askToClose } from '../close-route.js';
 import { makeDemandBars } from '../demand-bars.js';
 import { makeBeforeOpen } from '../before-open.js';
 import { MINUTE, DAY, WEEK } from '../../sim/clock.js';
@@ -59,7 +60,7 @@ export function showRoute(root, ctx, id) {
   // Open Route before the route is open, New Flight after: the page's main button.
   function drawAct() {
     const save = ctx.save, box = $('.route-act'), button = (mark, name, more = '') => `<button type="button" class="button is-main" ${mark} ${more}>${icon('add')}${name}</button>`;
-    if (open) { box.innerHTML = panel || !planesFor(world, save, ...ends).length ? '' : button('data-new', 'New Flight'); return; }
+    if (open) { box.innerHTML = panel ? '' : `${planesFor(world, save, ...ends).length ? button('data-new', 'New Flight') : ''}<button type="button" class="button" data-close-route>Close Route</button>`; return; }
     const fee = openingFee(world, save, key), allowed = limitFor(world, home.country, A, B).allowed, short = save.cash < fee;
     box.innerHTML = !allowed ? '<p>Your airline can\'t fly it. Choose a route that starts or ends in your own country.</p>'
       : `${button('data-open', `Open Route for ${fmt.money(fee)}`, short ? 'disabled' : '')}${short ? '<p>The opening fee is more than your cash.</p>' : ''}`;
@@ -177,6 +178,7 @@ export function showRoute(root, ctx, id) {
     if (b && b.closest('[data-panel]')) return;
     if (d.rename) return name(Number(d.rename)); if (naming && !e.target.closest('[data-edit]')) name(null); // Pressing anywhere else leaves the number as it was.
     if (d.open !== undefined) { const done = openRoute(world, ctx.save, A.iata, B.iata, ctx.now()); if (!done.problem) { Object.assign(ctx.save, done.save); ctx.keep(); ctx.refreshMenu(); ctx.redraw(); } }
+    else if (d.closeRoute !== undefined) askToClose(ctx, ends);
     else if (d.new !== undefined) startPanel(null); else if (d.change) startPanel(lines().find((x) => x.out.n === Number(d.change)));
     else if (d.fareDay) { popDay = popDay === d.fareDay ? null : d.fareDay; draw(); } else if (d.sameDay !== undefined) { setDay(popDay, base()); draw(); }
     else if (d.shut !== undefined) { popDay = null; draw(); }

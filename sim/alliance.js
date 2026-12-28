@@ -3,6 +3,7 @@ import { allies, fleetSize, flightsAt } from './partnerships.js';
 import { chance } from './chance.js';
 import { wholeImage } from './marketing.js';
 import { airlineOf, networkOf } from './airlines.js';
+import { openRoutes } from './open-routes.js';
 import { allianceOf } from './alliances.js';
 
 const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0), limit = (v, least, most) => Math.max(least, Math.min(most, v));
@@ -12,7 +13,7 @@ export function playerAlliance(world, save) {
 }
 export const duesFor = ({ allianceRules: { dues } }, save, members) => dues.base + members * dues.perMember + save.fleet.length * dues.perAircraft;
 // What an alliance looks for before it will consider the player: [{ name, need, have, ok }].
-export const needsOf = (world, save) => { const { needs } = world.allianceRules, have = { aircraft: save.fleet.length, routes: save.routes.length, image: Math.round(wholeImage(world, save)) }; return Object.entries(needs).map(([id, need]) => ({ id, need, have: have[id], ok: have[id] >= need })); };
+export const needsOf = (world, save) => { const { needs } = world.allianceRules, have = { aircraft: save.fleet.length, routes: openRoutes(save).length, image: Math.round(wholeImage(world, save)) }; return Object.entries(needs).map(([id, need]) => ({ id, need, have: have[id], ok: have[id] >= need })); };
 const airports = (world, save, ids, day) => new Set(ids.flatMap((id) => networkOf(world, save, id, day).flatMap((r) => r.route.split('-'))));
 // The chance out of 100 that an alliance takes the player, and why.
 export function joinChance(world, save, alliance, day) {

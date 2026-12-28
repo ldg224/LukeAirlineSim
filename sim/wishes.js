@@ -12,6 +12,7 @@ import { kindOf, reaches, routesOf } from './living-costs.js';
 import { timesAt } from './living-views.js';
 import { weekByRoute } from './routes.js';
 import { chanceOf, commissionFrom, commissionTo, flightsAt, gatePrice, regionalWeek, routesToFly } from './partnerships.js';
+import { openRoutes } from './open-routes.js';
 import { askProblem, guestsOf, mostTheyPay } from './systems/partnerships.js';
 
 const limit = (n, least, most) => Math.min(most, Math.max(least, n)), clock = (minutes) => { const [h, m] = [Math.floor(minutes / 60), minutes % 60]; return [h, m].map((n) => String(n).padStart(2, '0')).join(':'); };
@@ -44,7 +45,7 @@ const IDEAS = {
   // It brings people to an airport they go on from with the player, or has seats it can't fill.
   codeshare(world, save, airline, { day, rules, ends }) {
     const { commission } = world.partnerships, own = save.living.airlines[airline].routes, base = { kind: 'codeshare', airline, commission: commission.standard }, out = [];
-    for (const r of save.routes) if (!own[r.id]) for (const at of r.ends) { const flights = flightsAt(world, save, airline, at, day); if (flights >= rules.onwardFrom) out.push({ ...base, because: { id: 'onward', facts: { airport: at, onward: r.ends.find((x) => x !== at), flights } }, urgency: limit(flights / rules.onwardMost, 0, 1) }); }
+    for (const r of openRoutes(save)) if (!own[r.id]) for (const at of r.ends) { const flights = flightsAt(world, save, airline, at, day); if (flights >= rules.onwardFrom) out.push({ ...base, because: { id: 'onward', facts: { airport: at, onward: r.ends.find((x) => x !== at), flights } }, urgency: limit(flights / rules.onwardMost, 0, 1) }); }
     for (const [id, { filled }] of Object.entries(own)) { const pair = id.split('-'), at = pair.find((x) => ends.has(x)); if (at && filled <= rules.emptyUntil && !save.routes.some((r) => r.id === id)) out.push({ ...base, because: { id: 'empty', facts: { airport: at, onward: pair.find((x) => x !== at), filled } }, urgency: 1 - filled / 100 }); }
     return out;
   },

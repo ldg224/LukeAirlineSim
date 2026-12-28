@@ -19,7 +19,7 @@
  "checkWeeks": 52,
  "catchUpDays": 2,
  "keepNotes": 300,
- "droppedByChange": {"about": "When the player changes an aircraft's week, whoever had booked and loses their seat first gets a free one on another of the airline's flights that way that day. Looking after each of the others costs this much, and they rate the airline as people do after a cancelled flight. Set it to 0 to charge nothing", "perPassenger": 90, "why": "You Changed Its Week"},
+ "droppedByChange": {"about": "When the player changes an aircraft's week, whoever had booked and loses their seat first gets a free one on another of the airline's flights that way that day. Looking after each of the others costs this much, and they rate the airline as people do after a cancelled flight. Set it to 0 to charge nothing", "perPassenger": 90, "why": "You Changed Its Week", "closed": "You Closed the Route"},
  "cancelled": {"about": "A flight that would leave this much later than planned, because the aircraft isn't free, is cancelled. Each passenger who had booked costs this much to look after and move to another flight", "afterMinutes": 360, "perPassenger": 90, "away": "Aircraft Not There", "chosen": "You Cancelled It"},
  "fill": {"about": "Fill the Week adds return trips from the first time until the last landing", "from": "06:30", "until": "22:30", "extraMinutes": 20, "extraAbout": "Spare minutes after each landing, so one late flight does not make the rest late. The lateness figures are tuned for this many"}
 }
