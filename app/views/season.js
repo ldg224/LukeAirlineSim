@@ -15,6 +15,7 @@ const empty = (title, text) => `<p class="empty"><b>${title}</b>${text}</p>`;
 const head = (title, text, side = '') => `<header class="card-head"><div><h2>${title}</h2><p>${text}</p></div>${side && `<span class="booked">${side}</span>`}</header>`;
 const seasonName = (world, number) => esc(world.ladder.seasons[(number - 1) % world.ladder.seasons.length].name);
 
+let unfolded = false;
 export function show(root, ctx) {
   const { world, save, fmt, home } = ctx, { ladder: rules } = world, now = ctx.now(), season = seasonNow(world, save, now), rounds = save.ladder ? roundsOf(save, season) : [];
   const on = season.state === 'on', before = season.state === 'before', at = (day) => startOfDay(world, save, day), date = (day) => `${fmt.weekday(at(day), home.zone)}, ${fmt.shortDay(at(day), home.zone)}`;
@@ -42,9 +43,20 @@ export function show(root, ctx) {
     const earned = mine?.earned[m.id], got = mine && mine.values[m.id] !== null;
     return `<li><div><b>${esc(m.name)}</b><span>${esc(m.how)}</span></div>${mine ? `<div class="season-got"><b>${got ? value(m, mine.values[m.id]) : 'No Result'}</b><span>${earned === undefined ? 'No Points' : `Place ${fmt.whole(placed(m))}, ${points(earned)}`}</span></div>` : ''}</li>`;
   };
-  const most = rules.points[0];
-  const how = `First place in each earns ${fmt.whole(most)} points a week, and the final round counts ${rules.finalTimes === 2 ? 'double' : `${fmt.whole(rules.finalTimes)} times`}. You need ${fmt.whole(rules.minimumPeople)} passengers in the week.`;
-  const measures = `<section class="card">${head(mine ? last.round === season.rounds ? 'Your Final Round' : `Your Round ${fmt.whole(last.round)}` : 'Ways to Win Points', how)}<ul class="season-list">${rules.measures.map(measure).join('')}</ul></section>`;
+  // ---- How it works, folded away until it is asked for. It stays as it was left when the page is drawn again ----
+  const many = (n) => (n === 2 ? 'double' : `${fmt.whole(n)} times`), names = rules.measures.map((m) => m.name), growth = rules.measures.find((m) => m.unit === 'growth');
+  const parts = [
+    ['The Season', `${fmt.count(rules.weeks, 'weekly round', 'weekly rounds')}, then ${fmt.count(rules.breakWeeks, 'week', 'weeks')} off. Everyone plays the same dates.`],
+    ['Every Monday', `Last week is scored. You are ranked against the other airlines on ${names.slice(0, -1).map(esc).join(', ')} and ${esc(names.at(-1))}.`],
+    ['Points for Each One', `<ol class="season-points">${rules.points.map((n, i) => `<li><span>Place ${fmt.whole(i + 1)}</span><b>${fmt.whole(n)}</b></li>`).join('')}</ol>`],
+    ['The Final Round', `Its points count ${many(rules.finalTimes)}.`],
+    ['Winning', `Most points wins. The top ${fmt.whole(rules.trophies)} get a trophy. If airlines are level, the one with more first places is ahead.`],
+    ['To Earn Points', `Fly at least ${fmt.whole(rules.minimumPeople)} passengers in the week. ${esc(growth.name)} of more than ${fmt.whole(rules.growthMost)}% counts as ${fmt.whole(rules.growthMost)}%.`],
+    ['Joining Late', 'You start scoring after your first full week.'],
+    ['Season Goals', 'Extra things to aim for. They don’t add points.'],
+  ];
+  const works = `<details class="card season-how" data-how ${unfolded ? 'open' : ''}><summary><b>How It Works and Scoring</b></summary><dl>${parts.map(([name, text]) => `<div><dt>${name}</dt><dd>${text}</dd></div>`).join('')}</dl></details>`;
+  const measures = `<section class="card">${head(mine ? last.round === season.rounds ? 'Your Final Round' : `Your Round ${fmt.whole(last.round)}` : 'Ways to Win Points', 'You are ranked against the other airlines on each of these.')}<ul class="season-list">${rules.measures.map(measure).join('')}</ul></section>`;
 
   // ---- Goals ----
   const task = (g) => { const m = rules.measures.find((x) => x.id === g.measure); return m ? `${esc(m.name)} of ${value(m, g.atLeast)} or better in ${fmt.count(g.rounds, 'round', 'rounds')}` : g.wins ? 'Come first in any of the four in a round' : `Earn ${fmt.count(g.points, 'point', 'points')} this season`; };
@@ -56,5 +68,6 @@ export function show(root, ctx) {
   const old = (x) => `<li><div><b>${seasonName(world, x.season)}</b><span>Season ${fmt.whole(x.season)}</span></div><div>${x.top.length ? who(x.top[0].airline) : ''}<span>Champion, ${points(x.top[0]?.points ?? 0)}</span></div><div class="season-got"><b>${trophy(x) ? icon('trophy') : ''}${x.place === null ? 'Not Placed' : `Place ${fmt.whole(x.place)}`}</b><span>${x.place === null ? '' : `of ${fmt.count(x.airlines, 'Airline', 'Airlines')}, `}${fmt.count(x.goals.length, 'Goal', 'Goals')} Met</span></div></li>`;
   const champions = `<section class="card">${head('Champions', `Finish in the top ${fmt.whole(rules.trophies)} for a trophy.`)}${past.length ? `<ul class="season-list season-past">${past.map(old).join('')}</ul>` : empty('Nobody Has Won Yet', `The first champion you see here is decided on ${date(before || on ? season.ends : season.next + rules.weeks * WEEK.length)}.`)}</section>`;
 
-  root.innerHTML = `<div class="page">${pageHead('Season', 'Race the other airlines for points each week. Your airline, aircraft and money carry on to the next season.')}${banner}<div class="pair season-pair">${ladder}<div class="season-side">${measures}${goals}</div></div>${champions}</div>`;
+  root.innerHTML = `<div class="page">${pageHead('Season', 'Race the other airlines for points each week. Your airline, aircraft and money carry on to the next season.')}${banner}${works}<div class="pair season-pair">${ladder}<div class="season-side">${measures}${goals}</div></div>${champions}</div>`;
+  const fold = root.querySelector('[data-how]'); fold.ontoggle = () => { unfolded = fold.open; };
 }
