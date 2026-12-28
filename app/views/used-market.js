@@ -85,7 +85,7 @@ export function show(root, ctx, id, ...rest) {
   }
 
   // What taking something does to the airline's cash and rents.
-  function totals(due, weekly) { const row = (name, value) => `<tr><th scope="row">${name}</th><td>${value}</td></tr>`; return `${row('Cash Afterwards', fmt.money(save.cash - due))}${weekly ? row('All Your Rent a Week', `${fmt.money(rents + weekly)}<small>${fmt.money(rents)} now</small>`) : ''}`; }
+  function totals(due, weekly) { const row = (name, value) => `<tr><th scope="row">${name}</th><td>${value}</td></tr>`; return `${row('Cash Afterwards', fmt.money(save.cash - due))}${weekly ? row('Rent for All Your Aircraft', `${fmt.money(rents + weekly)}<small>A week. ${fmt.money(rents)} now</small>`) : ''}`; }
 
   // More than one of a type at once: choose how many and let the game pick, or tick your own.
   function showSeveral() {
@@ -131,8 +131,8 @@ export function show(root, ctx, id, ...rest) {
     const draw = () => {
       const design = designOf(), refit = design && refitOf(design), buying = want.pick === 'buy', term = terms.find((t) => String(t.years) === want.pick), due = buying ? x.value : term.deposit, all = due + (refit?.total ?? 0), short = all - save.cash, out = refit?.out.reduce((n, s) => n + s.count, 0), could = $('[data-could]');
       if (could) could.textContent = soonAt(ctx, readyFrom(world, save, x, home.iata, ctx.now(), refit && { design, readyAt: refit.readyAt }).at, ctx.now(), home.zone); $('[data-plan]').innerHTML = ctx.cabinPlan(design ?? cabin);
-      $('[data-lines]').innerHTML = (refit ? row(buying ? 'Aircraft' : 'Deposit', fmt.money(due)) + row('Cabin', `${fmt.money(refit.total)}<small>${fmt.lastsFull(refit.ms)} to fit</small>`) + (out ? row('Goes into Storage', fmt.count(out, 'Seat', 'Seats')) : '') : '') + totals(all, term?.weekly ?? 0);
-      $('[data-go]').textContent = `${buying ? 'Buy' : 'Lease'} It for ${fmt.money(all)}`; $('[data-go]').disabled = short > 0; $('[data-hint]').textContent = short > 0 ? `You are ${fmt.money(short)} short.` : buying ? '' : `You pay the deposit now and get it back at the end. Rent starts with its first flight. Leaving early costs up to ${fmt.count(rules.breakWeeks, 'week', 'weeks')} of rent.`;
+      $('[data-lines]').innerHTML = (refit || !buying ? row(buying ? 'Aircraft' : 'Deposit', fmt.money(due)) : '') + (refit ? row('Cabin', `${fmt.money(refit.total)}<small>${fmt.lastsFull(refit.ms)} to fit</small>`) + (out ? row('Goes into Storage', fmt.count(out, 'Seat', 'Seats')) : '') + (buying ? '' : row('Pay Now', fmt.money(all))) : '') + totals(all, term?.weekly ?? 0);
+      $('[data-go]').textContent = buying ? `Buy It for ${fmt.money(all)}` : `Lease It for ${fmt.money(term.weekly)} a Week`; $('[data-go]').disabled = short > 0; $('[data-hint]').textContent = short > 0 ? `You are ${fmt.money(short)} short.` : buying ? '' : `You pay the deposit now and get it back at the end. Rent starts with its first flight. Leaving early costs up to ${fmt.count(rules.breakWeeks, 'week', 'weeks')} of rent.`;
     };
     root.onchange = (e) => { const { name, value } = e.target; if (name === 'term') { want.pick = value; drawCabins(); draw(); } else if (name === 'cabin') { want.cabin = value; draw(); } }; box.oninput = () => { want.letters = box.value = box.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); problem.textContent = ''; box.setAttribute('aria-invalid', 'false'); };
     $('[data-go]').onclick = () => {
