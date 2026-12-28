@@ -15,6 +15,14 @@ const stamps = (s, now) => Object.fromEntries((s.ladder?.rounds ?? []).map((r) =
 const flying = (name, iata, icao, home, to, percent = 100) => startWeek(base, takeListing(base, begin(name, iata, icao, home), FIRST - 2 * DAY + HOUR), to, percent);
 
 test('a new world has nobody in it but the player', () => { const s = fly(begin('Alone Air', 'A1', 'ALO', 'MEL'), FIRST + 20 * DAY), w = worldFor(base, s); assert.equal(airlinesIn(w).length, 0); assert.equal(everyAirline(w, s, s.advancedTo).length, 1); assert.ok(isUsableSave(JSON.parse(JSON.stringify(s)), 1, w)); });
+test('an airline from before the new fares opens beside other real players, and no flight is cancelled by it', () => {
+  const [met] = seeEach([flying('Turtle Air', 'T1', 'TUR', 'MEL', 'HBA'), flying('Other Air', 'O1', 'OTH', 'MEL', 'HBA')], FIRST - DAY), { fareLevel, ...old } = JSON.parse(JSON.stringify(met)); assert.ok(fareLevel && Object.keys(old.living.airlines ?? {}).length);
+  // The game opens a save before it knows who else is in it, so this is the plain world on purpose.
+  const now = bringForward(old, base); assert.equal(now.cash, old.cash); assert.equal(now.fleet.length, old.fleet.length); assert.deepEqual(now.personnel.need.pilots, old.personnel.need.pilots); assert.ok(now.routes[0].fares[0] < old.routes[0].fares[0]);
+  // Pilots for a second aircraft are only counted and hired at midnight.
+  const short = { ...old, personnel: { ...old.personnel, need: { ...old.personnel.need, crew: 1, pilots: {} } } }; assert.deepEqual(bringForward(short, base).personnel.need.pilots, {});
+  assert.equal(fly(now, FIRST + 5 * DAY).cancelled.length, fly(met, FIRST + 5 * DAY).cancelled.length);
+});
 test('the News never counts the airlines of a world of real players', () => {
   for (const [name, iata, icao, home] of [['Alone Air', 'A1', 'ALO', 'PER'], ['Other Air', 'O1', 'OTH', 'MEL'], ['Third Air', 'T1', 'THI', 'SYD'], ['Fourth Air', 'F4', 'FOU', 'BNE']]) {
     const s = begin(name, iata, icao, home), [met] = seeEach([s, begin('Second Air', 'S1', 'SEC', 'SYD')], FIRST - DAY); assert.ok(met.living.shared);

@@ -6,7 +6,8 @@ import { firstService, isUsableService, completeService } from './service.js';
 import { changeService } from './live.js';
 import { giveLetters, isUsableAircraft } from './fleet.js';
 import { allUsable, fillAll } from './systems.js';
-import { keptNeed, needOf } from './personnel.js';
+import { needOf } from './personnel.js';
+import { worldFor } from './faces.js';
 import { airlinesIn, whoHasCode } from './airlines.js';
 import { newWorld } from './living.js';
 import { firstMessage } from './great-reset.js';
@@ -60,9 +61,12 @@ function faresFrom(world, save, was) {
   return { ...save, routes: save.routes.map(move), drafts: save.drafts.map((d) => (d.fares ? { ...d, fares: Object.fromEntries(Object.entries(d.fares).map(([id, x]) => [id, move(x)])) } : d)) };
 }
 // The usual fare came down once, so an airline from before that is no dearer or cheaper beside it than it was. Its service may need more cabin crew now, who join at no cost.
-function newFares(world, save) {
-  const { level } = world.fares; if (save.fareLevel === level.number) return save;
-  const { personnel: mine } = save, need = mine && keptNeed(needOf(world, save)), now = { ...faresFrom(world, save, level.was), fareLevel: level.number, ...(mine && { personnel: { ...mine, need, crew: mine.crew + Math.max(0, need.crew - mine.need.crew), office: mine.office + Math.max(0, need.office - mine.need.office) } }) };
+// It is laid out again among the other airlines, so it needs the world with the real players it has met.
+function newFares(plain, save) {
+  const { level } = plain.fares; if (save.fareLevel === level.number) return save; const world = worldFor(plain, save);
+  // Only what the new crew rule adds. Everyone else is counted at midnight as always, when anyone missing is hired as well.
+  const { personnel: mine } = save, { personnel: rules } = world, before = { ...world, personnel: { ...rules, service: { ...rules.service, front: Infinity, full: Infinity } } }, [was, is] = mine?.need ? [before, world].map((w) => needOf(w, save)) : [], more = (x) => ({ crew: x.crew + is.crew - was.crew, office: x.office + is.office - was.office });
+  const now = { ...faresFrom(world, save, level.was), fareLevel: level.number, ...(is && { personnel: { ...mine, ...more(mine), need: { ...mine.need, ...more(mine.need) } } }) };
   return changeService(now, now.service, now.advancedTo, world).save;
 }
 
