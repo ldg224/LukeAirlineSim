@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Run your own airline in Australia, New Zealand, the Pacific and South-East Asia, in real time.">
+<meta name="ask-again" content="300 1000 2500">
 <title>LukeAirlineSim</title>
 <link rel="icon" href="assets/icon.svg">
 <link rel="stylesheet" href="styles/tokens.css">
@@ -253,7 +254,15 @@
 <link rel="preload" as="style" href="styles/tour.tokens.css">
 <link rel="preload" as="style" href="styles/tour.css">
 <!-- end of first files -->
-<script type="module" src="app/main.js" onerror="document.querySelector('.loading').textContent = 'A part of the game did not load. Check your connection, then reload the page. Your airline is safe.'"></script>
+<script>
+// A code file that didn't come is only asked for again by opening the page again. What did come is kept by the browser, so that is quick. After a few turns the player is told.
+function again() {
+  const key = 'lukeairlinesim.again', pauses = document.querySelector('meta[name="ask-again"]').content.split(' '); let turns = pauses.length; try { turns = Number(sessionStorage.getItem(key)) || 0; sessionStorage.setItem(key, turns < pauses.length ? turns + 1 : 0); } catch { /* Nothing can be kept, so it could go on for ever. */ }
+  if (turns < pauses.length) setTimeout(() => location.reload(), Number(pauses[turns]));
+  else document.querySelector('.loading').textContent = 'A part of the game did not load. Check your connection, then reload the page. Your airline is safe.';
+}
+</script>
+<script type="module" src="app/main.js" onerror="again()" onload="try { sessionStorage.removeItem('lukeairlinesim.again'); } catch { /* Nothing is kept. */ }"></script>
 </head>
 <body><div id="app"><p class="loading">Loading the map and airports</p></div><div id="notice" role="status" aria-live="polite"></div></body>
 </html>
