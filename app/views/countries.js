@@ -7,6 +7,7 @@ import { airlinesIn, fleetOf, networkOf } from '../../sim/airlines.js';
 import { busyness } from '../../sim/boards.js';
 import { showCities, showCity, showRegion, showRegions } from './country-places.js';
 import { cityOf, regionsIn } from '../../sim/places.js';
+import { openRoutes } from '../../sim/open-routes.js';
 import { localAt } from '../../sim/clock.js';
 
 export const styles = ['airports.tokens', 'airports', 'countries'];
@@ -62,7 +63,7 @@ function showOne(root, ctx, land, { busy, today, lands, none, income }) {
   const abroad = new Map(); for (const { b } of airports) for (const [to, n] of b?.places ?? []) { const c = airportOf(world, to).country; abroad.set(c, (abroad.get(c) ?? 0) + n); }
   const partners = [...abroad].filter(([c]) => c !== land.code).sort((p, q) => q[1] - p[1]), top = partners[0]?.[1];
   const airlines = land.based.map((x) => { const net = networkOf(world, save, x.id, today); return { x, routes: net.length, flights: 2 * add(net, (r) => r.flights), craft: add(fleetOf(world, save, x.id, today), (f) => f.aircraft) }; }).sort((p, q) => q.flights - p.flights);
-  if (own) airlines.unshift({ x: save.airline, own, routes: save.routes.length, flights: add(save.timetables, (t) => add(t.legs, (l) => l.days.length)), craft: save.fleet.length });
+  if (own) airlines.unshift({ x: save.airline, own, routes: openRoutes(save).length, flights: add(save.timetables, (t) => add(t.legs, (l) => l.days.length)), craft: save.fleet.length });
   root.innerHTML = `<div class="page">${landTop(ctx, land, { busy, income }, '')}
     <div class="pair"><section class="card"><header class="card-head"><h2>Airports</h2></header><div data-airports></div></section><section class="card port-map"><header class="card-head"><h2>Map</h2></header><div class="live-map"></div></section></div>
     <div class="pair"><section class="card"><header class="card-head"><h2>Airlines Based Here</h2></header>${airlines.length ? `<ul class="near-phone port-based">${airlines.map(({ x, routes, flights, craft, own: mine }) => `<li class="${mine ? 'is-own' : ''}"><div><b>${named(x)}</b><small>${fmt.count(craft, 'Aircraft', 'Aircraft')}, ${fmt.count(routes, 'Route', 'Routes')}</small></div><div><b>${fmt.whole(flights)}</b><small>Flights a Week, Both Ways</small></div></li>`).join('')}</ul>` : '<p class="empty"><b>No Airline Is Based Here</b>The ones that fly here come from other countries.</p>'}</section>

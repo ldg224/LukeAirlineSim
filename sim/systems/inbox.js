@@ -4,6 +4,7 @@ import { airportOf } from '../demand.js';
 import { DAY, WEEK, localAt, weekday } from '../clock.js';
 import { busyness } from '../boards.js';
 import { biggestAt, daysFlown } from '../story.js';
+import { openRoutes } from '../open-routes.js';
 
 const places = (world, id) => id.split('-').map((x) => airportOf(world, x).city).join(' to ');
 const flownIn = (save) => [...new Set([...(save.days ?? []).map((d) => d.route), ...(save.flights ?? []).filter((f) => f.landed && (f.seats || f.freight)).map((f) => f.route)])].filter((r) => r && r !== 'none');
@@ -25,7 +26,7 @@ export const inbox = {
     if (!mine.top) { const iata = biggestAt(busyness(world, save, localAt(at, airportOf(world, save.airline.home).zone).day)); if (iata) mine.top = { at, iata }; }
     const since = at - WEEK.length * DAY, week = save.flights.filter((f) => f.landed && f.landsAt > since && f.landsAt <= at), profit = week.reduce((sum, f) => sum + f.profit, 0);
     if (profit > mine.best) { if (mine.best > 0 && !(out.day < good.recordAfterDays) && profit >= mine.best * good.recordBy && at - (mine.recordAt ?? 0) >= good.quietDays * DAY) { out.tell('record', { profit, before: mine.best }); mine.recordAt = at; } mine.best = profit; }
-    for (const { id } of save.routes) {
+    for (const { id } of openRoutes(save)) {
       const flew = week.filter((f) => f.route === id && f.seats), seats = flew.reduce((sum, f) => sum + f.seats, 0), sold = flew.reduce((sum, f) => sum + f.sold, 0);
       if (flew.length < good.fullFlights || sold < seats * good.fullShare || at - (mine.told[id] ?? 0) < good.quietDays * DAY) continue;
       out.tell('full', { route: id, flights: flew.length, share: sold / seats }); mine.told[id] = at;

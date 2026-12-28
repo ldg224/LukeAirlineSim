@@ -6,12 +6,13 @@ import { airportOf, airportPeople, isAbroad } from '../../sim/demand.js';
 import { craftKey, craftOf } from '../../sim/fleet.js';
 import { distanceKm } from '../../sim/geo.js';
 import { busyBays, hangarOf } from '../../sim/maintenance.js';
+import { openRoutes } from '../../sim/open-routes.js';
 import { stopCost } from '../../sim/turns.js';
 
 const plain = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(), SORTS = [['flights', 'Most Flights'], ['km', 'Closest'], ['far', 'Furthest'], ['people', 'Busiest'], ['name', 'A to Z']];
 
 export function placesPart(box, ctx, a, here) {
-  const { world, save, fmt } = ctx, page = world.airportPages, mine = new Set(save.routes.map((r) => r.id)); let find = '', sort = 'flights', most = page.rows;
+  const { world, save, fmt } = ctx, page = world.airportPages, mine = new Set(openRoutes(save).map((r) => r.id)); let find = '', sort = 'flights', most = page.rows;
   const rows = [...(here?.places ?? [])].map(([iata, flights]) => { const b = airportOf(world, iata), who = [...here.airlines.values()].filter((x) => x.places.has(iata)).length; return { b, flights, who, km: distanceKm(a, b, world.astronomy), people: airportPeople(world, b).people, name: placeName(b), land: world.region.countries[b.country], own: mine.has([a.iata, iata].sort().join('-')) }; });
   const by = { flights: (p, q) => q.flights - p.flights, km: (p, q) => p.km - q.km, far: (p, q) => q.km - p.km, people: (p, q) => q.people - p.people, name: (p, q) => p.name.localeCompare(q.name) };
   if (!rows.length) { box.innerHTML = '<p class="empty"><b>No Flights Here Yet</b>No airline flies here today. You could be the first.</p>'; return; }

@@ -4,6 +4,7 @@ import { WEEK, momentOf, mondayOf } from './clock.js';
 import { airlineOf, airlinesIn, typeOf } from './airlines.js';
 import { chance } from './chance.js';
 import { airportOf } from './demand.js';
+import { openRoutes } from './open-routes.js';
 import { YOU } from './living-skies.js';
 
 const VOWEL = /^[aeiou]/i;
@@ -28,7 +29,7 @@ function happenings(happened, mine) {
 
 // One week of them: [{ id, set, words, day, more }]. set is the words to pick from, words fill them in, and more is what else the story has. The day after today has nothing yet.
 export function othersNews(world, save, monday, fmt) {
-  const { livingNews: rules, living: { trouble } } = world, { living } = save, mine = new Set(save.routes.map((r) => r.id)), home = airportOf(world, save.airline.home), city = (c) => airportOf(world, c).city, luck = (id) => chance(`${save.seed}:news:${id}:rank`, world.chance), weeks = (n) => fmt.count(n, 'week', 'weeks');
+  const { livingNews: rules, living: { trouble } } = world, { living } = save, mine = new Set(openRoutes(save).map((r) => r.id)), home = airportOf(world, save.airline.home), city = (c) => airportOf(world, c).city, luck = (id) => chance(`${save.seed}:news:${id}:rank`, world.chance), weeks = (n) => fmt.count(n, 'week', 'weeks');
   // The end it flies from more comes first. A route is always called by the same two names.
   const ends = (id, route) => { const { bases } = airlineOf(world, id), at = (c) => bases[c] ?? 0; return route.split('-').sort((a, b) => at(b) - at(a)).map(city); }, numbered = (n) => rules.numbers[n] ?? fmt.whole(n), capital = (text) => text[0].toUpperCase() + text.slice(1);
   const place = (id, routes) => (routes.length > 1 ? `${fmt.whole(routes.length)} Routes` : ends(id, routes[0]).join(' to ')), where = (id, routes) => { const names = routes.map((r) => ends(id, r).join(' to ')), { namesShown } = world.news; return names.length === 1 ? `from ${names[0]}` : `on ${fmt.whole(names.length)} routes, ${names.length > namesShown + 1 ? `including ${inRow(names.slice(0, namesShown))}` : inRow(names)}`; };

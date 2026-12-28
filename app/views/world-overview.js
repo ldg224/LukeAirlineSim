@@ -10,6 +10,7 @@ import { fleetOf, networkOf, typeOf } from '../../sim/airlines.js';
 import { busyness } from '../../sim/boards.js';
 import { airportOf } from '../../sim/demand.js';
 import { localAt } from '../../sim/clock.js';
+import { openRoutes } from '../../sim/open-routes.js';
 import { MEASURES, everyAirline, freightWanted, newRoutes, rankingOf } from '../../sim/world.js';
 
 export const styles = ['airports.tokens', 'airports', 'airlines.tokens', 'airlines', 'world-overview.tokens', 'world-overview'];
@@ -33,7 +34,7 @@ function page(root, ctx, sisters) {
   root.innerHTML = `<div class="page">${pageHead('World Overview', 'Everything flying in the region this week.')}
     <section class="card port-top"><dl class="port-facts world-facts wo-facts">${[['Airlines', fmt.whole(all.length), 'Yours Included'], ['Aircraft', fmt.whole(add(all, (x) => x.aircraft)), `About ${fmt.whole(add(all, (x) => x.aircraft) / all.length)} for Each Airline`], ['Flights a Week', fmt.whole(add(all, (x) => x.flights)), `From ${fmt.count(ports.length, 'Airport', 'Airports')}`], ['Passengers a Week', fmt.whole(people + add(all.filter((x) => x.yours), (x) => x.passengers ?? 0)), `On ${fmt.count(flown.size, 'Route', 'Routes')}${fresh ? `, ${fmt.whole(fresh)} New This Week` : ''}`], ['Seats Filled', people ? fmt.percent(people / seats) : '–', people ? 'Across the Other Airlines' : real ? 'No Other Flights Yet' : `Known on ${fmt.weekday(mondayAfter, home.zone)}`], ['Freight to Carry', `${fmt.whole(freightWanted(world, flown, save) / 1000)} t`, 'Wanted Each Week, Estimate']].map(([name, value, note]) => `<div><dt>${name}</dt><dd>${value}</dd><p>${note}</p></div>`).join('')}</dl></section>
     <section class="card" data-ranking></section>${isLiving(save) ? climbersCards(ctx) : ''}
-    <div class="pair">${card('Busiest Airports', 'Flights leaving in a week.', ports.slice(0, ranked).map(([c, x], i) => row(i + 1, `<a href="#airports/${c}">${city(c)}</a>`, fmt.whole(x.flights), c === home.iata)))}${card('Busiest Routes', 'Passengers a week, both ways, on the other airlines.', (people ? top(routes) : []).map(([r, n], i) => { const [a, b] = r.split('-'); return row(i + 1, `<a href="#market-overview/${r}">${city(a)} to ${city(b)}</a>`, fmt.whole(n), save.routes.some((x) => x.id === r)); }))}</div>
+    <div class="pair">${card('Busiest Airports', 'Flights leaving in a week.', ports.slice(0, ranked).map(([c, x], i) => row(i + 1, `<a href="#airports/${c}">${city(c)}</a>`, fmt.whole(x.flights), c === home.iata)))}${card('Busiest Routes', 'Passengers a week, both ways, on the other airlines.', (people ? top(routes) : []).map(([r, n], i) => { const [a, b] = r.split('-'); return row(i + 1, `<a href="#market-overview/${r}">${city(a)} to ${city(b)}</a>`, fmt.whole(n), openRoutes(save).some((x) => x.id === r)); }))}</div>
     ${card('Most Flown Aircraft', 'How many of each type fly here.', top(types).map(([t, n], i) => row(i + 1, `<a href="#manufacturers/${t}">${esc(typeOf(world, t)?.name ?? t)}</a>`, fmt.whole(n), save.fleet.some((a) => a.type === t))))}</div>`;
 
   // One ranking, by whichever measure is chosen. The player's own line stays in sight when it is further down.

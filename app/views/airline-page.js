@@ -14,6 +14,7 @@ import { distanceKm } from '../../sim/geo.js';
 import { find as findIn, joined, planCabin } from '../../sim/cabin.js';
 import { cabinOf, planesOf } from '../../sim/rival-planes.js';
 import { news } from '../../sim/story.js';
+import { openRoutes } from '../../sim/open-routes.js';
 import { airlineWeek } from '../../sim/world.js';
 
 const PARTS = [['', 'Overview'], ['routes', 'Routes'], ['cabins', 'Cabins'], ['fleet', 'Fleet']];
@@ -21,7 +22,7 @@ const plain = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toL
 
 export function showAirline(root, ctx, x, part = '', only = '') {
   const { world, save, fmt, home } = ctx, rules = world.airlinePages, now = ctx.now(), day = localAt(now, home.zone).day, base = airportOf(world, x.home), week = airlineWeek(world, save, x.id, day), fleet = fleetOf(world, save, x.id, day), sale = saleOf(world, save, x.id, weekNumber(day)), city = (c) => esc(placeName(airportOf(world, c))), land = (c) => world.region.countries[airportOf(world, c).country], typeName = (t) => esc(typeOf(world, t).name);
-  const mine = new Set(save.routes.map((r) => r.id)), bases = new Map(), found = networkOf(world, save, x.id, day); for (const r of found) for (const c of r.route.split('-')) bases.set(c, (bases.get(c) ?? 0) + 2 * r.flights);
+  const mine = new Set(openRoutes(save).map((r) => r.id)), bases = new Map(), found = networkOf(world, save, x.id, day); for (const r of found) for (const c of r.route.split('-')) bases.set(c, (bases.get(c) ?? 0) + 2 * r.flights);
   // Every route starts at whichever end the airline uses more.
   const net = found.map((r) => { const [a, b] = r.route.split('-'), [from, to] = bases.get(b) > bases.get(a) ? [b, a] : [a, b]; return { ...r, from, to, km: distanceKm(airportOf(world, a), airportOf(world, b), world.astronomy), own: mine.has(r.route) }; }), busy = [...bases].sort((a, b) => b[1] - a[1]), lands = new Set([...bases.keys()].map(land)), usual = Math.round(x.farePercent - 100);
   const view = PARTS.some(([key]) => key === part) ? part : '', fact = (name, value, note) => `<div><dt>${name}</dt><dd>${value}</dd><p>${note}</p></div>`, link = (c) => `<a href="#airports/${c}">${city(c)}</a>`;

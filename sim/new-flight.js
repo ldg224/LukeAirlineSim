@@ -1,16 +1,17 @@
 // Opening a route, who can fly it and what flies on it. Where a new flight fits in an aircraft's week is in sim/placing.js.
 import { routeId } from './demand.js';
+import { reopened } from './open-routes.js';
 import { planFor } from './live.js';
 import { partnerOf } from './timetable.js';
 import { routeChecks } from './routes.js';
 
-// A route is open once it has been flown, or once the player has paid to open it.
-export const isOpen = (save, id) => save.routes.some((r) => r.id === id) || Boolean(save.opened?.includes(id));
+// A route is open once it has been flown, or once the player has paid to open it, until the player closes it.
+export const isOpen = (save, id) => save.routes.some((r) => r.id === id && !r.closed) || Boolean(save.opened?.includes(id));
 export const openingFee = (world, save, id) => (isOpen(save, id) ? 0 : world.flying.routeFee);
 export function openRoute(world, save, a, b, now) {
   const id = routeId(a, b); if (isOpen(save, id)) return { save };
   const fee = world.flying.routeFee; if (save.cash < fee) return { save, problem: 'money' };
-  return { save: { ...save, cash: save.cash - fee, opened: [...(save.opened ?? []), id], ledger: [...save.ledger, { at: now, kind: 'bill', bill: 'route-opening', amount: -fee }] } };
+  return { save: { ...save, cash: save.cash - fee, opened: [...(save.opened ?? []), id], routes: reopened(save.routes, new Set([id])), ledger: [...save.ledger, { at: now, kind: 'bill', bill: 'route-opening', amount: -fee }] } };
 }
 
 // The player's aircraft that could ever fly between two airports: allowed, in range and with runways long enough.

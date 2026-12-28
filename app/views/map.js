@@ -7,6 +7,7 @@ import { listingOf, firstPlanes, typeFacts } from '../../sim/fleet.js';
 import { busyness } from '../../sim/boards.js';
 import { localAt } from '../../sim/clock.js';
 import { allGatesAt } from '../../sim/gates.js';
+import { openRoutes } from '../../sim/open-routes.js';
 import { openStation } from '../../sim/systems/gates.js';
 
 export const styles = ['map-page.tokens', 'map-page', 'airport-map.tokens', 'airport-map'];
@@ -36,7 +37,7 @@ export function show(root, ctx, focus = null, at = '') {
   const canLand = (a) => { const { runway } = facts.get(a.iata); return runway === null ? null : runway >= aircraft.runwayM; };
   const hoursTo = (a) => fmt.hours(flightHours(facts.get(a.iata).km, aircraft, flying));
 
-  const busy = busyness(world, save, localAt(ctx.now(), home.zone).day), bans = new Set(world.curfews.curfews.map((c) => c.iata)), slots = new Set(world.slots.airports.map((x) => x.iata)), flownBy = new Set(save.routes.flatMap((r) => r.ends ?? r.id.split('-'))), flightsAt = (a) => busy.get(a.iata)?.flights ?? 0;
+  const busy = busyness(world, save, localAt(ctx.now(), home.zone).day), bans = new Set(world.curfews.curfews.map((c) => c.iata)), slots = new Set(world.slots.airports.map((x) => x.iata)), flownBy = new Set(openRoutes(save).flatMap((r) => r.ends ?? r.id.split('-'))), flightsAt = (a) => busy.get(a.iata)?.flights ?? 0;
   // Each filter: its id, name, choices, and the test an airport has to pass.
   const FILTERS = [
     ['size', 'Size', [['', 'Any'], ...Object.entries(SIZE_NAMES)], (a, v) => a.size === v],

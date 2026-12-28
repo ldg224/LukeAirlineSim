@@ -2,6 +2,7 @@
 import { esc, icon, placeName } from './dom.js';
 import { hasAlliances } from '../sim/alliance.js';
 import { typesNow } from '../sim/aircraft-market.js';
+import { openRoutes } from '../sim/open-routes.js';
 import { listingOf } from '../sim/fleet.js';
 
 // Plain letters and numbers with single spaces, so accents, apostrophes and brackets never get in the way.
@@ -36,7 +37,7 @@ export function searchAll(world, save, text) {
       ...save.fleet.map((a) => ({ mark: 'plane', title: a.registration, note: `Your ${listingOf(world, a).name}`, go: `#aircraft/${a.id}` })),
       ...save.cabins.map((c) => ({ mark: 'armchair', title: c.name, note: 'Your cabin design', go: `#cabins/${c.id}` })),
       ...(save.service?.profiles ?? []).map((p) => ({ mark: 'utensils', title: p.name, note: 'Your service profile', go: `#service/${p.id}` })),
-      ...save.routes.map((r) => ({ mark: 'route', title: r.ends.map((iata) => placeName(portOf(iata))).join(' to '), note: `Your route, ${r.ends.join(' to ')}`, go: `#routes/${r.ends.join('-')}` }))])],
+      ...openRoutes(save).map((r) => ({ mark: 'route', title: r.ends.map((iata) => placeName(portOf(iata))).join(' to '), note: `Your route, ${r.ends.join(' to ')}`, go: `#routes/${r.ends.join('-')}` }))])],
     ['Pages', sorted(pagesWithin(world.menu))],
     ['Airports', airportsLike(world, text)],
     ['Airlines', sorted(world.airlines.airlines.map((a) => ({ code: a.iata, title: a.name, note: `Airline from ${placeName(portOf(a.home))}`, words: `${a.icao} ${placeName(portOf(a.home))}`, go: `#airlines/${a.id}` })))],

@@ -8,9 +8,10 @@ import { DAY } from '../../sim/clock.js';
 import { marketOf } from '../../sim/live.js';
 import { levelOf } from '../../sim/pricing.js';
 import { routeTotals, routeWeeks } from '../../sim/routes.js';
+import { openRoutes } from '../../sim/open-routes.js';
 import { profileOn } from '../../sim/service.js';
 
-export const styles = ['network.tokens', 'network', 'schedules.tokens', 'schedules', 'plane.tokens', 'plane', 'aircraft-picture', 'open-route.tokens', 'open-route'];
+export const styles = ['network.tokens', 'network', 'gates.tokens', 'gates', 'schedules.tokens', 'schedules', 'plane.tokens', 'plane', 'aircraft-picture', 'open-route.tokens', 'open-route'];
 export const needs = ['planes'];
 const SORTS = { profit: 'Highest Profit', full: 'Fullest', passenger: 'Best Sales per Passenger km', seat: 'Best Sales per Seat km', flights: 'Most Flights', name: 'Name' }, LEVELS = { airline: "The Airline's", route: 'Its Own' };
 const view = { weeks: 0, sort: 'profit', text: '', country: '', full: '', service: '', level: '' };
@@ -24,7 +25,7 @@ export function show(root, ctx, id = '') {
 function showList(root, ctx) {
   const { world, save, fmt, isPhone } = ctx, city = (iata) => esc(placeName(airportOf(world, iata))), now = ctx.now();
   const { periods, fillBands, filtersFrom } = world.settings.network; if (!periods.includes(view.weeks)) view.weeks = periods[0];
-  const kind = world.cabin.classes.at(-1).id, countries = (r) => [...new Set(r.ends.map((c) => airportOf(world, c).country))], base = save.routes.map((r) => ({ r, name: `${placeName(airportOf(world, r.ends[0]))} to ${placeName(airportOf(world, r.ends[1]))}`, countries: countries(r), service: profileOn(world, save, ...r.ends).name, level: levelOf(world, save, r.id, kind), km: marketOf(world, ...r.ends).km, flights: save.timetables.reduce((sum, t) => sum + t.legs.filter((x) => routeId(x.from, x.to) === r.id).reduce((n, x) => n + x.days.length, 0), 0) }));
+  const kind = world.cabin.classes.at(-1).id, countries = (r) => [...new Set(r.ends.map((c) => airportOf(world, c).country))], base = openRoutes(save).map((r) => ({ r, name: `${placeName(airportOf(world, r.ends[0]))} to ${placeName(airportOf(world, r.ends[1]))}`, countries: countries(r), service: profileOn(world, save, ...r.ends).name, level: levelOf(world, save, r.id, kind), km: marketOf(world, ...r.ends).km, flights: save.timetables.reduce((sum, t) => sum + t.legs.filter((x) => routeId(x.from, x.to) === r.id).reduce((n, x) => n + x.days.length, 0), 0) }));
   const choose = (key, label, list, any) => `<span class="choose"><select data-set="${key}" aria-label="${label}">${any ? `<option value="">${any}</option>` : ''}${list.map(([v, name]) => `<option value="${esc(v)}" ${String(view[key]) === String(v) ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select>${icon('chevron-right')}</span>`, field = (label, box) => `<div><span class="label">${label}</span>${box}</div>`, unique = (list) => [...new Set(list)].sort().map((x) => [x, x]);
   const many = base.length >= filtersFrom; if (!many) Object.assign(view, { text: '', country: '', full: '', service: '', level: '' });
   const waiting = (save.opened ?? []).filter((id) => !save.routes.some((r) => r.id === id)).map((id) => id.split('-'));
