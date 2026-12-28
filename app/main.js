@@ -29,9 +29,10 @@ import { openOnline } from './online/online.js';
 import { makePlayers } from './online/players.js';
 import { facesIn, inShared, meet, metBy } from '../sim/players.js';
 import { tapNotes } from './tap-notes.js';
+import { clock as serverClock } from './online/clock.js';
 
 const app = document.getElementById('app'), root = document.documentElement, noticeBox = document.getElementById('notice');
-const now = () => Date.now(), START = 'start';
+const { now } = serverClock, START = 'start';
 let world, save, online, players, sisters, following = false, flying = false, turn = 0, past = null, fmt, fig, clock, film, shownYet = false, shown = '#', screen = {}, leave = () => {}, noticeTimer;
 
 function notice(message) {
@@ -230,7 +231,7 @@ try {
   tell();
   // Saving a big airline takes a moment, so the page is shown first. Closing the game before then loses nothing: it is worked out again.
   if (save) setTimeout(() => { keep(true); markSeen(); }, world.settings.ui.settleMs);
-  setInterval(() => { if (following) return; if (save && isLong(save.advancedTo)) wake(); else catchUp(); markSeen(); }, world.settings.ui.dashboardRefreshMs);
+  setInterval(() => { if (following) return; if (players && serverClock.isApart(online.clockApartMs)) players.look(); if (save && isLong(save.advancedTo)) wake(); else catchUp(); markSeen(); }, world.settings.ui.dashboardRefreshMs);
   addEventListener('pagehide', markSeen);
 } catch (error) {
   console.error(error); clearInterval(clock);

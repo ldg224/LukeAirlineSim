@@ -20,7 +20,8 @@ const SAY = [
 ];
 const OFFLINE = 'The online service can’t be reached. Check your connection, then try again.';
 
-export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis), renewed = () => {} }) {
+// hear is told the store's own time with every answer (clock.js).
+export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis), renewed = () => {}, hear = () => {} }) {
   // have is every piece of the copy last fetched or saved, by name.
   let account = null, token = null, have = new Map();
   async function ask(url, options, waitMs = rules.waitMs) {
@@ -55,7 +56,7 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
   const docs = `projects/${rules.project}/databases/(default)/documents`, airline = (uid) => `${docs}/airlines/${uid}`, part = (uid, i) => `${airline(uid)}/parts/${i}`;
   async function store(what, body, waitMs) {
     // A small save still gets there if the page is closed while it is being sent. Browsers only allow that for small ones.
-    const url = `${rules.addresses.store}/${docs}:${what}`, send = async () => { const sent = post(body, { Authorization: `Bearer ${await idToken()}` }); return ask(url, { ...sent, keepalive: what === 'commit' && sent.body.length < rules.closingLetters }, waitMs); };
+    const url = `${rules.addresses.store}/${docs}:${what}`, send = async () => { const sent = post(body, { Authorization: `Bearer ${await idToken()}` }); const got = await ask(url, { ...sent, keepalive: what === 'commit' && sent.body.length < rules.closingLetters }, waitMs); hear(Array.isArray(got) ? got.findLast((x) => x.readTime)?.readTime : got.commitTime); return got; };
     // A key can be cancelled before it runs out. One new key is worth trying before giving up.
     try { return await send(); } catch (error) { if (/RESOURCE_EXHAUSTED/.test(error.code)) throw new CloudError('limit', 'Online saving has reached its free limit for today.', error.code); if (!/UNAUTHENTICATED/.test(error.code)) throw error; token = null; return send(); }
   }
