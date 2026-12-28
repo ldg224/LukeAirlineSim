@@ -29,7 +29,7 @@ export const MEASURES = [{ id: 'liked' }, { id: 'aircraft' }, { id: 'passengers'
 // Every airline in order, with places moved since the week before: 2 is up two, null can't be told, 'new' wasn't in the list.
 export function rankingOf(world, save, now, id, others = []) {
   const { known } = MEASURES.find((m) => m.id === id), order = (list) => list.filter((x) => x[id] !== null).sort((a, b) => b[id] - a[id] || (a.airline.name < b.airline.name ? -1 : 1));
-  // After The Great Reset the aircraft are Monday's table, as on the Dashboard.
+  // After The Great Reset the aircraft are ranked as in The Race on the Dashboard.
   if (id === 'aircraft' && isLiving(save) && save.living.table.length) { const all = everyAirline(world, save, now); return placesNow(world, save).flatMap((x) => { const who = all.find((y) => (x.own ? y.own : y.airline.id === x.airline && !y.yours)); return who ? [{ ...who, place: x.place, value: x.aircraft, moved: x.moved }] : []; }); }
   const today = everyAirline(world, save, now, others), before = everyAirline(world, save, now - WEEK.length * DAY, others).map((x, i) => (x.yours && !known ? today[i] : x));
   const key = (x) => (x.own ? '' : x.sister ?? x.airline.id), was = new Map(order(before).map((x, i) => [key(x), i]));

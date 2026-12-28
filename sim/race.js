@@ -2,13 +2,20 @@
 import { WEEK, localAt, mondayOf } from './clock.js';
 import { routeCalled } from './living-costs.js';
 import { WAYS, YOU, yourFlights } from './living-skies.js';
+import { byStanding } from './living.js';
 import { movesOn, onRoute, tableOf } from './living-views.js';
 import { homeZone } from './live.js';
 import { startOfDay } from './market.js';
 
 const add = (list, value) => list.reduce((n, x) => n + value(x), 0);
-// Monday's table, best first: { airline, aircraft, people, profit, place, own, moved }. moved is how many places up since the week before, 'new' for one that wasn't in it, and null in the first table.
-export function placesNow(world, save) { const first = save.living.table.length < 2; return tableOf(world, save).map((x) => ({ ...x, own: x.airline === YOU, moved: first ? null : x.was === null ? 'new' : x.was - x.place })); }
+// The table, best first: { airline, aircraft, people, profit, was, place, own, moved }. Aircraft are what each airline has today. People and profit are last week's, from Monday, and none for an airline that has started since. There is no table before the first Monday.
+// moved is how many places up since the week before, 'new' for one that wasn't in Monday's table then or has started since, and null until there have been two Mondays.
+export function placesNow(world, save) {
+  if (!save.living.table.length) return [];
+  const first = save.living.table.length < 2, monday = new Map(tableOf(world, save).map((x) => [x.airline, x]));
+  const today = [YOU, ...Object.keys(save.living.airlines)].map((airline) => { const last = monday.get(airline); return { airline, aircraft: airline === YOU ? save.fleet.length : save.living.airlines[airline].planes.length, people: last?.people ?? 0, profit: last?.profit ?? 0, was: last?.was ?? null }; });
+  return today.sort(byStanding).map((x, i) => ({ ...x, place: i + 1, own: x.airline === YOU, moved: first ? null : x.was === null ? 'new' : x.was - (i + 1) }));
+}
 // When the next table comes: as Monday starts at the player's home.
 export const nextMonday = (world, save, now) => startOfDay(world, save, mondayOf(localAt(now, homeZone(world, save)).day) + WEEK.length);
 // Around the player: { table, me, near, above, gap, next }. near is the leader, and up to so many ahead of the player and behind. gap is what is missing to be level with the one above, in aircraft, or to pass it in passengers when both have as many aircraft. next is when the next table comes.
