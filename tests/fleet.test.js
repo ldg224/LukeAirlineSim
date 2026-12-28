@@ -7,7 +7,12 @@ import { checkLetters, suggestLetters, giveLetters } from '../sim/fleet.js';
 const leases = json('data/leases.json'), rules = json('data/registrations.json'), airports = json('data/airports.json'), economy = json('data/economy.json');
 const start = () => foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'AKL', colour: '#0d7f86' }, 5, { economy, version: 1 });
 
-test('registrations must be three letters and unique', () => {
+test('a registration can have numbers, and the next free ones carry on from it', () => {
+  for (const good of ['AB1', '1AB', '747']) assert.equal(checkLetters(good, 'VH-', rules, []), ''); for (const bad of ['A1', 'AB12', 'A-1', 'ab1', '']) assert.equal(checkLetters(bad, 'VH-', rules, []), 'Use 3 letters or numbers.');
+  const fleet = [{ registration: 'VH-AB8' }], next = () => { const x = suggestLetters('AB8', 'VH-', rules, fleet); fleet.push({ registration: `VH-${x}` }); return x; }; assert.deepEqual([next(), next(), next()], ['AB9', 'ABA', 'ABB']);
+  for (let i = 0; i < 100; i++) assert.match(next(), new RegExp(rules.pattern)); assert.equal(new Set(fleet.map((a) => a.registration)).size, 104); assert.match(suggestLetters('TST', 'VH-', rules, [{ registration: 'VH-TST' }]), /^[A-Z]{3}$/);
+});
+test('registrations must be three characters and unique', () => {
   const fleet = [{ registration: 'ZK-TST' }];
   assert.ok(checkLetters('T1', 'ZK-', rules, [])); assert.ok(checkLetters('TST', 'ZK-', rules, fleet)); assert.equal(checkLetters('TSU', 'ZK-', rules, fleet), '');
   assert.equal(suggestLetters('TST', 'ZK-', rules, fleet), 'TSU'); assert.equal(suggestLetters('TSZ', 'ZK-', rules, [{ registration: 'ZK-TSZ' }]), 'TSA');
