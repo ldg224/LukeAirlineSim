@@ -29,6 +29,9 @@ test('a made-up card can’t take more than its share, or gates that aren’t fo
 test('one that was somebody else’s goes back with the last rent, and the Inbox says so', () => {
   const lost = gates(has, (w, copy, mine, out) => loseGate(w, copy, mine, out, mine.list[0].id)).save; assert.equal(lost.gates.list.length, 0); assert.equal(lost.cash - has.cash, rentOf(base, gatesAt(base, 'MEL').find((x) => x.id === g))); const words = wordsFor(worldFor(base, lost), lost, lost.notes.at(-1), {}); assert.match(words.title, /Another Airline/);
 });
+test('one given up soon after it was rented is free at once', async () => {
+  const s = store(), p = makeGates({ cloud: s.player('a'), now: () => 0, keptMs: 1e6 }), x = { at: 'MEL', gate: '1' }; await p.take(x, 'a-1'); await p.settle([{ by: 'a-1', list: [x] }]); await p.settle([{ by: 'a-1', list: [] }]); assert.equal(s.kept.size, 0);
+});
 // The store as config/firestore.rules makes it.
 function store() { const kept = new Map(); return { kept, player: (uid) => ({ account: () => ({ uid }), gatesOf: async (x) => [...kept].filter(([, by]) => by.startsWith(`${x}-`)).map(([key]) => key), claimGate: async (key, by) => { await null; if (!kept.has(key)) kept.set(key, by); return kept.get(key); }, dropGate: async (key) => { kept.delete(key); } }) }; }
 test('two who press Rent at the same moment can’t both have it', async () => {

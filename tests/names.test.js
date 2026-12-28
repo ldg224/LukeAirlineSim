@@ -17,4 +17,7 @@ test('airlines from before are written down, a new name frees the old one, and o
   await n.settle(old); assert.equal(s.kept.size, 3); assert.deepEqual(await n.take(air('New', 'O1', 'OLD'), 'a-1'), []); await n.settle(old); assert.ok(s.kept.has('name-new'));
   at = 100; await n.settle([{ airline: air('New', 'O1', 'OLD'), by: 'a-1' }]); assert.deepEqual([...s.kept.keys()].sort(), ['iata-O1', 'icao-OLD', 'name-new']);
 });
+test('a name given up soon after it was taken is free at once', async () => {
+  const s = store(), n = makeNames({ cloud: s.player('a'), now: () => 0, keptMs: 1e6 }), as = (name) => [{ airline: air(name, 'O1', 'OLD'), by: 'a-1' }]; await n.take(as('Two')[0].airline, 'a-1'); await n.settle(as('Two')); await n.settle(as('Three')); assert.ok(!s.kept.has('name-two') && s.kept.has('name-three'));
+});
 test('a code somebody already had before this stays theirs, and the game goes on', async () => { const s = store(); s.kept.set('iata-O1', 'b-1'); const n = makeNames({ cloud: s.player('a'), now: () => 0, keptMs: 10 }); await n.settle([{ airline: air('Old', 'O1', 'OLD'), by: 'a-1' }]); assert.equal(s.kept.get('iata-O1'), 'b-1'); assert.equal(s.kept.get('icao-OLD'), 'a-1'); });

@@ -13,6 +13,8 @@ export function makeGates({ cloud, now, keptMs }) {
     async settle(airlines) {
       const have = await known(), lost = [], needed = new Set(airlines.flatMap(({ list }) => list.map(gateName)));
       for (const { by, list } of airlines) for (const { at, gate } of list) { const key = gateName({ at, gate }); if (have.has(key)) continue; if (isMine(await cloud.claimGate(key, by))) have.add(key); else lost.push({ by, at, gate }); }
+      // Once an airline has it, it can be freed as soon as it is given up.
+      for (const key of needed) fresh.delete(key);
       for (const key of [...have]) if (!needed.has(key) && !(now() - (fresh.get(key) ?? -Infinity) < keptMs)) await drop(key);
       return lost;
     },

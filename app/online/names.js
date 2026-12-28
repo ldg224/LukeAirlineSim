@@ -21,6 +21,8 @@ export function makeNames({ cloud, now, keptMs }) {
     async settle(airlines) {
       const have = await known(), needed = new Map(airlines.flatMap(({ airline, by }) => nameKeys(airline).map(({ key }) => [key, by])));
       for (const [key, by] of needed) if (!have.has(key) && isMine(await cloud.claimNameFor(key, by))) have.add(key);
+      // Once an airline is called it, it can be freed as soon as it changes.
+      for (const key of needed.keys()) fresh.delete(key);
       for (const key of [...have]) if (!needed.has(key) && !(now() - (fresh.get(key) ?? -Infinity) < keptMs)) { await cloud.dropName(key); have.delete(key); fresh.delete(key); }
     },
   };
