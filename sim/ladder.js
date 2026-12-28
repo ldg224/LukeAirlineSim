@@ -87,12 +87,22 @@ export function roundsOf(world, save, season) {
 }
 // Among players each game works out its own airline's results, and the points come from putting everyone's side by side, so every player sees the same ladder. A result that came in too late counts for nothing. One of the player's own that hasn't gone up yet still shows.
 const beginsOn = (world, number) => firstDay(world) + (number - 1) * (world.ladder.weeks + world.ladder.breakWeeks) * WEEK.length;
+// Each player has one airline in the season, however many they run: their first. An airline is called by its player and when it began (idFor in sim/players.js).
+export function entersFor(all, id) {
+  const parts = (x) => { const at = x.lastIndexOf('-'); return { player: x.slice(0, at), began: Number(x.slice(at + 1)) }; }, { player } = parts(id);
+  return all.filter((x) => parts(x).player === player).reduce((a, b) => (parts(b).began < parts(a).began ? b : a), id);
+}
+const idsIn = (save) => [...Object.keys({ ...save.living.airlines, ...save.living.kin }), ...(save.living.me ? [save.living.me] : [])];
+// The airline that is in the season for this player: YOU, or the id of another of theirs.
+export function yourEntry(save) { const { me } = save.living; if (!inShared(save) || !me) return YOU; const id = entersFor(idsIn(save), me); return id === me ? YOU : id; }
 export const closesAt = (world, number, round) => (beginsOn(world, number) + round * WEEK.length) * DAY + world.ladder.closes.hours * HOUR;
+// Nobody's week is over before it is Monday in the furthest east, so a result from before then was made up.
+const opensAt = (world, number, round) => (beginsOn(world, number) + round * WEEK.length) * DAY - world.ladder.closes.earlyHours * HOUR;
 function together(world, save, number, mine) {
-  const { weeks, finalTimes } = world.ladder, sent = save.ladder?.sent ?? {}, others = Object.entries({ ...save.living.airlines, ...save.living.kin }).flatMap(([airline, x]) => x.rounds.filter((r) => r.season === number).map((r) => ({ airline, ...r })));
+  const { weeks, finalTimes } = world.ladder, sent = save.ladder?.sent ?? {}, ids = idsIn(save), isIn = yourEntry(save) === YOU, others = Object.entries({ ...save.living.airlines, ...save.living.kin }).filter(([airline]) => entersFor(ids, airline) === airline).flatMap(([airline, x]) => x.rounds.filter((r) => r.season === number).map((r) => ({ airline, ...r })));
   return Array.from({ length: weeks }, (_, i) => i + 1).flatMap((round) => {
-    const own = mine.find((x) => x.round === round)?.rows.find((x) => x.airline === YOU), me = save.living.me ?? YOU, closes = closesAt(world, number, round), at = sent[`${number}.${round}`];
-    const rows = [...(own && !(at > closes) ? [own] : []), ...others.filter((x) => x.round === round && x.at <= closes)].map(({ airline, people, values }) => ({ airline, key: airline === YOU ? me : airline, people, values }));
+    const own = mine.find((x) => x.round === round)?.rows.find((x) => x.airline === YOU), me = save.living.me ?? YOU, closes = closesAt(world, number, round), opens = opensAt(world, number, round), at = sent[`${number}.${round}`];
+    const rows = [...(own && isIn && !(at > closes) ? [own] : []), ...others.filter((x) => x.round === round && x.at >= opens && x.at <= closes)].map(({ airline, people, values }) => ({ airline, key: airline === YOU ? me : airline, people, values }));
     return rows.length ? [{ round, day: beginsOn(world, number) + round * WEEK.length, rows: score(world, rows, round === weeks ? finalTimes : 1) }] : [];
   });
 }
@@ -113,6 +123,7 @@ function finish(world, save, out) {
     top: table.slice(0, world.ladder.trophies).map(({ airline, points }) => ({ airline, points })),
     goals: goalsIn(world, season).filter((x) => progressOf(x, rounds).done).map((x) => x.id),
   });
+  if (yourEntry(save) !== YOU) return;
   out.tell('champion', { season, airline: table[0].airline, place: me?.place ?? table.length, of: table.length, points: me?.points ?? 0 });
 }
 export const fresh = () => ({ season: 0, scored: 0, rounds: [], past: [] });

@@ -22,7 +22,7 @@ export function checkFounding(input, rules, airports) {
 }
 // Nobody can start with a name or code another airline has, or change to one. now is the airline as it is, and it always keeps what it has.
 // This is kept out of checkFounding because opening a save uses that, and an airline has to open whatever codes others get later.
-const bare = (name) => String(name ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+export const bare = (name) => String(name ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 export function checkTaken(world, input, now = {}) {
   const problems = {}, twin = bare(input.name) && bare(input.name) !== bare(now.name) && airlinesIn(world).find((x) => bare(x.name) === bare(input.name)); if (twin) problems.name = `${twin.name} is another airline in the game. Choose another name.`;
   for (const id of ['iata', 'icao']) { const who = input[id] && input[id] !== now[id] && whoHasCode(world, input[id]); if (who) problems[id] = `${input[id]} belongs to ${who.name}. Choose another code.`; }

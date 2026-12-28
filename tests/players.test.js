@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import { checkTaken, foundAirline, bringForward, isUsableSave } from '../sim/airline.js'; import { act, advance } from '../sim/live.js'; import { marketToday } from '../sim/live.js';
 import { DAY, HOUR, WEEK } from '../sim/clock.js'; import { YOU } from '../sim/living-skies.js'; import { onlyThoseIn } from '../sim/living.js'; import { worldFor } from '../sim/faces.js';
 import { cardOf, facesIn, idFor, meet, metBy, readCard } from '../sim/players.js'; import { airlineOf, airlinesIn, airlinesAt, flightsOn, fleetOf } from '../sim/airlines.js'; import { planesOf } from '../sim/rival-planes.js';
-import { roundsOf, standings, closesAt } from '../sim/ladder.js'; import { everyAirline } from '../sim/world.js'; import { pack, unpack } from '../app/pack.js'; import { wordsFor } from '../sim/systems.js'; import { slotsTaken, timesAt } from '../sim/living-views.js';
+import { roundsOf, standings, closesAt, yourEntry } from '../sim/ladder.js'; import { everyAirline } from '../sim/world.js'; import { pack, unpack } from '../app/pack.js'; import { wordsFor } from '../sim/systems.js'; import { slotsTaken, timesAt } from '../sim/living-views.js';
 import { whoFlies } from '../sim/markets.js'; import { placesNow } from '../sim/race.js'; import { cantTake } from '../sim/market.js';
 import { storiesIn } from '../sim/newsroom.js';
 import { takeListing, startWeek } from './players-help.js';
@@ -55,6 +55,17 @@ test('everybody sees the same ladder, and a late result counts for nothing', () 
   let all = [flying('One Air', 'O1', 'ONE', 'MEL', 'SYD'), flying('Two Air', 'T2', 'TWO', 'BNE', 'SYD', 90), flying('Three Air', 'T3', 'THR', 'PER', 'ADL', 120)]; const monday = FIRST + W * DAY + 12 * HOUR; all = seeEach(all, FIRST + HOUR); all = seeEach(all.map((s) => fly(s, monday)), monday);
   const ladder = (s, i) => standings(roundsOf(base, s, { number: 1 })).map((x) => [x.airline === YOU ? idFor(`p${i}`, s) : x.airline, x.points, x.place]); assert.equal(ladder(all[0], 0).length, 3); assert.deepEqual(ladder(all[1], 1), ladder(all[0], 0)); assert.deepEqual(ladder(all[2], 2), ladder(all[0], 0));
   const now = closesAt(base, 1, 1) + HOUR, late = seeEach(all, now, { 0: stamps(all[0], monday), 1: stamps(all[1], monday), 2: stamps(all[2], now) }); for (const [i, s] of late.entries()) { assert.equal(ladder(s, i).length, 2); assert.deepEqual(ladder(s, i), ladder(late[0], 0)); }
+});
+test('a player with two airlines has one of them on the ladder, the same one for everybody', () => {
+  const monday = FIRST + W * DAY + 12 * HOUR, [one, other] = [flying('One Air', 'O1', 'ONE', 'MEL', 'SYD'), flying('Other Air', 'T2', 'TWO', 'BNE', 'SYD', 90)].map((s) => fly(s, monday)), second = { ...fly(startWeek(base, takeListing(base, begin('Two Air', 'O2', 'OTW', 'PER', FIRST - DAY), FIRST - DAY + HOUR), 'ADL', 100), monday) };
+  const card = (s, uid) => readCard(base, idFor(uid, s), JSON.parse(JSON.stringify({ ...cardOf(worldFor(base, s), s, monday), sent: stamps(s, monday) }))), sees = (s, uid, others, kin) => { const me = { id: idFor(uid, s), sent: stamps(s, monday), kin }, w = worldFor(base, metBy(base, s, others, me)), done = act(s, monday, w, 'living', (_, copy, out) => meet(w, copy, out, others, me)); assert.ok(!done.problem); return done.save; };
+  const views = [[one, 'p', [card(other, 'q')], [card(second, 'p')]], [second, 'p', [card(other, 'q')], [card(one, 'p')]], [other, 'q', [card(one, 'p'), card(second, 'p')], []]], seen = views.map((v) => sees(...v)), ladder = (s, uid) => standings(roundsOf(base, s, { number: 1 })).map((x) => [x.airline === YOU ? idFor(uid, s) : x.airline, x.points, x.place]);
+  const all = seen.map((s, i) => ladder(s, views[i][1])); assert.deepEqual(all[0].map(([id]) => id).sort(), [idFor('p', one), idFor('q', other)].sort()); assert.deepEqual(all[1], all[0]); assert.deepEqual(all[2], all[0]);
+  assert.deepEqual(seen.map(yourEntry), [YOU, idFor('p', one), YOU]);
+});
+test('a result from before its week was over counts for nothing', () => {
+  const monday = FIRST + W * DAY + 12 * HOUR; let all = [flying('One Air', 'O1', 'ONE', 'MEL', 'SYD'), flying('Two Air', 'T2', 'TWO', 'BNE', 'SYD', 90)].map((s) => fly(s, monday)); all = seeEach(all, monday, { 0: stamps(all[0], monday), 1: stamps(all[1], FIRST + 2 * DAY) });
+  assert.deepEqual(roundsOf(base, all[0], { number: 1 })[0].rows.map((x) => x.airline), [YOU]);
 });
 test('a whole season ends with one champion for everybody, live or caught up', () => {
   let all = seeEach([flying('One Air', 'O1', 'ONE', 'MEL', 'SYD'), flying('Two Air', 'T2', 'TWO', 'BNE', 'SYD', 90)], FIRST + HOUR), sent = [{}, {}]; for (let w = 1; w <= base.ladder.weeks; w++) { const at = FIRST + w * W * DAY + 14 * HOUR; all = all.map((s) => fly(s, at)); sent = sent.map((x, i) => ({ ...stamps(all[i], at), ...x })); all = seeEach(all, at, sent); }

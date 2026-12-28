@@ -7,6 +7,8 @@
   "keys": { "account": "lukeairlinesim.account", "sync": "lukeairlinesim.online", "left": "lukeairlinesim.left", "others": "lukeairlinesim.airline." },
   "passwordMin": 8,
   "pieces": { "least": 12000, "window": 48000, "most": 120000, "ahead": 24, "mix": 2654435761, "nameLetters": 16 },
+  "clockApartAbout": "The game runs on the store's time. When the computer's clock has moved this much more or less than the browser's stopwatch, in milliseconds, the time is asked for again: the computer slept, or somebody changed its clock",
+  "clockApartMs": 60000,
   "partsAtOnce": 20,
   "batchesAtOnce": 4,
   "closingLetters": 60000,
