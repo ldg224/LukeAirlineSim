@@ -103,7 +103,7 @@ test('no aircraft is in two places at once, and every turn at an airport is one 
   for (const id of ids) for (const x of planesAt(after, later, id, later.advancedTo)) { if (x.flight) assert.ok(x.flight.leavesAt <= later.advancedTo && x.flight.landsAt > later.advancedTo); if (x.next && x.flight) assert.equal(x.next.from, x.flight.to); }
 });
 test('the player finds the others there as they are, and only the people who are back', () => {
-  const id = [...weekOf(after, later, living.day).routes].filter(([x]) => backOn(after, living, routeCalled(world, x)) < 1).sort((a, b) => b[1].length - a[1].length)[0][0], [from, to] = id.split('-'), then = marketAt(world, begin(world), from, to, later.advancedTo, living.day), now = marketAt(after, later, from, to, later.advancedTo, living.day), r = routeCalled(world, id);
+  const id = [...weekOf(after, later, living.day).routes].map(([x]) => x).sort((a, b) => backOn(after, living, routeCalled(world, a)) - backOn(after, living, routeCalled(world, b)))[0], [from, to] = id.split('-'), then = marketAt(world, begin(world), from, to, later.advancedTo, living.day), now = marketAt(after, later, from, to, later.advancedTo, living.day), r = routeCalled(world, id);
   assert.ok(now.peopleAWeek < then.peopleAWeek); assert.ok(now.peopleAWeek > 0); assert.ok(now.rivalFlightsAWeek > 0); assert.equal(now.fare(airportOf(world, from), START), then.fare(airportOf(world, from), START)); assert.equal(routeId(from, to), r.id);
 });
 test('every page counts the rivals who really fly a route, and none on the first day', () => {
