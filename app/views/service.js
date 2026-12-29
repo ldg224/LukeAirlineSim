@@ -1,5 +1,5 @@
 // Service profiles: which flights get which profile, and the builder for what each cabin gets.
-// Changes wait here, on both pages, until the player saves them.
+// Changes wait here, on both pages, until the player saves them. They are kept as they are made (app/unsaved.js).
 import { esc, icon, placeName, profitChange } from '../dom.js';
 import { airportOf, routeId } from '../../sim/demand.js';
 import { planFor, changeService } from '../../sim/live.js';
@@ -10,18 +10,20 @@ import { firstPlanes, typeFacts, typeOf } from '../../sim/fleet.js';
 import { openRoutes } from '../../sim/open-routes.js';
 import { cleaningChoices, cleaningOf } from '../../sim/cabin-care.js';
 import { crewOn } from '../../sim/personnel.js';
+import { unsaved } from '../unsaved.js';
 
-// work is what the player has changed and not saved yet. It lasts while the game is open, so looking at another page loses nothing.
+// work is what the player has changed and not saved yet.
 let work = null, cabin = null;
 
 export function show(root, ctx, id) {
   const { world, save, fmt, fig, home } = ctx, { ui } = world.settings, rules = world.service, { classes } = world.cabin, { hours, bands, items } = rules, find = (list, key) => list.find((x) => x.id === key);
   // The same airline can be read again from the browser, for example when another tab is open, so this compares what was saved and not the object.
-  const saved = JSON.stringify([save.foundedAt, save.airline.iata, save.service]); if (work?.saved !== saved) work = { saved, service: save.service, match: false };
+  const saved = JSON.stringify([save.foundedAt, save.airline.iata, save.service]); const waiting = unsaved(ctx, 'service'); if (work?.saved !== saved) work = { saved, service: save.service, match: false, ...waiting.read(saved) };
   cabin ??= classes.at(-1).id;
   const city = (iata) => placeName(airportOf(world, iata)), count = hours.length, limit = (v, low, high) => Math.min(high, Math.max(low, Math.round(v) || 0)), profile = (key) => find(work.service.profiles, key), editing = profile(Number(id)) ? Number(id) : null, current = () => profile(editing), named = (key) => profile(key).name;
   const hm = (h) => { const m = Math.round(h * 60), rest = m % 60; return [m >= 60 && `${Math.floor(m / 60)} h`, (rest || !m) && `${rest} min`].filter(Boolean).join(' '); }, starts = (i) => (i ? `From ${hm(hours[i])}` : 'Every Flight'), spot = (h) => { const i = stepAt(rules, h), next = hours[i + 1] ?? rules.endHours; return ((i + Math.min(1, (h - hours[i]) / (next - hours[i]))) / count) * 100; };
   const range = (i) => (!i ? `Under ${hm(bands[i].untilHours)}` : bands[i].untilHours ? `${hm(bands[i - 1].untilHours)} to ${hm(bands[i].untilHours)}` : `Over ${hm(bands[i - 1].untilHours)}`), dirty = () => JSON.stringify(work.service) !== JSON.stringify(save.service);
+  const remember = () => waiting.write(saved, dirty() ? { service: work.service, match: work.match } : null), put = (service) => { work.service = service; remember(); };
 
   // The flights to show figures for: the airline's own routes, or the busiest places from home before it has any.
   const example = save.fleet[0] ?? firstPlanes(world).sort((x, y) => typeFacts(world, y.type).rangeKm - typeFacts(world, x.type).rangeKm)[0], flown = flownRoutes(save), crafts = save.fleet.map((a) => planFor(world, a, save).craft), stop = (ends, flights, plane) => { const [a, b] = ends[1] === home.iata ? [ends[1], ends[0]] : ends; return { id: routeId(a, b), a, b, flights, plane, craft: planFor(world, plane, save).craft, hours: routeHours(world, a, b) }; };
@@ -40,7 +42,7 @@ export function show(root, ctx, id) {
   let flight = editing === null ? null : busiest(stopsOf(editing)).id, asking = null, making = null, drag = null, timer = 0;
   const stops = () => stopsOf(editing), trip = () => stops().find((x) => x.id === flight) ?? stops()[0], piece = (p = current(), kind = cabin, at = trip()) => cabinOn(world, p, kind, at.craft, at.a, at.b), set = () => current().cabins[cabin], fitted = (kind) => crafts.some((c) => c.cabins.some((x) => x.class === kind));
   // Every change makes a new profile, because the rules remember what each one is worth.
-  function edit(change) { const p = structuredClone(current()); change(p, p.cabins[cabin]); work.service = { ...work.service, profiles: work.service.profiles.map((x) => (x.id === editing ? p : x)) }; }
+  function edit(change) { const p = structuredClone(current()); change(p, p.cabins[cabin]); put({ ...work.service, profiles: work.service.profiles.map((x) => (x.id === editing ? p : x)) }); }
 
   const bars = (v) => `<span class="sv-bars" aria-hidden="true">${Array.from({ length: rules.marks }, (_, i) => `<i style="--v:${Math.max(0, Math.min(1, v - i))}"></i>`).join('')}</span>`, mark = (v) => `<span class="sv-mark">${bars(v)}<em>${fmt.one(v)}</em></span>`;
   const choose = (attr, list, now, label) => `<select ${attr} aria-label="${label}">${list.map(([v, n]) => `<option value="${v}" ${String(v) === String(now) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`, everyProfile = () => work.service.profiles.map((p) => [p.id, p.name]);
@@ -161,7 +163,7 @@ export function show(root, ctx, id) {
     tried = changed ? tryService(world, save, work.service, now, work.match) : { by: 0, fares: {} };
     const fares = changed && !work.match ? matchedFares(world, save, work.service, now) : tried.fares, routeOf = (key) => save.routes.find((r) => r.id === key), moves = Object.entries(fares).map(([key, x]) => x.fares[0] - routeOf(key).fares[0]), leaving = Object.keys(fares).filter((key) => !routeOf(key).own).length, up = Math.round(moves.reduce((n, x) => n + x, 0) / Math.max(1, moves.length)), mixed = moves.some((x) => x * up < 0);
     const by = tried.by === null ? null : Math.round(tried.by / ui.changeStep) * ui.changeStep, said = by === null || (unused && !by) ? null : profitChange(fmt, by, weekProfit(world, save, now), ui.changeStep), quiet = unused && !by, plane = tried.problem && save.fleet.find((a) => a.id === tried.aircraft).registration;
-    const hint = tried.problem ? `This needs more time on the ground, and ${esc(plane)}'s week has no room for it. Move its flights apart in Routes first, choose a quicker clean, or serve less on short flights.` : quiet ? (work.service.bands.includes(editing) ? 'It starts when you fly a route this long.' : changed ? 'Save it, then choose its flights under All Profiles.' : 'Choose its flights under All Profiles.') : changed ? 'Starts with seats sold from now on.' : '';
+    const hint = tried.problem ? `This needs more time on the ground, and ${esc(plane)}'s week has no room for it. Move its flights apart in Routes first, choose a quicker clean, or serve less on short flights.` : quiet ? (work.service.bands.includes(editing) ? 'It starts when you fly a route this long.' : changed ? 'Save it, then choose its flights under All Profiles.' : 'Choose its flights under All Profiles.') : changed ? 'Your changes are kept as you make them. They start with seats sold after you save.' : '';
     const raise = moves.length && up && !tried.problem ? `<label class="tick sv-match"><input type="checkbox" data-match ${work.match ? 'checked' : ''}><span>${mixed ? 'Move Fares to Match' : `${up > 0 ? 'Raise' : 'Lower'} Fares to Match`}<small>${mixed ? 'By what people will now pay' : `By about ${fmt.money(Math.abs(up))} ${moves.length > 1 ? `on ${fmt.count(moves.length, 'route', 'routes')}` : 'each way'}`}${leaving ? `. ${leaving === moves.length ? (leaving > 1 ? 'They stop' : 'It stops') : `${fmt.whole(leaving)} of them ${leaving > 1 ? 'stop' : 'stops'}`} following the airline's fare` : ''}.</small></span></label>` : '', phone = ctx.isPhone();
     box.innerHTML = `<div class="likely"><small>${said ? said.label : 'Profit a Week'}</small>${by === null ? '<p class="bad">A Week No Longer Fits</p>' : quiet ? '<p>No flights use this yet.</p>' : `<div class="range ${by < 0 ? 'is-loss' : ''}">${fig(said.figure)}</div><p class="hint">${said.both}</p>`}</div>${phone ? '' : raise || '<span></span>'}
     <div class="begin">${phone ? raise : ''}<div class="actions">${changed ? '<button type="button" class="button" data-undo>Undo</button>' : ''}<button type="button" class="button is-main" data-save ${changed && !tried.problem ? '' : 'disabled'}><span>Save Changes</span></button></div><p class="hint ${tried.problem ? 'bad' : ''}">${hint}</p><p class="answer"><small>${quiet ? 'Used On' : said ? said.label : 'Profit a Week'}</small><b class="${by === null || by < 0 ? 'bad' : ''}">${by === null ? 'A Week No Longer Fits' : quiet ? 'No Flights Yet' : said.figure}</b>${said ? `<small>${said.both}</small>` : ''}</p></div>`;
@@ -179,7 +181,7 @@ export function show(root, ctx, id) {
     if (editing === null) list(); else builder();
     if (key) root.querySelector(`[${attr(key)}="${f[key]}"]${extra}`)?.focus({ preventScroll: true });
   }
-  const change = (next) => { work.service = { ...work.service, ...next }; }, shut = () => { making = null; asking = null; }, typedName = () => root.querySelector('.make input').value;
+  const change = (next) => put({ ...work.service, ...next }), shut = () => { making = null; asking = null; }, typedName = () => root.querySelector('.make input').value;
 
   function onClick(e) {
     const t = e.target.closest('button, [data-shut]'), d = t?.dataset ?? {};
@@ -191,24 +193,24 @@ export function show(root, ctx, id) {
     else if (d.cabin) cabin = d.cabin; else if (d.flight) flight = d.flight;
     else if (d.on) edit((_, c) => { const s = c.items[d.on]; s.on = !s.on; }); else if (d.pay) edit((_, c) => { c.items[d.pay].sale = d.sale === '1'; }); else if (d.style) edit((_, c) => { c.items[d.style].style = Number(d.n); }); else if (d.flag) edit((_, c) => { c[d.flag] = !c[d.flag]; }); else if (d.wifi) edit((_, c) => { c.wifi = d.wifi; }); else if (d.bags) edit((_, c) => { c.bags = Number(d.bags); }); else if (d.clean) edit((x) => { x.cleaning = d.clean; }); else if (d.board) edit((x) => { x.boarding = d.board; });
     else if (d.bar) { const { free, sale } = rules.bars[Number(d.bar)]; edit((_, c) => { for (const key of barItems) Object.assign(c.items[key], { on: free.includes(key) || sale.includes(key), sale: sale.includes(key) }); }); }
-    else if (d.undo !== undefined) { work = null; if (editing !== null && !find(save.service.profiles, editing)) ctx.go('#service'); else ctx.redraw(); return; } else if (d.save !== undefined) { keep(); return; }
-    else if (d.remove !== undefined || d.add) { const kind = d.add ?? cabin, p = leaveOut(world, current(), kind, !d.add); work.service = { ...work.service, profiles: work.service.profiles.map((x) => (x.id === editing ? p : x)) }; if (d.add) cabin = kind; }
+    else if (d.undo !== undefined) { work = null; waiting.write(saved, null); if (editing !== null && !find(save.service.profiles, editing)) ctx.go('#service'); else ctx.redraw(); return; } else if (d.save !== undefined) { keep(); return; }
+    else if (d.remove !== undefined || d.add) { const kind = d.add ?? cabin, p = leaveOut(world, current(), kind, !d.add); put({ ...work.service, profiles: work.service.profiles.map((x) => (x.id === editing ? p : x)) }); if (d.add) cabin = kind; }
     else if (d.delete !== undefined) {
       const { name } = current(), was = work.service, next = withoutProfile(was, editing); if (next === was) { ctx.notice(`${name} is your only profile, and every flight needs one. Make a new one first, then delete this.`); return; }
-      const moved = bands.filter((_, i) => was.bands[i] === editing).map((b) => b.name); work.service = next;
+      const moved = bands.filter((_, i) => was.bands[i] === editing).map((b) => b.name); put(next);
       ctx.notice(`${name} is taken off the list.${moved.length ? ` ${moved.length === bands.length ? 'All' : new Intl.ListFormat('en').format(moved)} flights now get ${named(next.bands[was.bands.indexOf(editing)])}.` : ''} Save your changes to finish.`); ctx.go('#service'); return; } else return;
     draw();
   }
   function keep() {
     const done = changeService(save, work.service, ctx.now(), world, work.match ? tried.fares : {}); if (done.problem) { drawBar(); return; }
-    Object.assign(save, done.save); work = null; ctx.keep(); ctx.notice('Your changes are saved.'); ctx.redraw();
+    Object.assign(save, done.save); work = null; waiting.write(saved, null); ctx.keep(); ctx.notice('Your changes are saved.'); ctx.redraw();
   }
   function onSubmit(e) { e.preventDefault(); const name = typedName().trim(), key = work.service.nextId; if (!name) return; change({ nextId: key + 1, profiles: [...work.service.profiles, fresh(key, name, making.from)] }); ctx.go(`#service/${key}`); }
   function onChange(e) {
     const t = e.target, d = t.dataset;
     if (d.band) change({ bands: work.service.bands.map((x, i) => (i === Number(d.band) ? Number(t.value) : x)) }); else if (d.own !== undefined) { const { [asking]: _, ...own } = work.service.own; if (Number(t.value)) own[asking] = Number(t.value); change({ own }); asking = null; }
     else if (d.tick) { const [key, what] = d.tick.split('.'); edit((_, c) => { c.items[key][what] = t.checked; }); } else if (d.pick) { const [key, what] = d.pick.split('.'); edit((_, c) => { c.items[key][what] = Number(t.value); }); } else if (d.copy !== undefined && t.value) edit((p) => { p.cabins[cabin] = { ...structuredClone(p.cabins[t.value]), lounge: tierNow(p, t.value) }; }); else if (d.lounge !== undefined) edit((_, c) => { c.lounge = Number(t.value) || null; });
-    else if (d.pickFlight !== undefined) flight = t.value; else if (d.match !== undefined) { work.match = t.checked; drawBar(); root.querySelector('[data-match]')?.focus(); return; } else { if (d.name !== undefined && !t.value.trim()) { t.value = current().name; ctx.notice(`A profile needs a name, so this one is still ${current().name}.`); } if (t.type === 'number') t.value = d.fee ? current()[d.fee] : d.price ? set().items[d.price].price : set().wifiPrice; return; }
+    else if (d.pickFlight !== undefined) flight = t.value; else if (d.match !== undefined) { work.match = t.checked; remember(); drawBar(); root.querySelector('[data-match]')?.focus(); return; } else { if (d.name !== undefined && !t.value.trim()) { t.value = current().name; ctx.notice(`A profile needs a name, so this one is still ${current().name}.`); } if (t.type === 'number') t.value = d.fee ? current()[d.fee] : d.price ? set().items[d.price].price : set().wifiPrice; return; }
     draw();
   }
   function onInput(e) {

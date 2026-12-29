@@ -7,6 +7,7 @@ import { refused } from '../week.js';
 import { renumberWrong } from '../numbers.js';
 import { placeBox } from '../planner.js';
 import { newFlight } from '../new-flight.js';
+import { unsaved } from '../unsaved.js';
 import { askToClose } from '../close-route.js';
 import { makeDemandBars } from '../demand-bars.js';
 import { makeBeforeOpen } from '../before-open.js';
@@ -29,7 +30,9 @@ export function showRoute(root, ctx, id) {
   const usualHere = { ends, fares: usual };
   // The fares on show. They are only the route's once the player saves them.
   const routeFares = () => { const r = ctx.save.routes.find((x) => x.id === key) ?? usualHere; return { ends, fares: [...r.fares], ...(r.byDay && { byDay: { ...r.byDay } }) }; };
-  let fares = routeFares(), touched = false, picked = null, popDay = null, filled = null, panel = null, trying = null, bars = null, before = null, naming = null; // naming is { n, text } while a flight number is being changed.
+  // Changed fares wait in the browser too (app/unsaved.js), so a refresh doesn't lose them.
+  const waiting = unsaved(ctx, `fares ${key}`), left = open && waiting.read('');
+  let fares = left ? left.fares : routeFares(), touched = Boolean(left), picked = left ? left.picked : null, popDay = null, filled = null, panel = null, trying = null, bars = null, before = null, naming = null; // naming is { n, text } while a flight number is being changed.
 
   root.innerHTML = `<div class="page">
   <section class="card route-top"><div class="route-text"><p class="crumb"><a href="#routes">${icon('arrow-left')}All Routes</a></p>
@@ -144,7 +147,7 @@ export function showRoute(root, ctx, id) {
     $('.own-fares').hidden = !notes.length; $('.own-fares').textContent = notes.join(' ');
     const follows = airlineFares(world, save, ends, now).join() === fares.fares.join(); $('[data-follow]').hidden = follows || !save.routes.some((r) => r.id === key); if (follows) for (const x of all('[data-against]')) x.textContent = "The Airline's Fare";
     // Fares can only be saved once the route has flights: a new route takes the fares it starts with.
-    $('.fare-actions').hidden = !touched; $('[data-save-fares]').hidden = !save.routes.some((r) => r.id === key);
+    waiting.write('', touched ? { fares, picked } : null); $('.fare-actions').hidden = !touched; $('[data-save-fares]').hidden = !save.routes.some((r) => r.id === key);
     const say = (x) => { const n = Math.round((x - 1) * 100); return n && flying ? `<b class="${n > 0 ? 'good' : 'bad'}">${Math.abs(n)}% ${n > 0 ? 'More' : 'Fewer'} Passengers</b>` : '<b>No Change</b>'; }, served = profileOn(world, save, ...ends);
     $('.reasons').innerHTML = flying ? `<div><dt>Effect of Your Fares</dt><dd>${say(f.fareEffect)}</dd></div><div><dt>Effect of Your Times</dt><dd>${say(f.timeEffect)}</dd></div><div><dt>Effect of Your Service: ${esc(served.name)}</dt><dd>${say(f.serviceEffect)}</dd></div>` : '<div><dt>Add a flight to see what draws passengers.</dt></div>';
     $('.cabin-fill').innerHTML = f?.seats ? `<h3>How Full Each Cabin Gets</h3>${world.cabin.classes.filter((c) => f.cabins[c.id]?.seats).map((c) => { const { sold, seats } = f.cabins[c.id]; return `<div style="--c:var(--class-${c.id})"><span>${esc(c.name)}</span><b>${fmt.percent(sold / seats)}</b><span class="meter"><i style="--v:${sold / seats}"></i></span><small>${fmt.whole(Math.round(sold))} of ${fmt.whole(seats)} Seats</small></div>`; }).join('')}` : '';
@@ -186,7 +189,7 @@ export function showRoute(root, ctx, id) {
     else if (d.shut !== undefined) { popDay = null; draw(); }
     else if (d.follow !== undefined) { fares.fares = airlineFares(world, ctx.save, ends, now); touched = true; holdDays(); draw(); }
     else if (d.undo !== undefined) { touched = false; picked = null; popDay = null; draw(); }
-    else if (d.saveFares !== undefined) { Object.assign(ctx.save, setRouteFares(ctx.save, key, fares, ctx.now(), world).save); ctx.keep(); ctx.refreshMenu(); touched = false; picked = null; popDay = null; ctx.redraw(); }
+    else if (d.saveFares !== undefined) { Object.assign(ctx.save, setRouteFares(ctx.save, key, fares, ctx.now(), world).save); ctx.keep(); ctx.refreshMenu(); touched = false; picked = null; popDay = null; waiting.write('', null); ctx.redraw(); }
     else if (popDay && !e.target.closest('.pop, .fares')) { popDay = null; draw(); }
   }
   const same = () => $('[data-same]');

@@ -36,7 +36,7 @@ export async function openOnline(root, { world, fmt, now, notice, newer }) {
   const unsaved = () => Boolean(sync) && isWaiting(sync.note()), show = () => { for (const look of watchers) look(); };
 
   // Forgets who is signed in, and loads the page again so nothing of theirs stays on the screen.
-  function goodbye(gone) { closing = true; store(keys.account, gone ? { gone } : null); for (const key of [game.seenKey, game.foldKey, keys.left]) writeText(key, null); location.reload(); }
+  function goodbye(gone) { closing = true; store(keys.account, gone ? { gone } : null); for (const key of [game.seenKey, game.foldKey, keys.left, ...(gone ? [game.unsavedKey] : [])]) writeText(key, null); location.reload(); }
   // Links in emails open the game with what they are for in the address.
   async function followLink() {
     const asked = new URLSearchParams(location.search), mode = asked.get('mode'), code = asked.get('oobCode'); if (!mode || !code) return '';

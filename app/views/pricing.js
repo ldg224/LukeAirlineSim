@@ -2,6 +2,7 @@
 import { esc, icon, pill, placeName, pageHead, profitChange } from '../dom.js';
 import { weekProfit } from '../../sim/routes.js';
 import { airportOf } from '../../sim/demand.js';
+import { unsaved } from '../unsaved.js';
 import { DAY, WEEK } from '../../sim/clock.js';
 import { cabinFare, cabinPercent } from '../../sim/seating.js';
 import { usualTimes } from '../../sim/service.js';
@@ -18,7 +19,8 @@ export function show(root, ctx) {
   const { world, fmt, fig, isPhone } = ctx, { pricing: rules, cabinFares } = world, save = () => ctx.save, now = () => ctx.now(), city = (iata) => esc(placeName(airportOf(world, iata))), nameOf = (route) => `${city(route.ends[0])} to ${city(route.ends[1])}`;
   const last = world.cabin.classes.at(-1), routeOf = (id) => save().routes.find((r) => r.id === id), today = () => Math.floor(now() / DAY);
   if (!routeRows(world, save(), now()).length) { root.innerHTML = `<div class="page">${pageHead('Pricing', 'What every seat sells for, by cabin, route and date.')}<section class="card"><header class="card-head"><h2>Nothing for Sale Yet</h2></header><p class="empty">Fares appear here once an aircraft with seats has a week of flights. Look in the menu under Network, in Routes.</p></section></div>`; return; }
-  if (kept?.founded !== save().foundedAt) kept = { founded: save().foundedAt, draft: draftOf(save()), scope: '', ticked: new Set(), date: null };
+  const waiting = unsaved(ctx, 'pricing'), from = () => JSON.stringify([save().pricing.cabins, save().pricing.routes]);
+  if (kept?.founded !== save().foundedAt) kept = { founded: save().foundedAt, draft: { ...draftOf(save()), ...waiting.read(from()) }, scope: '', ticked: new Set(), date: null };
   kept.draft = { ...kept.draft, flights: draftOf(save()).flights }; // A flight's own fare is set on its own page, so they are always the saved ones here.
   const same = () => JSON.stringify([kept.draft.cabins, kept.draft.routes]) === JSON.stringify([save().pricing.cabins, save().pricing.routes]) && !Object.keys(kept.draft.fares).length;
   // Every cabin of the airline moved together. Routes and flights with a fare of their own stay as they are.
@@ -90,8 +92,8 @@ export function show(root, ctx) {
   }
 
   function drawBar() {
-    const bar = $('.pr-bar'), changed = !same(); bar.hidden = !changed; if (!changed) return; const by = Math.round(tryDraft(world, save(), kept.draft, now()) / 100) * 100, said = profitChange(fmt, by, weekProfit(world, save(), now()), 100);
-    bar.innerHTML = `<div class="likely"><small>${said.label}</small><div class="range ${by < 0 ? 'is-loss' : ''}">${fig(said.figure)}</div><p class="hint">${said.both}</p></div><p class="hint">Flights already on sale change too. Anyone who has booked keeps their price.</p><div class="begin"><div class="actions"><button type="button" class="button" data-undo>Undo</button><button type="button" class="button is-main" data-save><span>Save Fares</span></button></div><p class="answer"><small>${said.label}</small><b class="${by < 0 ? 'bad' : ''}">${said.figure}</b><small>${said.both}</small></p></div>`;
+    const bar = $('.pr-bar'), changed = !same(), { cabins, routes, fares } = kept.draft; waiting.write(from(), changed ? { cabins, routes, fares } : null); bar.hidden = !changed; if (!changed) return; const by = Math.round(tryDraft(world, save(), kept.draft, now()) / 100) * 100, said = profitChange(fmt, by, weekProfit(world, save(), now()), 100);
+    bar.innerHTML = `<div class="likely"><small>${said.label}</small><div class="range ${by < 0 ? 'is-loss' : ''}">${fig(said.figure)}</div><p class="hint">${said.both}</p></div><p class="hint">Your changes are kept until you save them. Flights already on sale change too. Anyone who has booked keeps their price.</p><div class="begin"><div class="actions"><button type="button" class="button" data-undo>Undo</button><button type="button" class="button is-main" data-save><span>Save Fares</span></button></div><p class="answer"><small>${said.label}</small><b class="${by < 0 ? 'bad' : ''}">${said.figure}</b><small>${said.both}</small></p></div>`;
   }
   const count = () => { after = same() ? before : routeRows(world, withFares(save(), kept.draft, world, now()), now()); }, redraw = () => { count(); drawCabins(); drawRoutes(); drawBar(); };
   function drawAll() { before = routeRows(world, save(), now()); redraw(); drawYear(); drawDates(); drawForm(); }

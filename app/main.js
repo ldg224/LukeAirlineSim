@@ -107,7 +107,7 @@ const homeLine = (at) => `${save.airline.iata} · ${placeName(at)} (${at.iata})`
 // Swaps in another airline, or none at all.
 function take(next) {
   save = opening(next && bringForward(next, world));
-  if (save) { keep(); markSeen(); } else { sisters.clear(); for (const key of ['seenKey', 'foldKey']) putRaw(world.settings.game[key], null); online?.changed(); players?.closed(online.isEmpty); }
+  if (save) { keep(); markSeen(); } else { sisters.clear(); for (const key of ['seenKey', 'foldKey', 'unsavedKey']) putRaw(world.settings.game[key], null); online?.changed(); players?.closed(online.isEmpty); }
 }
 // Flies the airline a long way on, a stretch at a time, with a window that says how far it has come if it takes a while. Gives nothing if the airline was changed before it was done, here, in another tab or on another device.
 async function flyOn(steps, until) {

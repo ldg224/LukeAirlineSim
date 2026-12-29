@@ -1,6 +1,7 @@
 // The airline's lounges, and the builder for a new one or a refit. #lounges is the list, #lounges/tiers who may come in, #lounges/new the builder and #lounges/3 one that is already there.
 import { esc, icon, pill, placeName, pageHead } from '../dom.js';
 import { tabbedHead } from '../page-tabs.js';
+import { unsaved } from '../unsaved.js';
 import { airportOf } from '../../sim/demand.js';
 import { daysSince } from '../../sim/live.js';
 import { weekByRoute } from '../../sim/routes.js';
@@ -45,9 +46,12 @@ export function show(root, ctx, id) {
 
   // The builder. kept holds the design while the game is open.
   const old = () => list().find((x) => String(x.id) === id);
+  // The design is kept as it is drawn (app/unsaved.js), from the lounge as it stands.
+  const waiting = unsaved(ctx, `lounge ${id}`), from = () => { const x = old(); return x ? JSON.stringify([x.name, x.tier, x.role, x.terminal, designOf(x)]) : ''; };
   function start() {
     const x = old(), key = `${ctx.save.foundedAt} ${id}`; if (kept?.key === key) return; const first = rules.starts[1], at = flown[0], main = rules.roles[0].id;
     kept = x ? { key, at: x.at, name: x.name, tier: x.tier, role: x.role, terminal: x.terminal, ...designOf(x) } : { key, at, name: [ctx.save.airline.name, placeName(airportOf(world, at))].map((n) => `${n} Lounge`).find((n) => n.length <= rules.nameLength) ?? 'Lounge', tier: tiers()[Math.min(1, tiers().length - 1)].id, role: main, terminal: busiestTerminal(at, main), ...designOf(first) };
+    const mine = waiting.read(from()); if (mine && flown.includes(mine.at) && tiers().some((t) => t.id === mine.tier)) Object.assign(kept, mine);
   }
   // Flights at an airport, kept while the builder is open because the plan of the week can't change here.
   const pasts = new Map(), past = (at, which) => { const key = `${at} ${which}`; if (!pasts.has(key)) pasts.set(key, flightsPast(world, ctx.save, at, which, ctx.now())); return pasts.get(key); };
@@ -96,26 +100,27 @@ export function show(root, ctx, id) {
   const $ = (s) => root.querySelector(s), refresh = () => { $('[data-side]').innerHTML = sideCard(); $('[data-floor]').innerHTML = floor(); $('[data-advice]').innerHTML = advice(); $('[data-who]').textContent = who(); for (const b of root.querySelectorAll('[data-start]')) b.setAttribute('aria-pressed', same(rules.starts.find((s) => s.id === b.dataset.start))); };
   const building = id !== undefined && (id === 'new' ? flown.length > 0 : Boolean(old())); if (building) start();
   const draw = building ? drawBuilder : id === 'tiers' ? drawTiers : drawList, words = { name: 'Give the tier a name.', tiers: `You can have up to ${fmt.whole(rules.mostTiers)} tiers.`, used: 'A lounge still has this tier.', cash: "There isn't enough cash.", most: 'This terminal has no room for another of your lounges.', design: 'There is no room left for seats.' };
+  const hold = () => { const { key, ...mine } = kept; waiting.write(from(), mine); };
   const facts = () => ({ at: kept.at, name: kept.name.trim(), tier: kept.tier, role: kept.role, terminal: kept.terminal, design: designOf(kept) });
   const change = (what) => { const { problem } = ctx.act('lounges', what) ?? {}; if (problem) ctx.notice(words[problem.kind]); draw(); return !problem; };
   function onClick(e) {
     const d = e.target.closest('button')?.dataset; if (!d) return; const x = old();
     if ('new' in d) ctx.go('lounges/new'); else if ('tiers' in d) ctx.go('lounges/tiers'); else if (d.filter) { view.filter = d.filter; drawList(); $(`[data-filter="${d.filter}"]`).focus({ preventScroll: true }); }
     else if (d.up || d.down) { const key = d.up ? 'up' : 'down'; if (change((mine, save, out) => moveTier(world, save, mine, out, Number(d[key]), d.up ? 1 : -1))) $(`[data-${key}="${d[key]}"]:enabled`)?.focus({ preventScroll: true }); } else if (d.drop) change((mine, save, out) => deleteTier(world, save, mine, out, Number(d.drop)));
-    else if (d.sizeTo) { kept.area = Number(d.sizeTo); drawBuilder(); $('#lo-area').focus({ preventScroll: true }); }
+    else if (d.sizeTo) { kept.area = Number(d.sizeTo); hold(); drawBuilder(); $('#lo-area').focus({ preventScroll: true }); }
     else if (d.open) ctx.go(`lounges/${d.open}`);
-    else if (d.start) { const s = rules.starts.find((o) => o.id === d.start); Object.assign(kept, designOf(s), { role: s.role ?? rules.roles[0].id }); if (kept.terminal) kept.terminal = busiestTerminal(kept.at, kept.role); drawBuilder(); $(`[data-start="${d.start}"]`).focus({ preventScroll: true }); }
-    else if ('build' in d) { const done = ctx.act('lounges', (mine, save, out) => (x ? refitLounge(world, save, mine, out, x.id, facts()) : buildLounge(world, save, mine, out, facts()))); if (done.problem) return ctx.notice(words[done.problem.kind]); const n = loungeFacts(world, kept).days; kept = null; ctx.notice(x ? `Refit started. It opens again in ${days(n)}.` : `Building has started. It opens in ${days(n)}.`); ctx.go('lounges'); }
-    else if ('admit' in d) { if (!kept.name.trim()) return ctx.notice('Give the lounge a name.'); ctx.act('lounges', (mine, save, out) => { admit(world, save, mine, out, x.id, facts()); }); drawBuilder(); ctx.notice('Saved.'); }
+    else if (d.start) { const s = rules.starts.find((o) => o.id === d.start); Object.assign(kept, designOf(s), { role: s.role ?? rules.roles[0].id }); if (kept.terminal) kept.terminal = busiestTerminal(kept.at, kept.role); hold(); drawBuilder(); $(`[data-start="${d.start}"]`).focus({ preventScroll: true }); }
+    else if ('build' in d) { const done = ctx.act('lounges', (mine, save, out) => (x ? refitLounge(world, save, mine, out, x.id, facts()) : buildLounge(world, save, mine, out, facts()))); if (done.problem) return ctx.notice(words[done.problem.kind]); const n = loungeFacts(world, kept).days; kept = null; waiting.write('', null); ctx.notice(x ? `Refit started. It opens again in ${days(n)}.` : `Building has started. It opens in ${days(n)}.`); ctx.go('lounges'); }
+    else if ('admit' in d) { if (!kept.name.trim()) return ctx.notice('Give the lounge a name.'); ctx.act('lounges', (mine, save, out) => { admit(world, save, mine, out, x.id, facts()); }); if (JSON.stringify(designOf(old())) === JSON.stringify(designOf(kept))) waiting.write('', null); else hold(); drawBuilder(); ctx.notice('Saved.'); }
     else if ('close' in d) { $('[data-closing]').innerHTML = `<button type="button" class="button is-bad" data-sure>${icon('trash')}Yes, Close It</button><button type="button" class="button" data-keep>Keep It</button>`; $('[data-keep]').focus({ preventScroll: true }); } else if ('keep' in d) drawBuilder();
-    else if ('sure' in d) { ctx.act('lounges', (mine, save, out) => { closeLounge(world, save, mine, out, x.id); }); kept = null; ctx.notice('Lounge closed.'); ctx.go('lounges'); }
+    else if ('sure' in d) { ctx.act('lounges', (mine, save, out) => { closeLounge(world, save, mine, out, x.id); }); kept = null; waiting.write('', null); ctx.notice('Lounge closed.'); ctx.go('lounges'); }
   }
   let wait; const soon = () => { clearTimeout(wait); wait = setTimeout(refresh, world.settings.ui.settleMs); };
   function onInput(e) {
     const { dataset: d, value, checked, id: which } = e.target; if (!building) return;
     if (d.slide) { const { least = 0, most } = d.slide === 'showers' ? { most: rules.showers.most } : rules[d.slide]; kept[d.slide] = Number(value); e.target.style.setProperty('--v', (kept[d.slide] - least) / (most - least)); $(`[data-out="${d.slide}"]`).textContent = d.slide === 'showers' ? (kept.showers ? fmt.whole(kept.showers) : 'None') : d.slide === 'area' ? `${fmt.whole(kept.area)} m²` : `${fmt.one(kept.space)} m²`; }
-    else if (d.pick) kept[d.pick] = Number(value); else if (d.role) kept.role = d.role; else if (d.extra) kept.extras = rules.extras.map((o) => o.id).filter((o) => (o === d.extra ? checked : kept.extras.includes(o))); else if (which === 'lo-name') kept.name = value; else if (which === 'lo-at') { kept.at = value; kept.terminal = busiestTerminal(value, kept.role); drawBuilder(); $('#lo-at').focus({ preventScroll: true }); return; } else if (which === 'lo-terminal') kept.terminal = value; else if (which === 'lo-tier') kept.tier = Number(value); else return;
-    if (d.slide === 'showers') $('[data-grades]').innerHTML = grades();
+    else if (d.pick) kept[d.pick] = Number(value); else if (d.role) kept.role = d.role; else if (d.extra) kept.extras = rules.extras.map((o) => o.id).filter((o) => (o === d.extra ? checked : kept.extras.includes(o))); else if (which === 'lo-name') kept.name = value; else if (which === 'lo-at') { kept.at = value; kept.terminal = busiestTerminal(value, kept.role); hold(); drawBuilder(); $('#lo-at').focus({ preventScroll: true }); return; } else if (which === 'lo-terminal') kept.terminal = value; else if (which === 'lo-tier') kept.tier = Number(value); else return;
+    if (d.slide === 'showers') $('[data-grades]').innerHTML = grades(); hold();
     soon();
   }
   // On the tiers page and the list, a choice counts once it is made.
