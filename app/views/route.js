@@ -4,7 +4,7 @@ import { esc, icon, pill, placeName } from '../dom.js';
 import { named } from '../tail.js';
 import { createLiveMap } from '../livemap.js';
 import { refused } from '../week.js';
-import { renumberWrong } from '../numbers.js';
+import { numberEditor } from '../numbers.js';
 import { placeBox } from '../planner.js';
 import { newFlight } from '../new-flight.js';
 import { unsaved } from '../unsaved.js';
@@ -17,7 +17,6 @@ import { flightsBetween, refMonday } from '../../sim/timetable.js';
 import { airlineFares, planFor, marketToday, fareOn, hoursLeftAt, homeZone, setRouteFares } from '../../sim/live.js';
 import { workShare, profileOn } from '../../sim/service.js';
 import { limitFor, wayForward } from '../../sim/rights.js';
-import { numberProblem, renumber } from '../../sim/network.js';
 import { routeChecks, forecast, peopleIn, routeWeeks, whoCarries } from '../../sim/routes.js';
 import { isOpen, openRoute, openingFee, planesFor, flightsOnRoute, weekFor } from '../../sim/new-flight.js';
 
@@ -32,7 +31,7 @@ export function showRoute(root, ctx, id) {
   const routeFares = () => { const r = ctx.save.routes.find((x) => x.id === key) ?? usualHere; return { ends, fares: [...r.fares], ...(r.byDay && { byDay: { ...r.byDay } }) }; };
   // Changed fares wait in the browser too (app/unsaved.js), so a refresh doesn't lose them.
   const waiting = unsaved(ctx, `fares ${key}`), left = open && waiting.read('');
-  let fares = left ? left.fares : routeFares(), touched = Boolean(left), picked = left ? left.picked : null, popDay = null, filled = null, panel = null, trying = null, bars = null, before = null, naming = null; // naming is { n, text } while a flight number is being changed.
+  let fares = left ? left.fares : routeFares(), touched = Boolean(left), picked = left ? left.picked : null, popDay = null, filled = null, panel = null, trying = null, bars = null, before = null;
 
   root.innerHTML = `<div class="page">
   <section class="card route-top"><div class="route-text"><p class="crumb"><a href="#routes">${icon('arrow-left')}All Routes</a></p>
@@ -76,10 +75,7 @@ export function showRoute(root, ctx, id) {
     const flights = flightsBetween(planFor(world, plane, ctx.save), weekFor(ctx.save, line.aircraft), monday * DAY, (monday + 2 * WEEK.length) * DAY);
     return [line.out, line.back].filter(Boolean).map((leg) => { const f = flights.find((x) => x.n === leg.n); return f ? `${fmt.time(f.leavesAt, f.zones[0])} to ${fmt.time(f.landsAt, f.zones[1])}` : ''; });
   }
-  const wrong = renumberWrong(ctx), wanted = () => (/^\d+$/.test(naming.text.trim()) ? Number(naming.text) : NaN), badName = () => { const p = numberProblem(world, ctx.save, naming.n, wanted()); return p ? wrong[p] : ''; };
-  const number = (n) => (naming?.n === n ? `<form class="net-edit" data-edit><label for="new-number">${esc(code)}<span class="only-read"> ${n}, new number</span></label><input id="new-number" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="${String(world.flying.numbers.highest).length}" value="${esc(naming.text)}" aria-describedby="edit-says"><button type="submit" class="button">Save</button><small id="edit-says" role="status">${badName()}</small></form>`
-    : `<span class="net-name"><a href="#flight-numbers/${n}">${esc(code)} ${n}</a><button type="button" data-rename="${n}" aria-label="Change the number of ${esc(code)} ${n}">${icon('pencil')}</button></span>`);
-  function name(n) { const was = naming?.n; naming = n === null ? null : { n, text: String(n) }; draw(); if (naming) $('#new-number')?.select(); else $(`[data-rename="${was}"]`)?.focus({ preventScroll: true }); }
+  const names = numberEditor(ctx, { $, draw: () => draw() }), number = names.html;
   function drawFlights(f) {
     const list = lines(), can = planesFor(world, ctx.save, ...ends).length;
     const rows = list.map((line) => {
@@ -181,7 +177,7 @@ export function showRoute(root, ctx, id) {
   function onClick(e) {
     const b = e.target.closest('button'), d = b?.dataset ?? {};
     if (b && e.composedPath().includes($('[data-panel]'))) return; // The panel may have drawn itself again by now.
-    if (d.rename) return name(Number(d.rename)); if (naming && !e.target.closest('[data-edit]')) name(null); // Pressing anywhere else leaves the number as it was.
+    if (names.press(e)) return;
     if (d.open !== undefined) { const done = openRoute(world, ctx.save, A.iata, B.iata, ctx.now()); if (!done.problem) { Object.assign(ctx.save, done.save); ctx.keep(); ctx.refreshMenu(); ctx.redraw(); } }
     else if (d.closeRoute !== undefined) askToClose(ctx, ends);
     else if (d.new !== undefined) startPanel(null); else if (d.change) startPanel(lines().find((x) => x.out.n === Number(d.change)));
@@ -197,24 +193,19 @@ export function showRoute(root, ctx, id) {
   const match = (i) => { const other = 1 - i; fares.fares[other] = Math.round((fares.fares[i] / usual[i]) * usual[other]); };
   function onInput(e) {
     if (e.composedPath().includes($('[data-panel]'))) return;
-    if (e.target.id === 'new-number') { naming.text = e.target.value; const bad = badName(); e.target.setAttribute('aria-invalid', String(Boolean(bad))); $('#edit-says').textContent = bad; return; }
+    if (names.type(e)) return;
     const i = e.target.dataset.fare;
     if (i !== undefined) { touched = true; fares.fares[i] = Number(e.target.value); if (same().checked) match(Number(i)); holdDays(); draw(); }
     else if (e.target.matches('[data-one]')) { setDay(popDay, Number(e.target.value)); draw(); $('[data-one]')?.focus({ preventScroll: true }); }
     else if (e.target === same() && e.target.checked) { touched = true; match(0); holdDays(); draw(); }
   }
-  function onSubmit(e) {
-    if (!e.target.matches('[data-edit]')) return; e.preventDefault(); const { n } = naming, to = wanted(); if (to === n) return name(null); if (badName()) return;
-    const done = renumber(ctx.save, n, to, ctx.now(), world); if (done.problem) { ctx.notice(wrong[done.problem]); return; }
-    Object.assign(ctx.save, done.save); ctx.keep(); ctx.notice('Number changed. Everyone who has booked keeps their seat.'); ctx.redraw();
-  }
-  const onKey = (e) => { if (e.key === 'Escape' && naming) { e.preventDefault(); name(null); return; } if (e.key === 'Escape' && popDay) { const was = popDay; popDay = null; draw(); $(`[data-fare-day="${was}"]`)?.focus({ preventScroll: true }); } };
+  const onKey = (e) => { if (names.key(e)) return; if (e.key === 'Escape' && popDay) { const was = popDay; popDay = null; draw(); $(`[data-fare-day="${was}"]`)?.focus({ preventScroll: true }); } };
 
   if (open) bars = makeDemandBars($('[data-demand]'), ctx, { get: () => ({ ends, timetables: timetables(), fares: { [key]: fares } }) });
   else before = makeBeforeOpen($('[data-demand]'), ctx, { get: () => ({ from: A.iata, to: B.iata, planes: planesFor(world, ctx.save, ...ends).map((p) => p.id), fee: openingFee(world, ctx.save, key) }) });
   if (open) same().checked = Math.abs(fares.fares[0] / usual[0] - fares.fares[1] / usual[1]) * 100 < 1;
-  root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('submit', onSubmit); document.addEventListener('keydown', onKey); addEventListener('resize', layout);
+  root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('submit', names.submit); document.addEventListener('keydown', onKey); addEventListener('resize', layout);
   ctx.relayout = layout; draw();
-  const timer = setInterval(() => { drawMap(); panel?.tick(); if (!panel && !popDay && !touched && !naming) draw(); }, ui.dashboardRefreshMs);
-  return () => { clearInterval(timer); panel?.stop(); (bars ?? before).stop(); map.destroy(); root.removeEventListener('click', onClick); root.removeEventListener('input', onInput); root.removeEventListener('submit', onSubmit); document.removeEventListener('keydown', onKey); removeEventListener('resize', layout); };
+  const timer = setInterval(() => { drawMap(); panel?.tick(); if (!panel && !popDay && !touched && !names.busy()) draw(); }, ui.dashboardRefreshMs);
+  return () => { clearInterval(timer); panel?.stop(); (bars ?? before).stop(); map.destroy(); root.removeEventListener('click', onClick); root.removeEventListener('input', onInput); root.removeEventListener('submit', names.submit); document.removeEventListener('keydown', onKey); removeEventListener('resize', layout); };
 }
