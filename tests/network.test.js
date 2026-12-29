@@ -10,7 +10,7 @@ import { airportOf, routeId } from '../sim/demand.js';
 import { airportWeekly } from '../sim/costs.js';
 import { DAY, localAt, weekday } from '../sim/clock.js';
 import { forecast, peopleIn, routeTotals, routeWeeks, whoCarries } from '../sim/routes.js';
-import { appealOf, crewAndGates, loadOf, networkOf, numbersOf, flightsOnDay, flightById, outlook, sharesOf, breakEven, flagsOf, sellingOf, besideOf, everyNumber, resultsOf, numberProblem, numbersFrom, renumber, renumberAll, stateOf } from '../sim/network.js';
+import { appealOf, crewAndGates, loadOf, networkOf, numbersOf, holderOf, flightsOnDay, flightById, outlook, sharesOf, breakEven, flagsOf, sellingOf, besideOf, everyNumber, resultsOf, numberProblem, numbersFrom, renumber, renumberAll, stateOf } from '../sim/network.js';
 
 const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0), start = Date.parse('2026-12-07T00:00:00Z');
 function fly(save, aircraft, from, to, now, trips) {
@@ -103,4 +103,11 @@ test('All Flights has every flying number once, and a first week that still wait
   const waiting = { ...running, timetables: [first], queued: [{ ...second, since, cut: since }, { ...first, since, cut: since }] }, list = everyNumber(world, waiting, now);
   assert.equal(list.length, first.legs.length + second.legs.length); assert.equal(new Set(list.map((x) => x.n)).size, list.length);
   for (const x of list) assert.equal(x.starts, x.plane.id === second.aircraft ? since : undefined);
+});
+test('All Flights has the flights of weeks not started yet, as their numbers are taken too, and says who has a number', () => {
+  const [first, second] = running.timetables, [a, b] = first.legs, more = { ...first, legs: first.legs.map((x) => (x === a ? { ...x, n: 7001 } : x)) }, save = { ...running, timetables: [first], queued: [], drafts: [{ ...second, fares: {} }, more] }, list = everyNumber(world, save, now), of = (n) => list.find((x) => x.n === n);
+  assert.deepEqual(new Set(list.map((x) => x.n)), new Set([...first.legs, ...second.legs].map((x) => x.n).concat(7001))); assert.equal(new Set(list.map((x) => x.n)).size, list.length);
+  assert.equal(of(a.n).draft, undefined); assert.equal(of(b.n).draft, undefined); assert.ok(of(7001).draft); assert.ok(second.legs.every((x) => of(x.n).draft));
+  const [taken] = second.legs; assert.equal(numberProblem(world, save, a.n, taken.n), 'used'); assert.deepEqual(holderOf(save, taken.n), { leg: taken, aircraft: second.aircraft, starts: false }); assert.equal(holderOf(save, a.n).starts, true); assert.equal(holderOf(save, 8888), null);
+  const { save: next } = renumber(save, taken.n, 7100, now, world); assert.ok(next.drafts[0].legs.some((x) => x.n === 7100)); assert.ok(!numberProblem(world, next, a.n, taken.n));
 });

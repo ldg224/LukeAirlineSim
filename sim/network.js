@@ -37,10 +37,15 @@ export function numbersOf(world, save, now) {
     });
   }).sort((a, b) => a.n - b.n);
 }
-// The same, with the flights of aircraft whose first week is still waiting to start: those have starts, the moment it does. A waiting change to a week that is already flying isn't in it.
+// The same, with every other flight that holds a number: those waiting to start have starts, the moment they do, and those in a week the player hasn't started have draft, that week. A number is listed once, as it flies now if it does.
 export function everyNumber(world, save, now) {
-  const waits = (save.queued ?? []).filter((q) => !save.timetables.some((t) => t.aircraft === q.aircraft && t.legs.some((x) => x.days.length)));
-  return [...numbersOf(world, save, now), ...numbersOf(world, { ...save, timetables: waits }, now).map((x) => ({ ...x, starts: waits.find((q) => q.aircraft === x.plane.id).since }))].sort((a, b) => a.n - b.n);
+  const list = numbersOf(world, save, now), seen = new Set(list.map((x) => x.n)), add = (weeks, more) => { for (const t of weeks) if (planeOf(save, t.aircraft)) for (const x of numbersOf(world, { ...save, timetables: [t] }, now)) if (!seen.has(x.n)) { seen.add(x.n); list.push({ ...x, ...more(t) }); } };
+  add(save.queued ?? [], (t) => ({ starts: t.since })); add(save.drafts, (t) => ({ draft: t })); return list.sort((a, b) => a.n - b.n);
+}
+// Which flight has a number, and where: { leg, aircraft, starts }, with starts false in a week the player hasn't started, or null.
+export function holderOf(save, n) {
+  const find = (weeks, starts) => { for (const t of weeks) { const leg = t.legs.find((x) => x.n === n); if (leg) return { leg, aircraft: t.aircraft, starts }; } return null; };
+  return find(save.timetables, true) ?? find(save.queued ?? [], true) ?? find(save.drafts, false);
 }
 
 // Flights that leave on one local day at home, first to last. Cancelled ones are in the list too.
