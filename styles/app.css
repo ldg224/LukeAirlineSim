@@ -37,8 +37,6 @@ button, input, select { font: inherit; color: inherit; } button { cursor: pointe
 .clocks { text-align: right; line-height: var(--leading-tight); white-space: nowrap; } .clocks b { display: block; } .clocks span { font-size: var(--text-xs); color: var(--ink-dim); }
 main { min-width: 0; } #main { grid-area: main; } #main:focus { outline: 0; }
 #notice { position: fixed; left: 50%; bottom: var(--s6); transform: translate(-50%, var(--s4)); opacity: 0; pointer-events: none; padding: var(--s3) var(--s5); border-radius: var(--round); background: var(--ink); color: var(--panel); box-shadow: var(--shadow-l); transition: opacity var(--quick), transform var(--quick); z-index: 2; } #notice.is-on { opacity: 1; transform: translate(-50%, 0); }
-.newer { position: fixed; right: var(--s5); bottom: var(--s5); z-index: 2; display: flex; align-items: center; gap: var(--s4); padding: var(--s4) var(--s5); border: var(--line-w) solid var(--line); border-radius: var(--round); background: var(--panel); box-shadow: var(--shadow-l); } .newer b, .newer span { display: block; } .newer span { color: var(--ink-dim); font-size: var(--text-s); } .newer .button { flex: none; }
-[data-layout="phone"] .newer { left: var(--s3); right: var(--s3); bottom: calc(var(--s7) + var(--s6)); justify-content: space-between; }
 
 /* Blocks */
 .page { display: grid; gap: var(--gap); padding: var(--gap) var(--page-x) var(--page-end); max-width: var(--page-max); margin: 0 auto; } .page > * { min-width: 0; }
@@ -101,6 +99,7 @@ table { width: 100%; border-collapse: collapse; } th { text-align: left; font-we
 
 /* While You Were Away */
 .away { border: 0; padding: 0; margin: auto; width: min(var(--away-w), calc(100% - 2 * var(--page-x))); max-height: calc(100dvh - 2 * var(--page-x)); border-radius: var(--round-l); background: var(--panel); color: var(--ink); box-shadow: var(--shadow-l); } .away::backdrop { background: var(--veil); } .away header { padding: var(--s6) var(--page-x) var(--s5); } .away h2 { font-size: var(--text-xxl); outline: 0; } .away header p { margin-top: var(--s1); color: var(--ink-dim); }
+.away.newer { width: min(var(--newer-w), calc(100% - 2 * var(--page-x))); } .newer > div { padding: 0 var(--page-x) var(--s6); } .newer .button { width: 100%; }
 .away dl { display: grid; grid-template-columns: var(--away-first) var(--away-second) var(--away-third); border: solid var(--line); border-width: var(--line-w) 0; } .away dl div { padding: var(--s4) var(--s2) var(--s5) var(--s5); } .away dl div:first-child { padding-left: var(--page-x); } .away dl div + div { border-left: var(--line-w) solid var(--line); } .away dt { margin-bottom: var(--s2); color: var(--ink-dim); font-size: var(--text-note); font-weight: var(--medium); }
 .away ul { padding: var(--s2) var(--page-x); } .away li { display: grid; grid-template-columns: var(--away-label) minmax(0, 1fr) auto; gap: var(--s3); align-items: baseline; padding: var(--s3) 0; } .away li + li { border-top: var(--line-w) solid var(--line); } .away li > :first-child { color: var(--ink-dim); } .away li em { font-style: normal; font-weight: var(--bold); } .away form { display: flex; justify-content: flex-end; padding: var(--s3) var(--page-x) var(--s6); }
 
