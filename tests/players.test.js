@@ -6,7 +6,7 @@ import { cardOf, facesIn, idFor, meet, metBy, readCard } from '../sim/players.js
 import { resultsToSend, roundsOf, standings, closesAt, yourEntry } from '../sim/ladder.js'; import { airlineWeek, everyAirline, playerWeek } from '../sim/world.js'; import { pack, unpack } from '../app/pack.js'; import { wordsFor } from '../sim/systems.js'; import { slotsTaken, timesAt } from '../sim/living-views.js';
 import { whoFlies } from '../sim/markets.js'; import { placesNow } from '../sim/race.js'; import { cantTake } from '../sim/market.js';
 import { storiesIn } from '../sim/newsroom.js';
-import { inTheAir } from '../sim/sky.js'; import { boardAt } from '../sim/boards.js';
+import { inTheAir } from '../sim/sky.js'; import { boardAt, timetableAt } from '../sim/boards.js';
 import { startWeek as begin2, startDates, callOff } from '../sim/live.js';
 import { takeListing, startWeek } from './players-help.js';
 const FIRST = Date.UTC(2027, 0, 4), base = onlyThoseIn({ ...raw, version: 1, living: { ...raw.living, on: true }, players: { ...raw.players, on: true }, ladder: { ...raw.ladder, firstMonday: '2027-01-04' } }), W = WEEK.length;
@@ -71,6 +71,7 @@ test('everybody sees what each airline really does: late, cancelled, moved to an
       if (i === j) continue; const w = worldFor(base, view), own = worldFor(base, mine), id = idFor(`p${i}`, mine), say = `${hour}h, airline ${j} looking at ${i}`; assert.deepEqual(figures(airlineWeek(w, view, id, 0)), figures(playerWeek(own, mine, now)), `its week, ${say}`); assert.equal(placesNow(w, view).find((x) => x.airline === id)?.aircraft ?? mine.fleet.length, mine.fleet.length);
       for (const t of [now, now + 2 * HOUR]) { const row = (f) => [f.number, f.from, f.to, Math.round(f.leavesAt / MINUTE), Math.round(f.landsAt / MINUTE), f.lateMinutes, f.seats, f.registration].join(' '), truth = inTheAir(own, mine, t).filter((f) => !f.airline); assert.equal(text(inTheAir(w, view, t).filter((f) => f.airline === id).map(row)), text(truth.map(row)), `the map, ${say}`); seen.air += truth.length; }
       for (const p of planesOf(w, view, id, now)) { const f = mine.flights.find((x) => x.aircraft === mine.fleet.find((a) => a.registration === p.registration).id && x.leavesAt <= now && x.landsAt > now); assert.equal(p.flight?.number, f && `${mine.airline.iata}${f.number}`, `the fleet, ${say}`); if (!f) assert.equal(p.at, mine.fleet.find((a) => a.registration === p.registration).at, `where it stands, ${say}`); }
+      for (const at of ['SYD', 'MEL']) { const weekly = (ww, v, who) => timetableAt(ww, v, at, Math.floor(now / DAY)).filter((f) => f.airline === who).map((f) => [f.number, f.from, f.to, f.leaves, f.lands, f.minutes, f.seats, f.days].join(' ')); assert.equal(text(weekly(w, view, id)), text(weekly(own, mine, null)), `the week at ${at}, ${say}`); }
       for (const at of ['SYD', mine.airline.home]) for (const arriving of [true, false]) { const board = (ww, s, who) => boardAt(ww, s, at, now, arriving, { before: 3, after: 18 }).filter((f) => f.airline === who).map((f) => { if (f.state === 'cancelled') seen.cancelled++; if (f.late) seen.late++; return [f.number, f.from, f.to, Math.round(f.at / MINUTE), Math.round(f.really / MINUTE), f.state].join(' '); }); assert.equal(text(board(w, view, id)), text(board(own, mine, null)), `the board at ${at}, ${say}`); }
     }
   }

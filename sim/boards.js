@@ -7,6 +7,7 @@ import { planFor } from './live.js';
 import { chance } from './chance.js';
 import { idOf } from './systems/sisters.js';
 import { reallyFlown } from './players.js';
+import { freightersAt } from './living-views.js';
 import { inShared } from './living-skies.js';
 
 const planeOf = (save, id) => save.fleet.find((a) => a.id === id);
@@ -25,10 +26,10 @@ export function busyness(world, save, day, others = []) {
 function mine(world, save, iata, day, airline = null) {
   const monday = mondayOf(day);
   return save.timetables.filter((t) => planeOf(save, t.aircraft)).flatMap((t) => {
-    const plan = planFor(world, planeOf(save, t.aircraft), save), legs = t.legs.filter((x) => x.from === iata || x.to === iata);
+    const plan = planFor(world, planeOf(save, t.aircraft), save), legs = t.legs.filter((x) => x.from === iata || x.to === iata), sold = (n) => save.flights.find((x) => x.aircraft === t.aircraft && x.number === n && x.seats)?.seats; // Some seats stay empty where it would be too heavy.
     return legsOn(plan, t.legs, monday, monday + WEEK.length - 1).filter((f) => legs.some((x) => x.n === f.n)).reduce((rows, f) => {
       const known = rows.find((x) => x.n === f.n), leaves = localAt(f.leavesAt, f.zones[0]), lands = localAt(f.landsAt, f.zones[1]);
-      if (known) known.days.push(weekday(leaves.day)); else rows.push({ airline, n: f.n, number: `${save.airline.iata}${f.n}`, from: f.from, to: f.to, leaves: leaves.minutes, lands: lands.minutes + (lands.day - leaves.day) * (DAY / MINUTE), minutes: (f.landsAt - f.leavesAt) / MINUTE, name: plan.craft.name, seats: plan.craft.seats, days: [weekday(leaves.day)] });
+      if (known) known.days.push(weekday(leaves.day)); else rows.push({ airline, n: f.n, number: `${save.airline.iata}${f.n}`, from: f.from, to: f.to, leaves: leaves.minutes, lands: lands.minutes + (lands.day - leaves.day) * (DAY / MINUTE), minutes: (f.landsAt - f.leavesAt) / MINUTE, name: plan.craft.name, seats: sold(f.n) ?? plan.craft.seats, days: [weekday(leaves.day)] });
       return rows;
     }, []);
   });
@@ -36,7 +37,7 @@ function mine(world, save, iata, day, airline = null) {
 
 // Every flight at an airport in the week a day falls in, there and back.
 export function timetableAt(world, save, iata, day, others = []) {
-  const theirs = [...weekOf(world, save, day).routes.keys()].filter((id) => id.split('-').includes(iata)).flatMap((id) => flightsOn(world, save, id, day));
+  const theirs = [...weekOf(world, save, day).routes.keys()].filter((id) => id.split('-').includes(iata)).flatMap((id) => flightsOn(world, save, id, day)).concat(freightersAt(world, save, iata, day));
   return [...everyOne(save, others).flatMap(([s, airline]) => mine(world, s, iata, day, airline)), ...theirs].sort((a, b) => a.leaves - b.leaves || (a.number < b.number ? -1 : 1));
 }
 
