@@ -18,7 +18,8 @@
     ] }
   ] },
   { "folder": "network", "name": "Network", "icon": "route", "tab": true, "holds": [
-    { "page": "routes", "important": true, "name": "Routes", "tabs": [{ "page": "routes", "name": "List", "title": "Routes" }, { "page": "route-map", "name": "Map", "title": "Route Map" }, { "page": "flight-numbers", "name": "Flight Number", "title": "Flight Numbers", "hidden": true }] },
+    { "page": "routes", "important": true, "name": "Routes", "tabs": [{ "page": "routes", "name": "List", "title": "Routes" }, { "page": "route-map", "name": "Map", "title": "Route Map" }] },
+    { "page": "flight-numbers", "name": "All Flights" },
     { "page": "schedules", "important": true, "name": "Schedules", "tabs": [{ "page": "schedules", "name": "Weeks", "title": "Schedules" }, { "page": "operating-flights", "name": "Flying Now", "title": "Operating Flights" }] },
     { "page": "stations", "name": "Your Airports", "tabs": [{ "page": "stations", "name": "Stations", "title": "Stations" }, { "page": "slot-holdings", "name": "Slot Holdings", "title": "Slot Holdings" }, { "page": "lounges", "name": "Lounges", "title": "Lounges" }] }
   ] },

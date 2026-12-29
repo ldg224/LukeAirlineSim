@@ -10,7 +10,7 @@ import { airportOf, routeId } from '../sim/demand.js';
 import { airportWeekly } from '../sim/costs.js';
 import { DAY, localAt, weekday } from '../sim/clock.js';
 import { forecast, peopleIn, routeTotals, routeWeeks, whoCarries } from '../sim/routes.js';
-import { appealOf, crewAndGates, loadOf, networkOf, numbersOf, flightsOnDay, flightById, outlook, sharesOf, breakEven, flagsOf, sellingOf, besideOf, resultsOf, numberProblem, numbersFrom, renumber, renumberAll, stateOf } from '../sim/network.js';
+import { appealOf, crewAndGates, loadOf, networkOf, numbersOf, flightsOnDay, flightById, outlook, sharesOf, breakEven, flagsOf, sellingOf, besideOf, everyNumber, resultsOf, numberProblem, numbersFrom, renumber, renumberAll, stateOf } from '../sim/network.js';
 
 const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0), start = Date.parse('2026-12-07T00:00:00Z');
 function fly(save, aircraft, from, to, now, trips) {
@@ -97,4 +97,10 @@ test('a flight says why people choose it, what it carries and who flies it', () 
   const f = running.flights.find((x) => x.from === 'MEL' && x.to === 'HBA' && !x.left), look = appealOf(world, running, f), load = loadOf(world, running, f), hands = crewAndGates(world, running, f);
   assert.ok(look.reasons.length > 5 && look.reasons.every((r) => r.times > 0)); assert.ok(look.cabins.every((c) => c.likely <= c.seats + 1e-6 && c.booked <= c.likely + 1)); assert.ok(load.people > 0 && load.people + load.bags + load.freight <= load.most + 1); assert.ok(hands.pilots >= 2 && hands.crew >= 1);
   assert.ok(running.flights.filter((x) => x.landed && x.seats).slice(-3).every((x) => appealOf(world, running, x).cabins.length));
+});
+test('All Flights has every flying number once, and a first week that still waits to start says when', () => {
+  assert.deepEqual(everyNumber(world, running, now), numbersOf(world, running, now)); const [first, second] = running.timetables, since = now + 2 * DAY;
+  const waiting = { ...running, timetables: [first], queued: [{ ...second, since, cut: since }, { ...first, since, cut: since }] }, list = everyNumber(world, waiting, now);
+  assert.equal(list.length, first.legs.length + second.legs.length); assert.equal(new Set(list.map((x) => x.n)).size, list.length);
+  for (const x of list) assert.equal(x.starts, x.plane.id === second.aircraft ? since : undefined);
 });

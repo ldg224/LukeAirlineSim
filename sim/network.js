@@ -37,6 +37,11 @@ export function numbersOf(world, save, now) {
     });
   }).sort((a, b) => a.n - b.n);
 }
+// The same, with the flights of aircraft whose first week is still waiting to start: those have starts, the moment it does. A waiting change to a week that is already flying isn't in it.
+export function everyNumber(world, save, now) {
+  const waits = (save.queued ?? []).filter((q) => !save.timetables.some((t) => t.aircraft === q.aircraft && t.legs.some((x) => x.days.length)));
+  return [...numbersOf(world, save, now), ...numbersOf(world, { ...save, timetables: waits }, now).map((x) => ({ ...x, starts: waits.find((q) => q.aircraft === x.plane.id).since }))].sort((a, b) => a.n - b.n);
+}
 
 // Flights that leave on one local day at home, first to last. Cancelled ones are in the list too.
 export const flightsOnDay = (save, day, zone) => [...save.flights, ...save.cancelled].filter((f) => localAt(f.plannedLeavesAt, zone).day === day).sort((a, b) => a.plannedLeavesAt - b.plannedLeavesAt || a.number - b.number);
