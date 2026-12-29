@@ -31,7 +31,7 @@ export function cabinsSold(world, airline, type) {
 // The other airlines' flights one way on one day, with the fare for each cabin.
 function theirs(world, save, from, to, day) {
   const zone = airportOf(world, from).zone, id = routeId(from, to), economy = world.cabin.classes.at(-1).id;
-  const list = flightsOnDate(world, save, id, day).filter((f) => f.from === from); if (!list.length) return [];
+  const list = flightsOnDate(world, save, id, day).filter((f) => f.from === from && f.seats); if (!list.length) return [];
   const market = marketAt(world, save, from, to, momentOf(day, list[0].leaves, zone), day), flown = new Map(airlinesOn(world, save, id, day).map((x) => [x.airline, x]));
   return list.map((f) => {
     const airline = airlineOf(world, f.airline), leavesAt = momentOf(day, f.leaves, zone), fare = market.fare(airportOf(world, from), leavesAt) * f.fareTimes, x = flown.get(f.airline) ?? { passengers: 0, flights: 1 }, cabins = cabinsSold(world, airline, typeOf(world, f.type));

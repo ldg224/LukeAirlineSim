@@ -12,7 +12,9 @@ import { idOf } from './systems/sisters.js';
 const add = (list, value) => list.reduce((n, x) => n + value(x), 0);
 // flights, seats and passengers are a week, both ways together. After The Great Reset nobody's passengers are known until the first Monday, and then they are null. The player's passengers are the ones who really flew in the last seven days, and null before the first flight has landed.
 export function airlineWeek(world, save, id, day) {
-  const airline = airlinesIn(world).find((x) => x.id === id), routes = networkOf(world, save, id, day), seats = 2 * add(routes, (r) => r.flights * r.seats), passengers = isLiving(save) && !save.living.table.length ? null : 2 * add(routes, (r) => r.passengers);
+  // A real player's card says how its week went, in the same way as the player's own.
+  const airline = airlinesIn(world).find((x) => x.id === id), said = save.living?.airlines[id]?.week; if (said) return { airline, own: false, yours: false, ...said };
+  const routes = networkOf(world, save, id, day), seats = 2 * add(routes, (r) => r.flights * r.seats), passengers = isLiving(save) && !save.living.table.length ? null : 2 * add(routes, (r) => r.passengers);
   return { airline, own: false, yours: false, aircraft: add(fleetOf(world, save, id, day), (f) => f.aircraft), routes: routes.length, flights: 2 * add(routes, (r) => r.flights), seats, passengers, filled: seats && passengers !== null ? passengers / seats : null, liked: airline.quality, onTime: airline.onTimePercent / 100 };
 }
 export function playerWeek(world, save, now) {

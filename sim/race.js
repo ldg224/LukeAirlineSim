@@ -13,7 +13,7 @@ const add = (list, value) => list.reduce((n, x) => n + value(x), 0);
 export function placesNow(world, save) {
   if (!save.living.table.length) return [];
   const first = save.living.table.length < 2, monday = new Map(tableOf(world, save).map((x) => [x.airline, x]));
-  const today = [YOU, ...Object.keys(save.living.airlines)].map((airline) => { const last = monday.get(airline); return { airline, aircraft: airline === YOU ? save.fleet.length : save.living.airlines[airline].planes.length, people: last?.people ?? 0, profit: last?.profit ?? 0, was: last?.was ?? null }; });
+  const today = [YOU, ...Object.keys(save.living.airlines)].map((airline) => { const last = monday.get(airline); return { airline, aircraft: airline === YOU ? save.fleet.length : save.living.airlines[airline].planes.length + (save.living.airlines[airline].freight?.length ?? 0), people: last?.people ?? 0, profit: last?.profit ?? 0, was: last?.was ?? null }; });
   return today.sort(byStanding).map((x, i) => ({ ...x, place: i + 1, own: x.airline === YOU, moved: first ? null : x.was === null ? 'new' : x.was - (i + 1) }));
 }
 // When the next table comes: as Monday starts at the player's home.

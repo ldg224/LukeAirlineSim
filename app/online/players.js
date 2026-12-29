@@ -22,8 +22,8 @@ export function makePlayers({ world, cloud, now, saves, met, lostGates }) {
   const look = () => inTurn(async () => { const [found] = await Promise.all([cloud.cards(looked ? since : null, rules.mostPlayers), lookAtClaims()]); for (const x of found) take(x); looked = true; await met(); }).catch(quiet);
 
   // What only creeps along isn't worth a card of its own. Flights that are late, cancelled or out of the ordinary are worth one, but not each time.
-  const plain = (airlines) => JSON.stringify(airlines.map(({ planes, routes, quality, onTime, awake, ...x }) => ({ ...x, planes: planes.map(({ hours, cycles, engines, at, off, extra, ...p }) => p), routes: Object.entries(routes).map(([id, { filled, ...r }]) => [id, r]) })));
-  const flightNews = (airlines) => JSON.stringify(airlines.map((x) => x.planes.map(({ off, extra }) => [off, extra])));
+  const plain = (airlines) => JSON.stringify(airlines.map(({ planes, freight = [], week, routes, quality, onTime, awake, ...x }) => ({ ...x, planes: [...planes, ...freight].map(({ hours, cycles, engines, at, off, extra, ...p }) => p), routes: Object.entries(routes).map(([id, { filled, ...r }]) => [id, r]) })));
+  const flightNews = (airlines) => JSON.stringify(airlines.map((x) => [...x.planes, ...(x.freight ?? [])].map(({ off, extra }) => [off, extra])));
   // The names and codes of the player's airlines are written down as theirs. Only when one has changed.
   const settleNames = async (list) => { const now_ = list.map((save) => ({ airline: save.airline, by: idFor(uid(), save) })), text = JSON.stringify(now_.map(({ airline: { name, iata, icao }, by }) => [name, iata, icao, by])); if (!list.length || text === called) return; try { await names.settle(now_); called = text; } catch (error) { quiet(error); } };
   // The same for the gates they rent.
