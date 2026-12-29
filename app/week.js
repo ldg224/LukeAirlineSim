@@ -47,8 +47,8 @@ export const fuelStops = (world, way) => (way.stops.length ? `, landing for fuel
 export const emptyFirst = ({ world, save, fmt }, way) => ` It flies there empty from ${placeName(airportOf(world, way.from))} first${fuelStops(world, way)}. That takes ${fmt.lastsFull(way.landsAt - way.leavesAt)} and costs ${fmt.money(way.cost)}.`;
 // A week with so little time to spare that one long delay lasts for days. It can still be flown.
 export function tightNote({ world, save, fmt, now }, plane, legs) {
-  const [p] = legs.some((x) => x.days.length) ? tooFull(planFor(world, plane, save), legs, refMonday(now())) : []; if (!p) return ''; const { catchUpDays, cancelled } = world.flying;
-  return `<p class="problem-box clash is-tight">${icon('clock')}<span>This week is tight. After one long delay, for example to ${esc(save.airline.iata)} ${p.f.n}, flights could still be late ${fmt.count(catchUpDays, 'day', 'days')} later. Any that would leave more than ${fmt.count(cancelled.afterMinutes / 60, 'hour', 'hours')} late are cancelled, which costs ${fmt.money(cancelled.perPassenger)} for each passenger.</span></p>`;
+  const [p] = legs.some((x) => x.days.length) ? tooFull(planFor(world, plane, save), legs, refMonday(now())) : []; if (!p) return ''; const { catchUpDays } = world.flying;
+  return `<p class="problem-box clash is-tight">${icon('clock')}<span>This week is tight. After one long delay, for example to ${esc(save.airline.iata)} ${p.f.n}, flights could still be late ${fmt.count(catchUpDays, 'day', 'days')} later. Leaving more time on the ground helps it catch up.</span></p>`;
 }
 export function problemText({ world, save, fmt }, plane, problems, elsewhere = () => '') {
   const [p] = problems; if (!p) return '';
