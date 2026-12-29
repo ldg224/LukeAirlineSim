@@ -8,7 +8,7 @@ const begin = (name, iata, icao, at = T) => { const w = worldFor(base, null); re
 const textOf = (...saves) => squash(JSON.stringify({ airlines: saves.map((s) => ({ ...cardOf(worldFor(base, s), s, T), sent: {} })) }));
 const setup = () => { const store = makeStore(T); mock.method(globalThis, 'fetch', store.fetch); mock.timers.enable({ apis: ['setTimeout', 'setInterval'] }); const page = Object.assign(new EventTarget(), { hidden: false }), had = globalThis.document; globalThis.document = page; return { store, page, end() { globalThis.document = had; mock.timers.reset(); mock.restoreAll(); } }; };
 const open = (store, uid, saves = [], more = {}) => makePlayers({ world: base, cloud: store.device(uid), now: () => store.at, saves: async () => saves, met() {}, lostGates() {}, ...more });
-const names = (p) => p.everyone().map((c) => c.face.name).sort(), later = async (store, ms) => { store.at += ms; mock.timers.tick(ms); for (let i = 0; i < 200; i++) await new Promise((done) => setImmediate(done)); };
+const names = (p) => p.everyone().map((c) => c.face.name).sort(), later = async (store, ms) => { store.at += ms; mock.timers.tick(ms); const from = performance.now(); for (let i = 0; i < 200 || performance.now() - from < 100; i++) await new Promise((done) => setImmediate(done)); };
 const air = (name, iata, icao) => ({ name, iata, icao });
 const both = async (job) => { const all = setup(); try { await job(all); } finally { all.end(); } };
 

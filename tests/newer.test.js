@@ -1,6 +1,6 @@
-// A game left open notices a new version, and not before old files have run out.
+// A game left open notices a new version, and not while files from an earlier visit could be mixed in.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { isNewer } from '../app/newer.js';
-test('a new version is offered once, when the old files can no longer be mixed in', () => {
-  const mine = 1000, kept = 600; assert.equal(isNewer(mine, { at: 1000, now: 9000 }, kept), false); assert.equal(isNewer(mine, { at: 2000, now: 2100 }, kept), false); assert.equal(isNewer(mine, { at: 2000, now: 2600 }, kept), true);
-  assert.equal(isNewer(mine, null, kept), false); assert.equal(isNewer(NaN, { at: 2000, now: 9000 }, kept), false);
+test('a new version is noticed at once, unless the page was only just opened', () => {
+  assert.equal(isNewer(1000, 1000, 9000, 600), false); assert.equal(isNewer(1000, 900, 9000, 600), false); assert.equal(isNewer(1000, 2000, 9000, 600), true); assert.equal(isNewer(1000, 2000, 100, 600), false);
+  assert.equal(isNewer(1000, null, 9000, 600), false); assert.equal(isNewer(NaN, 2000, 9000, 600), false);
 });
