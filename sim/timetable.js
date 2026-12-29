@@ -116,7 +116,7 @@ function faults(plan, legs, monday) {
   return list;
 }
 // A week can be so full that one long delay never goes away, above all where an airport closes overnight and the aircraft has to wait until morning.
-// Each flight in turn gets the longest delay there is, and the aircraft has to be back on time soon after.
+// Each flight in turn gets the longest delay there is, and the aircraft should be back on time soon after. The player is warned about a week like that and can fly it (the user, 29 December 2026), but Fill the Week and Suggest Trips never make one.
 export function tooFull(plan, legs, monday) {
   const { world } = plan, longest = Math.max(...world.lateness.ownDelay.map((x) => x.toMinutes)) * MINUTE, start = momentOf(monday, 0, plan.trip(legs[0].from, legs[0].to).from.zone);
   const all = flightsBetween(plan, legs, start, start + 2 * WEEK.length * DAY), one = all.filter((f) => f.leavesAt < start + WEEK.length * DAY);
@@ -136,7 +136,6 @@ export function check(plan, legs, now) {
   if (!legs.some((x) => x.days.length)) return [];
   const monday = refMonday(now), usual = faults(plan, legs, monday);
   if (usual.length) return usual;
-  const full = tooFull(plan, legs, monday); if (full.length) return full;
   const zones = [...new Set(legs.flatMap((x) => { const t = plan.trip(x.from, x.to); return [t.from.zone, t.to.zone]; }))], seen = new Set();
   for (let i = 0; i <= plan.world.flying.checkWeeks; i++) {
     const start = monday + i * WEEK.length, clocks = [0, 1, 2].map((k) => zones.map((z) => momentOf(start + k * WEEK.length, 0, z) - (start + k * WEEK.length) * DAY).join()).join('|');
@@ -176,7 +175,7 @@ export function homeBy(plan, legs, day) {
 }
 // A full week of return trips between two airports: each one leaves as soon as the aircraft is ready, until the last would land too late.
 export function fillWeek(plan, from, to, used, now, first, spare = plan.world.flying.fill.extraMinutes) {
-  const { world } = plan, day = refMonday(now), { from: start, until } = world.flying.fill, taken = new Set(used), works = (legs) => !check(plan, legs, now).length;
+  const { world } = plan, day = refMonday(now), { from: start, until } = world.flying.fill, taken = new Set(used), works = (legs) => !check(plan, legs, now).length && !tooFull(plan, legs, day).length;
   const pair = (more, extra = spare) => { const [out, back] = twoNumbers(world, taken, first); return [newLeg(out, from, to, { extra, with: back, ...more }), newLeg(back, to, from, { extra: spare, with: out, follows: out, days: more.days ?? [...WEEK] })]; };
   const build = (legs, more, extra) => settle(plan, [...legs, ...pair(more, extra)], day);
   let legs = build([], { at: minutesOf(start) });

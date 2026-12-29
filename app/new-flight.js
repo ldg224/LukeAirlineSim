@@ -1,7 +1,7 @@
 // New Flight on a route's page: the flight numbers, then the aircraft, then its week as a timeline. Pointing at the week shows a flight there and back in outline with what it would earn,
 // a click adds it, and dragging moves it. Change opens the same week on a flight that already flies. The week is a draft, kept in the save, until the player starts it.
 import { esc, icon, pill, placeName, profitChange } from './dom.js';
-import { allDay, axis, beginWeek, busyTimes, emptyFirst, isChanged, layOutWeek, pieces, place, problemText, share, staffLine } from './week.js';
+import { allDay, axis, beginWeek, busyTimes, emptyFirst, isChanged, layOutWeek, pieces, place, problemText, share, staffLine, tightNote } from './week.js';
 import { slotLine } from './ground.js';
 import { routeNote } from './sister-note.js';
 import { numberWrong } from './numbers.js';
@@ -130,10 +130,10 @@ export function newFlight(root, box, ctx, { ends, usual, editing = null, changed
   const effect = (trip) => (Math.round(trip.adds / 1000) ? `${weekWith(trip).figure} ${trip.adds > 0 ? 'More' : 'Less'} Profit a Week If Added` : 'About the Same Profit If Added');
   const daysOf = ({ days }) => (2 * days.length > WEEK.length ? `Not ${WEEK.filter((d) => !days.includes(d)).map(fullDay).join(', ').replace(/, (?=[^,]*$)/, ' or ')}` : days.map(fullDay).join(', '));
   const figures = (trip) => `${trip.days.length === WEEK.length ? 'All 7 days' : daysOf(trip)}. ${new Set(trip.legs.map((x) => routeId(x.from, x.to))).size > 1 ? 'Its routes make' : 'Route makes'} about ${weekWith(trip).both}`;
-  // Why some days are missing, where the page can say it.
-  const HELPS = { sooner: '. Leaving sooner would help', less: '. Less Extra Time on the ground would help' }, missing = (trip) => (trip.tight ? `Other days: too full to catch up after a delay${HELPS[trip.helps] ?? ''}` : '');
+  // What to know before adding it.
+  const HELPS = { sooner: '. Leaving sooner would help', less: '. Less Extra Time on the ground would help' }, missing = (trip) => (trip.tight ? `Tight: one long delay could make flights late for days${HELPS[trip.helps] ?? ''}` : '');
   function reason({ why, problem: p, where }) {
-    const say = { number: () => 'Choose a Free Flight Number First', away: () => `The Aircraft Is in ${city(where)} Then`, room: () => 'No Room for Both Ways Here', closed: () => `${city(p.where)} Is Closed ${p.hours.from} to ${p.hours.until}`, full: () => 'Too Full to Catch Up After a Delay', limit: () => 'No More Flights Allowed on This Route', range: () => 'Too Far for This Aircraft', runway: () => 'Runway Too Short for This Aircraft', rights: () => 'Not Allowed to Fly Here', start: () => `Can't Get Here From ${city(plane.at)}`, money: () => 'Nothing New Can Start While You Owe Money', other: () => p.title, soon: () => 'No Room for Both Ways Here', stuck: () => 'No Room for Both Ways Here' };
+    const say = { number: () => 'Choose a Free Flight Number First', away: () => `The Aircraft Is in ${city(where)} Then`, room: () => 'No Room for Both Ways Here', closed: () => `${city(p.where)} Is Closed ${p.hours.from} to ${p.hours.until}`, limit: () => 'No More Flights Allowed on This Route', range: () => 'Too Far for This Aircraft', runway: () => 'Runway Too Short for This Aircraft', rights: () => 'Not Allowed to Fly Here', start: () => `Can't Get Here From ${city(plane.at)}`, money: () => 'Nothing New Can Start While You Owe Money', other: () => p.title, soon: () => 'No Room for Both Ways Here', stuck: () => 'No Room for Both Ways Here' };
     return say[why]();
   }
   function drawGhost() {
@@ -203,7 +203,7 @@ export function newFlight(root, box, ctx, { ends, usual, editing = null, changed
     if (!confirmed) { drawNumbers(); tell(null); return; }
     const active = document.activeElement, inPop = Boolean(active?.closest?.('.pop')), keepFocus = active && box.contains(active) ? [...active.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `[${a.name}="${a.value}"]`).join('') : '';
     lay(); drawCrafts(); problems = draft.legs.length ? weekProblems(world, save, draft, ctx.now()) : [];
-    drawWeek(); $('[data-clash]').innerHTML = problems.length ? `<p class="problem-box clash">${icon('circle-alert')}<span>${problemText(ctx, plane, problems, elsewhere)}</span></p>${fixes.html(problems)}` : draft.legs.some((x) => x.days.length) || runs(plane) ? (changed() ? starts.html() : waits.html()) : '';
+    drawWeek(); $('[data-clash]').innerHTML = problems.length ? `<p class="problem-box clash">${icon('circle-alert')}<span>${problemText(ctx, plane, problems, elsewhere)}</span></p>${fixes.html(problems)}` : `${tightNote(ctx, plane, draft.legs)}${draft.legs.some((x) => x.days.length) || runs(plane) ? (changed() ? starts.html() : waits.html()) : ''}`;
     drawBar(); drawPop(); drawNumbers(); drawGhost(); drawNext(); tell(changed() ? { aircraft: plane.id, legs: draft.legs } : null);
     if (keepFocus) { const again = (inPop ? $('.pop') : box).querySelector(keepFocus); if (again && again !== document.activeElement) again.focus({ preventScroll: true }); }
   }

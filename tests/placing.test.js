@@ -5,12 +5,12 @@ import { WEEK } from '../sim/clock.js';
 import { foundAirline } from '../sim/airline.js';
 import { leaseAircraft } from './first-four.js';
 import { airportOf, routeId } from '../sim/demand.js';
-import { marketOf, planFor } from '../sim/live.js';
+import { marketOf, planFor, startWeek } from '../sim/live.js';
 import { tripAt, roomFor, fillAround } from '../sim/placing.js';
 import { numbersFor, newNumberProblem } from '../sim/network.js';
 import { copyWeek } from '../sim/schedule.js';
 import { weekProblems, canReach } from '../sim/routes.js';
-import { setDays, hoursByDay, newLeg, numbered, partnerOf, fillWeek, settle, refMonday } from '../sim/timetable.js';
+import { setDays, hoursByDay, newLeg, numbered, partnerOf, fillWeek, settle, refMonday, tooFull } from '../sim/timetable.js';
 
 const now = Date.UTC(2026, 11, 26, 3), at = (row, clock, lead) => { const [h, m] = clock.split(':').map(Number); return { row, minutes: h * 60 + m, lead }; };
 function airline(ends, offer = 'a220-asp', home = 'MEL') {
@@ -51,14 +51,10 @@ test('room left on an aircraft that already has flights', () => {
   const full = fillWeek(plan, 'MEL', 'HBA', new Set(), now), left = room(full); assert.ok(!left || left.by === 'night');
   const some = full.map((x) => ({ ...x, days: x.days.filter((d) => d !== 'Sat') })); assert.deepEqual(room(settle(plan, some, refMonday(now))).days, ['Sat']);
 });
-test('a week too full to catch up after a delay keeps the most days that work, with the one pointed at, and says what would help', () => {
-  const ends = ['PER', 'SYD'], { save, draft, look } = airline(ends, 'a220-asp', 'PER'), plan = planFor(world, save.fleet[0]), works = (legs) => !weekProblems(world, save, { ...draft, legs }, now).length;
-  const first = (extra) => settle(plan, [newLeg(901, ...ends, { at: 0, extra, with: 902 }), newLeg(902, 'SYD', 'PER', { follows: 901, extra, with: 901 })], refMonday(now)), one = (extra, clock, row = 0) => look(first(extra), at(row, clock)).trip;
-  for (const [row, day] of WEEK.entries()) {
-    const trip = one(20, '12:00', row), out = trip.legs.find((x) => x.n === trip.first), also = (d) => setDays(trip.legs, out, WEEK.filter((x) => x === d || trip.days.includes(x)));
-    assert.ok(trip.tight && works(trip.legs) && trip.days.includes(day)); assert.equal(trip.days.length, 4); for (const d of WEEK.filter((x) => !trip.days.includes(x))) assert.ok(!works(also(d)), d);
-  }
-  assert.equal(one(20, '12:00').helps, 'sooner'); assert.equal(one(40, '11:30').helps, 'less'); const all = one(20, '11:30'); assert.deepEqual(all.days, WEEK); assert.equal(all.tight, false); assert.equal(all.helps, null);
+test('a week too full to catch up after a delay can be flown every day, says so, and says what would help', () => {
+  const ends = ['PER', 'SYD'], { save, draft, look } = airline(ends, 'a220-asp', 'PER'), plan = planFor(world, save.fleet[0]), first = (extra) => settle(plan, [newLeg(901, ...ends, { at: 0, extra, with: 902 }), newLeg(902, 'SYD', 'PER', { follows: 901, extra, with: 901 })], refMonday(now)), one = (extra, clock) => look(first(extra), at(0, clock)).trip;
+  const late = one(20, '12:00'); assert.deepEqual(late.days, WEEK); assert.ok(late.tight); assert.equal(tooFull(plan, late.legs, refMonday(now))[0].kind, 'full'); assert.deepEqual(weekProblems(world, save, { ...draft, legs: late.legs }, now), []); assert.ok(!startWeek(save, { ...draft, legs: late.legs }, now, world).problem);
+  assert.equal(late.helps, 'sooner'); const all = one(20, '11:30'); assert.deepEqual(all.days, WEEK); assert.equal(all.tight, false); assert.equal(all.helps, null);
 });
 test('trips take the next free numbers, start from the end the aircraft is at, and know which flight is the way back', () => {
   const { save, draft, look } = airline(['MEL', 'HBA']), one = look([], at(0, '06:30')).trip.legs, two = look(one, at(0, '10:20')).trip.legs, name = (x) => [x.n, x.from, x.to];
@@ -84,7 +80,7 @@ test('spare minutes are chosen before adding, and left out where a trip only fit
   assert.deepEqual(extras(look([], at(0, '08:00')).trip), [usual, usual]); assert.deepEqual(extras(place([], at(0, '08:00'), 45).trip), [45, 45]);
   const week = (last) => settle(plan, [newLeg(901, ...ends, { at: 0, extra: 0, with: 902 }), newLeg(902, 'KCH', 'PER', { follows: 901, extra: last, with: 901 })], refMonday(now));
   const once = 2 * plan.trip(...ends).minutes + plan.ground({ from: 'PER', to: 'KCH' }, { from: 'KCH', to: 'PER' }).minutes + plan.ground({ from: 'KCH', to: 'PER' }, { from: 'PER', to: 'KCH' }).minutes; assert.ok(2 * once <= day && 2 * once + 2 * usual > day);
-  const { trip } = place(week(usual), { row: 0, minutes: once }); assert.deepEqual(extras(trip), [0, 0, 0, 0]); assert.ok(trip.days.includes('Mon')); assert.deepEqual(weekProblems(world, save, { ...draft, legs: trip.legs }, now), []);
+  const { trip } = place(week(usual), { row: 0, minutes: once }); assert.deepEqual(extras(trip), [0, 0, 0, 0]); assert.deepEqual(trip.days, WEEK); assert.ok(trip.tight); assert.deepEqual(weekProblems(world, save, { ...draft, legs: trip.legs }, now), []);
   // More than usual was the player's own choice, so it stays.
   assert.equal(place(week(usual + 40), { row: 0, minutes: once }).why, 'room');
 });

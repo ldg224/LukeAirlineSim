@@ -7,18 +7,12 @@ import { planFor, homeZone } from './live.js';
 import { weekProblems, forecast } from './routes.js';
 import { slotsFor } from './slots.js';
 
-// Every mix of these days, the most days first, and among as many the ones with this day in them first.
-function mixes(days, day) {
-  const all = Array.from({ length: 2 ** days.length - 2 }, (_, i) => days.filter((_, k) => ((i + 1) >> k) & 1));
-  return all.sort((a, b) => b.length - a.length || b.includes(day) - a.includes(day));
-}
-
 // spot is { row, minutes, lead }: a day of the normal week and a time on the airline's own clock, and how long before it to leave if there is room.
 // Gives null over a flight.
-// Otherwise { trip: { first, second, legs, days, leavesAt, homeAt, tight } }, where tight says days were left out because the week couldn't catch up after a delay, or { why } with the reason nothing fits there.
+// Otherwise { trip: { first, second, legs, days, leavesAt, homeAt, tight } }, where tight says the week couldn't catch up soon after a long delay, or { why } with the reason nothing fits there.
 // extra is the spare minutes after each landing of the new flights. Where it is all that stops them flying every day, they go without it, and so does the landing just before them unless the player gave that one more than usual.
 function fitAt(world, save, draft, ends, used, spot, now, from, extra = world.flying.fill.extraMinutes) {
-  const usual = fitWith(world, save, draft, ends, used, spot, now, from, extra), days = (x) => x?.trip?.days.length ?? 0; if (!usual || days(usual) === WEEK.length || !['room', 'soon', 'full', undefined].includes(usual.why)) return usual;
+  const usual = fitWith(world, save, draft, ends, used, spot, now, from, extra), days = (x) => x?.trip?.days.length ?? 0; if (!usual || days(usual) === WEEK.length || !['room', 'soon', undefined].includes(usual.why)) return usual;
   const squeezed = fitWith(world, save, draft, ends, used, spot, now, from, 0, true); return days(squeezed) > days(usual) ? squeezed : usual;
 }
 function fitWith(world, save, given, ends, used, spot, now, from, extra, squeeze = false) {
@@ -40,26 +34,21 @@ function fitWith(world, save, given, ends, used, spot, now, from, extra, squeeze
   const every = settle(plan, [...draft.legs, newLeg(first, start, to, { extra, at: leaves, with: second, follows: waits ? before.n : null }), newLeg(second, to, start, { extra, with: first, follows: first })], monday), { shift } = every.find((x) => x.n === second);
   const on = (days) => every.map((x) => (x.n === first ? { ...x, days } : x.n === second ? { ...x, days: moveDays(days, shift) } : x));
   // Days when it can't work, because an airport is closed or something is in the way, are left out.
-  let days = [...WEEK], legs = on(days), problems = weekProblems(world, save, { ...draft, legs }, now), tight = false;
+  let days = [...WEEK], legs = on(days), problems = weekProblems(world, save, { ...draft, legs }, now);
   while (problems.length) {
-    // A week too full to catch up has no one day to blame, so the most days that leave it room are looked for.
-    if (problems[0].kind === 'full' && !tight) {
-      const some = mixes(days, WEEK[spot.row]).find((x) => !tooFull(plan, on(x), monday).length); if (!some) return { why: 'full', problem: problems[0] };
-      tight = true; days = some; legs = on(days); problems = weekProblems(world, save, { ...draft, legs }, now); continue;
-    }
     const bad = new Set(problems.flatMap((p) => [p.f, p.before, p.next].flatMap((f) => (f?.n === first ? [weekday(f.day)] : f?.n === second ? moveDays([weekday(f.day)], -shift) : [])))), left = days.filter((d) => !bad.has(d));
     if (!left.length || left.length === days.length) return { why: problems[0].kind, problem: problems[0] };
     days = left; legs = on(days); problems = weekProblems(world, save, { ...draft, legs }, now);
   }
-  return { trip: { first, second, legs, days, leavesAt: at, homeAt: at + long - extra * MINUTE, tight } };
+  return { trip: { first, second, legs, days, leavesAt: at, homeAt: at + long - extra * MINUTE, tight: tooFull(plan, legs, monday).length > 0 } };
 }
 // The same, with what the trip adds to the profit of a normal week, and what those routes make without it (was). from is the flight numbers it goes out and comes back with, or the next free ones after them.
 export function tripAt(world, save, draft, ends, id, used, spot, now, from, extra) {
   const found = fitAt(world, save, draft, ends, used, spot, now, from, extra); if (!found?.trip) return found;
-  // What would let it fly on more days: 'sooner' is leaving straight after the flight before, and 'less' is that with half the extra time on the ground, or none, after the flights already there.
+  // What would leave the week room to catch up: 'sooner' is leaving straight after the flight before, and 'less' is that with half the extra time on the ground, or none, after the flights already there.
   const { days, tight } = found.trip, { stepMinutes } = world.flying, plan = planFor(world, save.fleet.find((a) => a.id === draft.aircraft), save), early = { ...spot, lead: (WEEK.length * DAY) / MINUTE };
-  const more = (share) => fitAt(world, save, { ...draft, legs: share === 1 ? draft.legs : settle(plan, draft.legs.map((x) => ({ ...x, extra: Math.floor((x.extra * share) / stepMinutes) * stepMinutes })), refMonday(now)) }, ends, used, early, now, from, extra)?.trip?.days.length > days.length;
-  const helps = !tight || !draft.legs.length ? null : more(1) ? 'sooner' : draft.legs.some((x) => x.extra) && [1 / 2, 0].some(more) ? 'less' : null;
+  const more = (share) => fitAt(world, save, { ...draft, legs: share === 1 ? draft.legs : settle(plan, draft.legs.map((x) => ({ ...x, extra: Math.floor((x.extra * share) / stepMinutes) * stepMinutes })), refMonday(now)) }, ends, used, early, now, from, extra)?.trip, better = (x) => Boolean(x) && !x.tight && x.days.length >= days.length;
+  const helps = !tight || !draft.legs.length ? null : better(more(1)) ? 'sooner' : draft.legs.some((x) => x.extra) && [1 / 2, 0].some((share) => better(more(share))) ? 'less' : null;
   // Every route this aircraft flies is counted, because a new one takes over some of its rent from the others.
   const earns = (list) => [...new Set([id, ...list.map((x) => routeId(x.from, x.to))])].reduce((sum, one) => sum + forecast(world, save, { ...draft, legs: list, fares: { [one]: save.routes.find((r) => r.id === one), ...draft.fares } }, one, now).profit, 0);
   const was = earns(draft.legs); return { trip: { ...found.trip, helps, was, adds: earns(found.trip.legs) - was } };
@@ -91,7 +80,7 @@ export function fillAround(world, save, aircraft, ends, used, now, from, extra =
     let best = null;
     for (const { before, away } of ways) {
       const legs = settle(plan, waited.map((x, k) => (k === i - 1 || k === i ? { ...x, extra: x.extra + (k === i ? away : before) } : x)).map((x, k) => (k === 0 && i === 0 ? { ...x, at: x.at + before } : x)), monday);
-      if (legs.some((x) => x.extra > mostExtraMinutes) || check(plan, legs, now).length || !(late || homeBy(plan, legs, monday))) continue; const days = lost(legs.slice(0, i + 2)); if (!best || days < best.days) best = { legs, days }; if (!days) break;
+      if (legs.some((x) => x.extra > mostExtraMinutes) || check(plan, legs, now).length || tooFull(plan, legs, monday).length || !(late || homeBy(plan, legs, monday))) continue; const days = lost(legs.slice(0, i + 2)); if (!best || days < best.days) best = { legs, days }; if (!days) break;
     }
     if (best) waited = best.legs;
   }

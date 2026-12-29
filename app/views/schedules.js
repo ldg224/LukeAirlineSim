@@ -4,7 +4,7 @@ import { backTo, esc, icon, nothingYet, pill, placeName } from '../dom.js';
 import { tabbedHead } from '../page-tabs.js';
 import { chooseButton, pickAllRow, pickRow } from '../choosing.js';
 import { bindPicker, searchAirports } from '../picker.js';
-import { droppedLine, allDay, axis, beginWeek, busyTimes, emptyFirst, isChanged, layOutWeek, pieces, place, problemText, refused, share, staffLine } from '../week.js';
+import { droppedLine, allDay, axis, beginWeek, busyTimes, emptyFirst, isChanged, layOutWeek, pieces, place, problemText, refused, share, staffLine, tightNote } from '../week.js';
 import { slotLine } from '../ground.js';
 import { weekNote } from '../sister-note.js';
 import { numberWrong } from '../numbers.js';
@@ -23,7 +23,7 @@ const GROUPS = { none: 'No Groups', label: 'By Label', type: 'By Aircraft Type',
 const STATES = { flying: ['Flying', 'is-good', 'check'], changed: ['Changes Not Started', 'is-some'], draft: ['Not Started', 'is-some'], waits: ['Starts Later', 'is-some', 'clock'], empty: ['Nothing Planned', ''], look: ['Needs a Look', 'is-bad', 'circle-alert'] };
 const PARTS = { swap: ['Swap Weeks', 'Two aircraft take over each other\'s flights. An aircraft with an empty week just takes them all.'], trip: ['Move One Trip', 'One trip goes to another aircraft, with its flight numbers and everyone who booked.'], copy: ['Copy This Week', 'Another aircraft plans the same flights, with new flight numbers. Nothing flies until you start it.'] };
 // Why an aircraft can't do it, in a few words.
-const SHORT = { range: 'Too Far for It', runway: 'Runway Too Short', rights: 'Not Allowed', limit: 'Over the Flight Limit', soon: 'Not Enough Time on the Ground', away: 'Flights Don\'t Line Up', stuck: 'Flights Don\'t Line Up', closed: 'Airport Closed Then', full: 'Week Too Full', money: 'Airline Owes Money', start: 'Can\'t Get There in Time' };
+const SHORT = { range: 'Too Far for It', runway: 'Runway Too Short', rights: 'Not Allowed', limit: 'Over the Flight Limit', soon: 'Not Enough Time on the Ground', away: 'Flights Don\'t Line Up', stuck: 'Flights Don\'t Line Up', closed: 'Airport Closed Then', money: 'Airline Owes Money', start: 'Can\'t Get There in Time' };
 const COLUMNS = { to: 'Flies To', flights: 'Flights a Week', hours: 'Hours a Day', idle: 'Idle a Day', pilots: 'Pilots', state: 'State' };
 const fresh = () => ({ show: 'all', group: 'none', sort: 'name', text: '', type: '', label: '', hoursFrom: '', hoursTo: '', flightsFrom: '', flightsTo: '', columns: ['to', 'flights', 'hours', 'state'] });
 const view = fresh(); let panel = false; const NAMING = { route: 'Where It Flies', type: 'Type and Number', none: 'No Name' };
@@ -155,7 +155,7 @@ function showWeek(root, ctx, id) {
     $('.hop-list').innerHTML = !week.length ? '' : week.filter((f) => WEEK[f.row] === today).map((f) => `<li><button type="button" class="${looks(f)}" data-hop="${f.n}" data-on="${weekday(f.day)}" aria-pressed="${isOpen('flight', f)}"><i></i><span><b>${fmt.time(f.leavesAt, f.zones[0])} to ${fmt.time(f.landsAt, f.zones[1])}</b><small>${esc(city(f.from))} to ${esc(city(f.to))}</small></span><span class="dim">${up(f) ? 'Flying Now' : `${code} ${f.n}`}</span></button></li>`).join('') || '<li class="empty">No Flights This Day</li>';
     $('[data-none]').innerHTML = week.length ? '' : `<p class="empty"><b>Nothing Planned</b>${esc(planeNow().registration)} is in ${esc(city(planeNow().at))}. Add a trip below, or plan flights there and back on a route's page.</p>`;
     $('.sc-hint').textContent = week.length ? 'Choose a flight or a turnaround to change it.' : '';
-    $('[data-clash]').innerHTML = problems.length ? `<p class="problem-box clash">${icon('circle-alert')}<span>${problemText(ctx, planeNow(), problems)}</span></p>${fixes.html(problems)}` : isChanged(save, draft) ? (running() || draft.legs.length ? starts.html() : '') : waits.html();
+    $('[data-clash]').innerHTML = problems.length ? `<p class="problem-box clash">${icon('circle-alert')}<span>${problemText(ctx, planeNow(), problems)}</span></p>${fixes.html(problems)}` : `${tightNote(ctx, planeNow(), draft.legs)}${isChanged(save, draft) ? (running() || draft.legs.length ? starts.html() : '') : waits.html()}`;
     drawBox();
   }
 

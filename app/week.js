@@ -1,8 +1,8 @@
 // One aircraft's week of flights: laid out, drawn, checked and started. The route page and the schedule page share this, so a week looks and works the same on both.
-import { esc, placeName } from './dom.js';
+import { esc, icon, placeName } from './dom.js';
 import { MINUTE, DAY, WEEK, weekday, localAt, momentOf, minutesOf } from '../sim/clock.js';
 import { airportOf } from '../sim/demand.js';
-import { flightsBetween, refMonday } from '../sim/timetable.js';
+import { flightsBetween, refMonday, tooFull } from '../sim/timetable.js';
 import { planFor, startWeek, homeZone } from '../sim/live.js';
 import { groundAfter, isFull } from '../sim/routes.js';
 import { staffName } from '../sim/personnel.js';
@@ -45,6 +45,11 @@ export function staffLine({ world, save, fmt, now, isPhone }, draft) {
 export const fuelStops = (world, way) => (way.stops.length ? `, landing for fuel in ${new Intl.ListFormat('en-AU').format(way.stops.map((iata) => placeName(airportOf(world, iata))))}` : '');
 // The same for a week that starts somewhere else, with when it leaves and what it costs.
 export const emptyFirst = ({ world, save, fmt }, way) => ` It flies there empty from ${placeName(airportOf(world, way.from))} first${fuelStops(world, way)}. That takes ${fmt.lastsFull(way.landsAt - way.leavesAt)} and costs ${fmt.money(way.cost)}.`;
+// A week with so little time to spare that one long delay lasts for days. It can still be flown.
+export function tightNote({ world, save, fmt, now }, plane, legs) {
+  const [p] = legs.some((x) => x.days.length) ? tooFull(planFor(world, plane, save), legs, refMonday(now())) : []; if (!p) return ''; const { catchUpDays, cancelled } = world.flying;
+  return `<p class="problem-box clash is-tight">${icon('clock')}<span>This week is tight. After one long delay, for example to ${esc(save.airline.iata)} ${p.f.n}, flights could still be late ${fmt.count(catchUpDays, 'day', 'days')} later. Any that would leave more than ${fmt.count(cancelled.afterMinutes / 60, 'hour', 'hours')} late are cancelled, which costs ${fmt.money(cancelled.perPassenger)} for each passenger.</span></p>`;
+}
 export function problemText({ world, save, fmt }, plane, problems, elsewhere = () => '') {
   const [p] = problems; if (!p) return '';
   const zone = homeZone(world, save), airport = (iata) => airportOf(world, iata), city = (iata) => placeName(airport(iata)), { craft } = planFor(world, plane, save), craftName = esc(craft.name), fullDay = (d) => fmt.weekday((refMonday(save.advancedTo) + WEEK.indexOf(d)) * DAY, 'UTC');
@@ -53,7 +58,6 @@ export function problemText({ world, save, fmt }, plane, problems, elsewhere = (
     soon: () => (p.has < 0 ? `${name} leaves before the aircraft has landed ${when}.` : `${name} leaves too soon ${when}. It has ${fmt.whole(p.has)} minutes on the ground in ${esc(city(p.where))}, and this aircraft needs ${fmt.whole(p.need)}.`),
     money: () => 'Your airline owes money, so it cannot open a new route. The routes it already flies can still be changed.', other: () => `<b>${esc(p.title)}.</b> ${esc(p.text)}`,
     closed: () => `${name} ${p.landing ? 'lands in' : 'leaves'} ${esc(city(p.where))} at ${fmt.time(p.at, airport(p.where).zone)} ${when}, but the airport is closed from ${p.hours.from} to ${p.hours.until}.`,
-    full: () => `This week is too full. After one long delay, for example to ${name} ${when}, the aircraft would still be late ${fmt.count(world.flying.catchUpDays, 'day', 'days')} later. Take away a flight.`,
     range: () => `${esc(p.route)} is ${fmt.km(p.over)} too far for the ${craftName}.`, runway: () => (p.known ? `The runway in ${esc(city(p.at))} is too short for the ${craftName}, which needs ${fmt.m(craft.runwayM)}.` : `Nobody has recorded how long the runway in ${esc(city(p.at))} is, so it can't be used yet.`),
     rights: () => refused[p.why] ?? refused.other, limit: () => (isFull(world, save, craft, plane.id, p.limit) ? `No more flights are allowed on this route.${elsewhere()}` : `This week goes over the limit between the two countries. Take away ${fmt.count(Math.ceil(p.limit.unit === 'seats' ? p.over / craft.seats : p.over), 'return trip', 'return trips')}.`),
     start: () => (p.problem === 'range' ? `${esc(plane.registration)} is in ${esc(city(p.place))}, and can't fly to ${esc(city(p.to))} to start this week, even with stops for fuel.` : `${esc(plane.registration)} is in ${esc(city(p.place))} and can't get there in time for this week.`) };

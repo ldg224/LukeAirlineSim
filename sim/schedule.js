@@ -4,7 +4,7 @@ import { DAY, MINUTE, WEEK, localAt, minutesOf, weekday } from './clock.js';
 import { airportOf, routeId } from './demand.js';
 import { airlineFares, layWeeks, nextMidnight, planFor, startOf } from './live.js';
 import { forecast, weekProblems } from './routes.js';
-import { canFollow, flightsOn, moveDays, newLeg, nextNumber, numbered, numbersTaken, partnerOf, refMonday, settle, tidyTimes, timeOn } from './timetable.js';
+import { canFollow, flightsOn, moveDays, newLeg, nextNumber, numbered, numbersTaken, partnerOf, refMonday, settle, tidyTimes, timeOn, tooFull } from './timetable.js';
 
 const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0), allDay = 24 * 60;
 const planeOf = (save, id) => save.fleet.find((a) => a.id === id);
@@ -24,11 +24,11 @@ export function tripLegs(world, stops, used, at, days, given = []) {
   const taken = new Set([...used, ...given.filter((n) => n !== null)]), numbers = stops.slice(1).map((_, i) => { const n = given[i] ?? nextNumber(world, taken); taken.add(n); return n; });
   return stops.slice(1).map((to, i) => newLeg(numbers[i], stops[i], to, { at, days: [...days], extra: world.flying.fill.extraMinutes, follows: i ? numbers[i - 1] : null, with: numbers.length === 2 ? numbers[1 - i] : null }));
 }
-// The first time of day when a trip fits in the week on all of these days, or null.
-export function timeFor(world, save, draft, stops, used, days, now) {
-  const { fill, joinMinutes } = world.flying, plan = planFor(world, planeOf(save, draft.aircraft), save), [h, m] = fill.from.split(':').map(Number), start = h * 60 + m;
-  for (let after = 0; after < allDay; after += joinMinutes) { const at = (start + after) % allDay, next = withTrip(world, plan, draft, tripLegs(world, stops, used, at, days), now); if (!weekProblems(world, save, next, now).length) return at; }
-  return null;
+// The first time of day when a trip fits in the week on all of these days, or null. One that leaves the week room to catch up after a long delay comes first, and calm asks for only those.
+export function timeFor(world, save, draft, stops, used, days, now, calm = false) {
+  const { fill, joinMinutes } = world.flying, plan = planFor(world, planeOf(save, draft.aircraft), save), [h, m] = fill.from.split(':').map(Number), start = h * 60 + m; let full = null;
+  for (let after = 0; after < allDay; after += joinMinutes) { const at = (start + after) % allDay, next = withTrip(world, plan, draft, tripLegs(world, stops, used, at, days), now); if (weekProblems(world, save, next, now).length) continue; if (!tooFull(plan, next.legs, refMonday(now)).length) return at; full ??= at; }
+  return calm ? null : full;
 }
 export const withTrip = (world, plan, draft, legs, now) => ({ ...draft, legs: settle(plan, [...draft.legs, ...legs], refMonday(now)) });
 // Fares for every route in a week: the draft's, then what the route costs now, then the usual fare for a new one.
@@ -99,7 +99,7 @@ export function copyWeek(world, save, legs, aircraft, now) {
 export function ideasFor(world, save, draft, days, now) {
   const plan = planFor(world, planeOf(save, draft.aircraft), save), base = weekFacts(plan, draft.legs, now).restsAt, used = numbersTaken(save, draft), was = weekResult(world, save, draft, now).is, { mostIdeas, triedPlaces } = world.flying.wholeWeek;
   const places = save.routes.filter((r) => r.ends.includes(base)).map((r) => r.ends.find((x) => x !== base)).sort((a, b) => plan.trip(base, a).km - plan.trip(base, b).km).slice(0, triedPlaces);
-  return places.flatMap((to) => { const stops = [base, to, base], at = timeFor(world, save, draft, stops, used, days, now); if (at === null) return []; const { legs } = withTrip(world, plan, draft, tripLegs(world, stops, used, at, days), now); return [{ to, at, legs, adds: weekResult(world, save, { ...draft, legs }, now).is - was }]; }).filter((x) => x.adds > 0).sort((a, b) => b.adds - a.adds).slice(0, mostIdeas);
+  return places.flatMap((to) => { const stops = [base, to, base], at = timeFor(world, save, draft, stops, used, days, now, true); if (at === null) return []; const { legs } = withTrip(world, plan, draft, tripLegs(world, stops, used, at, days), now); return [{ to, at, legs, adds: weekResult(world, save, { ...draft, legs }, now).is - was }]; }).filter((x) => x.adds > 0).sort((a, b) => b.adds - a.adds).slice(0, mostIdeas);
 }
 
 // Ways to put right the first thing wrong with a week, best first. Each is tried on the whole week, and only offered when that fault goes and no more turn up.
