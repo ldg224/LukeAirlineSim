@@ -14,7 +14,7 @@ import { tripAt, roomFor, fillAround } from '../sim/placing.js';
 import { newNumberProblem, numbersFor } from '../sim/network.js';
 import { planFor, startOf, homeZone } from '../sim/live.js';
 import { wayForward } from '../sim/rights.js';
-import { faresFor } from '../sim/new-flight.js';
+import { faresFor, savedWeek } from '../sim/new-flight.js';
 import { routeChecks, canReach, isFull, weekProblems, forecast } from '../sim/routes.js';
 
 // editing is a line from flightsOnRoute, or null for a new flight. changed is told after every change, with the aircraft and its planned week if they differ from what flies now.
@@ -83,19 +83,19 @@ export function newFlight(root, box, ctx, { ends, usual, editing = null, changed
   // The flights each aircraft had before its week was cleared, to put back.
   const wiped = new Map();
 
-  // The aircraft to choose from: the ones on this route, then free ones, then busy ones, then any that can't fly it.
+  // The aircraft to choose from: the ones on this route, then free ones, then ones with a week that hasn't started, then busy ones, then any that can't fly it.
   const legsOf = (a) => (a.id === plane.id ? draft.legs : (draftOf(a) ?? runs(a))?.legs ?? []);
   function cannot(a) {
     const { craft } = planFor(world, a, save), c = routeChecks(world, save, craft, ...ends);
     return !c.rights.ok ? 'Not Allowed to Fly Here' : isFull(world, save, craft, a.id, c.limit) ? 'Route Full' : !c.range.ok ? `${fmt.km(c.range.over)} Too Far` : !c.runway.ok ? (c.runway.ok === null ? 'Runway Not Recorded' : 'Runway Too Short') : !runs(a) && !canReach(world, save, a, ends) ? `Stuck in ${city(a.at)}` : '';
   }
-  const group = (a) => (cannot(a) ? 'out' : !legsOf(a).length ? 'free' : flies(legsOf(a)) ? 'here' : 'busy'), order = editing ? [] : ['here', 'free', 'busy', 'out'].flatMap((kind) => fleet.filter((a) => group(a) === kind).map((a) => a.id)); let everyCraft = false;
+  const group = (a) => (cannot(a) ? 'out' : !legsOf(a).length ? 'free' : flies(legsOf(a)) ? 'here' : savedWeek(save, a.id) ? 'saved' : 'busy'), order = editing ? [] : ['here', 'free', 'saved', 'busy', 'out'].flatMap((kind) => fleet.filter((a) => group(a) === kind).map((a) => a.id)); let everyCraft = false;
   // Green can fly this route any time, orange only at some times, and red can't. One whose whole week is on this route is simply full.
   const rooms = new Map();
   function standing(a) {
     const now = ctx.now(), no = cannot(a), legs = legsOf(a); if (no) return ['is-out', no]; if (!legs.length) return a.readyAt > now ? ['is-some', `Free From ${fmt.day(a.readyAt, home.zone)}`] : ['is-free', `Available<span> in ${esc(city(a.at))}</span>`];
     const k = `${a.id} ${rest} ${JSON.stringify(legs)}`; if (!rooms.has(k)) rooms.set(k, roomFor(world, save, { aircraft: a.id, legs }, ends, usedNumbers(), now, rest)); const room = rooms.get(k);
-    if (!room) return flies(legs) ? ['', 'Full on This Route'] : ['is-out', 'No Room for This Route'];
+    if (!room) return flies(legs) ? ['', 'Full on This Route'] : savedWeek(save, a.id) ? ['is-some', 'Week Not Started'] : ['is-out', 'No Room for This Route'];
     return ['is-some', room.by === 'night' ? 'Only Free at Night' : room.days.length < WEEK.length ? `Free ${fmt.count(room.days.length, 'Day', 'Days')} a Week` : `Free From ${clock(room.minutes)}`];
   }
   function drawCrafts() {
@@ -185,7 +185,7 @@ export function newFlight(root, box, ctx, { ends, usual, editing = null, changed
     filled.hidden = !f.seats; filled.innerHTML = !f.seats ? '' : `<p><span>Seats Filled <b>${fmt.percent(f.load)}</b></span><span>${f.even === null || f.even > 1 ? 'No Break Even at This Fare' : `Break Even at ${fmt.percent(f.even)}`}</span></p><div class="gauge-line"><span class="meter ${f.load > (f.even ?? 1) ? '' : 'is-bad'}"><i style="--v:${f.load}"></i></span><u style="left:${Math.min(1, f.even ?? 1) * 100}%"></u></div>`;
     const running = runs(plane), dirty = changed(), empty = !draft.legs.some((x) => x.days.length), ready = !problems.length && dirty && (!empty || running), next = running && save.flights.filter((x) => x.aircraft === plane.id && !x.left).sort((a, b) => a.leavesAt - b.leavesAt)[0], date = (ms, at) => `${fmt.weekday(ms, at)} at ${fmt.time(ms, at)}`;
     const begins = ready && !empty ? startOf(world, save, plane, draft.legs, now, starts.from) : null;
-    const hint = problems.length ? 'Fix the problem in your week of flights first.' : begins ? `First ${running ? 'changed ' : ''}flight ${date(begins.at, begins.first.zones[0])}.${begins.empty ? emptyFirst(ctx, begins.empty) : running ? " Today's flights stay as they are." : slotsFor(world, save, draft, now).cost || staffLine(ctx, draft) ? '' : ' Nothing to pay today.'}` : empty && !running ? (cannot(plane) ? '' : 'Your week needs at least one flight each way.') : empty ? "It stops after today's flights." : running && !dirty && !flies(draft.legs) ? `${plane.registration} flies other routes. Add a flight here, or choose another aircraft.` : next ? `Next flight ${date(next.leavesAt, airportOf(world, next.from).zone)}.` : '';
+    const hint = problems.length ? 'Fix the problem in your week of flights first.' : savedWeek(save, plane.id) && !flies(draft.legs) ? `${plane.registration} has a saved week on other routes that hasn’t started. Clear the week to free it up.` : begins ? `First ${running ? 'changed ' : ''}flight ${date(begins.at, begins.first.zones[0])}.${begins.empty ? emptyFirst(ctx, begins.empty) : running ? " Today's flights stay as they are." : slotsFor(world, save, draft, now).cost || staffLine(ctx, draft) ? '' : ' Nothing to pay today.'}` : empty && !running ? (cannot(plane) ? '' : 'Your week needs at least one flight each way.') : empty ? "It stops after today's flights." : running && !dirty && !flies(draft.legs) ? `${plane.registration} flies other routes. Add a flight here, or choose another aircraft.` : next ? `Next flight ${date(next.leavesAt, airportOf(world, next.from).zone)}.` : '';
     const more = `${ready && !empty ? ` ${slotLine(ctx, draft)} ${staffLine(ctx, draft)}` : ''}${dirty && f.share ? routeNote(ctx, draft, key, f) : ''}`.trimEnd();
     $('.begin').innerHTML = `<div class="actions">${running && dirty ? '<button type="button" class="button" data-undo>Undo</button>' : ''}${running && !dirty ? (flies(draft.legs) ? pill('Flying', 'is-good', 'check') : '') : `<button type="button" class="button is-main" data-start ${ready ? '' : 'disabled'}>${!running ? 'Start Flying' : empty ? 'Stop Flying' : 'Save Changes'}</button>`}</div><p class="hint ${more ? 'is-long' : ''}">${esc(hint)}${more}</p>${flying ? `<p class="answer"><small>Likely Profit a Week</small><b class="${f.high < 0 ? 'bad' : ''}">${money(f.low)} to ${money(f.high)}</b></p>` : ''}`;
     starts.askIn($('.begin'));

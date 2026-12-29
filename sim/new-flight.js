@@ -20,11 +20,17 @@ export const planesFor = (world, save, a, b) => save.fleet.filter((plane) => { c
 // The week an aircraft is to fly: the one waiting for its date if there is one, else the one running.
 export const weekFor = (save, aircraft) => (save.queued?.find((q) => q.aircraft === aircraft) ?? save.timetables.find((t) => t.aircraft === aircraft))?.legs ?? [];
 
+// The week a player has planned for an aircraft with nothing to fly, and hasn't started, or null.
+export const savedWeek = (save, aircraft) => (weekFor(save, aircraft).length ? null : save.drafts.find((d) => d.aircraft === aircraft && d.legs.some((x) => x.days.length)) ?? null);
+
 // Every flight there and back on a route, one line for each pair: { aircraft, out, back }. A flight with no partner stands alone.
-export function flightsOnRoute(save, id) {
+export const flightsOnRoute = (save, id) => linesOn(save, id, (aircraft) => weekFor(save, aircraft));
+// The same, in weeks that haven't started.
+export const savedOnRoute = (save, id) => linesOn(save, id, (aircraft) => savedWeek(save, aircraft)?.legs.filter((x) => x.days.length) ?? []);
+function linesOn(save, id, legsFor) {
   const list = [];
   for (const { id: aircraft } of save.fleet) {
-    const legs = weekFor(save, aircraft), done = new Set();
+    const legs = legsFor(aircraft), done = new Set();
     for (const leg of legs) {
       if (done.has(leg) || routeId(leg.from, leg.to) !== id) continue;
       const other = partnerOf(legs, leg), [out, back] = other && other.follows !== leg.n && leg.follows === other.n ? [other, leg] : [leg, other];

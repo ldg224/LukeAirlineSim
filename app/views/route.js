@@ -18,7 +18,7 @@ import { airlineFares, planFor, marketToday, fareOn, hoursLeftAt, homeZone, setR
 import { workShare, profileOn } from '../../sim/service.js';
 import { limitFor, wayForward } from '../../sim/rights.js';
 import { routeChecks, forecast, peopleIn, routeWeeks, whoCarries } from '../../sim/routes.js';
-import { isOpen, openRoute, openingFee, planesFor, flightsOnRoute, weekFor } from '../../sim/new-flight.js';
+import { isOpen, openRoute, openingFee, planesFor, flightsOnRoute, savedOnRoute, savedWeek, weekFor } from '../../sim/new-flight.js';
 
 export function showRoute(root, ctx, id) {
   const { world, save, fmt, home } = ctx, { ui, routeMap } = world.settings, now = ctx.now(), airport = (iata) => airportOf(world, iata), city = (iata) => placeName(airport(iata)), code = save.airline.iata;
@@ -72,7 +72,7 @@ export function showRoute(root, ctx, id) {
   // When a flight leaves and lands, by the local clocks.
   function hours(line) {
     const plane = ctx.save.fleet.find((a) => a.id === line.aircraft), monday = refMonday(now);
-    const flights = flightsBetween(planFor(world, plane, ctx.save), weekFor(ctx.save, line.aircraft), monday * DAY, (monday + 2 * WEEK.length) * DAY);
+    const flights = flightsBetween(planFor(world, plane, ctx.save), savedWeek(ctx.save, line.aircraft)?.legs ?? weekFor(ctx.save, line.aircraft), monday * DAY, (monday + 2 * WEEK.length) * DAY);
     return [line.out, line.back].filter(Boolean).map((leg) => { const f = flights.find((x) => x.n === leg.n); return f ? `${fmt.time(f.leavesAt, f.zones[0])} to ${fmt.time(f.landsAt, f.zones[1])}` : ''; });
   }
   const names = numberEditor(ctx, { $, draw: () => draw() }), number = names.html;
@@ -85,8 +85,15 @@ export function showRoute(root, ctx, id) {
         <div class="flight-money">${by.length ? `<b class="${profit < 0 ? 'bad' : ''}">${money(Math.abs(profit))} ${profit < 0 ? 'Loss' : 'Profit'}</b><small>${fmt.whole(Math.round(sum('sold')))} Passengers a Week${sum('seats') ? `, ${fmt.percent(sum('sold') / sum('seats'))} Full` : ''}</small>` : '<small>Not Flying Yet</small>'}</div>
         ${line.back ? `<button type="button" class="button" data-change="${line.out.n}">Change</button>` : `<a class="button" href="#schedules">Change in Schedules</a>`}</li>`;
     }).join('');
-    $('[data-flights]').innerHTML = `<header class="card-head"><div><h2>Flights</h2><p>${list.length ? 'A normal week. Profit on each flight is before rent and airport bills.' : 'No flights on this route yet.'}</p></div></header>${list.length ? `<ul class="flight-list">${rows}</ul>` : ''}
+    $('[data-flights]').innerHTML = `<header class="card-head"><div><h2>Flights</h2><p>${list.length ? 'A normal week. Profit on each flight is before rent and airport bills.' : savedOnRoute(ctx.save, key).length ? 'Nothing flies here yet. These flights are saved, and wait for you to start them.' : 'No flights on this route yet.'}</p></div></header>${list.length ? `<ul class="flight-list">${rows}</ul>` : ''}<div data-saved></div>
       ${!ctx.save.fleet.length ? `<p class="empty"><b>You Need an Aircraft First</b>Lease one that can fly ${fmt.km(market.km)}, in Fleet Overview under Fleet.</p>` : !can ? '<p class="empty"><b>None of Your Aircraft Can Fly It</b>Lease one with the range and a short enough take-off.</p>' : ''}`;
+    drawSaved();
+  }
+
+  // Flights in weeks that haven't started. The one being planned below is left to the planner.
+  function drawSaved() {
+    const box = $('[data-saved]'), list = savedOnRoute(ctx.save, key).filter((x) => x.aircraft !== trying?.aircraft); if (!box) return;
+    box.innerHTML = list.length ? `<ul class="flight-list">${list.map((line) => `<li><div><div class="flight-names">${number(line.out.n)}${line.back ? number(line.back.n) : ''}</div><span>${hours(line).map((t, i) => `${esc(city((i ? line.back : line.out).from))} ${t}`).join(', ')}</span><small>${days(line.out.days)}, ${esc(ctx.save.fleet.find((a) => a.id === line.aircraft).registration)}</small></div><div class="flight-money">${pill('Not Started', 'is-warn')}</div><a class="button" href="#schedules/${line.aircraft}">Open in Schedules</a></li>`).join('')}</ul>` : '';
   }
 
   // The fare each day, and how full that day's flights get. One day can cost more or less than the others.
@@ -169,7 +176,7 @@ export function showRoute(root, ctx, id) {
   function startPanel(editing) {
     panel?.stop(); trying = null;
     const box = $('[data-panel]');
-    panel = newFlight(root, box, ctx, { ends, usual: usualHere, editing, changed: (next) => { trying = next; bars.draw(); }, closed: shut });
+    panel = newFlight(root, box, ctx, { ends, usual: usualHere, editing, changed: (next) => { trying = next; bars.draw(); drawSaved(); }, closed: shut });
     // A flight's own box is placed on the screen, so for Change the page is there at once.
     draw(); box.scrollIntoView({ block: 'start', behavior: editing || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); panel.showFlight();
   }

@@ -11,6 +11,7 @@ import { DAY } from '../sim/clock.js';
 import { leaseEnd, usedOn } from '../sim/aircraft-market.js';
 import { takeUsed } from '../sim/systems/orders.js';
 import { equipmentFor, withEquipment } from '../sim/equipment.js';
+import { flightsOnRoute, savedOnRoute, savedWeek } from '../sim/new-flight.js';
 import { weekProblems } from '../sim/routes.js';
 import { availabilityOf, extendLease, ferry, historyOf, isFerrying, longerLease, numbersFor, refit, refitQuote, rename, routeCheck, setNumber, setNumbers } from '../sim/fleet-work.js';
 
@@ -22,6 +23,13 @@ function flying() { const save = airline(), [plane] = save.fleet, route = routeI
 test('an aircraft is free, busy or flying a week, and says when', () => {
   const save = airline(), [plane] = save.fleet; assert.equal(availabilityOf(world, save, plane, begun).state, 'now'); assert.equal(availabilityOf(world, save, { ...plane, readyAt: begun + 3 * DAY }, begun).state, 'soon'); assert.equal(availabilityOf(world, save, { ...plane, readyAt: begun + 30 * DAY }, begun).state, 'later');
   const busy = flying(); assert.equal(availabilityOf(world, busy, busy.fleet[0], begun).state, 'working');
+});
+test('a week that was planned and never started is told apart from a free aircraft, until it starts or is cleared', () => {
+  const save = airline(), [plane] = save.fleet, route = routeId('MEL', 'HBA'), legs = fillWeek(planFor(world, plane, save), 'MEL', 'HBA', new Set(), begun), kept = { ...save, drafts: [{ aircraft: plane.id, legs, fares: {} }] };
+  assert.equal(savedWeek(save, plane.id), null); assert.equal(savedWeek(kept, plane.id).legs, legs); assert.equal(flightsOnRoute(kept, route).length, 0);
+  assert.equal(savedOnRoute(kept, route).reduce((n, x) => n + (x.back ? 2 : 1), 0), legs.length); assert.equal(savedOnRoute(kept, routeId('MEL', 'SYD')).length, 0);
+  const busy = flying(); busy.drafts = kept.drafts; assert.equal(savedWeek(busy, plane.id), null); assert.equal(savedOnRoute(busy, route).length, 0);
+  assert.equal(savedWeek({ ...kept, drafts: [{ aircraft: plane.id, legs: [], fares: {} }] }, plane.id), null);
 });
 test('a longer lease costs what it said, and never past the limit', () => {
   const save = airline(), [plane] = save.fleet, next = longerLease(world, plane, 3, begun), done = does(save, (s, out) => extendLease(world, s, out, id, 3, begun)); assert.equal(done.problem, undefined);
