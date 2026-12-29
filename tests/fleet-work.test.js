@@ -12,7 +12,7 @@ import { leaseEnd, usedOn } from '../sim/aircraft-market.js';
 import { takeUsed } from '../sim/systems/orders.js';
 import { equipmentFor, withEquipment } from '../sim/equipment.js';
 import { weekProblems } from '../sim/routes.js';
-import { availabilityOf, extendLease, ferry, historyOf, longerLease, numbersFor, refit, refitQuote, rename, routeCheck, setNumber, setNumbers } from '../sim/fleet-work.js';
+import { availabilityOf, extendLease, ferry, historyOf, isFerrying, longerLease, numbersFor, refit, refitQuote, rename, routeCheck, setNumber, setNumbers } from '../sim/fleet-work.js';
 
 const begun = Date.UTC(2027, 1, 9, 21), offer = world.leases.offers.find((o) => o.id === 'a220-asp');
 const airline = () => ({ ...leaseAircraft(bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, begun, { economy: world.economy, version: 1 }), world), offer, 'VH-TSA', begun, world.leases), cash: 5e7 });
@@ -66,4 +66,9 @@ test('extra tanks can’t come out while a week needs them, running or waiting, 
   assert.equal(tanks(startWeek(save, week(save, near), later, world).save, 0, later).problem, undefined);
   // An airline whose week was too far all along can still change the aircraft, and its flights stay.
   const old = structuredClone(running); old.fleet[1].tanks = 0; const same = tanks(old, 1, later); assert.notEqual(same.problem?.kind, 'range'); if (!same.problem) assert.equal(same.save.timetables.length, 1);
+});
+test('an aircraft is flying empty from when it first leaves until it gets there, and not before or after', () => {
+  const f = (leavesAt, more) => ({ aircraft: 1, leavesAt, seats: 0, ...more }), gone = { left: true, landed: true }, up = { left: true }, is = (...flights) => isFerrying({ flights }, 1);
+  assert.equal(is(), false); assert.equal(is(f(1), f(2, { seats: 180 })), false, 'not left yet'); assert.equal(is(f(2, { seats: 180 }), f(1, up)), true); assert.equal(is(f(1, gone), f(2), f(3, { seats: 180 })), true, 'landed for fuel');
+  assert.equal(is(f(1, gone), f(2, { seats: 180 })), false, 'has got there'); assert.equal(is(f(1, { ...up, seats: 180 })), false); assert.equal(is(f(1, { ...up, freight: true })), false); assert.equal(is({ ...f(1, up), aircraft: 2 }), false);
 });

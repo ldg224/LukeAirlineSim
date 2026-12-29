@@ -18,7 +18,7 @@ import { act, bookedBy, planFor } from '../../sim/live.js';
 import { isCancelled, isLate, outlook, stateOf as flightState } from '../../sim/network.js';
 import { distanceKm } from '../../sim/geo.js';
 import { equipmentFor, equipmentOf } from '../../sim/equipment.js';
-import { availabilityOf, canRefit, extendLease, ferry, historyOf, longerLease, refit, refitQuote, rename, routeCheck, setNumber } from '../../sim/fleet-work.js';
+import { availabilityOf, canRefit, extendLease, ferry, historyOf, isFerrying, longerLease, refit, refitQuote, rename, routeCheck, setNumber } from '../../sim/fleet-work.js';
 import { STATES } from './operating-flights.js';
 import { conversionFor, convert, freighterOf } from '../../sim/freighters.js';
 import { isLiving } from '../../sim/living.js';
@@ -41,7 +41,7 @@ export function showOne(root, ctx, plane, tab = 'overview') {
   const living = isLiving(save), craft = craftOf(world, plane), type = typeOf(world, plane), health = healthOf(world, save, plane, now()), free = availabilityOf(world, save, plane, now()), rules = world.fleetWork, id = plane.id;
   const freightRows = (f) => `${row('Freight Room', `${fmt.whole(f.m3)} m³`)}${row('Most Freight', `${fmt.whole(f.payloadKg / 1000)} tonnes`)}`;
   const flights = [...save.flights, ...save.cancelled].filter((f) => f.aircraft === id), trip = flights.find((f) => f.left && !f.landed), row = (name, value, kind = '') => `<tr class="${kind}"><th scope="row">${name}</th><td>${value}</td></tr>`;
-  const spot = airportOf(world, trip?.to ?? plane.at), state = plane.goesBack ? pill('Leaving', 'is-warn', 'clock') : forSale(save, id) ? pill('For Sale', 'is-warn') : hasNoSeats(save, id) ? pill(world.cabinCare.noSeats, 'is-warn') : free.state === 'working' ? 'On a Schedule' : free.state === 'now' ? pill('Free Now', 'is-good') : free.state === 'bare' ? pill('No Engines', 'is-warn') : `Free from ${fmt.day(free.freeAt, home.zone)}`;
+  const spot = airportOf(world, trip?.to ?? plane.at), state = plane.goesBack ? pill('Leaving', 'is-warn', 'clock') : forSale(save, id) ? pill('For Sale', 'is-warn') : hasNoSeats(save, id) ? pill(world.cabinCare.noSeats, 'is-warn') : free.state === 'working' ? (isFerrying(save, id) ? 'Flying Empty' : 'On a Schedule') : free.state === 'now' ? pill('Free Now', 'is-good') : free.state === 'bare' ? pill('No Engines', 'is-warn') : `Free from ${fmt.day(free.freeAt, home.zone)}`;
   // The aircraft itself is the banner, with its name and what it is doing now.
   const picture = pictureOfPlane(world, save, plane, 'fo-shot', { small: false }), bands = '<svg class="fo-bands" viewBox="0 0 900 240" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path class="is-1" d="M170 240 370 0H900V240Z"/><path class="is-2" d="M430 240 630 0H900V240Z"/><path class="is-3" d="M690 240 890 0H900V240Z"/></svg>';
   const banner = `<header class="fo-hero ${open === 'overview' ? '' : 'is-low'}">${bands}<div class="fo-words"><h1>${esc(plane.registration)}</h1><p class="fo-type">${esc(craft.name)}${plane.number ? `, ${esc(plane.number)}` : ''}</p><p class="fo-now ${trip ? 'is-up' : ''}"><b>${trip ? 'Flying to' : 'Parked at'} ${esc(placeName(spot))} (${esc(spot.iata)})</b>${trip ? `<span>Lands ${fmt.time(trip.landsAt, spot.zone)}</span>` : ''}</p><p>${state}</p></div>${picture}</header>`;

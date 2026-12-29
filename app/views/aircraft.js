@@ -7,7 +7,7 @@ import { act } from '../../sim/live.js';
 import { droppedLine } from '../week.js';
 import { DAY } from '../../sim/clock.js';
 import { healthOf } from '../../sim/maintenance.js';
-import { availabilityOf, numbersFor, setNumbers } from '../../sim/fleet-work.js';
+import { availabilityOf, isFerrying, numbersFor, setNumbers } from '../../sim/fleet-work.js';
 import { weekOf } from '../../sim/systems/maintenance.js';
 import { groupOf, moveTo } from '../../sim/systems/sub-fleets.js';
 import { giveUp } from '../../sim/systems/orders.js';
@@ -27,12 +27,12 @@ export const conditionBar = (world, fmt, v) => `<span class="am-condition"><span
 export function show(root, ctx, id = '', tab) { const plane = ctx.save.fleet.find((a) => String(a.id) === id); return plane ? showOne(root, ctx, plane, tab) : showList(root, ctx); }
 
 function showList(root, ctx) {
-  const { world, save, fmt, home, isPhone } = ctx, { soonDays, arrivingDays, numberMax } = world.fleetWork, names = { working: 'On a Schedule', now: 'Free Now', soon: `Free Within ${soonDays} Days`, later: 'Free Later', bare: 'No Engines', coming: 'On Order' };
+  const { world, save, fmt, home, isPhone } = ctx, { soonDays, arrivingDays, numberMax } = world.fleetWork, names = { working: 'On a Schedule', ferry: 'Flying Empty', now: 'Free Now', soon: `Free Within ${soonDays} Days`, later: 'Free Later', bare: 'No Engines', coming: 'On Order' };
   if (!save.fleet.length && !save.orders.waiting.length) { root.innerHTML = `<div class="page">${pageHead('Fleet Overview')}<section class="card"><div class="ap-none">${pictureToFind(world, save, ctx.now())}<h2>No Aircraft Yet</h2><p>Your aircraft will be listed here. In the menu under Fleet, Used Market has aircraft you can fly today, and Order New has them straight from the maker.</p></div></section></div>`; return; }
   const city = (iata) => placeName(airportOf(world, iata)), date = (ms) => fmt.day(ms, home.zone); let doing = null;
   const about = (plane, now) => {
     const craft = craftOf(world, plane), free = availabilityOf(world, save, plane, now), week = weekOf(world, save, plane, now), trip = save.flights.find((f) => f.aircraft === plane.id && f.left && !f.landed);
-    return { plane, id: plane.id, craft, ...free, when: free.state === 'soon' || free.state === 'later' ? date(free.freeAt) : '', hours: week.hours / world.leases.rentEveryDays, health: healthOf(world, save, plane, now), cabin: plane.freighter ? 'Freighter' : plane.cabin?.name ?? 'As Leased', group: groupOf(save, plane.id)?.name ?? 'No Sub-Fleet', held: plane.bought ? 'own' : 'lease', flying: Boolean(trip), at: trip?.to ?? plane.at, freeIn: free.at };
+    return { plane, id: plane.id, craft, ...free, state: free.state === 'working' && isFerrying(save, plane.id) ? 'ferry' : free.state, when: free.state === 'soon' || free.state === 'later' ? date(free.freeAt) : '', hours: week.hours / world.leases.rentEveryDays, health: healthOf(world, save, plane, now), cabin: plane.freighter ? 'Freighter' : plane.cabin?.name ?? 'As Leased', group: groupOf(save, plane.id)?.name ?? 'No Sub-Fleet', held: plane.bought ? 'own' : 'lease', flying: Boolean(trip), at: trip?.to ?? plane.at, freeIn: free.at };
   };
   const coming = (w) => ({ plane: w, id: null, craft: craftOf(world, { ...w, id: 0, built: w.dueAt, at: home.iata }), state: 'coming', at: home.iata, freeAt: w.dueAt, when: date(w.dueAt), hours: 0, health: 1, cabin: w.cabin?.name ?? '', group: 'No Sub-Fleet', held: w.bought ? 'own' : 'lease' });
   let rows = []; const load = () => { const now = ctx.now(); rows = [...save.fleet.map((a) => about(a, now)), ...save.orders.waiting.map(coming)]; for (const id of ticked) if (!save.fleet.some((a) => a.id === id)) ticked.delete(id); };
@@ -57,7 +57,7 @@ function showList(root, ctx) {
     $('.fo-panel').hidden = !open; $('.fo-panel').innerHTML = open ? `${filters}${choose('by', 'Groups', Object.entries(GROUPS), view.by)}` : '';
   }
   const shown = () => {
-    const typed = view.text.trim().toLowerCase(), order = ['now', 'soon', 'later', 'working', 'bare', 'coming'], by = { name: () => 0, free: (a, b) => order.indexOf(a.state) - order.indexOf(b.state) || (a.freeAt ?? 0) - (b.freeAt ?? 0), most: (a, b) => b.hours - a.hours, least: (a, b) => a.hours - b.hours, worst: (a, b) => a.health - b.health, rent: (a, b) => b.plane.weekly - a.plane.weekly }[view.sort];
+    const typed = view.text.trim().toLowerCase(), order = ['now', 'soon', 'later', 'ferry', 'working', 'bare', 'coming'], by = { name: () => 0, free: (a, b) => order.indexOf(a.state) - order.indexOf(b.state) || (a.freeAt ?? 0) - (b.freeAt ?? 0), most: (a, b) => b.hours - a.hours, least: (a, b) => a.hours - b.hours, worst: (a, b) => a.health - b.health, rent: (a, b) => b.plane.weekly - a.plane.weekly }[view.sort];
     return rows.filter((x) => (view.show === 'all' || x.state === view.show) && Object.entries(picks).every(([key, [, of]]) => !view[key] || of(x) === view[key]) && (!typed || [x.plane.registration, x.plane.number, x.craft.name, x.at, city(x.at), x.cabin, x.group].join('|').toLowerCase().includes(typed))).sort((a, b) => by(a, b) || a.plane.registration.localeCompare(b.plane.registration));
   };
   const tick = (x) => (x.id === null ? '' : `<label class="fo-tick"><input type="checkbox" data-tick="${x.id}" ${ticked.has(x.id) ? 'checked' : ''} aria-label="Choose ${esc(x.plane.registration)}"></label>`), hours = (x) => (x.hours ? `${fmt.one(x.hours)} h` : '-'), rent = (x) => (x.held === 'own' ? 'Owned' : fmt.money(x.plane.weekly));

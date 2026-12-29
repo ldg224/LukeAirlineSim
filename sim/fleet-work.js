@@ -20,6 +20,12 @@ export function availabilityOf(world, save, plane, now) {
   return { state: care?.bare ? 'bare' : freeAt <= now ? 'now' : freeAt <= now + world.fleetWork.soonDays * DAY ? 'soon' : 'later', at, freeAt };
 }
 
+// Is it on its way somewhere empty? That lasts from when it first leaves until it gets there, with any landings for fuel on the way.
+export function isFerrying(save, planeId) {
+  const list = save.flights.filter((f) => f.aircraft === planeId).sort((a, b) => a.leavesAt - b.leavesAt), i = list.findIndex((f) => !f.landed), empty = (f) => Boolean(f) && !f.seats && !f.freight;
+  return empty(list[i]) && (Boolean(list[i].left) || empty(list[i - 1]));
+}
+
 // A longer lease: the new end, rent and deposit, all worked out before it is signed.
 export function longerLease(world, plane, years, now) {
   const type = typeOf(world, plane), state = stateOf(world, plane, now), value = valueOf(world, type, state.years, state.condition), term = usedTerms(world, { weekly: rentOf(world, type, value, state.years) }).find((t) => t.years === years);
