@@ -81,6 +81,8 @@ export function drawMenu(nav, options, kept = null) {
     // Once it has opened, bring all of it into view.
     if (open) Promise.all(b.nextElementSibling.getAnimations().map((run) => run.finished)).then(() => { b.parentElement.scrollIntoView({ block: 'nearest' }); b.scrollIntoView({ block: 'nearest' }); }, () => {});
   };
+  // On a phone, a finger dragged along the tabs or the shade would move the page behind them. Only a sheet too long for the screen moves.
+  nav.ontouchmove = (e) => { const sheet = e.target.closest('.sheet'); if (e.cancelable && !e.target.closest('.menu-list') && !(sheet && sheet.scrollHeight > sheet.clientHeight)) e.preventDefault(); };
   nav.onkeydown = (e) => { const b = sheets.find((x) => x.getAttribute('aria-expanded') === 'true'); if (e.key === 'Escape' && b) { shut(); b.focus(); } };
   drawn();
 }
