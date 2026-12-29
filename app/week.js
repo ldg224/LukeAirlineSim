@@ -17,7 +17,7 @@ export function layOutWeek(plan, legs, now, zone) {
   const monday = refMonday(now), flights = flightsBetween(plan, legs, momentOf(monday, 0, zone), momentOf(monday + WEEK.length, 0, zone)), [first] = flights;
   return flights.map((f, i) => {
     const next = flights[i + 1] ?? (first && { ...first, leavesAt: first.leavesAt + WEEK.length * DAY }), begin = localAt(f.leavesAt, zone), work = next.from === f.to ? groundAfter(plan, f, next) : { ...groundAfter(plan, f, { ...next, from: f.to, to: f.from }), short: false };
-    return { ...f, next, work, follows: next.leg.follows === f.n, row: begin.day - monday, start: begin.minutes, long: Math.max(0, Math.min(work.gap, work.minutes + (next.leg.follows === f.n ? f.leg.extra : 0))) };
+    return { ...f, next, work, follows: next.leg.follows === f.n, row: begin.day - monday, start: begin.minutes, long: Math.max(0, Math.min(work.gap, work.minutes + f.leg.extra)) };
   });
 }
 

@@ -175,8 +175,8 @@ export function homeBy(plan, legs, day) {
   return lands.day === localAt(left.leavesAt, zone).day && lands.minutes <= minutesOf(world.flying.fill.until);
 }
 // A full week of return trips between two airports: each one leaves as soon as the aircraft is ready, until the last would land too late.
-export function fillWeek(plan, from, to, used, now, first) {
-  const { world } = plan, day = refMonday(now), { from: start, until, extraMinutes: spare } = world.flying.fill, taken = new Set(used), works = (legs) => !check(plan, legs, now).length;
+export function fillWeek(plan, from, to, used, now, first, spare = plan.world.flying.fill.extraMinutes) {
+  const { world } = plan, day = refMonday(now), { from: start, until } = world.flying.fill, taken = new Set(used), works = (legs) => !check(plan, legs, now).length;
   const pair = (more, extra = spare) => { const [out, back] = twoNumbers(world, taken, first); return [newLeg(out, from, to, { extra, with: back, ...more }), newLeg(back, to, from, { extra: spare, with: out, follows: out, days: more.days ?? [...WEEK] })]; };
   const build = (legs, more, extra) => settle(plan, [...legs, ...pair(more, extra)], day);
   let legs = build([], { at: minutesOf(start) });

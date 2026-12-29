@@ -78,3 +78,13 @@ test('weeks from before flights kept their way back still find it, and keep it w
   const { look, save, draft } = airline(['MEL', 'HBA']), old = look([], at(0, '06:30')).trip.legs.map(({ with: _, ...x }) => x); assert.equal(partnerOf(old, old[0]), old[1]);
   const next = numbered(old, (n) => (n === 101 ? 640 : n)); assert.deepEqual(next.map((x) => [x.n, x.with, x.follows]), [[640, 102, null], [102, 640, 640]]); const copied = copyWeek(world, { ...save, timetables: [{ aircraft: 99, legs: next }] }, next, draft.aircraft, now); assert.deepEqual(copied.map((x) => x.n), [101, 103]); assert.equal(partnerOf(copied, copied[0]), copied[1]);
 });
+test('spare minutes are chosen before adding, and left out where a trip only fits without them', () => {
+  const ends = ['PER', 'KCH'], { save, draft, look } = airline(ends, 'a220-asp', 'PER'), id = routeId(...ends), plan = planFor(world, save.fleet[0]), usual = world.flying.fill.extraMinutes, day = 24 * 60;
+  const place = (legs, spot, extra) => tripAt(world, save, { ...draft, legs }, ends, id, new Set(legs.map((x) => x.n)), spot, now, undefined, extra), extras = (trip) => trip.legs.map((x) => x.extra);
+  assert.deepEqual(extras(look([], at(0, '08:00')).trip), [usual, usual]); assert.deepEqual(extras(place([], at(0, '08:00'), 45).trip), [45, 45]);
+  const week = (last) => settle(plan, [newLeg(901, ...ends, { at: 0, extra: 0, with: 902 }), newLeg(902, 'KCH', 'PER', { follows: 901, extra: last, with: 901 })], refMonday(now));
+  const once = 2 * plan.trip(...ends).minutes + plan.ground({ from: 'PER', to: 'KCH' }, { from: 'KCH', to: 'PER' }).minutes + plan.ground({ from: 'KCH', to: 'PER' }, { from: 'PER', to: 'KCH' }).minutes; assert.ok(2 * once <= day && 2 * once + 2 * usual > day);
+  const { trip } = place(week(usual), { row: 0, minutes: once }); assert.deepEqual(extras(trip), [0, 0, 0, 0]); assert.ok(trip.days.includes('Mon')); assert.deepEqual(weekProblems(world, save, { ...draft, legs: trip.legs }, now), []);
+  // More than usual was the player's own choice, so it stays.
+  assert.equal(place(week(usual + 40), { row: 0, minutes: once }).why, 'room');
+});

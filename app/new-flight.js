@@ -34,12 +34,13 @@ export function newFlight(root, box, ctx, { ends, usual, editing = null, changed
   function keepDraft() { const { [key]: here, ...rest } = draft.fares; save.drafts = [...save.drafts.filter((d) => d.aircraft !== plane.id), ...(changed() ? [{ aircraft: plane.id, legs: draft.legs, fares: known() ? rest : draft.fares }] : [])]; ctx.keep(); }
 
   // The flight numbers are chosen before the time, out and back each on its own: the next free ones, unless the player picks others. asked is what they want, and after is where the next free ones are looked for.
-  let asked = [null, null], after = [], confirmed = Boolean(editing) || changed(); const numbers = () => numbersFor(world, save, draft, key), usedNumbers = () => numbers().taken;
+  // rest is the spare minutes after each landing of the flights added next. The planner leaves it out where they would only fit without it.
+  let rest = rules.fill.extraMinutes, asked = [null, null], after = [], confirmed = Boolean(editing) || changed(); const numbers = () => numbersFor(world, save, draft, key), usedNumbers = () => numbers().taken;
   function numbersNow() { const taken = usedNumbers(); for (const n of asked) if (n !== null) taken.add(n); const free = twoNumbers(world, taken, after); return asked.map((n, i) => n ?? free[i]); }
   const wrongNumber = () => { const all = numbers(), [out, back] = asked; return asked.map((n) => (n === null ? null : newNumberProblem(world, save, draft, all, n))).find(Boolean) ?? (out !== null && out === back ? { why: 'same' } : null); };
 
   box.innerHTML = `<section class="card new-flight"><header class="card-head week-head"><div><h2>${editing ? `Change ${esc(code)} ${editing.out.n} and ${editing.back.n}` : 'New Flight'}</h2><ul class="key"></ul></div><div class="week-tools"><button class="button" type="button" data-clear hidden>${icon('trash')}Clear the Week</button><button type="button" class="shut" data-nf-close aria-label="Close">${icon('x')}</button></div></header>
-    ${editing ? '' : `<div class="week-numbers" role="group" aria-label="Flight Numbers">${[0, 1].map((i) => `<div class="field"><label for="number${i}">${esc(placeName(i ? B : A))} to ${esc(placeName(i ? A : B))}</label><span><b>${esc(code)}</b><input id="number${i}" data-number="${i}" inputmode="numeric" autocomplete="off" maxlength="${String(rules.numbers.highest).length}" aria-describedby="number-says"></span></div>`).join('')}<button type="button" class="button is-main" data-confirm>Confirm Numbers</button><div class="again"></div><p id="number-says" role="status"></p></div>`}
+    ${editing ? '' : `<div class="week-numbers" role="group" aria-label="Flight Numbers">${[0, 1].map((i) => `<div class="field"><label for="number${i}">${esc(placeName(i ? B : A))} to ${esc(placeName(i ? A : B))}</label><span><b>${esc(code)}</b><input id="number${i}" data-number="${i}" inputmode="numeric" autocomplete="off" maxlength="${String(rules.numbers.highest).length}" aria-describedby="number-says"></span></div>`).join('')}<div class="rest"><span class="label" id="extra-name">Extra Time After Landing</span><div class="stepper" role="group" aria-labelledby="extra-name"><button type="button" data-rest="${-rules.stepMinutes}" aria-label="${rules.stepMinutes} minutes less">${icon('minus')}</button><b data-rest-now aria-live="polite"></b><button type="button" data-rest="${rules.stepMinutes}" aria-label="${rules.stepMinutes} minutes more">${icon('add')}</button></div></div><button type="button" class="button is-main" data-confirm>Confirm Numbers</button><div class="again"></div><p id="number-says" role="status"></p></div>`}
     <div data-plan hidden>${editing ? '' : '<div class="crafts" role="group" aria-label="Aircraft"></div>'}<div data-empty></div><div class="segment day-tabs" role="group" aria-label="Day">${WEEK.map((d) => `<button type="button" data-tab="${d}">${d[0]}<span class="only-read">${fullDay(d).slice(1)}</span></button>`).join('')}</div><ul class="hop-list"></ul><div class="next-trip"></div><div class="week"></div><div data-clash></div></div></section>
     <section class="card forecast" aria-label="Forecast" hidden><div class="likely"></div><div class="filled"></div><div class="begin"></div></section><section class="pop" role="dialog" aria-label="Details" hidden></section>`;
   const $ = (s) => box.querySelector(s), all = (s) => box.querySelectorAll(s);
@@ -93,7 +94,7 @@ export function newFlight(root, box, ctx, { ends, usual, editing = null, changed
   const rooms = new Map();
   function standing(a) {
     const now = ctx.now(), no = cannot(a), legs = legsOf(a); if (no) return ['is-out', no]; if (!legs.length) return a.readyAt > now ? ['is-some', `Free From ${fmt.day(a.readyAt, home.zone)}`] : ['is-free', `Available<span> in ${esc(city(a.at))}</span>`];
-    const k = `${a.id}${JSON.stringify(legs)}`; if (!rooms.has(k)) rooms.set(k, roomFor(world, save, { aircraft: a.id, legs }, ends, usedNumbers(), now)); const room = rooms.get(k);
+    const k = `${a.id} ${rest} ${JSON.stringify(legs)}`; if (!rooms.has(k)) rooms.set(k, roomFor(world, save, { aircraft: a.id, legs }, ends, usedNumbers(), now, rest)); const room = rooms.get(k);
     if (!room) return flies(legs) ? ['', 'Full on This Route'] : ['is-out', 'No Room for This Route'];
     return ['is-some', room.by === 'night' ? 'Only Free at Night' : room.days.length < WEEK.length ? `Free ${fmt.count(room.days.length, 'Day', 'Days')} a Week` : `Free From ${clock(room.minutes)}`];
   }
@@ -106,16 +107,18 @@ export function newFlight(root, box, ctx, { ends, usual, editing = null, changed
 
   // A flight there and back, shown in outline before it is added. With the pointer on the week it follows the pointer; otherwise it waits in the next gap.
   let spot = null, ghost = null, landing = new Set(), drag = null; const tried = new Map();
+  const within = (m) => Math.max(0, Math.min(rules.mostExtraMinutes, m));
   function drawNumbers() {
     if (editing) return; const bad = wrongNumber(), now = numbersNow(), list = numbers(), says = $('#number-says');
     for (const input of all('[data-number]')) { const n = now[input.dataset.number]; if (input !== document.activeElement || asked[input.dataset.number] === null) input.value = Number.isNaN(n) ? '' : n; input.setAttribute('aria-invalid', String(Boolean(bad?.why === 'same' || (asked[input.dataset.number] !== null && newNumberProblem(world, save, draft, list, n))))); }
     $('.again').innerHTML = list.again.filter((x) => !now.includes(x.n)).map((x) => `<button type="button" class="button" data-again="${x.n}" data-way="${x.from === A.iata ? 0 : 1}">Use ${esc(code)} ${x.n} Again ${x.from === A.iata ? 'Out' : 'Back'}</button>`).join('');
+    $('[data-rest-now]').textContent = `${fmt.whole(rest)} min`; for (const b of all('[data-rest]')) b.disabled = rest + Number(b.dataset.rest) !== within(rest + Number(b.dataset.rest));
     says.classList.toggle('bad', Boolean(bad)); says.textContent = bad ? numberWrong(ctx, bad) : !confirmed || cannot(plane) ? '' : `${code} ${now[0]} goes to ${city(B.iata)} and ${code} ${now[1]} comes back. Now choose a time below.`;
     $('[data-confirm]').hidden = confirmed; $('[data-confirm]').disabled = Boolean(bad); const fill = $('[data-fill]'); if (fill) fill.disabled = Boolean(bad);
   }
   // What the numbers change: the outline of the next flight, and what waits under a phone's day. The other number stays as it is.
   function choose(way, n) { asked = numbersNow(); asked[way] = n; tried.clear(); drawNumbers(); if (confirmed) { drawGhost(); drawNext(); } }
-  function tryAt(at) { if (wrongNumber()) return { why: 'number' }; const k = `${at.row}:${at.minutes}:${at.lead}`; if (!tried.has(k)) tried.set(k, tripAt(world, save, draft, ends, key, usedNumbers(), at, ctx.now(), numbersNow())); return tried.get(k); }
+  function tryAt(at) { if (wrongNumber()) return { why: 'number' }; const k = `${at.row}:${at.minutes}:${at.lead}`; if (!tried.has(k)) tried.set(k, tripAt(world, save, draft, ends, key, usedNumbers(), at, ctx.now(), numbersNow(), rest)); return tried.get(k); }
   // The first gap of a day, straight after its last flight, if both ways still fit before the night.
   function waiting(row) {
     const last = week.filter((f) => f.row === row).at(-1), minutes = last ? last.start + (last.landsAt - last.leavesAt) / MINUTE + last.long : minutesOf(rules.fill.from); if (minutes >= allDay) return null;
@@ -214,7 +217,7 @@ export function newFlight(root, box, ctx, { ends, usual, editing = null, changed
   function start() { if (starts.holds()) { $('.begin [data-back-out]').focus({ preventScroll: true }); return; } if (beginWeek(ctx, plane, draft, starts.from)) ctx.redraw(); else draw(); }
   const shut = () => { open = null; };
   function fill() {
-    const { legs, short } = fillAround(world, save, plane.id, ends, usedNumbers(), ctx.now(), numbersNow()); asked = [null, null]; steady(() => change(legs));
+    const { legs, short } = fillAround(world, save, plane.id, ends, usedNumbers(), ctx.now(), numbersNow(), rest); asked = [null, null]; steady(() => change(legs));
     if (short.length) ctx.notice(`Some flights were left out, because no slot was free at ${short.map((x) => airportOf(world, x).city).join(' or ')}.`);
   }
   function onClick(e) {
@@ -224,6 +227,7 @@ export function newFlight(root, box, ctx, { ends, usual, editing = null, changed
     if (at) { if (finger ? ghost?.row === at.row && at.minutes >= ghost.from && at.minutes < ghost.until : spot) addGhost(); else { spot = at; drawGhost(); } }
     else if (d.nfClose !== undefined) { if (changed()) ctx.notice(`Your plan for ${plane.registration} is kept. Nothing changes until you start it.`); closed(); }
     else if (d.confirm !== undefined) { asked = numbersNow(); confirmed = true; draw(); $('[data-craft][aria-pressed="true"]')?.focus({ preventScroll: true }); }
+    else if (d.rest) { rest = within(rest + Number(d.rest)); tried.clear(); drawNumbers(); if (confirmed) { drawCrafts(); drawGhost(); drawNext(); } }
     else if (d.again) choose(Number(d.way), Number(d.again)); else if (d.craft) { plane = save.fleet.find((a) => String(a.id) === d.craft); shut(); spot = null; shown = null; take(); starts.reset(); draw(); } else if (d.crafts !== undefined) { everyCraft = !everyCraft; drawCrafts(); }
     else if (d.hop) { open = { kind: 'flight', n: Number(d.hop), day: d.on }; draw(); } else if (d.turn) { open = { kind: 'turn', n: Number(d.turn), day: d.on }; draw(); }
     else if (d.shut !== undefined) { shut(); draw(); } else if (d.pad && open) padBy(Number(d.pad)); else if (fixes.press(d) || starts.press(d) || waits.press(d) || (open && details.press(d, open, shut))) return;
