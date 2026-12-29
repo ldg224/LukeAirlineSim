@@ -8,9 +8,10 @@ export function makeClaims({ world, cloud, now }) {
   const others = (by) => [...all].filter(([, x]) => x !== by).map(([name]) => claimedId(world, name)).filter(Boolean);
   return {
     others, stamp: (by) => others(by).sort().join(','),
-    // Gives whether there was anything new. It looks a little further back than the last one it saw, because two that come in together may be seen in either order.
-    async look() {
-      const found = await cloud.claims(new Date(since ? Date.parse(since) - claimsAgainMinutes * MINUTE : now() - claimsKeptDays * DAY).toISOString(), mostClaims); let fresh = false;
+    // whole looks at all of them again, for the ones that were given back. Gives whether there was anything new. It looks a little further back than the last one it saw, because two that come in together may be seen in either order.
+    async look(whole = false) {
+      if (whole) since = null;
+      const found = await cloud.claims(new Date(since ? Date.parse(since) - claimsAgainMinutes * MINUTE : now() - claimsKeptDays * DAY).toISOString(), mostClaims); let fresh = false; if (whole) { const there = new Set(found.map((x) => x.name)); for (const name of [...all.keys()]) if (!there.has(name)) { all.delete(name); fresh = true; } }
       for (const { name, by, at } of found) { if (all.get(name) !== by) { all.set(name, by); fresh = true; } if (!since || at > since) since = at; } return fresh;
     },
     // True when it is this airline's to have. by is what the airline is called on its card.

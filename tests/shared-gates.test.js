@@ -36,7 +36,7 @@ test('one given up soon after it was rented is free at once', async () => {
   const s = store(), p = makeGates({ cloud: s.player('a'), now: () => 0, keptMs: 1e6 }), x = { at: 'MEL', gate: '1' }; await p.take(x, 'a-1'); await p.settle([{ by: 'a-1', list: [x] }]); await p.settle([{ by: 'a-1', list: [] }]); assert.equal(s.kept.size, 0);
 });
 // The store as config/firestore.rules makes it.
-function store() { const kept = new Map(); return { kept, player: (uid) => ({ account: () => ({ uid }), gatesOf: async (x) => [...kept].filter(([, by]) => by.startsWith(`${x}-`)).map(([key]) => key), claimGate: async (key, by) => { await null; if (!kept.has(key)) kept.set(key, by); return kept.get(key); }, dropGate: async (key) => { kept.delete(key); } }) }; }
+function store() { const kept = new Map(); return { kept, player: (uid) => ({ account: () => ({ uid }), gatesOf: async (x) => [...kept].filter(([, by]) => by.startsWith(`${x}-`)).map(([key]) => ({ key, at: -Infinity })), claimGate: async (key, by) => { await null; if (!kept.has(key)) kept.set(key, by); return kept.get(key); }, dropGate: async (key) => { kept.delete(key); } }) }; }
 test('two who press Rent at the same moment can’t both have it', async () => {
   const s = store(), [p, q] = ['a', 'b'].map((uid) => makeGates({ cloud: s.player(uid), now: () => 0, keptMs: 10 })), x = { at: 'KUL', gate: 'T2-K1/L1' }; assert.deepEqual((await Promise.all([p.take(x, 'a-1'), q.take(x, 'b-1')])).filter(Boolean).length, 1); assert.deepEqual([...s.kept.keys()], ['KUL T2-K1~L1']); assert.ok(!gateName(x).includes('/'));
 });

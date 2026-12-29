@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import { checkTaken, foundAirline, bringForward, isUsableSave } from '../sim/airline.js'; import { act, advance } from '../sim/live.js'; import { marketToday } from '../sim/live.js';
 import { DAY, HOUR, MINUTE, WEEK } from '../sim/clock.js'; import { YOU } from '../sim/living-skies.js'; import { onlyThoseIn } from '../sim/living.js'; import { worldFor } from '../sim/faces.js';
 import { cardOf, facesIn, idFor, meet, metBy, readCard } from '../sim/players.js'; import { airlineOf, airlinesIn, airlinesAt, flightsOn, fleetOf } from '../sim/airlines.js'; import { planesOf } from '../sim/rival-planes.js';
-import { roundsOf, standings, closesAt, yourEntry } from '../sim/ladder.js'; import { airlineWeek, everyAirline, playerWeek } from '../sim/world.js'; import { pack, unpack } from '../app/pack.js'; import { wordsFor } from '../sim/systems.js'; import { slotsTaken, timesAt } from '../sim/living-views.js';
+import { resultsToSend, roundsOf, standings, closesAt, yourEntry } from '../sim/ladder.js'; import { airlineWeek, everyAirline, playerWeek } from '../sim/world.js'; import { pack, unpack } from '../app/pack.js'; import { wordsFor } from '../sim/systems.js'; import { slotsTaken, timesAt } from '../sim/living-views.js';
 import { whoFlies } from '../sim/markets.js'; import { placesNow } from '../sim/race.js'; import { cantTake } from '../sim/market.js';
 import { storiesIn } from '../sim/newsroom.js';
 import { inTheAir } from '../sim/sky.js'; import { boardAt } from '../sim/boards.js';
@@ -115,4 +115,18 @@ test('a whole season ends with one champion for everybody, live or caught up', (
   let all = seeEach([flying('One Air', 'O1', 'ONE', 'MEL', 'SYD'), flying('Two Air', 'T2', 'TWO', 'BNE', 'SYD', 90)], FIRST + HOUR), sent = [{}, {}]; for (let w = 1; w <= base.ladder.weeks; w++) { const at = FIRST + w * W * DAY + 14 * HOUR; all = all.map((s) => fly(s, at)); sent = sent.map((x, i) => ({ ...stamps(all[i], at), ...x })); all = seeEach(all, at, sent); }
   const end = FIRST + (base.ladder.weeks * W + 5) * DAY, once = all.map((s) => fly(s, end)); let live = all[0]; for (let d = 1; d <= 5; d++) live = fly(live, FIRST + (base.ladder.weeks * W + d) * DAY); assert.deepEqual(live.ladder, once[0].ladder);
   const top = once.map((s, i) => { const [x] = s.ladder.past; assert.ok(x, 'a champion'); const [t] = x.top; return [t.airline === YOU ? idFor(`p${i}`, s) : t.airline, t.points]; }); assert.deepEqual(top[0], top[1]); assert.ok(once[0].notes.some((n) => n.kind === 'champion') && once[0].notes.some((n) => n.kind === 'round'));
+});
+// b plays on into the second season. a has been away since before the first round, and only its results were sent for it.
+function backLater(change = (card) => card) {
+  const start = FIRST + HOUR, week = (n) => FIRST + n * W * DAY + 14 * HOUR, sent = {}, make = (s, uid, now) => { const c = JSON.parse(JSON.stringify(cardOf(worldFor(base, s), s, now))), rounds = resultsToSend(s); sent[uid] ??= {}; for (const r of rounds) sent[uid][`${r.season}.${r.round}`] ??= now; return { ...c, rounds, sent: { ...sent[uid] } }; };
+  const sees = (s, uid, who, raw, now) => { const cards = [readCard(base, `${who}-${raw.founded}`, raw)], me = { id: idFor(uid, s), sent: sent[uid], stamp: `${now}` }, w = worldFor(base, metBy(base, s, cards, me)), done = act(s, now, w, 'living', (_, copy, out) => meet(w, copy, out, cards, me)); assert.ok(!done.problem); return done.save; };
+  let away = flying('One Air', 'O1', 'ONE', 'MEL', 'SYD'), b = flying('Two Air', 'T2', 'TWO', 'BNE', 'SYD', 90); const first = make(away, 'a', start); away = sees(away, 'a', 'b', make(b, 'b', start), start); b = sees(b, 'b', 'a', first, start); let sentFor = away;
+  for (let n = 1; n <= base.ladder.weeks + base.ladder.breakWeeks + 1; n++) { b = fly(b, week(n)); sentFor = fly(sentFor, week(n)); const cards = [make(sentFor, 'a', week(n)), make(b, 'b', week(n))]; b = sees(b, 'b', 'a', cards[0], week(n)); sentFor = sees(sentFor, 'a', 'b', cards[1], week(n)); }
+  const now = week(base.ladder.weeks + base.ladder.breakWeeks + 1) + HOUR; return { b, back: fly(sees(away, 'a', 'b', change(make(b, 'b', now)), away.advancedTo), now) };
+}
+test('somebody who comes back after the next season began hears who else was in the last one', () => { const { b, back } = backLater(); assert.equal(b.ladder.past[0].airlines, 2); assert.equal(back.ladder.past[0].airlines, 2); assert.equal(back.ladder.season, 2); assert.ok(isUsableSave(unpack(pack(back, 1)), 1, base)); });
+test('nobody is made champion of a season the others’ cards no longer tell of', () => { const { back } = backLater((card) => ({ ...card, rounds: card.rounds.filter((r) => r.season > 1) })); assert.deepEqual(back.ladder.past, []); assert.ok(!back.notes.some((n) => n.kind === 'champion')); });
+test('a result that never went up counts for nobody once its round has closed, its own player included', () => {
+  const me = { id: 'a-1', sent: {} }, start = FIRST + HOUR, s = flying('One Air', 'O1', 'ONE', 'MEL', 'SYD'), w = worldFor(base, metBy(base, s, [], me)), alone = act(s, start, w, 'living', (_, copy, out) => meet(w, copy, out, [], me)).save, monday = FIRST + W * DAY + 14 * HOUR;
+  assert.equal(roundsOf(base, fly(alone, monday), { number: 1 }).length, 1); assert.equal(roundsOf(base, fly(alone, monday + 4 * DAY), { number: 1 }).length, 0);
 });

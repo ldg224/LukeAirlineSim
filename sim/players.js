@@ -17,6 +17,7 @@ import { checkFounding } from './airline.js';
 import { carries, planFor } from './live.js';
 import { freighterOf } from './freighters.js';
 import { flightsOn, refMonday } from './timetable.js';
+import { resultsToSend } from './ladder.js';
 import { openRoutes } from './open-routes.js';
 import { isGivenId, refresh } from './shared-market.js';
 import { gateKey, isForRent, mostGates } from './gates.js';
@@ -76,7 +77,7 @@ export function cardOf(world, save, now) {
     v: 1, founded: save.foundedAt, name, iata, icao, home, colour, ...(logo ? { logo } : {}), ...(save.company?.about ? { why: save.company.about } : {}), kind: kindFor(world, planes, percent), percent, quality: Math.round(week.liked ?? fresh.quality), onTime: Math.round(week.onTime === null ? fresh.onTime : week.onTime * 100),
     bases: Object.fromEntries(Object.entries(bases).map(([iata, n]) => [iata, two(n / most)])), planes, ...(freight.length ? { freight } : {}), week: Object.fromEntries(WEEKLY.map((key) => [key, week[key]])), ...(gave.length ? { gave } : {}), ...(gates.length ? { gates } : {}), routes, awake: Object.fromEntries(Object.keys(routes).filter((id) => save.living.awake[id] !== undefined).map((id) => [id, save.living.awake[id]])),
     weeks: save.living.table.flatMap((t) => t.places.filter((x) => x.airline === YOU).map(({ aircraft, people }) => ({ week: t.week, aircraft, people }))).slice(-card.weeks),
-    rounds: (save.ladder?.rounds ?? []).map(({ round, rows }) => { const { people, values } = rows.find((x) => x.airline === YOU); return { season: save.ladder.season, round, people, values }; }),
+    rounds: resultsToSend(save),
   };
 }
 
@@ -143,7 +144,7 @@ export function readCard(world, id, raw) {
 // Puts the airlines of the cards in the world, as they are now, and says what changed: the routes they opened and left, who started and who is gone. cards are what readCard gave, stamp is their version, and mine is when the player's own rounds went up.
 // me is { id, sent, kin }: what this airline is called on its own card, and the cards of the player's other airlines, which are on the ladder too. They compete by sim/systems/sisters.js, so they are kept apart. taken are the used aircraft others have.
 // For act(…, 'living', …): the third thing given is out. stamp says which cards these were.
-export function meet(world, save, out, cards, { id: me, sent = {}, kin = [], taken, stamp } = {}) {
+export function meet(world, save, out, cards, { id: me, sent = {}, told = {}, kin = [], taken, stamp } = {}) {
   // A new object, because what was worked out from the old one is kept by it.
   const living = save.living = structuredClone(save.living), { day } = living, here = new Map(cards.map((c) => [c.id, c])), yours = new Set(openRoutes(save).map((r) => r.id)), touched = new Set(), first = !living.met, tell = (kind, airline, more = {}) => living.moves.push({ day, airline, kind, ...more });
   const next = { ...living.airlines }, gone = { ...living.past }; living.met = true;
@@ -159,7 +160,7 @@ export function meet(world, save, out, cards, { id: me, sent = {}, kin = [], tak
     next[id] = { since: was?.since ?? day, cash: 0, last: 0, poor: 0, planes, ...(freight.length && { freight }), ...(week && { week }), routes, face, weeks, rounds }; delete gone[id];
   }
   living.airlines = next; living.past = gone; living.kin = kinOf(kin); living.me = me; living.stamp = stamp; living.faces = facesKey(world, next, gone, living.kin);
-  if (save.ladder) save.ladder.sent = { ...save.ladder.sent, ...sent };
+  if (save.ladder) { save.ladder.sent = { ...save.ladder.sent, ...sent }; if (Object.keys(told).length) save.ladder.told = { ...save.ladder.told, ...told }; }
   const mineAgain = (x) => ({ ...x, past: x.past.map((y) => (y.airline === me ? { ...y, airline: YOU } : y)) });
   if (save.market) save.market.given = [...cards, ...kin].flatMap((c) => c.gave ?? []).map(mineAgain);
   if (save.gates) {
