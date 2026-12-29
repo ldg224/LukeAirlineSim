@@ -1,6 +1,6 @@
 // Freight under the floor and on freighters: how much room each flight has, how much people want to send, and what it earns.
 import { curve } from './cabin.js';
-import { airlineOf, airlinesOn, flightsOn } from './airlines.js';
+import { airlineOf, airlinesOn, flightsOnDate } from './airlines.js';
 import { chance } from './chance.js';
 import { loadLimit } from './payload.js';
 import { DAY, HOUR, WEEK, weekday } from './clock.js';
@@ -9,7 +9,6 @@ import { craftOf } from './fleet.js';
 import { marketNow } from './living.js';
 import { freighterOf } from './freighters.js';
 import { freightTimes } from './partnerships.js';
-import { isFlown } from './players.js';
 
 const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0);
 // Rates pass down: one flight's own, then its route's, then the airline's, as a share of the usual rate.
@@ -63,8 +62,8 @@ export function freightByRoute(world, save, weeks) {
 export function paceOf(world, save, flight, now) { const { from, to, number, day, leavesAt } = flight; if (bookedShare(world, leavesAt, now) < world.cargo.readFrom) return null; const share = rateShare(save, routeId(from, to), number, day), { theirs } = wantedAWeek(world, from, to, save), ours = Math.max(1, flightsOneWay(world, save, from, to)), draw = drawOf(world, share); return (luckOf(world, save, number, day) * draw * (ours + theirs)) / Math.max(ours * draw + theirs, ours * Math.max(1, draw)); }
 // Every flight with freight space between two airports on one day, ours and others', and trips with one stop on the same airline.
 export function spaceOn(world, save, from, to, day, now) {
-  const id = routeId(from, to), day0 = weekday(day), kindOf = (a) => world.airlines.kinds[a.kind].cargo, usual = usualRate(world, wantedAWeek(world, from, to, save).km);
-  const theirs = (a, b, airline) => flightsOn(world, save, routeId(a, b), day).filter((f) => f.from === a && f.to === b && f.days.includes(day0) && isFlown(world, f, day) && (!airline || f.airline === airline)), space = (f) => roomFor(world, { type: f.type, seats: f.seats, fuelKgPerKm: world.aircraftTypes.types.find((t) => t.id === f.type).fuelKgPerKm }, f.seats * world.cargo.othersFull, wantedAWeek(world, f.from, f.to).km);
+  const id = routeId(from, to), kindOf = (a) => world.airlines.kinds[a.kind].cargo, usual = usualRate(world, wantedAWeek(world, from, to, save).km);
+  const theirs = (a, b, airline) => flightsOnDate(world, save, routeId(a, b), day).filter((f) => f.from === a && f.to === b && (!airline || f.airline === airline)), space = (f) => roomFor(world, { type: f.type, seats: f.seats, fuelKgPerKm: world.aircraftTypes.types.find((t) => t.id === f.type).fuelKgPerKm }, f.seats * world.cargo.othersFull, wantedAWeek(world, f.from, f.to).km);
   const others = theirs(from, to).map((f) => { const k = kindOf(airlineOf(world, f.airline)); return { airline: f.airline, number: f.number, leaves: f.leaves, minutes: f.minutes, type: f.type, room: space(f), rate: (usual * k.ratePercent) / 100, quality: k.quality }; });
   const ours = save.flights.filter((f) => f.from === from && f.to === to && f.day === day && (f.seats || f.freight) && !f.left && f.leavesAt > now).map((f) => { const craft = craftOf(world, save.fleet.find((a) => a.id === f.aircraft)), x = freightOn(world, save, { craft, from, to, km: f.km, day, number: f.number }, f.sold); return { flight: f, minutes: (f.landsAt - f.leavesAt) / (60 * 1000), type: craft.type, room: Math.max(0, x.room - Math.min(x.room, x.asked * bookedShare(world, f.leavesAt, now, f.freight))), rate: x.rate, quality: null }; });
   const pull = (x) => (x.quality ?? world.airlines.kinds.full.cargo.quality) * (x.rate / usual) ** -world.cargo.ratePower, direct = [...ours, ...others], all = add(direct, pull), list = direct.map((x) => ({ ...x, share: pull(x) / all }));

@@ -6,7 +6,8 @@ import { flightsOn as legsOn } from './timetable.js';
 import { planFor } from './live.js';
 import { chance } from './chance.js';
 import { idOf } from './systems/sisters.js';
-import { isFlown } from './players.js';
+import { reallyFlown } from './players.js';
+import { inShared } from './living-skies.js';
 
 const planeOf = (save, id) => save.fleet.find((a) => a.id === id);
 // others are the saves of the player's other airlines, wherever they are asked for here. Their flights have idOf as airline.
@@ -47,7 +48,7 @@ export function flownFrom(world, save, iata, now, others = []) {
   return new Map([...all].map(([airline, n]) => [airline, Math.round(n)]));
 }
 
-// How one of the other airlines' flights goes on one day: minutes late, or null if it is cancelled. Always the same for the same flight and day.
+// How a flight of an airline that runs itself goes on one day: minutes late, or null if it is cancelled. Always the same for the same flight and day.
 export function howItGoes(world, save, flight, day) {
   const { late } = world.airlines.rules, luck = (what) => chance(`${save.seed}:${what}:${flight.number}:${day}`, world.chance);
   if (luck('cancelled') * 100 < world.lateness.publishedCancelledPercent) return null;
@@ -57,8 +58,10 @@ export function howItGoes(world, save, flight, day) {
 // The flights that leave (or land) here from one moment until another, in time order. state is what the board says.
 export function boardAt(world, save, iata, now, arriving, hours, others = []) {
   const here = airportOf(world, iata), from = now - hours.before * HOUR, until = now + hours.after * HOUR, first = localAt(from, here.zone).day - 1, last = localAt(until, here.zone).day + 1, list = [];
-  for (let day = first; day <= last; day++) for (const f of timetableAt(world, save, iata, day)) {
-    if (!f.airline || (arriving ? f.to : f.from) !== iata || !f.days.includes(weekday(day)) || !isFlown(world, f, day)) continue;
+  // Real players say themselves how late a flight is, or that it is cancelled.
+  if (inShared(save)) { for (const f of reallyFlown(world, save, first, last)) if ((arriving ? f.to : f.from) === iata) list.push(f); }
+  else for (let day = first; day <= last; day++) for (const f of timetableAt(world, save, iata, day)) {
+    if (!f.airline || (arriving ? f.to : f.from) !== iata || !f.days.includes(weekday(day))) continue;
     const leavesAt = momentOf(day, f.leaves, airportOf(world, f.from).zone), late = howItGoes(world, save, f, day); list.push({ ...f, leavesAt, landsAt: leavesAt + f.minutes * MINUTE, late });
   }
   const own = (s, airline, f, late) => { const plane = planeOf(s, f.aircraft); return { airline, id: f.id, number: `${s.airline.iata}${f.number}`, from: f.from, to: f.to, leavesAt: f.plannedLeavesAt, landsAt: f.plannedLandsAt, late, name: plane ? planFor(world, plane, s).craft.name : null }; };

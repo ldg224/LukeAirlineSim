@@ -1,8 +1,8 @@
 // The other airlines: which routes each one flies this week, how often, with what and for how much. All of it is worked out from the data, the save's seed
 // and the date, so nothing about them is kept in the save. Between them they fly as many flights as the real airlines do.
-import { changesNow, fleetNow, flightsNow, onRoute, wholeWeek } from './living-views.js';
+import { changesNow, fleetNow, flightsNow, flightsThatDay, onRoute, wholeWeek } from './living-views.js';
 import { distanceKm, flightHours } from './geo.js';
-import { DAY, MINUTE, WEEK, minutesOf, mondayOf, offsetAt } from './clock.js';
+import { DAY, MINUTE, WEEK, minutesOf, mondayOf, offsetAt, weekday } from './clock.js';
 import { airportOf, isAbroad, leavingAppeal, marketFor, rivalFlights, routeId, yearlyPassengers } from './demand.js';
 import { chance } from './chance.js';
 
@@ -170,6 +170,8 @@ function spread(world, count, from, until, luck) {
 const daysOf = (times) => WEEK.filter((_, d) => Math.floor(((d + 1) * times) / WEEK.length) > Math.floor((d * times) / WEEK.length));
 
 // The week's flights on one route, both ways. leaves and lands are minutes on the clocks of the two places, counted from midnight where it starts, and minutes is how long it takes.
+// The flights of one route on one date.
+export const flightsOnDate = (world, save, id, day) => (save.living ? flightsThatDay(world, save, id, day) : flightsOn(world, save, id, day).filter((f) => f.days.includes(weekday(day))));
 export function flightsOn(world, save, id, day) {
   if (save.living) return flightsNow(world, save, id, day);
   const { times } = weekAt(world, save, weekNumber(day)); if (!times.has(id)) times.set(id, timesOn(world, save, id, day)); return times.get(id);

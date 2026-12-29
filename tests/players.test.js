@@ -1,12 +1,13 @@
 // Real players in one world: their cards, what a wrong one can do, how they compete, and one ladder for everybody.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { world as raw } from './load.js';
 import { checkTaken, foundAirline, bringForward, isUsableSave } from '../sim/airline.js'; import { act, advance } from '../sim/live.js'; import { marketToday } from '../sim/live.js';
-import { DAY, HOUR, WEEK } from '../sim/clock.js'; import { YOU } from '../sim/living-skies.js'; import { onlyThoseIn } from '../sim/living.js'; import { worldFor } from '../sim/faces.js';
+import { DAY, HOUR, MINUTE, WEEK } from '../sim/clock.js'; import { YOU } from '../sim/living-skies.js'; import { onlyThoseIn } from '../sim/living.js'; import { worldFor } from '../sim/faces.js';
 import { cardOf, facesIn, idFor, meet, metBy, readCard } from '../sim/players.js'; import { airlineOf, airlinesIn, airlinesAt, flightsOn, fleetOf } from '../sim/airlines.js'; import { planesOf } from '../sim/rival-planes.js';
 import { roundsOf, standings, closesAt, yourEntry } from '../sim/ladder.js'; import { everyAirline } from '../sim/world.js'; import { pack, unpack } from '../app/pack.js'; import { wordsFor } from '../sim/systems.js'; import { slotsTaken, timesAt } from '../sim/living-views.js';
 import { whoFlies } from '../sim/markets.js'; import { placesNow } from '../sim/race.js'; import { cantTake } from '../sim/market.js';
 import { storiesIn } from '../sim/newsroom.js';
 import { inTheAir } from '../sim/sky.js'; import { boardAt } from '../sim/boards.js';
+import { startWeek as begin2, startDates, callOff } from '../sim/live.js';
 import { takeListing, startWeek } from './players-help.js';
 const FIRST = Date.UTC(2027, 0, 4), base = onlyThoseIn({ ...raw, version: 1, living: { ...raw.living, on: true }, players: { ...raw.players, on: true }, ladder: { ...raw.ladder, firstMonday: '2027-01-04' } }), W = WEEK.length;
 const begin = (name, iata, icao, home, at = FIRST - 2 * DAY) => { const w = worldFor(base, null); return bringForward(foundAirline({ name, iata, icao, home, colour: '#07402f' }, at, { ...w, economy: w.economy }), w); };
@@ -50,10 +51,28 @@ test('another player’s aircraft flies empty to where its week begins, and none
   assert.ok(Array.from({ length: 48 }, (_, i) => theirs(since + i * HOUR / 2)).flat().some((f) => f.seats > 0));
   const board = boardAt(w, x, 'MEL', since - HOUR, false, { before: 24, after: 24 }).filter((f) => f.airline === id); assert.ok(board.length && board.every((f) => f.leavesAt >= since));
   // A card from before this rule has neither, and a wrong one harms nobody.
-  const card = JSON.parse(JSON.stringify({ ...cardOf(worldFor(base, b), b, mid), sent: {} })), read = (change) => readCard(base, id, { ...card, planes: card.planes.map((p) => ({ ...p, ...change })) }).planes[0]; assert.ok(read({}).since && read({}).before.length);
-  assert.equal(read({ since: 'x' }).since, undefined); assert.deepEqual(read({ before: [null, 5, { n: 1, from: 'ZZZ', to: 'MEL', leavesAt: 1, landsAt: 2 }, { n: 1, from: 'SYD', to: 'MEL', leavesAt: 5, landsAt: 4 }, { n: 1, from: 'SYD', to: 'MEL', leavesAt: 5, landsAt: 9e12 }] }).before ?? [], []);
+  const card = JSON.parse(JSON.stringify({ ...cardOf(worldFor(base, b), b, mid), sent: {} })), read = (change) => readCard(base, id, { ...card, planes: card.planes.map((p) => ({ ...p, ...change })) }).planes[0]; assert.ok(read({}).since && read({}).extra.length); assert.deepEqual(read({ extra: undefined, before: card.planes[0].extra }).extra, read({}).extra);
+  assert.equal(read({ since: 'x' }).since, undefined); assert.deepEqual(read({ extra: [null, 5, { n: 1, from: 'ZZZ', to: 'MEL', leavesAt: 1, landsAt: 2 }, { n: 1, from: 'SYD', to: 'MEL', leavesAt: 5, landsAt: 4 }, { n: 1, from: 'SYD', to: 'MEL', leavesAt: 5, landsAt: 9e12 }] }).extra ?? [], []); assert.equal(read({ off: [null, 5, { n: 'x', day: 1 }] }).off, undefined);
   // One with no week yet that is sent somewhere empty is seen too.
   const [y] = seeEach([begin('Home Air', 'H1', 'HOM', 'MEL'), { ...b, timetables: [], flights: empty }], mid), idle = inTheAir(worldFor(base, y), y, mid).filter((f) => f.airline === id); assert.deepEqual(idle.map((f) => [f.from, f.to, f.seats]), [[empty[0].from, empty[0].to, 0]]);
+});
+test('everybody sees what each airline really does: late, cancelled, moved to another week, and flown empty', () => {
+  // Enough aircraft and days that some flights are late. One airline cancels a flight and has a new week waiting.
+  const two = (name, iata, icao, home, to, second) => startWeek(base, takeListing(base, flying(name, iata, icao, home, to), FIRST - DAY + 2 * HOUR), second, 100);
+  let all = [two('One Air', 'O1', 'ONE', 'MEL', 'SYD', 'HBA'), two('Two Air', 'T2', 'TWO', 'PER', 'ADL', 'BME'), flying('Three Air', 'T3', 'THR', 'BNE', 'SYD', 90)]; const seen = { late: 0, cancelled: 0, air: 0 };
+  for (let hour = 0; hour < 9 * 24; hour += 5) {
+    const now = FIRST + hour * HOUR; all = all.map((s) => fly(s, now));
+    if (hour === 50) { const f = all[0].flights.find((x) => x.seats && x.leavesAt > now + 6 * HOUR), done = callOff(all[0], f.id, now, worldFor(base, all[0])); assert.ok(!done.problem); all[0] = done.save; }
+    if (hour === 75) { const s = all[1], t = s.timetables[0], w = worldFor(base, s), done = begin2(s, { aircraft: t.aircraft, legs: t.legs.map((x) => ({ ...x, days: x.days.slice(0, 4) })), fares: {}, from: startDates(w, s, now)[1] }, now, w); assert.ok(!done.problem, JSON.stringify(done.problem)); all[1] = done.save; assert.ok(all[1].queued.length); }
+    const views = seeEach(all, now), text = (list) => list.sort().join('\n');
+    for (const [i, mine] of all.entries()) for (const [j, view] of views.entries()) {
+      if (i === j) continue; const w = worldFor(base, view), own = worldFor(base, mine), id = idFor(`p${i}`, mine), say = `${hour}h, airline ${j} looking at ${i}`;
+      for (const t of [now, now + 2 * HOUR]) { const row = (f) => [f.number, f.from, f.to, Math.round(f.leavesAt / MINUTE), Math.round(f.landsAt / MINUTE), f.lateMinutes, f.seats, f.registration].join(' '), truth = inTheAir(own, mine, t).filter((f) => !f.airline); assert.equal(text(inTheAir(w, view, t).filter((f) => f.airline === id).map(row)), text(truth.map(row)), `the map, ${say}`); seen.air += truth.length; }
+      for (const p of planesOf(w, view, id, now)) { const f = mine.flights.find((x) => x.aircraft === mine.fleet.find((a) => a.registration === p.registration).id && x.leavesAt <= now && x.landsAt > now); assert.equal(p.flight?.number, f && `${mine.airline.iata}${f.number}`, `the fleet, ${say}`); if (!f) assert.equal(p.at, mine.fleet.find((a) => a.registration === p.registration).at, `where it stands, ${say}`); }
+      for (const at of ['SYD', mine.airline.home]) for (const arriving of [true, false]) { const board = (ww, s, who) => boardAt(ww, s, at, now, arriving, { before: 3, after: 18 }).filter((f) => f.airline === who).map((f) => { if (f.state === 'cancelled') seen.cancelled++; if (f.late) seen.late++; return [f.number, f.from, f.to, Math.round(f.at / MINUTE), Math.round(f.really / MINUTE), f.state].join(' '); }); assert.equal(text(board(w, view, id)), text(board(own, mine, null)), `the board at ${at}, ${say}`); }
+    }
+  }
+  assert.ok(seen.air > 50 && seen.late > 10 && seen.cancelled > 0, JSON.stringify(seen));
 });
 test('a name or a code that is flying is taken, for somebody who has no airline yet', () => {
   const s = flying('Card Air', 'C1', 'CRD', 'MEL', 'SYD'), card = readCard(base, idFor('p0', s), JSON.parse(JSON.stringify({ ...cardOf(worldFor(base, s), s, FIRST), sent: {} }))), w = worldFor({ ...base, met: facesIn(base, [card]) }, null);

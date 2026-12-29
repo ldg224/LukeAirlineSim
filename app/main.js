@@ -30,6 +30,7 @@ import { openOnline } from './online/online.js';
 import { makePlayers } from './online/players.js';
 import { facesIn, inShared, meet, metBy } from '../sim/players.js';
 import { tapNotes } from './tap-notes.js';
+import { watchForNewer } from './newer.js';
 import { clock as serverClock } from './online/clock.js';
 
 const app = document.getElementById('app'), root = document.documentElement, noticeBox = document.getElementById('notice');
@@ -231,7 +232,7 @@ try {
   sisters.again(true); save = await readSave();
   if (online && world.players.on) { players = makePlayers({ world, cloud: online.cloud, now, saves: async () => (save ? (await sisters.all()).map((x) => x.save).filter(inShared) : []), met: () => { if (shownYet) meetPlayers(); }, lostGates }); await players.look(); meetPlayers(save?.advancedTo); shownYet = true; }
   addEventListener('hashchange', visit); app.addEventListener('pointerover', getReady);
-  tapNotes();
+  tapNotes(); watchForNewer({ rules: world.settings.ui.newer, canReload: () => !flying && !following && !online?.state().waiting });
   // The same airline open in another tab: follow what was done there.
   addEventListener('storage', (e) => { if (e.key === sisters.key()) follow(); });
   const tell = await catchUpFrom(save && (Number(readText(world.settings.game.seenKey)) || save.lastOpenedAt));
