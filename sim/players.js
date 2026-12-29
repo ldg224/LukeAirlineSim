@@ -14,6 +14,7 @@ import { YOU, inShared, yourFlights } from './living-skies.js';
 import { playerWeek } from './world.js';
 import { isLogo } from './systems/company.js';
 import { checkFounding } from './airline.js';
+import { carries } from './live.js';
 import { openRoutes } from './open-routes.js';
 import { isGivenId, refresh } from './shared-market.js';
 import { gateKey, isForRent, mostGates } from './gates.js';
@@ -30,10 +31,11 @@ function kindFor(world, planes, percent) {
   if (!crafts.length) return otherwise;
   return order.find((x) => (x.seats === undefined || crafts.every((c) => c.seats <= x.seats)) && (x.front === undefined || front >= x.front) && (x.percent === undefined || percent <= x.percent))?.kind ?? otherwise;
 }
-// A week that has just been started or changed begins on a later day. Until then the aircraft flies something else, often empty to where the week begins. Others are told both: since is when the week begins, and before what it flies until then.
+// A week that has just been started or changed begins on a later day. Until then the aircraft flies something else, often empty to where the week begins. Others are told both: since is when the week begins, and before what it flies until then. One without a week, or sent somewhere empty in the middle of one, has only before.
 function startOfWeek(world, save, p, now) {
-  const since = save.timetables.find((t) => t.aircraft === p.id)?.since, late = now - DAY, { card } = world.players; if (!(since > late)) return {};
-  return { since, before: save.flights.filter((f) => f.aircraft === p.id && f.leavesAt < since && f.landsAt > late).sort((a, b) => a.leavesAt - b.leavesAt).slice(0, card.before).map((f) => ({ n: f.number, from: f.from, to: f.to, leavesAt: Math.round(f.leavesAt), landsAt: Math.round(f.landsAt), ...(!f.seats && { empty: true }) })) };
+  const since = save.timetables.find((t) => t.aircraft === p.id)?.since ?? Infinity, late = now - DAY, { card } = world.players;
+  const before = save.flights.filter((f) => f.aircraft === p.id && (f.leavesAt < since || !carries(f)) && f.landsAt > late && (since > late || !carries(f))).sort((a, b) => a.leavesAt - b.leavesAt).slice(0, card.before).map((f) => ({ n: f.number, from: f.from, to: f.to, leavesAt: Math.round(f.leavesAt), landsAt: Math.round(f.landsAt), ...(!carries(f) && { empty: true }) }));
+  return { ...(since > late && since < Infinity && { since }), ...(before.length && { before }) };
 }
 // Everything others may know about one airline, as it is now.
 export function cardOf(world, save, now) {
@@ -85,7 +87,8 @@ export function readCard(world, id, raw) {
         const fit = aircraftIn(p); if (!fit || seen.has(fit.registration)) return []; const { registration } = fit, plane = { ...fit, at: place(p.at) ? p.at : raw.home, base: null, weekly: 0, readyAt: 0, livery: null, trips: [] };
         if (!(kindOf(world, plane).seats > 0)) return [];
         plane.legs = rows(p.legs, most.legs).filter((x) => whole(x.n) && figure(x.n, 1, most.number) && place(x.from) && place(x.to) && known(routeId(x.from, x.to)) && whole(x.at) && figure(x.at, 0, 24 * 60 - 1) && Array.isArray(x.days) && x.days.length <= WEEK.length && x.days.length && x.days.every((d) => WEEK.includes(d))).map(({ n, from, to, at, days }) => ({ n, from, to, at, days: WEEK.filter((d) => days.includes(d)) }));
-        if (figure(p.since, 1)) Object.assign(plane, { since: p.since, before: rows(p.before, most.before).filter((x) => whole(x.n) && figure(x.n, 1, most.number) && place(x.from) && place(x.to) && x.from !== x.to && figure(x.leavesAt, 1) && figure(x.landsAt, x.leavesAt + 1, x.leavesAt + most.hours * HOUR)).map(({ n, from, to, leavesAt, landsAt, empty }) => ({ n, from, to, leavesAt, landsAt, empty: empty === true })).sort((a, b) => a.leavesAt - b.leavesAt) });
+        if (figure(p.since, 1)) plane.since = p.since;
+        const before = rows(p.before, most.before).filter((x) => whole(x.n) && figure(x.n, 1, most.number) && place(x.from) && place(x.to) && x.from !== x.to && figure(x.leavesAt, 1) && figure(x.landsAt, x.leavesAt + 1, x.leavesAt + most.hours * HOUR)).map(({ n, from, to, leavesAt, landsAt, empty }) => ({ n, from, to, leavesAt, landsAt, empty: empty === true })).sort((a, b) => a.leavesAt - b.leavesAt); if (before.length) plane.before = before;
         seen.add(registration); return [plane];
       } catch { return []; }
     });

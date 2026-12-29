@@ -51,7 +51,9 @@ test('another player’s aircraft flies empty to where its week begins, and none
   const board = boardAt(w, x, 'MEL', since - HOUR, false, { before: 24, after: 24 }).filter((f) => f.airline === id); assert.ok(board.length && board.every((f) => f.leavesAt >= since));
   // A card from before this rule has neither, and a wrong one harms nobody.
   const card = JSON.parse(JSON.stringify({ ...cardOf(worldFor(base, b), b, mid), sent: {} })), read = (change) => readCard(base, id, { ...card, planes: card.planes.map((p) => ({ ...p, ...change })) }).planes[0]; assert.ok(read({}).since && read({}).before.length);
-  assert.equal(read({ since: 'x' }).since, undefined); assert.deepEqual(read({ before: [null, 5, { n: 1, from: 'ZZZ', to: 'MEL', leavesAt: 1, landsAt: 2 }, { n: 1, from: 'SYD', to: 'MEL', leavesAt: 5, landsAt: 4 }, { n: 1, from: 'SYD', to: 'MEL', leavesAt: 5, landsAt: 9e12 }] }).before, []);
+  assert.equal(read({ since: 'x' }).since, undefined); assert.deepEqual(read({ before: [null, 5, { n: 1, from: 'ZZZ', to: 'MEL', leavesAt: 1, landsAt: 2 }, { n: 1, from: 'SYD', to: 'MEL', leavesAt: 5, landsAt: 4 }, { n: 1, from: 'SYD', to: 'MEL', leavesAt: 5, landsAt: 9e12 }] }).before ?? [], []);
+  // One with no week yet that is sent somewhere empty is seen too.
+  const [y] = seeEach([begin('Home Air', 'H1', 'HOM', 'MEL'), { ...b, timetables: [], flights: empty }], mid), idle = inTheAir(worldFor(base, y), y, mid).filter((f) => f.airline === id); assert.deepEqual(idle.map((f) => [f.from, f.to, f.seats]), [[empty[0].from, empty[0].to, 0]]);
 });
 test('a name or a code that is flying is taken, for somebody who has no airline yet', () => {
   const s = flying('Card Air', 'C1', 'CRD', 'MEL', 'SYD'), card = readCard(base, idFor('p0', s), JSON.parse(JSON.stringify({ ...cardOf(worldFor(base, s), s, FIRST), sent: {} }))), w = worldFor({ ...base, met: facesIn(base, [card]) }, null);
