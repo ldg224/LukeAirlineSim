@@ -1,4 +1,5 @@
 // Every airport in the game, and a page for each: an overview, the live board, the week's timetable, its gates and what it costs. #airports/SYD/arrivals opens one part of one airport.
+import { inShared } from '../../sim/living-skies.js';
 import { esc, icon, pill, placeName, pageHead } from '../dom.js';
 import { named } from '../tail.js';
 import { ALSO, airlinesOf, withOthers } from '../sister-note.js';
@@ -94,7 +95,7 @@ function showOne(root, ctx, a, view, others, gate) {
   // Where a flight parks. An airport nobody has mapped gets a number we worked out, and says so.
   let gateFor = null; const gateOf = (f, arriving) => (f.state === 'cancelled' ? null : (gateFor ??= boardGates(world, save, a.iata, ctx.now(), others))(f, arriving)), sizes = new Intl.Collator('en', { numeric: true });
   function gateCell(f, arriving) {
-    const g = gateOf(f, arriving); if (!g) return `<td class="port-gate dim">${f.state === 'cancelled' || !f.airline ? '-' : '<small>None Free</small>'}</td>`;
+    const g = gateOf(f, arriving); if (!g) return `<td class="port-gate dim">${f.state === 'cancelled' || !f.airline || inShared(save) ? '-' : '<small>None Free</small>'}</td>`;
     const name = `<b><span class="port-gate-word">Gate </span>${esc(g.name)}</b>`; return `<td class="port-gate"><a href="#airports/${a.iata}/gates/${encodeURIComponent(g.id)}" aria-label="See Gate ${esc(g.name)}">${name}</a> <small>${g.guessed ? 'Estimate' : g.terminal === world.gates.guess.terminal ? '' : esc(g.terminal)}</small></td>`;
   }
   // "gate 8" finds the flights at Gate 8 itself, never Gate 18 or a flight number with an 8 in it.
