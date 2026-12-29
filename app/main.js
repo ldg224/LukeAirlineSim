@@ -43,7 +43,9 @@ function notice(message) {
   noticeTimer = setTimeout(() => noticeBox.classList.remove('is-on'), world.settings.ui.noticeMs);
 }
 
-const setTheme = (theme) => { root.dataset.theme = theme; writeText(world.settings.game.themeKey, theme); };
+// The bar a phone draws above the game is the colour of the game's own top.
+const paintTop = () => { document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--menu-bg').trim(); };
+const setTheme = (theme) => { root.dataset.theme = theme; paintTop(); writeText(world.settings.game.themeKey, theme); };
 // Remembers when the game was last open, so it can tell you what happened while it was closed. Not once the player has signed out: what the next one missed starts from their own last visit.
 const markSeen = () => { if (save && !following && !online?.over()) writeText(world.settings.game.seenKey, String(now())); };
 const planOf = (design) => planCabin(design, find(world.aircraft, design.aircraft), world.cabin);
@@ -228,7 +230,7 @@ function watchSize() {
 try {
   world = await loadWorld();
   fmt = formats(world.settings.locale, world.economy.currency, world.settings.shortMoney); fig = drawFigures();
-  root.dataset.theme = readText(world.settings.game.themeKey) === 'dark' ? 'dark' : 'light';
+  root.dataset.theme = readText(world.settings.game.themeKey) === 'dark' ? 'dark' : 'light'; paintTop();
   watchSize();
   // Signs in first, when accounts are on, and gets the player's airlines from their account.
   sisters = makeSisters({ world, now, opening: () => following, current: () => save, swap: (next) => Object.assign(save, next), changed: (flown) => online?.changed(flown), past: (name) => { past = name; }, unread: () => notice(`Your saved airline could not be read. ${online ? 'Reload the page to try again.' : 'A copy has been kept in this browser.'}`) });
