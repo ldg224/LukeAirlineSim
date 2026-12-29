@@ -6,6 +6,7 @@ import { cardOf, facesIn, idFor, meet, metBy, readCard } from '../sim/players.js
 import { roundsOf, standings, closesAt, yourEntry } from '../sim/ladder.js'; import { everyAirline } from '../sim/world.js'; import { pack, unpack } from '../app/pack.js'; import { wordsFor } from '../sim/systems.js'; import { slotsTaken, timesAt } from '../sim/living-views.js';
 import { whoFlies } from '../sim/markets.js'; import { placesNow } from '../sim/race.js'; import { cantTake } from '../sim/market.js';
 import { storiesIn } from '../sim/newsroom.js';
+import { inTheAir } from '../sim/sky.js'; import { boardAt } from '../sim/boards.js';
 import { takeListing, startWeek } from './players-help.js';
 const FIRST = Date.UTC(2027, 0, 4), base = onlyThoseIn({ ...raw, version: 1, living: { ...raw.living, on: true }, players: { ...raw.players, on: true }, ladder: { ...raw.ladder, firstMonday: '2027-01-04' } }), W = WEEK.length;
 const begin = (name, iata, icao, home, at = FIRST - 2 * DAY) => { const w = worldFor(base, null); return bringForward(foundAirline({ name, iata, icao, home, colour: '#07402f' }, at, { ...w, economy: w.economy }), w); };
@@ -39,6 +40,18 @@ test('two players on one route share its passengers, see each other, and hear of
   assert.equal(planesOf(w, x, id, FIRST + 5 * HOUR).length, 1); assert.ok(timesAt(w, x, 'SYD', FIRST / DAY).length); assert.ok(slotsTaken(w, x, 'SYD').some((n) => n > 0));
   const note = x.notes.find((n) => n.system === 'living' && n.kind === 'joined'); assert.ok(note); assert.match(wordsFor(w, x, note, {}).title, /Second Air/); assert.ok(isUsableSave(JSON.parse(JSON.stringify(x)), 1, w)); assert.deepEqual(unpack(pack(x, 1)).living, JSON.parse(JSON.stringify(x.living))); assert.equal(Object.keys(y.living.airlines).length, 1);
   const [gone] = [act(x, FIRST + 3 * HOUR, w, 'living', (_, copy, out) => meet(base, copy, out, []))]; assert.equal(airlineOf(worldFor(base, gone.save), id).name, 'Second Air'); assert.equal(airlinesIn(worldFor(base, gone.save)).length, 0);
+});
+test('another player’s aircraft flies empty to where its week begins, and none of its week before then', () => {
+  const at = FIRST - DAY + HOUR, away = takeListing(base, begin('Away Air', 'A1', 'AWY', 'MEL'), FIRST - 2 * DAY + HOUR), moved = { ...away, fleet: away.fleet.map((p) => ({ ...p, at: 'DRW' })) }, b = startWeek(base, fly(moved, at), 'SYD', 100), { since } = b.timetables[0], empty = b.flights.filter((f) => !f.seats && f.leavesAt < since);
+  assert.ok(empty.length); const mid = (empty[0].leavesAt + empty[0].landsAt) / 2, [x] = seeEach([begin('Home Air', 'H1', 'HOM', 'MEL'), b], mid), w = worldFor(base, x), id = idFor('p1', b), theirs = (t) => inTheAir(w, x, t).filter((f) => f.airline === id);
+  const [seen] = theirs(mid); assert.equal(theirs(mid).length, 1); assert.deepEqual([seen.from, seen.to, seen.seats, seen.registration], [empty[0].from, empty[0].to, 0, b.fleet[0].registration]);
+  const [plane] = planesOf(w, x, id, mid); assert.equal(plane.flight.number, seen.number); assert.equal(plane.flight.to, empty[0].to);
+  for (let t = at; t < since; t += HOUR / 2) for (const f of theirs(t)) assert.equal(f.seats, 0, `${f.number} flies before its week begins`);
+  assert.ok(Array.from({ length: 48 }, (_, i) => theirs(since + i * HOUR / 2)).flat().some((f) => f.seats > 0));
+  const board = boardAt(w, x, 'MEL', since - HOUR, false, { before: 24, after: 24 }).filter((f) => f.airline === id); assert.ok(board.length && board.every((f) => f.leavesAt >= since));
+  // A card from before this rule has neither, and a wrong one harms nobody.
+  const card = JSON.parse(JSON.stringify({ ...cardOf(worldFor(base, b), b, mid), sent: {} })), read = (change) => readCard(base, id, { ...card, planes: card.planes.map((p) => ({ ...p, ...change })) }).planes[0]; assert.ok(read({}).since && read({}).before.length);
+  assert.equal(read({ since: 'x' }).since, undefined); assert.deepEqual(read({ before: [null, 5, { n: 1, from: 'ZZZ', to: 'MEL', leavesAt: 1, landsAt: 2 }, { n: 1, from: 'SYD', to: 'MEL', leavesAt: 5, landsAt: 4 }, { n: 1, from: 'SYD', to: 'MEL', leavesAt: 5, landsAt: 9e12 }] }).before, []);
 });
 test('a name or a code that is flying is taken, for somebody who has no airline yet', () => {
   const s = flying('Card Air', 'C1', 'CRD', 'MEL', 'SYD'), card = readCard(base, idFor('p0', s), JSON.parse(JSON.stringify({ ...cardOf(worldFor(base, s), s, FIRST), sent: {} }))), w = worldFor({ ...base, met: facesIn(base, [card]) }, null);

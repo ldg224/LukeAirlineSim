@@ -10,6 +10,7 @@ import { distanceKm } from './geo.js';
 import { fareInTrip, tripsFrom } from './connections.js';
 import { typeOf as typeFlown } from './fleet.js';
 import { idOf } from './systems/sisters.js';
+import { isFlown } from './players.js';
 
 const add = (list, value) => list.reduce((n, x) => n + value(x), 0);
 // How many of a flight's passengers have booked this long before it leaves.
@@ -31,7 +32,7 @@ export function cabinsSold(world, airline, type) {
 // The other airlines' flights one way on one day, with the fare for each cabin.
 function theirs(world, save, from, to, day) {
   const zone = airportOf(world, from).zone, id = routeId(from, to), name = weekday(day), economy = world.cabin.classes.at(-1).id;
-  const list = flightsOn(world, save, id, day).filter((f) => f.from === from && f.days.includes(name)); if (!list.length) return [];
+  const list = flightsOn(world, save, id, day).filter((f) => f.from === from && f.days.includes(name) && isFlown(world, f, day)); if (!list.length) return [];
   const market = marketAt(world, save, from, to, momentOf(day, list[0].leaves, zone), day), flown = new Map(airlinesOn(world, save, id, day).map((x) => [x.airline, x]));
   return list.map((f) => {
     const airline = airlineOf(world, f.airline), leavesAt = momentOf(day, f.leaves, zone), fare = market.fare(airportOf(world, from), leavesAt) * f.fareTimes, x = flown.get(f.airline), cabins = cabinsSold(world, airline, typeOf(world, f.type));
