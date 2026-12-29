@@ -1,6 +1,6 @@
 // Several accounts, and several devices of one, on one online store at once: what each of them ends up seeing.
 import test, { mock } from 'node:test'; import assert from 'node:assert/strict'; import { world as raw } from './load.js'; import { makeStore } from './store-help.js';
-import { squash } from '../app/squash.js'; import { bringForward, foundAirline } from '../sim/airline.js'; import { DAY, MINUTE } from '../sim/clock.js'; import { onlyThoseIn } from '../sim/living.js'; import { worldFor } from '../sim/faces.js'; import { cardOf } from '../sim/players.js';
+import { squash, unsquash } from '../app/squash.js'; import { startWeek, takeListing } from './players-help.js'; import { advance, callOff } from '../sim/live.js'; import { bringForward, foundAirline } from '../sim/airline.js'; import { DAY, HOUR, MINUTE } from '../sim/clock.js'; import { onlyThoseIn } from '../sim/living.js'; import { worldFor } from '../sim/faces.js'; import { cardOf } from '../sim/players.js';
 import { onSale } from '../sim/shared-market.js'; import { makePlayers } from '../app/online/players.js'; import { makeNames } from '../app/online/names.js'; import { makeGates } from '../app/online/gates.js'; import { makeClaims } from '../app/online/claims.js';
 
 const base = onlyThoseIn({ ...raw, version: 1, living: { ...raw.living, on: true }, players: { ...raw.players, on: true } }), T = Date.parse(base.market.shared.from) + 5 * DAY, { sending } = base.players;
@@ -52,4 +52,20 @@ test('a device that hasn’t heard yet doesn’t free a gate or code just taken 
 test('when a player closes their last airline, its card, names and gates go', () => both(async ({ store }) => {
   const save = begin('Ay Air', 'A1', 'AYE'), p = open(store, 'a', [save]); await p.look(); p.changed(); await later(store, sending.afterMs); assert.deepEqual(store.names('players'), ['a']); assert.equal(store.names('names').length, 3); await makeGates({ cloud: store.device('a'), now: () => T, keptMs: 1 }).take({ at: 'MEL', gate: '1' }, `a-${save.foundedAt}`); store.at += 2 * sending.namesKeptMs;
   await p.closed(async () => false); assert.deepEqual(store.names('players'), ['a'], 'not while the account has an airline'); const q = open(store, 'a'); await q.look(); await q.closed(async () => true); for (const kind of ['players', 'names', 'gates']) assert.deepEqual(store.names(kind), [], kind);
+}));
+const cardIn = async (store, uid) => { const [d] = [...store.docs.entries()].filter(([name]) => name.endsWith(`players/${uid}`)).map(([, x]) => x); return d ? JSON.parse(await unsquash(d.fields.data.bytesValue)).airlines : null; };
+test('a card that could not be sent goes later by itself', () => both(async ({ store }) => {
+  const p = open(store, 'a', [begin('Ay Air', 'A1', 'AYE')]); await p.look(); store.down = true; p.changed(); await later(store, sending.afterMs); assert.equal(await cardIn(store, 'a'), null);
+  store.down = false; await later(store, sending.everyMs); assert.equal((await cardIn(store, 'a'))[0].name, 'Ay Air');
+}));
+test('others hear of a cancelled flight within minutes, even if nothing else happens', () => both(async ({ store }) => {
+  let save = startWeek(base, takeListing(base, begin('Ay Air', 'A1', 'AYE', T - DAY), T - DAY + HOUR), 'SYD', 100); save = advance(save, T, worldFor(base, save)); const p = open(store, 'a', [], { saves: async () => [save] }), off = async () => JSON.stringify((await cardIn(store, 'a'))[0].planes).includes('"called":true');
+  await p.look(); p.changed(); await later(store, sending.afterMs); assert.equal(await off(), false);
+  const done = callOff(save, save.flights.find((f) => f.leavesAt > store.at + 6 * HOUR && f.seats).id, store.at, worldFor(base, save)); assert.ok(!done.problem); save = done.save; p.changed();
+  await later(store, sending.everyMs); assert.equal(await off(), false, 'not each time'); await later(store, sending.flightsMs); assert.equal(await off(), true);
+}));
+test('a result stays as it was first sent, for everybody', () => both(async ({ store }) => {
+  const save = begin('Ay Air', 'A1', 'AYE'), values = (n) => Object.fromEntries(base.ladder.measures.map(({ id }) => [id, n])), put = (n) => { save.ladder = { ...save.ladder, season: 1, rounds: [{ round: 1, rows: [{ airline: 'you', people: n, values: values(n) }] }] }; }; put(5);
+  const p = open(store, 'a', [save]); await p.look(); p.changed(); await later(store, sending.afterMs); assert.equal((await cardIn(store, 'a'))[0].rounds[0].people, 5); const { sent } = (await cardIn(store, 'a'))[0];
+  put(9); save.airline.colour = '#112233'; p.changed(); await later(store, sending.hourlyMs); const [card] = await cardIn(store, 'a'); assert.equal(card.colour, '#112233'); assert.equal(card.rounds[0].people, 5); assert.deepEqual(card.rounds[0].values, values(5)); assert.deepEqual(card.sent, sent); assert.equal(p.forSave(save).me.told['1.1'].people, 5);
 }));
