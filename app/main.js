@@ -104,7 +104,7 @@ const homeLine = (at) => `${save.airline.iata} · ${placeName(at)} (${at.iata})`
 // Swaps in another airline, or none at all.
 function take(next) {
   save = opening(next && bringForward(next, world));
-  if (save) { keep(); markSeen(); } else { sisters.clear(); for (const key of ['seenKey', 'foldKey']) putRaw(world.settings.game[key], null); online?.changed(); }
+  if (save) { keep(); markSeen(); } else { sisters.clear(); for (const key of ['seenKey', 'foldKey']) putRaw(world.settings.game[key], null); online?.changed(); players?.closed(online.isEmpty); }
 }
 // Flies the airline a long way on, a stretch at a time, with a window that says how far it has come if it takes a while. Gives nothing if the airline was changed before it was done, here, in another tab or on another device.
 async function flyOn(steps, until) {
@@ -146,6 +146,10 @@ const sharedGates = {
   async take(x) { const mine = save, got = await players.takeGate(mine, x); if (got && save !== mine) { players.giveGate(x); throw new Error('Your airline has just changed on another device. Try again.'); } return got; },
   giveBack: (x) => players.giveGate(x),
 };
+// What goes on the player's card: every airline of theirs, as it is in their account now. Nothing goes while a newer copy is being opened, or when there is none: it is sent once there is.
+async function savesToSend() {
+  await online.newest(); const list = save && !following ? (await sisters.all()).map((x) => x.save).filter(inShared) : []; if (!list.length || following) throw Object.assign(new Error('Nothing to send yet'), { kind: 'changed' }); return list;
+}
 // Somebody else had these first. Another airline of the player's hears of it once it is open.
 function lostGates(lost) {
   if (!save || following) return; for (const { by, at, gate } of lost) { const x = by === players.idOf(save) && save.gates.list.find((y) => y.at === at && y.gate === gate); if (!x) continue; const done = act(save, now(), world, 'gates', (mine, copy, out) => loseGate(world, copy, mine, out, x.id)); if (!done.problem) Object.assign(save, done.save); } keep(true); showCount();
@@ -229,7 +233,7 @@ try {
   sisters = makeSisters({ world, now, opening: () => following, current: () => save, swap: (next) => Object.assign(save, next), changed: (flown) => online?.changed(flown), past: (name) => { past = name; }, unread: () => notice(`Your saved airline could not be read. ${online ? 'Reload the page to try again.' : 'A copy has been kept in this browser.'}`) });
   online = await openOnline(app, { world, fmt, now, notice, newer: follow });
   sisters.again(true); save = await readSave();
-  if (online && world.players.on) { players = makePlayers({ world, cloud: online.cloud, now, saves: async () => (save ? (await sisters.all()).map((x) => x.save).filter(inShared) : []), met: () => { if (shownYet) meetPlayers(); }, lostGates }); await players.look(); meetPlayers(save?.advancedTo); shownYet = true; }
+  if (online && world.players.on) { players = makePlayers({ world, cloud: online.cloud, now, saves: savesToSend, met: () => { if (shownYet) meetPlayers(); }, lostGates }); await players.look(); meetPlayers(save?.advancedTo); shownYet = true; if (!save) players.closed(online.isEmpty); }
   addEventListener('hashchange', visit); app.addEventListener('pointerover', getReady);
   tapNotes();
   // The same airline open in another tab: follow what was done there.

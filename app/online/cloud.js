@@ -75,11 +75,22 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
       const there = (await read([name], rules.waitMs)).get(name); if (there) return there.fields.by.stringValue; throw error;
     }
   }
-  // Everything of one kind that is written down for a player's airlines, by its full name. ':' comes straight after the digits.
+  // Everything of one kind that is written down for a player's airlines, by its full name, and since when. ':' comes straight after the digits.
   const ofPlayer = async (kind, uid) => {
     const side = (op, value) => ({ fieldFilter: { field: { fieldPath: 'by' }, op, value: { stringValue: value } } });
-    return (await store('runQuery', { structuredQuery: { from: [{ collectionId: kind }], where: { compositeFilter: { op: 'AND', filters: [side('GREATER_THAN_OR_EQUAL', `${uid}-`), side('LESS_THAN', `${uid}-:`)] } }, limit: rules.mostParts } })).filter((x) => x.document).map((x) => x.document.name);
+    return (await store('runQuery', { structuredQuery: { from: [{ collectionId: kind }], where: { compositeFilter: { op: 'AND', filters: [side('GREATER_THAN_OR_EQUAL', `${uid}-`), side('LESS_THAN', `${uid}-:`)] } }, limit: rules.mostParts } })).filter((x) => x.document).map(({ document: d }) => ({ name: d.name, at: Date.parse(d.fields.at.timestampValue) }));
   };
+  // Removes something written down for the player. The store refuses that for one that is gone already, or that somebody else has had since: either way it isn't the player's any more.
+  async function drop(name, uid = account?.uid) {
+    try { await commit([{ delete: name }], rules.waitMs); } catch (error) { if (!['refused', 'changed'].includes(error.kind)) throw error; if ((await read([name], rules.waitMs)).get(name)?.fields.by.stringValue.startsWith(`${uid}-`)) throw error; }
+  }
+  // Everything of one kind that was written down after a moment, oldest first. The store gives so many at a time, so it is asked until there are no more.
+  async function after(kind, since, most) {
+    const out = []; for (let from = since; ;) {
+      const found = (await store('runQuery', { structuredQuery: { from: [{ collectionId: kind }], ...(from ? { where: { fieldFilter: { field: { fieldPath: 'at' }, op: 'GREATER_THAN', value: { timestampValue: from } } } } : {}), orderBy: [{ field: { fieldPath: 'at' }, direction: 'ASCENDING' }], limit: most } })).filter((x) => x.document).map((x) => x.document);
+      out.push(...found); if (found.length < most) return out; from = found.at(-1).fields.at.timestampValue;
+    }
+  }
   const still = (head) => ({ currentDocument: head ? { updateTime: head.time } : { exists: false } });
 
   return {
@@ -100,34 +111,32 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
       const head = await this.head(uid);
       if (head) await commit([{ delete: airline(uid), ...still(head) }, ...dropAll(uid, head)]);
       await commit([{ delete: player(uid) }]);
-      const mine = (await Promise.all(['market', 'names', 'gates'].map((kind) => ofPlayer(kind, uid)))).flat(); if (mine.length) await commit(mine.map((name) => ({ delete: name })));
+      const mine = (await Promise.all(['market', 'names', 'gates'].map((kind) => ofPlayer(kind, uid)))).flat(); if (mine.length) await commit(mine.map(({ name }) => ({ delete: name })));
       await accounts('delete', { idToken: id }); account = token = null; have = new Map();
     },
     // ---- The cards other players see (sim/players.js) ----
     // Everyone's, or only the ones sent since the last time: [{ player, at, text }]. A card that can't be read is left out.
     async cards(since, most) {
-      const found = await store('runQuery', { structuredQuery: { from: [{ collectionId: 'players' }], ...(since ? { where: { fieldFilter: { field: { fieldPath: 'at' }, op: 'GREATER_THAN', value: { timestampValue: since } } } } : {}), orderBy: [{ field: { fieldPath: 'at' }, direction: since ? 'ASCENDING' : 'DESCENDING' }], limit: most } });
-      return (await Promise.all(found.filter((x) => x.document).map(async ({ document: d }) => { try { return { player: d.name.split('/').at(-1), at: d.fields.at.timestampValue, text: await unsquash(d.fields.data.bytesValue) }; } catch { return null; } }))).filter(Boolean);
+      return (await Promise.all((await after('players', since, most)).map(async (d) => { try { return { player: d.name.split('/').at(-1), at: d.fields.at.timestampValue, text: await unsquash(d.fields.data.bytesValue) }; } catch { return null; } }))).filter(Boolean);
     },
     // Puts up the player's own. The store writes down when.
     async sendCard(uid, text, mostLetters) {
       const data = await squash(text); if (data.length > mostLetters) throw new CloudError('refused', 'This airline is too big for others to see.');
       await commit([{ update: { name: player(uid), fields: { data: { bytesValue: data } } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] }]);
     },
+    // Takes it down, when the account has no airline.
+    removeCard: (uid) => commit([{ delete: player(uid) }], rules.waitMs),
     // ---- Used aircraft that are taken (app/online/claims.js) ----
-    async claims(since, most) {
-      const found = await store('runQuery', { structuredQuery: { from: [{ collectionId: 'market' }], where: { fieldFilter: { field: { fieldPath: 'at' }, op: 'GREATER_THAN', value: { timestampValue: since } } }, orderBy: [{ field: { fieldPath: 'at' }, direction: 'ASCENDING' }], limit: most } });
-      return found.filter((x) => x.document).map(({ document: d }) => ({ name: d.name.split('/').at(-1), by: d.fields.by.stringValue, at: d.fields.at.timestampValue }));
-    },
+    claims: async (since, most) => (await after('market', since, most)).map((d) => ({ name: d.name.split('/').at(-1), by: d.fields.by.stringValue, at: d.fields.at.timestampValue })),
     // Writes one down for an airline, unless it is written down already. Gives who has it.
     claim: (name, by) => first(claimed(name), by),
-    unclaim: (name) => commit([{ delete: claimed(name) }], rules.waitMs),
+    unclaim: (name) => drop(claimed(name)),
     // ---- Airline names and codes that are taken (app/online/names.js) ----
-    claimNameFor: (key, by) => first(named(key), by), dropName: (key) => commit([{ delete: named(key) }], rules.waitMs),
-    namesOf: async (uid) => (await ofPlayer('names', uid)).map((name) => name.slice(named('').length)),
+    claimNameFor: (key, by) => first(named(key), by), dropName: (key) => drop(named(key)),
+    namesOf: async (uid) => (await ofPlayer('names', uid)).map(({ name, at }) => ({ key: name.slice(named('').length), at })),
     // ---- Airport gates that are rented (app/online/gates.js) ----
-    claimGate: (key, by) => first(gated(key), by), dropGate: (key) => commit([{ delete: gated(key) }], rules.waitMs),
-    gatesOf: async (uid) => (await ofPlayer('gates', uid)).map((name) => name.slice(gated('').length)),
+    claimGate: (key, by) => first(gated(key), by), dropGate: (key) => drop(gated(key)),
+    gatesOf: async (uid) => (await ofPlayer('gates', uid)).map(({ name, at }) => ({ key: name.slice(gated('').length), at })),
     // What is kept online, without fetching the airlines themselves.
     async head(uid) { const found = (await read([airline(uid)], rules.waitMs)).get(airline(uid)); return found && headOf(found); },
     // Only fetches the pieces that aren't here already. whole fetches every one of them, to be sure of what is online.

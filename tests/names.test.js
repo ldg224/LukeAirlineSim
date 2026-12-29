@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { makeNames, nameKeys } from '../app/online/names.js';
 
 // The store as config/firestore.rules makes it: the first one in has it.
-function store() { const kept = new Map(); return { kept, player: (uid) => ({ account: () => ({ uid }), namesOf: async (who) => [...kept].filter(([, by]) => by.startsWith(`${who}-`)).map(([key]) => key), claimNameFor: async (key, by) => { if (!kept.has(key)) kept.set(key, by); return kept.get(key); }, dropName: async (key) => { kept.delete(key); } }) }; }
+function store() { const kept = new Map(); return { kept, player: (uid) => ({ account: () => ({ uid }), namesOf: async (who) => [...kept].filter(([, by]) => by.startsWith(`${who}-`)).map(([key]) => ({ key, at: -Infinity })), claimNameFor: async (key, by) => { if (!kept.has(key)) kept.set(key, by); return kept.get(key); }, dropName: async (key) => { kept.delete(key); } }) }; }
 const air = (name, iata, icao) => ({ name, iata, icao });
 
 test('a name is the same whatever its spaces and capitals', () => { assert.deepEqual(nameKeys(air('Sky  Blue!', 'S1', 'SKB')), nameKeys(air('SKYBLUE', 'S1', 'SKB'))); });
