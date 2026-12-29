@@ -51,6 +51,15 @@ test('room left on an aircraft that already has flights', () => {
   const full = fillWeek(plan, 'MEL', 'HBA', new Set(), now), left = room(full); assert.ok(!left || left.by === 'night');
   const some = full.map((x) => ({ ...x, days: x.days.filter((d) => d !== 'Sat') })); assert.deepEqual(room(settle(plan, some, refMonday(now))).days, ['Sat']);
 });
+test('a week too full to catch up after a delay keeps the most days that work, with the one pointed at, and says what would help', () => {
+  const ends = ['PER', 'SYD'], { save, draft, look } = airline(ends, 'a220-asp', 'PER'), plan = planFor(world, save.fleet[0]), works = (legs) => !weekProblems(world, save, { ...draft, legs }, now).length;
+  const first = (extra) => settle(plan, [newLeg(901, ...ends, { at: 0, extra, with: 902 }), newLeg(902, 'SYD', 'PER', { follows: 901, extra, with: 901 })], refMonday(now)), one = (extra, clock, row = 0) => look(first(extra), at(row, clock)).trip;
+  for (const [row, day] of WEEK.entries()) {
+    const trip = one(20, '12:00', row), out = trip.legs.find((x) => x.n === trip.first), also = (d) => setDays(trip.legs, out, WEEK.filter((x) => x === d || trip.days.includes(x)));
+    assert.ok(trip.tight && works(trip.legs) && trip.days.includes(day)); assert.equal(trip.days.length, 4); for (const d of WEEK.filter((x) => !trip.days.includes(x))) assert.ok(!works(also(d)), d);
+  }
+  assert.equal(one(20, '12:00').helps, 'sooner'); assert.equal(one(40, '11:30').helps, 'less'); const all = one(20, '11:30'); assert.deepEqual(all.days, WEEK); assert.equal(all.tight, false); assert.equal(all.helps, null);
+});
 test('trips take the next free numbers, start from the end the aircraft is at, and know which flight is the way back', () => {
   const { save, draft, look } = airline(['MEL', 'HBA']), one = look([], at(0, '06:30')).trip.legs, two = look(one, at(0, '10:20')).trip.legs, name = (x) => [x.n, x.from, x.to];
   assert.deepEqual(one.map(name), [[101, 'MEL', 'HBA'], [102, 'HBA', 'MEL']]); assert.deepEqual(two.map((x) => x.n), [101, 102, 103, 104]); assert.equal(two[2].follows, 102);

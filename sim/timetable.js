@@ -117,7 +117,7 @@ function faults(plan, legs, monday) {
 }
 // A week can be so full that one long delay never goes away, above all where an airport closes overnight and the aircraft has to wait until morning.
 // Each flight in turn gets the longest delay there is, and the aircraft has to be back on time soon after.
-function tooFull(plan, legs, monday) {
+export function tooFull(plan, legs, monday) {
   const { world } = plan, longest = Math.max(...world.lateness.ownDelay.map((x) => x.toMinutes)) * MINUTE, start = momentOf(monday, 0, plan.trip(legs[0].from, legs[0].to).from.zone);
   const all = flightsBetween(plan, legs, start, start + 2 * WEEK.length * DAY), one = all.filter((f) => f.leavesAt < start + WEEK.length * DAY);
   for (const [i, f] of one.entries()) {
