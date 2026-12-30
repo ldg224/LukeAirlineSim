@@ -1,4 +1,4 @@
-// Regional Brands: a name and a livery for some of the airline's flights, ones other players make for it or its own. #regional-brands/ and a number shows one of them.
+// Regional Brands: a name and a livery for some of the airline's flights, ones other players make for it, ones it makes for them, or its own. #regional-brands/ and a number shows one of them.
 import { esc, icon, pageHead } from '../dom.js';
 import { routeText } from '../contract.js';
 import { drawPlane, hasPaint, planeOf } from '../plane.js';
@@ -9,8 +9,8 @@ import { airlineOf } from '../../sim/airlines.js';
 import { exampleOf, mondayAt } from '../../sim/agreements.js';
 import { contractsOf, typesUnder } from '../../sim/contract-flights.js';
 import { typeFacts, typeOf } from '../../sim/fleet.js';
-import { brandOf } from '../../sim/regional-brands.js';
-import { addBrand, dropBrand, nameBrand, putAircraft, putFlights, setBrandLivery, setBrandLogo } from '../../sim/systems/regional-brands.js';
+import { brandOf, brandOffered, brandUnder } from '../../sim/regional-brands.js';
+import { addBrand, dropBrand, nameBrand, putAircraft, putFlights, setBrandLivery, setBrandLogo, takeBrand } from '../../sim/systems/regional-brands.js';
 
 export const styles = ['plane.tokens', 'plane', 'aircraft-picture.tokens', 'aircraft-picture', 'brand.tokens', 'brand', 'regional-brands.tokens', 'regional-brands'], needs = ['planes'];
 const WRONG = { name: 'Give the brand a longer name.', taken: 'An airline or a brand already has that name. Choose another.', most: 'You have as many brands as you can. Delete one first.', gone: 'That has just changed. Look again.', picture: 'That picture could not be used. Try a PNG or JPG.' };
@@ -18,10 +18,10 @@ const WRONG = { name: 'Give the brand a longer name.', taken: 'An airline or a b
 export function show(root, ctx, open) {
   const { world, fmt, notice, airlineRules = world.airlineRules } = ctx, { max } = world.founding.name, mine = () => ctx.save.regionalBrands, current = () => mine().list.find((b) => String(b.id) === String(open)) ?? mine().list[0] ?? null; let asking = false, adding = false;
   const act = (make) => ctx.act('regionalBrands', (part, all) => make(part, all) ?? {});
-  const flights = () => contractsOf(world, ctx.save).filter((c) => !c.flies && mondayAt(world, c.last) > ctx.now());
+  const flights = () => contractsOf(world, ctx.save).filter((c) => mondayAt(world, c.last) > ctx.now()), nameOf = (c) => esc(airlineOf(world, c.other)?.name ?? 'An airline that has closed');
   const form = (key, label, value, button, more = '') => `<form class="rb-form" data-${key} novalidate><label for="rb-${key}">${label}</label><div><input id="rb-${key}" maxlength="${max}" value="${esc(value)}" autocomplete="off"><button type="submit" class="button ${key === 'add' ? 'is-main' : ''}">${button}</button>${more}</div><p class="problem" role="alert"></p></form>`;
 
-  // The aircraft the brand is shown on: one that others fly for it, then one of its own, then the first in the fleet.
+  // The aircraft the brand is shown on: one under a contract, then one of its own, then the first in the fleet.
   function sample(b) { const { flights: sold, aircraft } = mine(), c = flights().find((x) => sold[x.ref] === b.id), plane = ctx.save.fleet.find((a) => aircraft[a.id] === b.id && !a.freighter) ?? ctx.save.fleet.find((a) => !a.freighter); return c ? typesUnder(world, ctx.save, c)[0] ?? (c.open ? exampleOf(world, c.terms)?.type : c.terms.type) ?? null : plane ? typeOf(world, plane) : null; }
   function look(b) {
     const { liveries } = ctx.save.brand, shown = brandOf(ctx.save, null, b.id), type = sample(b), painted = type && hasPaint(world, shown, type), name = type && esc(typeFacts(world, type).name), livery = liveries.find((l) => l.id === b.livery);
@@ -30,9 +30,16 @@ export function show(root, ctx, open) {
       <footer><div class="field"><label for="rb-livery">Livery</label><span class="choose"><select id="rb-livery"><option value="">None</option>${liveries.map((l) => `<option value="${l.id}" ${l.id === b.livery ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select>${icon('chevron-right')}</span></div>${liveries.length ? '' : '<p class="dim">Paint a livery on the Liveries page to use it here.</p>'}</footer></section>`;
   }
   const chooser = (b, id, at) => at !== undefined && at !== b.id ? `<small>In ${esc(mine().list.find((x) => x.id === at).name)}</small>` : '';
-  function sold(b) {
-    const list = flights(), row = (c) => { const at = mine().flights[c.ref], other = airlineOf(world, c.other); return `<li><label class="tick"><input type="checkbox" data-flights="${esc(c.ref)}" ${at === b.id ? 'checked' : ''}><span><b>${esc(routeText(world, c.terms))}</b><small>Flown by ${esc(other?.name ?? 'an airline that has closed')}, ${fmt.whole(2 * c.terms.flights)} a week</small>${chooser(b, c.ref, at)}</span></label></li>`; };
-    return `<section class="card side-card"><h2>Flown for You</h2>${list.length ? `<ul class="rb-list">${list.map(row).join('')}</ul><p class="dim">Sold under your code. Aircraft that mostly fly these wear the brand’s livery.</p>` : '<p class="dim">Sign a contract with another player to fly for you, and its flights are listed here.</p>'}</section>`;
+  // The other airline of each contract, to choose who the brand is with: the mainline airlines this one flies for, or the operators that fly for it.
+  function side(b, flies) {
+    const list = flights().filter((c) => c.flies === flies), row = (c) => { const at = mine().flights[c.ref], used = flies && at === b.id ? brandUnder(ctx.save, c.ref, c.other, null) : null; return `<li><label class="tick"><input type="checkbox" data-flights="${esc(c.ref)}" ${at === b.id ? 'checked' : ''}><span><b>${nameOf(c)}</b><small>${esc(routeText(world, c.terms))}, ${fmt.whole(2 * c.terms.flights)} Flights a Week</small>${chooser(b, c.ref, at)}${flies && at === b.id && used?.maker !== null ? `<small>${nameOf(c)} has chosen ${used ? esc(used.name) : 'its own name'} for these</small>` : ''}</span></label></li>`; };
+    const words = flies ? ['Mainline Airline', 'These flights go under this brand, on the mainline airline’s tickets. It can choose a brand of its own instead.', 'Sign a contract to fly for another player, and that airline is listed here.'] : ['Operator', 'Sold under your code. Aircraft that mostly fly these wear the brand’s livery.', 'Sign a contract with another player to fly for you, and that airline is listed here.'];
+    return `<section class="card side-card"><h2>${words[0]}</h2>${list.length ? `<ul class="rb-list">${list.map(row).join('')}</ul><p class="dim">${words[1]}</p>` : `<p class="dim">${words[2]}</p>`}</section>`;
+  }
+  // Brands that the operators made for flights this airline sells.
+  function offered() {
+    const list = flights().filter((c) => !c.flies && mine().flights[c.ref] === undefined).map((c) => ({ c, brand: brandOffered(ctx.save, c.ref, null, c.other) })).filter((x) => x.brand); if (!list.length) return '';
+    return `<section class="card side-card"><h2>Made by Your Operators</h2><ul class="rb-list">${list.map(({ c, brand }) => `<li><label class="tick"><input type="checkbox" data-take="${esc(c.ref)}" ${mine().plain.includes(c.ref) ? '' : 'checked'}><span><b>${esc(brand.name)}</b><small>Made by ${nameOf(c)} for ${esc(routeText(world, c.terms))}</small></span></label></li>`).join('')}</ul><p class="dim">Untick one to sell its flights under your airline’s own name.</p></section>`;
   }
   function own(b) {
     const { aircraft } = mine(), { fleet } = ctx.save; return `<section class="card side-card"><h2>Your Aircraft</h2>${fleet.length ? `<div class="br-who">${fleet.map((a) => `<button type="button" data-plane="${a.id}" aria-pressed="${aircraft[a.id] === b.id}" ${aircraft[a.id] !== undefined && aircraft[a.id] !== b.id ? `title="In ${esc(mine().list.find((x) => x.id === aircraft[a.id]).name)}"` : ''}>${esc(a.registration)}</button>`).join('')}</div><p class="dim">Press one to put it in this brand or take it out. It is painted in the brand’s livery, and nothing else about it changes.</p>` : '<p class="dim">You have no aircraft yet.</p>'}</section>`;
@@ -44,10 +51,10 @@ export function show(root, ctx, open) {
   }
   function draw(focus) {
     const b = current(), { list } = mine(), full = list.length >= world.regionalBrands.most, held = document.activeElement, key = !focus && root.contains(held) && [...held.attributes].find((a) => a.name.startsWith('data-') || a.name === 'id'), { scrollY: top } = window;
-    root.innerHTML = `<div class="page br rb">${pageHead('Regional Brands', b ? '' : 'A name and livery of their own for flights to smaller places. Other players can fly them for you, or you can fly them yourself.', b && !full && !adding ? `<button type="button" class="button" data-new>${icon('add')}New Brand</button>` : '')}
+    root.innerHTML = `<div class="page br rb">${pageHead('Regional Brands', b ? '' : 'A name and livery of their own for flights to smaller places. Make one for flights others fly for you, for ones you fly for another airline, or for your own.', b && !full && !adding ? `<button type="button" class="button" data-new>${icon('add')}New Brand</button>` : '')}
       ${list.length > 1 ? `<nav class="page-tabs" aria-label="Your Regional Brands">${list.map((x) => `<a href="#regional-brands/${x.id}" ${x === b ? 'aria-current="page"' : ''}>${esc(x.name)}</a>`).join('')}</nav>` : ''}
       ${!b || adding ? `<section class="card side-card">${form('add', 'New Brand’s Name', '', 'Create Brand', b ? '<button type="button" class="button" data-cancel>Cancel</button>' : '')}</section>` : ''}
-      ${b ? `${look(b)}<div class="pair">${sold(b)}${own(b)}${about(b)}</div>` : ''}</div>`;
+      ${b ? `${look(b)}<div class="pair">${side(b, true)}${side(b, false)}${own(b)}${about(b)}</div>` : ''}${offered()}</div>`;
     if (focus) root.querySelector(focus)?.focus({ preventScroll: true }); else if (key) root.querySelector(`[${key.name}="${CSS.escape(key.value)}"]`)?.focus({ preventScroll: true }); scrollTo(0, top);
   }
   const say = ({ problem }, done, focus) => { if (problem) notice(WRONG[problem.kind]); else if (done) notice(done); draw(focus); };
@@ -64,6 +71,7 @@ export function show(root, ctx, open) {
     const id = current()?.id, [picture] = t.files ?? [];
     if (t.id === 'rb-livery') say(act((part, all) => setBrandLivery(part, all, id, t.value ? Number(t.value) : null)), 'Livery changed.');
     else if (t.dataset.flights) say(act((part, all) => putFlights(world, part, all, t.dataset.flights, t.checked ? id : null)));
+    else if (t.dataset.take) say(act((part, all) => takeBrand(world, part, all, t.dataset.take, t.checked)));
     else if ('logo' in t.dataset && picture) { t.value = ''; const logo = await smallPicture(picture, { px: airlineRules.logoPx, most: airlineRules.logoMost, quality: airlineRules.logoQuality }); if (!root.isConnected) return; if (!logo) { notice(WRONG.picture); return; } say(act((part) => setBrandLogo(world, part, id, logo)), 'The logo has been saved.'); }
   };
   root.onsubmit = (e) => {

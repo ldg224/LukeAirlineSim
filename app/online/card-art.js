@@ -35,5 +35,7 @@ export function makeCardArt({ world, load }) {
     }
     return { ...card, brands: out };
   }
-  return async (save, card, day) => own(save, await brands(save, card, day));
+  // Whatever goes wrong with a painting, the rest of the card still goes: without it nobody would hear of the airline at all.
+  const orWithout = async (make, card) => { try { return await make(card); } catch (error) { console.error(error); return card; } };
+  return async (save, card, day) => orWithout((x) => own(save, x), await orWithout((x) => brands(save, x, day), card));
 }

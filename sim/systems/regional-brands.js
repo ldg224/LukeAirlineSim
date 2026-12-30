@@ -1,5 +1,5 @@
 // The airline's regional brands, as the player sets them. What they do is in sim/regional-brands.js. What this can plug into is listed at the top of sim/systems.js.
-// save.regionalBrands is { next, list, flights, aircraft }. list is [{ id, name, livery, logo }], with livery one of the airline's own or null. flights is { contract: brand id } for flights others make for this airline, and aircraft { aircraft id: brand id } for its own.
+// save.regionalBrands is { next, list, flights, plain, aircraft }. list is [{ id, name, livery, logo }], with livery one of the airline's own or null. flights is { contract: brand id } for flights under contracts, whichever side this airline is on, plain the contracts whose flights keep this airline's own name though the one that flies them has a brand for them, and aircraft { aircraft id: brand id } for its own.
 import { bare } from '../airline.js';
 import { airlinesIn } from '../airlines.js';
 import { contractsOf } from '../contract-flights.js';
@@ -9,8 +9,8 @@ import { liveryOf, wear } from './brand.js';
 const has = (mine, id) => mine.list.some((b) => b.id === id), whole = Number.isInteger, problem = (kind) => ({ problem: { kind } }), without = (all, id) => Object.fromEntries(Object.entries(all).filter(([, x]) => x !== id));
 export const regionalBrands = {
   data: ['regional-brands'],
-  fill: (world, save, mine) => (mine || world.agreements.on ? { next: 1, list: [], flights: {}, aircraft: {}, ...mine } : undefined),
-  usable: (world, mine) => whole(mine.next) && Array.isArray(mine.list) && mine.list.length <= world.regionalBrands.most && mine.list.every((b) => whole(b.id) && typeof b.name === 'string' && b.name.trim() !== '' && b.name.length <= world.founding.name.max && (b.livery === null || whole(b.livery)) && (b.logo === undefined || isLogo(world, b.logo))) && [mine.flights, mine.aircraft].every((x) => x && typeof x === 'object' && Object.values(x).every((id) => has(mine, id))),
+  fill: (world, save, mine) => (mine || world.agreements.on ? { next: 1, list: [], flights: {}, plain: [], aircraft: {}, ...mine } : undefined),
+  usable: (world, mine) => whole(mine.next) && Array.isArray(mine.list) && mine.list.length <= world.regionalBrands.most && mine.list.every((b) => whole(b.id) && typeof b.name === 'string' && b.name.trim() !== '' && b.name.length <= world.founding.name.max && (b.livery === null || whole(b.livery)) && (b.logo === undefined || isLogo(world, b.logo))) && (mine.plain === undefined || (Array.isArray(mine.plain) && mine.plain.every((x) => typeof x === 'string'))) && [mine.flights, mine.aircraft].every((x) => x && typeof x === 'object' && Object.values(x).every((id) => has(mine, id))),
   changed(world, save, { kind, aircraft }) { if (kind === 'aircraft-left' && save.regionalBrands) delete save.regionalBrands.aircraft[aircraft.id]; },
 };
 
@@ -32,7 +32,9 @@ export function putAircraft(mine, all, plane, id) {
   if (!all.fleet.some((a) => a.id === plane)) return problem('gone'); const was = mine.list.find((b) => b.id === mine.aircraft[plane]), next = mine.list.find((b) => b.id === id); if (was) { unpaint(all, plane, was.livery); delete mine.aircraft[plane]; }
   if (next) { mine.aircraft[plane] = id; if (liveryOf(all, plane)?.id !== next.livery && all.brand.liveries.some((l) => l.id === next.livery)) wear(all.brand, next.livery, plane); } return {};
 }
-// Puts the flights of one contract in a brand, or in none with null.
-export function putFlights(world, mine, all, ref, id) { const here = contractsOf(world, all).filter((c) => !c.flies).map((c) => c.ref); if (!here.includes(ref)) return problem('gone'); mine.flights = Object.fromEntries(Object.entries(mine.flights).filter(([x]) => x !== ref && here.includes(x))); if (id !== null) mine.flights[ref] = id; return {}; }
+// Puts the flights of one contract in a brand, or in none with null. Either side of it can.
+export function putFlights(world, mine, all, ref, id) { const here = contractsOf(world, all).map((c) => c.ref); if (!here.includes(ref)) return problem('gone'); mine.flights = Object.fromEntries(Object.entries(mine.flights).filter(([x]) => x !== ref && here.includes(x))); if (id !== null) mine.flights[ref] = id; return {}; }
+// Whether the flights of a contract that others fly for this airline take the brand those others made, or keep this airline's own name.
+export function takeBrand(world, mine, all, ref, take) { const here = contractsOf(world, all).filter((c) => !c.flies).map((c) => c.ref); if (!here.includes(ref)) return problem('gone'); mine.plain = [...mine.plain.filter((x) => x !== ref && here.includes(x)), ...(take ? [] : [ref])]; return {}; }
 // Everything in it goes on as before, under the airline's own name.
 export function dropBrand(mine, all, id) { setBrandLivery(mine, all, id, null); mine.list = mine.list.filter((b) => b.id !== id); mine.flights = without(mine.flights, id); mine.aircraft = without(mine.aircraft, id); }

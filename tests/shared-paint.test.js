@@ -25,3 +25,6 @@ test('anything wrong or too large in the paint is left out, and the airline stay
   assert.equal(read({ paint: { liveries: [{ ...paints(LIVERY), registration: { show: true, colour: 'red;}' } }], art: { a1: PIC } } }).paint.liveries[LIVERY].registration.colour, null);
   for (const wears of ['<b>', {}, -2, 1.5]) { const x = card(); x.planes[0].wears = wears; assert.equal(readCard(base, 'b-18', x).planes[0].wears, undefined); }
 });
+test('a painting that can’t be made never holds back the rest of the card', async () => {
+  const { makeCardArt } = await import('../app/online/card-art.js'), { error } = console, said = []; console.error = (x) => said.push(x); try { const card = cardOf(at(b), b, b.advancedTo); assert.equal(await makeCardArt({ world: base, load: async () => { throw new Error('offline'); } })(b, card, b.living.day), card); assert.equal(said.length, 1); } finally { console.error = error; }
+});

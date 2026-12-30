@@ -6,6 +6,7 @@ import { pack } from './pack.js';
 import { formats, esc, icon, logo, placeName } from './dom.js';
 import { drawFigures } from './figures.js';
 import { drawBar, refreshBar, shapeBar } from './topbar.js';
+import { read } from './browser.js';
 import { pagesIn, pageReady, loadPage } from './pages.js';
 import { drawMenu } from './menu.js';
 import { drawPlan } from './plan.js';

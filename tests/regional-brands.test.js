@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { world as raw } from './load.js'; import { startWeek, takeListing } from './players-help.js';
 import { bringForward, foundAirline, isUsableSave } from '../sim/airline.js'; import { act, advance } from '../sim/live.js'; import { DAY, HOUR, WEEK, mondayOf } from '../sim/clock.js'; import { onlyThoseIn } from '../sim/living.js'; import { worldFor } from '../sim/faces.js'; import { cardOf, meet, metBy, readCard } from '../sim/players.js';
 import { boardAt, timetableAt } from '../sim/boards.js'; import { inTheAir } from '../sim/sky.js'; import { tripsFor } from '../sim/trips.js'; import { planesAt } from '../sim/living-views.js'; import { newNumberProblem, numberProblem, numbersFor } from '../sim/network.js'; import { numbersTaken } from '../sim/timetable.js';
-import { learn } from '../sim/systems/agreements.js'; import { mondayAt, overOf, percentOf, usualFee } from '../sim/agreements.js'; import { brandOf, brandsShown, brandsToTell, soldAs, wornFor } from '../sim/regional-brands.js'; import { addBrand, dropBrand, nameBrand, putAircraft, putFlights, setBrandLivery } from '../sim/systems/regional-brands.js'; import { addLivery, liveryOf, wear } from '../sim/systems/brand.js';
+import { learn } from '../sim/systems/agreements.js'; import { mondayAt, overOf, percentOf, usualFee } from '../sim/agreements.js'; import { brandOf, brandOffered, brandsShown, brandsToTell, paintedByOthers, soldAs, wornFor } from '../sim/regional-brands.js'; import { addBrand, dropBrand, nameBrand, putAircraft, putFlights, setBrandLivery, takeBrand } from '../sim/systems/regional-brands.js'; import { addLivery, liveryOf, wear } from '../sim/systems/brand.js';
 
 const base = onlyThoseIn({ ...raw, version: 1, living: { ...raw.living, on: true }, players: { ...raw.players, on: true }, agreements: { ...raw.agreements, on: true } }), T = Date.parse(base.market.shared.from) + 5 * DAY, OP = 'a-17', CA = 'b-18', REF = 'a-0.1';
 const at = (save) => worldFor(base, save), founded = (name, iata, home, to, me) => { const w = worldFor(base, null); let s = bringForward(foundAirline({ name, iata, icao: `${iata[0]}XQ`, home, colour: '#07402f' }, T, w), w); s = startWeek(base, takeListing(base, s, T + HOUR), to, 100); s.living.me = me; return s; };
@@ -60,3 +60,28 @@ test('a wrong or damaged card leaves out only what is wrong', () => {
   assert.deepEqual(sent(ca, (x) => { delete x.brands; delete x.sells; return x; }).brands, undefined, 'a card from before');
 });
 test('with contracts switched off nothing is kept, shown or sent', () => { const off = { ...base, agreements: { ...base.agreements, on: false } }, w = worldFor(off, null), s = bringForward(foundAirline({ name: 'Dee Air', iata: 'D1', icao: 'DXQ', home: 'MEL', colour: '#07402f' }, T, w), w), card = cardOf(w, s, s.advancedTo); assert.equal(s.regionalBrands, undefined); assert.equal(card.brands, undefined); assert.equal(card.sells, undefined); });
+
+// ---- A brand the airline that flies made ----
+const [op2, ca2] = (() => {
+  let a = hears(first), b = hears(founded('Bee Air', 'B1', 'SYD', 'BNE', CA)); a = fly(a, day(1)); b = fly(b, day(1)); a.brand = { ...a.brand, art: { a1: PIC } }; a = done(a, 'brand', (mine) => { const { id } = addLivery(at(a), mine, 'Link'); mine.liveries.find((l) => l.id === id).painted = { [type]: RED }; mine.fleet = null; return {}; });
+  a = brands(a, (mine, all) => { const { id } = addBrand(at(a), mine, all, 'BeeLink'); assert.deepEqual(putFlights(at(a), mine, all, REF, id), {}); setBrandLivery(mine, all, id, all.brand.liveries[0].id); }); b = sees(b, sent(a, art)); a = sees(a, sent(b)); return [a, b];
+})();
+function art(x) { return { ...x, brands: x.brands.map((k) => ({ ...k, livery: { painted: { [type]: { picture: 'a1', dark: false, whole: true } } }, art: { a1: PIC } })) }; }
+const third = (a, b) => sees(fly(founded('Cee Air', 'C1', 'ADL', 'PER', 'c-19'), day(1)), sent(a, art), sent(b)), nameIn = (save) => soldAs(at(save), save, [...boardAt(at(save), save, 'MEL', save.advancedTo, false, { before: 12, after: 12 }), ...timetableAt(at(save), save, 'MEL', starts)].find((f) => f.ref === REF)).brand?.name;
+test('the airline that flies can make the brand, and everybody sees its name and paint', () => {
+  const all = third(op2, ca2); for (const [who, save] of [['operator', op2], ['mainline', ca2], ['somebody else', all]]) assert.equal(nameIn(save), 'BeeLink', who);
+  for (const [who, save] of [['mainline', ca2], ['somebody else', all]]) { const [p] = planesAt(at(save), save, OP, save.advancedTo); assert.equal(p.brand.name, 'BeeLink', who); assert.equal(p.brand.livery.painted[type].picture, 'a1', who); assert.equal(p.sold, true); }
+  assert.equal(wornFor(at(op2), op2, op2.fleet[0]).name, 'BeeLink'); assert.equal(soldAs(at(op2), op2, { ref: REF }).brand.maker, null); assert.equal(soldAs(at(ca2), ca2, { ref: REF }).brand.maker, OP); assert.match(soldAs(at(op2), op2, op2.flights.find((x) => x.contract)).number, /^B1\d+$/);
+  for (const id of [OP, CA]) { const [x] = brandsShown(at(all), all, id); assert.equal(x.brand.name, 'BeeLink'); assert.deepEqual(x.flights, [{ by: OP, route: 'MEL-SYD' }]); } assert.deepEqual(brandsShown(at(op2), op2, CA)[0].flights, [{ by: null, route: 'MEL-SYD' }]);
+  assert.deepEqual(paintedByOthers(at(op2), op2, op2.living.day).map((x) => x.type), [type], 'its painting goes on the card'); for (const s of [op2, ca2]) assert.ok(isUsableSave(JSON.parse(JSON.stringify(s)), 1, at(s)));
+});
+test('the airline that sells the seats has the last word, by a brand of its own or its own name', () => {
+  let b = brands(ca2, (mine, all) => takeBrand(at(ca2), mine, all, REF, false)), a = sees(op2, sent(b)); for (const s of [b, a, third(a, b)]) assert.equal(nameIn(s), undefined); assert.equal(wornFor(at(a), a, a.fleet[0]), null); assert.equal(brandOffered(b, REF, null, OP).name, 'BeeLink');
+  b = brands(b, (mine, all) => takeBrand(at(b), mine, all, REF, true)); assert.equal(nameIn(b), 'BeeLink'); b = brands(b, (mine, all) => { const { id } = addBrand(at(b), mine, all, 'Coastal'); putFlights(at(b), mine, all, REF, id); }); a = sees(op2, sent(b)); for (const s of [b, a, third(a, b)]) assert.equal(nameIn(s), 'Coastal');
+  assert.equal(act(op2, op2.advancedTo, at(op2), 'regionalBrands', (mine, all) => takeBrand(at(op2), mine, all, REF, false)).problem.kind, 'gone', 'the one that flies can’t');
+});
+test('nobody else can put a brand on somebody’s contract, and older airlines and cards still work', () => {
+  const liar = fly(founded('Cee Air', 'C1', 'ADL', 'PER', 'c-19'), day(1)), card = sent(liar, (x) => ({ ...x, brands: [{ id: 1, name: 'Fake Link' }], flown: [{ ref: REF, brand: 1 }] })); assert.equal(card.flown.length, 1); assert.equal(nameIn(sees(ca2, sent(op2, art), card)), 'BeeLink'); assert.equal(nameIn(sees(ca2, sent(op2, (x) => { delete x.flown; return x; }), card)), undefined);
+  for (const bad of ['x', [null], [{ ref: REF, brand: 9 }], [{ ref: 5, brand: 1 }]]) assert.equal(sent(op2, (x) => ({ ...x, flown: bad })).flown, undefined);
+  const old = JSON.parse(JSON.stringify(ca)); delete old.regionalBrands.plain; assert.ok(isUsableSave(old, 1, caAt)); assert.deepEqual(bringForward(old, caAt).regionalBrands.plain, []);
+});
