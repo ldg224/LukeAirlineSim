@@ -3,7 +3,7 @@ import { esc } from '../dom.js';
 import { FIELDS, drawFields, runForm } from './screens.js';
 import { showPrivacy } from './privacy.js';
 
-export function drawCard(root, { online, rules, fmt, zone, notice, download }) {
+export function drawCard(root, { world, online, rules, fmt, zone, notice, download }) {
   const least = rules.passwordMin, passwordNow = { ...FIELDS.password, label: 'Current Password' };
   const tasks = {
     email: { button: 'Change Email', fields: [{ ...FIELDS.email, label: 'New Email', auto: 'email' }, passwordNow], send: 'Send the Link', busy: 'Sending', lead: 'We’ll email a link to the new address. It changes once you open the link, then you sign in with it.',
@@ -31,7 +31,7 @@ export function drawCard(root, { online, rules, fmt, zone, notice, download }) {
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.open === 'out') { b.disabled = true; b.textContent = tasks.out.busy; tasks.out.run(); } else if (b.dataset.open) open(b.dataset.open); else if (b.dataset.back) shut(b.dataset.back);
-    else if ('copy' in b.dataset) download(); else if ('privacy' in b.dataset) showPrivacy();
+    else if ('copy' in b.dataset) download(); else if ('privacy' in b.dataset) showPrivacy(world);
   });
   shut(); status(); return online.watch(status);
 }

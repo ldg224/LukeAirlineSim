@@ -1,0 +1,17 @@
+{
+ "about": "Contracts between two real players: one airline flies a route for the other, in the other's name. zone is whose Mondays the weeks begin on, the same for everybody. slots is how many offers and contracts of their own a player can have at once, and config/firestore.rules has the same number. answerDays is how long an offer stands, noticeDays the least time between giving notice and the last flight, and keptDays how long one that is over is kept so that both players see how it ended. read is how many are fetched at once",
+ "estimate": ["everything"],
+ "on": false,
+ "zone": "Australia/Melbourne",
+ "slots": 12, "answerDays": 7, "noticeDays": 7, "keptDays": 60, "read": 100, "mostLetters": 2000,
+ "terms": {
+  "about": "What an offer can say. flights is return trips a week and weeks how long it lasts, each with which of them is chosen at first. startsWithin is how many Mondays ahead it can begin. pay is the percent of the usual price for the flying, and missed what the operator pays the other airline for a flight it doesn't fly, in percent of the price of a flight. mostFee is the highest price of one flight in Australian dollars. opens and shuts are the hours flights can leave between, chosen in steps of an hour, and leastHours the shortest stretch",
+  "flights": [7, 14, 21, 28], "startFlights": 1,
+  "weeks": [4, 8, 12, 24], "startWeeks": 1,
+  "startsWithin": 8,
+  "pay": { "least": 80, "most": 130, "step": 5, "standard": 100 },
+  "missed": { "least": 0, "most": 50, "step": 5, "standard": 20 },
+  "mostFee": 100000,
+  "opens": 5, "shuts": 23, "startOpens": 6, "startShuts": 22, "leastHours": 6
+ }
+}

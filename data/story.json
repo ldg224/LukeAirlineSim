@@ -8,7 +8,7 @@
   { "id": "aircraft", "name": "Aircraft", "about": "Deliveries, leases about to end and maintenance", "example": "Your new ATR 72-600 has arrived.", "from": ["orders", "maintenance", "engines"] },
   { "id": "rivals", "name": "Other Airlines", "about": "When they join or leave your routes, or have a sale", "example": "Swift Coast now flies Sydney to Hobart.", "from": ["rivals"] },
   { "id": "money", "name": "Money", "about": "Loans, and cash below $0", "example": "Your cash is below $0.", "from": ["loans"] },
-  { "id": "passengers", "name": "Passengers", "about": "Lounges, adverts and partners", "example": "Your lounge in Melbourne has opened.", "from": ["lounges", "marketing", "partnerships", "alliance", "ratings"] },
+  { "id": "passengers", "name": "Passengers", "about": "Lounges, adverts, partners and contracts", "example": "Your lounge in Melbourne has opened.", "from": ["lounges", "marketing", "partnerships", "agreements", "alliance", "ratings"] },
   { "id": "good", "name": "Good News", "about": "First flights, routes that keep selling out and your best weeks", "example": "Sydney to Hobart keeps selling out.", "from": ["inbox"] }
  ],
  "otherTopic": { "id": "other", "name": "Everything Else", "about": "Pilots, slots and anything else", "example": "You are short of pilots." },

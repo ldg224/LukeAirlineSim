@@ -39,6 +39,7 @@
       { "page": "lounge-deals", "name": "Lounges", "title": "Lounge Partnerships" },
       { "page": "gate-deals", "name": "Gates", "title": "Gate Partnerships" }
     ] },
+    { "page": "contracts", "name": "Contracts", "onlyWith": "agreements" },
     { "page": "pricing", "important": true, "name": "Pricing" },
     { "page": "cargo", "name": "Cargo" },
     { "page": "service", "name": "Service Profiles" },

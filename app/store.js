@@ -14,7 +14,8 @@ export async function loadWorld() {
   const data = Object.fromEntries(names.map((n, i) => [camel(n), parts[i]]));
   // A folder marked hidden in data/menu.json isn't in the game yet, so its pages can't be opened either.
   // Nor one that only makes sense without something that is on, such as real players.
-  const shown = (list) => list.filter((x) => !x.hidden && !(x.onlyWithout && data[x.onlyWithout].on)).map((x) => (x.holds ? { ...x, holds: shown(x.holds) } : x));
+  // onlyWith is the other way round: only there while that is on.
+  const shown = (list) => list.filter((x) => !x.hidden && !(x.onlyWithout && data[x.onlyWithout].on) && !(x.onlyWith && !data[x.onlyWith].on)).map((x) => (x.holds ? { ...x, holds: shown(x.holds) } : x));
   return onlyThoseIn({ settings, figures: await read(settings.figures), ...data, menu: shown(data.menu) });
 }
 

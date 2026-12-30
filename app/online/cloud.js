@@ -91,6 +91,9 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
       out.push(...found); if (found.length < most) return out; from = found.at(-1).fields.at.timestampValue;
     }
   }
+  const contract = (slot) => `${docs}/agreements/${slot}`, moment = (ms) => ({ timestampValue: new Date(ms).toISOString() }), stamps = (names) => names.map((fieldPath) => ({ fieldPath, setToServerValue: 'REQUEST_TIME' }));
+  // One contract as sim/agreements.js reads it, with its times as numbers.
+  const contractOf = ({ name, fields: f, updateTime }) => { const text = (key) => f[key]?.stringValue, time = (key) => (f[key] ? Date.parse(f[key].timestampValue) : undefined); return { slot: name.split('/').at(-1), version: updateTime, state: text('state'), from: text('from'), to: text('to'), by: text('by'), text: text('terms') ?? '', made: time('made'), until: time('until'), over: time('over'), answered: time('answered'), notice: time('notice') }; };
   const still = (head) => ({ currentDocument: head ? { updateTime: head.time } : { exists: false } });
 
   return {
@@ -106,8 +109,9 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
       account = { ...account, refresh: got.refreshToken }; hold(got.idToken, got.expiresIn); renewed(account);
     },
     async changeEmail(password, email) { await accounts('sendOobCode', { requestType: 'VERIFY_AND_CHANGE_EMAIL', idToken: await sure(password), newEmail: email.trim() }); },
-    async deleteAccount(password) {
-      const id = await sure(password), { uid } = account;
+    // first is done once the password is known to be right, before anything goes.
+    async deleteAccount(password, first = async () => {}) {
+      const id = await sure(password), { uid } = account; await first();
       const head = await this.head(uid);
       if (head) await commit([{ delete: airline(uid), ...still(head) }, ...dropAll(uid, head)]);
       await commit([{ delete: player(uid) }]);
@@ -134,6 +138,15 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
     // ---- Airline names and codes that are taken (app/online/names.js) ----
     claimNameFor: (key, by) => first(named(key), by), dropName: (key) => drop(named(key)),
     namesOf: async (uid) => (await ofPlayer('names', uid)).map(({ name, at }) => ({ key: name.slice(named('').length), at })),
+    // ---- Contracts with other players (app/online/agreements.js) ----
+    // Every one the player is in, whoever offered it.
+    agreements: async (uid, most) => (await store('runQuery', { structuredQuery: { from: [{ collectionId: 'agreements' }], where: { fieldFilter: { field: { fieldPath: 'people' }, op: 'ARRAY_CONTAINS', value: { stringValue: uid } } }, limit: most } })).filter((x) => x.document).map(({ document: d }) => contractOf(d)),
+    // Puts an offer in one of the player's places. version is the one there that it takes the place of, or null. The store writes down when.
+    offerAgreement: ({ slot, version }, { from, to, text, until, over }) => commit([{ update: { name: contract(slot), fields: { from: { stringValue: from }, to: { stringValue: to }, people: { arrayValue: { values: [from, to].map((x) => ({ stringValue: x.split('-')[0] })) } }, state: { stringValue: 'offered' }, terms: { stringValue: text }, until: moment(until), over: moment(over) } }, updateTransforms: stamps(['made', 'at']), currentDocument: version ? { updateTime: version } : { exists: false } }], rules.waitMs),
+    // Changes only what is given, and stamps the store's own time on the names in at.
+    changeAgreement: ({ slot, version }, fields, at = []) => commit([{ update: { name: contract(slot), fields: Object.fromEntries(Object.entries(fields).map(([key, x]) => [key, { stringValue: x }])) }, updateMask: { fieldPaths: Object.keys(fields) }, updateTransforms: stamps([...at, 'at']), currentDocument: { updateTime: version } }], rules.waitMs),
+    // Removes one that is over.
+    dropAgreement: ({ slot, version }) => commit([{ delete: contract(slot), currentDocument: { updateTime: version } }], rules.waitMs),
     // ---- Airport gates that are rented (app/online/gates.js) ----
     claimGate: (key, by) => first(gated(key), by), dropGate: (key) => drop(gated(key)),
     gatesOf: async (uid) => (await ofPlayer('gates', uid)).map(({ name, at }) => ({ key: name.slice(gated('').length), at })),

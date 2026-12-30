@@ -2,13 +2,14 @@
 // only the owner changes a card or an airline, the first one in has a claim, nobody changes one, and removing something that isn't there is refused.
 import { json } from './load.js';
 import { makeCloud } from '../app/online/cloud.js';
+import { allowedContract, changed } from './contract-rules.js';
 
 export const rules = { ...json('config/online.json'), project: 'p', key: 'k' };
 export function makeStore(start) {
   const docs = new Map(), store = { docs, at: start, reads: 0, down: false, asked: [] }; let clock = 0;
   const say = (status, body) => ({ ok: status < 400, status, json: async () => body }), no = (status, code) => say(code, { error: { code, status, message: 'no' } });
   const short = (name) => name.split('/documents/')[1], time = (ms) => new Date(ms).toISOString(), valueOf = (v) => v.timestampValue ?? v.stringValue;
-  const allowed = (uid, w) => { const [kind, id] = short(w.delete ?? w.update.name).split('/'), had = docs.get(w.delete ?? w.update.name), owns = (d) => new RegExp(`^${uid}-[0-9]+$`).test(d?.fields.by.stringValue); return ['airlines', 'players'].includes(kind) ? id === uid : w.delete ? owns(had) : !had && owns(w.update); };
+  const allowed = (uid, w) => { const [kind, id] = short(w.delete ?? w.update.name).split('/'), had = docs.get(w.delete ?? w.update.name); if (kind === 'agreements') return allowedContract(uid, id, had, w, store.at + 1); const owns = (d) => new RegExp(`^${uid}-[0-9]+$`).test(d?.fields.by.stringValue); return ['airlines', 'players'].includes(kind) ? id === uid : w.delete ? owns(had) : !had && owns(w.update); };
   store.put = (path, fields, at = store.at) => docs.set(`projects/p/databases/(default)/documents/${path}`, { name: `projects/p/databases/(default)/documents/${path}`, fields: { ...fields, at: { timestampValue: time(at) } }, updateTime: `t${++clock}` });
   store.names = (kind) => [...docs.keys()].map(short).filter((x) => x.startsWith(`${kind}/`)).map((x) => x.slice(kind.length + 1)).sort();
   store.drop = (path) => docs.delete(`projects/p/databases/(default)/documents/${path}`);
@@ -17,6 +18,7 @@ export function makeStore(start) {
     const uid = headers.Authorization.slice('Bearer '.length), sent = JSON.parse(body), what = url.split(':').at(-1), readTime = time(store.at); store.asked.push(what); await null;
     if (what === 'batchGet') { store.reads += sent.documents.length; return say(200, sent.documents.map((name) => (docs.has(name) ? { found: docs.get(name), readTime } : { missing: name, readTime }))); }
     if (what === 'runQuery') {
+      const people = sent.structuredQuery.where?.fieldFilter; if (sent.structuredQuery.from[0].collectionId === 'agreements') { if (people?.value.stringValue !== uid || !(sent.structuredQuery.limit <= 100)) return no('PERMISSION_DENIED', 403); const mine = [...docs.values()].filter((d) => short(d.name).startsWith('agreements/') && d.fields.people.arrayValue.values.some((x) => x.stringValue === uid)); store.reads += Math.max(1, mine.length); return say(200, mine.length ? mine.map((document) => ({ document, readTime })) : [{ readTime }]); }
       const { from, where, orderBy, limit } = sent.structuredQuery; if (!(limit <= (from[0].collectionId === 'players' ? 100 : 1000))) return no('PERMISSION_DENIED', 403);
       const tests = { GREATER_THAN: (a, b) => a > b, GREATER_THAN_OR_EQUAL: (a, b) => a >= b, LESS_THAN: (a, b) => a < b }, filters = (where?.compositeFilter?.filters ?? (where ? [where] : [])).map((x) => x.fieldFilter), [{ field, direction } = { field: null }] = orderBy ?? [];
       const found = [...docs.values()].filter((d) => short(d.name).split('/')[0] === from[0].collectionId && filters.every((f) => tests[f.op](valueOf(d.fields[f.field.fieldPath]), valueOf(f.value))));
@@ -24,7 +26,7 @@ export function makeStore(start) {
     }
     if (!sent.writes.every((w) => allowed(uid, w))) return no('PERMISSION_DENIED', 403);
     for (const w of sent.writes) if (w.currentDocument) { const had = docs.get(w.delete ?? w.update.name); if (w.currentDocument.exists === false ? had : had?.updateTime !== w.currentDocument.updateTime) return no('FAILED_PRECONDITION', 400); }
-    const updateTime = `t${++clock}`; store.at += 1; for (const w of sent.writes) if (w.delete) docs.delete(w.delete); else docs.set(w.update.name, { ...w.update, updateTime, fields: { ...w.update.fields, ...(w.updateTransforms && { at: { timestampValue: time(store.at) } }) } });
+    const updateTime = `t${++clock}`; store.at += 1; for (const w of sent.writes) if (w.delete) docs.delete(w.delete); else if (short(w.update.name).startsWith('agreements/')) docs.set(w.update.name, { name: w.update.name, updateTime, fields: changed(docs.get(w.update.name), w, store.at) }); else docs.set(w.update.name, { ...w.update, updateTime, fields: { ...w.update.fields, ...(w.updateTransforms && { at: { timestampValue: time(store.at) } }) } });
     return say(200, { writeResults: sent.writes.map(() => ({ updateTime })), commitTime: time(store.at) });
   };
   // One device of one account.

@@ -40,6 +40,32 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.by.matches(request.auth.uid + '-[0-9]+');
       allow create: if signedIn() && key.size() <= 100 && key.matches('[A-Z]{3} .+') && request.resource.data.keys().hasOnly(['by', 'at']) && request.resource.data.by is string && request.resource.data.by.size() <= 100 && request.resource.data.by.matches(request.auth.uid + '-[0-9]+') && request.resource.data.at == request.time;
     }
+    // Contracts between two players (sim/agreements.js). Each player has a few numbered places of their own to make offers in, because rules can't count. Only the two players can read one.
+    // Only the one who offers can write it or take it back, only the other can answer it, either can give notice, and nobody can change what was offered.
+    match /agreements/{id} {
+      function isMine(airline) { return airline.matches(request.auth.uid + '-[0-9]+'); }
+      function isParty() { return request.auth.uid in resource.data.people; }
+      function only(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys) && request.resource.data.at == request.time; }
+      function isDone() {
+        return resource.data.state in ['declined', 'withdrawn'] || (resource.data.state == 'offered' && request.time > resource.data.until)
+          || (resource.data.state == 'signed' && (request.time > resource.data.over + duration.value(60, 'd') || ('notice' in resource.data && request.time > resource.data.notice + duration.value(74, 'd'))));
+      }
+      function isOffer() {
+        let d = request.resource.data;
+        return id.matches(request.auth.uid + '-([0-9]|1[01])') && d.keys().hasOnly(['from', 'to', 'people', 'state', 'terms', 'made', 'until', 'over', 'at']) && d.keys().hasAll(['from', 'to', 'people', 'state', 'terms', 'made', 'until', 'over', 'at'])
+          && d.state == 'offered' && isMine(d.from) && d.people is list && d.people.size() == 2 && d.people[0] == request.auth.uid && d.people[1] is string && d.people[1].matches('[A-Za-z0-9]{1,128}') && d.people[1] != request.auth.uid
+          && d.to is string && d.to.size() <= 150 && d.to.matches(d.people[1] + '-[0-9]+') && d.from.size() <= 150 && d.terms is string && d.terms.size() <= 2000
+          && d.made == request.time && d.at == request.time && d.until is timestamp && d.until > request.time && d.until <= request.time + duration.value(8, 'd') && d.over is timestamp && d.over > d.until;
+      }
+      function isAnswer() { return isMine(resource.data.to) && resource.data.state == 'offered' && request.time <= resource.data.until && request.resource.data.state in ['signed', 'declined'] && request.resource.data.answered == request.time && only(['state', 'answered', 'at']); }
+      function isTakenBack() { return isMine(resource.data.from) && resource.data.state == 'offered' && request.resource.data.state == 'withdrawn' && only(['state', 'at']); }
+      function isNotice() { return resource.data.state == 'signed' && !('notice' in resource.data) && request.resource.data.notice == request.time && request.resource.data.by in [resource.data.from, resource.data.to] && isMine(request.resource.data.by) && only(['notice', 'by', 'at']); }
+      allow get: if signedIn() && isParty();
+      allow list: if signedIn() && isParty() && request.query.limit <= 100;
+      allow create: if signedIn() && isOffer();
+      allow update: if signedIn() && ((isDone() && isOffer()) || isAnswer() || isTakenBack() || isNotice());
+      allow delete: if signedIn() && isParty() && isDone();
+    }
     match /airlines/{uid} {
       allow get, delete: if isOwner(uid);
       allow create, update: if isOwner(uid) && request.resource.data.keys().hasOnly(['stamp', 'root', 'parts'])

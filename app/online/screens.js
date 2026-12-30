@@ -35,7 +35,7 @@ export function makeScreens(root, { world, fmt, rules, cloud, factsOf, download 
   function page({ title, lead, body, foot = '' }) {
     document.title = `${title} - ${name}`;
     root.innerHTML = `<main class="found">${photo(world.photos[rules.photo], 'found-photo')}<div class="found-form">${logo(name)}<h1 tabindex="-1">${title}</h1>${lead ? `<p class="lead">${lead}</p>` : ''}${body}<p class="hint on-foot">${foot}<button type="button" class="text-button" data-privacy>Privacy</button></p></div></main>`;
-    root.querySelector('[data-privacy]').onclick = showPrivacy; scrollTo(0, 0);
+    root.querySelector('[data-privacy]').onclick = () => showPrivacy(world); scrollTo(0, 0);
     return root.querySelector('.found-form');
   }
   const form = (fields, button, busy, foot = '') => `<form class="on-form" novalidate data-busy="${busy}">${drawFields(fields)}<p class="problem" role="alert"></p><p class="actions"><button type="submit" class="button is-main">${button}</button>${foot}</p></form>`;
