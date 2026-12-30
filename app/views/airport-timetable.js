@@ -1,4 +1,5 @@
 // The week's timetable at one airport: its places, and every flight to or from each of them. #airports/MEL/timetable opens it.
+import { flownFor } from '../contract.js';
 import { esc, icon } from '../dom.js';
 import { named } from '../tail.js';
 import { segment } from '../money.js';
@@ -23,8 +24,9 @@ export function timetablePart(box, ctx, a, { here, others, today, say }) {
 
   const days = (f) => `<span class="port-days" role="img" aria-label="${f.days.length === WEEK.length ? 'Every Day' : f.days.join(', ')}">${WEEK.map((d) => `<i class="${f.days.includes(d) ? 'is-on' : ''}">${d[0]}</i>`).join('')}</span>`;
   const number = (f) => (f.airline ? esc(f.number) : `<a href="#flight-numbers/${f.n}">${esc(f.number)}</a>`), holds = (f) => (f.seats ? fmt.count(f.seats, 'Seat', 'Seats') : 'Freight Only');
-  const flights = (list) => (isPhone() ? `<ul class="port-flights">${list.map((f) => `<li class="${own(f)}"><b>${clock(f.leaves)}</b><span>${clock(f.lands)}</span><span>${number(f)}<small>${esc(who(f))}${also(f)}, ${holds(f)}</small><small>${esc(craft(f))}</small></span>${days(f)}</li>`).join('')}</ul>`
-    : `<table class="port-flights"><thead><tr><th scope="col">Leaves</th><th scope="col">Lands</th><th scope="col">Flight</th><th scope="col">Airline</th><th scope="col">Aircraft</th><th scope="col" class="num">Seats</th><th scope="col">Leaves On</th></tr></thead><tbody>${list.map((f) => `<tr class="${own(f)}"><td><b>${clock(f.leaves)}</b></td><td>${clock(f.lands)}</td><td>${number(f)}</td><td>${named(flown(f))}<span class="dim">${also(f)}</span></td><td>${esc(craft(f))}</td><td class="num">${f.seats ? fmt.whole(f.seats) : 'Freight Only'}</td><td>${days(f)}</td></tr>`).join('')}</tbody></table>`);
+  const side = (f) => { const text = flownFor(world, save, f); return text ? `, ${text}` : ''; };
+  const flights = (list) => (isPhone() ? `<ul class="port-flights">${list.map((f) => `<li class="${own(f)}"><b>${clock(f.leaves)}</b><span>${clock(f.lands)}</span><span>${number(f)}<small>${esc(who(f))}${also(f)}${side(f)}, ${holds(f)}</small><small>${esc(craft(f))}</small></span>${days(f)}</li>`).join('')}</ul>`
+    : `<table class="port-flights"><thead><tr><th scope="col">Leaves</th><th scope="col">Lands</th><th scope="col">Flight</th><th scope="col">Airline</th><th scope="col">Aircraft</th><th scope="col" class="num">Seats</th><th scope="col">Leaves On</th></tr></thead><tbody>${list.map((f) => `<tr class="${own(f)}"><td><b>${clock(f.leaves)}</b></td><td>${clock(f.lands)}</td><td>${number(f)}</td><td>${named(flown(f))}<span class="dim">${also(f)}${side(f)}</span></td><td>${esc(craft(f))}</td><td class="num">${f.seats ? fmt.whole(f.seats) : 'Freight Only'}</td><td>${days(f)}</td></tr>`).join('')}</tbody></table>`);
   function draw() {
     const out = wanted.way === 'out', there = (f) => (out ? f.to : f.from), time = (f) => (out ? f.leaves : f.lands), narrowed = wanted.find.trim() || wanted.airline || wanted.country, groups = new Map();
     for (const f of week) {

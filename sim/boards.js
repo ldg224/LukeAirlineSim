@@ -7,6 +7,8 @@ import { planFor } from './live.js';
 import { chance } from './chance.js';
 import { idOf } from './systems/sisters.js';
 import { reallyFlown } from './players.js';
+import { kindOf } from './living-costs.js';
+import { contractsOf, covers, hiredLegs, keyOf, normalWeek, waysOf, weeksOf } from './contract-flights.js';
 import { freightersAt } from './living-views.js';
 import { inShared } from './living-skies.js';
 
@@ -18,18 +20,22 @@ export function busyness(world, save, day, others = []) {
   const all = new Map(), at = (iata) => { if (!all.has(iata)) all.set(iata, { flights: 0, seats: 0, places: new Map(), airlines: new Map() }); return all.get(iata); };
   const count = (from, to, airline, flights, seats) => { const x = at(from), own = x.airlines.get(airline) ?? { airline, flights: 0, seats: 0, places: new Set() }; x.flights += flights; x.seats += seats; x.places.set(to, (x.places.get(to) ?? 0) + flights); own.flights += flights; own.seats += seats; own.places.add(to); x.airlines.set(airline, own); };
   for (const [id, list] of weekOf(world, save, day).routes) { const [a, b] = id.split('-'); for (const x of list) { count(a, b, x.airline, x.flights, x.flights * x.seats); count(b, a, x.airline, x.flights, x.flights * x.seats); } }
-  for (const [s, airline] of everyOne(save, others)) for (const t of s.timetables) { const plane = planeOf(s, t.aircraft); if (plane) for (const x of t.legs) count(x.from, x.to, airline, x.days.length, x.days.length * planFor(world, plane, s).craft.seats); }
+  for (const [s, airline] of everyOne(save, others)) { const away = normalWeek(world, s, weeksOf(s), { on: day }); for (const t of s.timetables) { const plane = planeOf(s, t.aircraft); if (plane) for (const x of t.legs) { const n = x.days.filter((d) => !away.has(keyOf(t.aircraft, x.n, d))).length; if (n) count(x.from, x.to, airline, n, n * planFor(world, plane, s).craft.seats); } } }
+  // Flights others make for this airline are its own here.
+  for (const c of contractsOf(world, save)) if (!c.flies) for (const [from, to] of waysOf(c)) { const list = WEEK.flatMap((_, i) => (covers(c, mondayOf(day) + i) ? hiredLegs(save, c, from, mondayOf(day) + i) : [])); if (list.length) count(from, to, null, list.length, list.reduce((sum, { plane }) => sum + kindOf(world, plane).seats, 0)); }
   return all;
 }
 
+// Whose seats are on a flight made under a contract.
+const forContract = (world, save, ref) => { const c = ref && contractsOf(world, save).find((x) => x.ref === ref); return c ? { for: c.other } : {}; };
 // The player's own week, in the same shape as the other airlines'. airline is null for the player.
 function mine(world, save, iata, day, airline = null) {
-  const monday = mondayOf(day);
+  const monday = mondayOf(day), away = normalWeek(world, save, weeksOf(save), { from: day });
   return save.timetables.filter((t) => planeOf(save, t.aircraft)).flatMap((t) => {
     const plan = planFor(world, planeOf(save, t.aircraft), save), legs = t.legs.filter((x) => x.from === iata || x.to === iata), sold = (n) => save.flights.find((x) => x.aircraft === t.aircraft && x.number === n && x.seats)?.seats; // Some seats stay empty where it would be too heavy.
     return legsOn(plan, t.legs, monday, monday + WEEK.length - 1).filter((f) => legs.some((x) => x.n === f.n)).reduce((rows, f) => {
       const known = rows.find((x) => x.n === f.n), leaves = localAt(f.leavesAt, f.zones[0]), lands = localAt(f.landsAt, f.zones[1]);
-      if (known) known.days.push(weekday(leaves.day)); else rows.push({ airline, n: f.n, number: `${save.airline.iata}${f.n}`, from: f.from, to: f.to, leaves: leaves.minutes, lands: lands.minutes + (lands.day - leaves.day) * (DAY / MINUTE), minutes: (f.landsAt - f.leavesAt) / MINUTE, name: plan.craft.name, seats: sold(f.n) ?? plan.craft.seats, days: [weekday(leaves.day)] });
+      if (known) known.days.push(weekday(leaves.day)); else rows.push({ airline, n: f.n, number: `${save.airline.iata}${f.n}`, from: f.from, to: f.to, leaves: leaves.minutes, lands: lands.minutes + (lands.day - leaves.day) * (DAY / MINUTE), minutes: (f.landsAt - f.leavesAt) / MINUTE, name: plan.craft.name, seats: sold(f.n) ?? plan.craft.seats, days: [weekday(leaves.day)], ...forContract(world, save, away.get(keyOf(t.aircraft, f.n, weekday(leaves.day)))?.ref) });
       return rows;
     }, []);
   });
@@ -65,7 +71,7 @@ export function boardAt(world, save, iata, now, arriving, hours, others = []) {
     if (!f.airline || (arriving ? f.to : f.from) !== iata || !f.days.includes(weekday(day))) continue;
     const leavesAt = momentOf(day, f.leaves, airportOf(world, f.from).zone), late = howItGoes(world, save, f, day); list.push({ ...f, leavesAt, landsAt: leavesAt + f.minutes * MINUTE, late });
   }
-  const own = (s, airline, f, late) => { const plane = planeOf(s, f.aircraft); return { airline, id: f.id, number: `${s.airline.iata}${f.number}`, from: f.from, to: f.to, leavesAt: f.plannedLeavesAt, landsAt: f.plannedLandsAt, late, name: plane ? planFor(world, plane, s).craft.name : null }; };
+  const own = (s, airline, f, late) => { const plane = planeOf(s, f.aircraft); return { airline, id: f.id, number: `${s.airline.iata}${f.number}`, from: f.from, to: f.to, leavesAt: f.plannedLeavesAt, landsAt: f.plannedLandsAt, late, name: plane ? planFor(world, plane, s).craft.name : null, ...forContract(world, s, f.contract) }; };
   for (const [s, airline] of everyOne(save, others)) for (const [flights, late] of [[s.flights, (f) => f.lateMinutes], [s.cancelled ?? [], () => null]]) for (const f of flights) if ((arriving ? f.to : f.from) === iata) list.push(own(s, airline, f, late(f)));
   return list.map((f) => {
     const at = arriving ? f.landsAt : f.leavesAt, really = at + (f.late ?? 0) * MINUTE;

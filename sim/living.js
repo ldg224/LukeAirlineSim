@@ -8,6 +8,7 @@ import { bringBack, listed, putUp, takeListed } from './market.js';
 import { gatesWeek } from './living-gates.js';
 import { letGo, offerFor, pickFrom, sitDown, sitsOn } from './living-mind.js';
 import { tableAgain } from './players.js';
+import { soldForUs } from './contract-flights.js';
 import { YOU, inShared, aboutAirline, backOn, flyingOf, isMonday, luck, momentOn, othersOn, place, skiesOf, weekForAll, yourFlights } from './living-skies.js';
 
 export const isLiving = (save) => Boolean(save?.living);
@@ -129,10 +130,10 @@ function sharedWeek(world, save, day) {
 function flown(world, plane, day) {
   const { hours, flights } = flyingOf(world, plane), { body } = kindOf(world, plane), since = Math.round(world.orders.heavyCheck[body] * world.orders.yearDays * DAY), now = momentOn(day); plane.hours += Math.round(hours); plane.cycles += flights; plane.engines = { ...plane.engines, hours: plane.engines.hours + Math.round(hours) }; if (plane.checkedAt + since <= now) plane.checkedAt = now;
 }
-// The player's own last week: aircraft, passengers and what was left after every bill.
+// The player's own last week, with the seats it sold on others' flights: aircraft, passengers and what was left after every bill.
 function yourWeek(world, save, day) {
   const { zone } = airportOf(world, save.airline.home), from = day - WEEK.length, flown = save.flights.filter((f) => f.landed && f.seats && localAt(f.landsAt, zone).day >= from), books = Object.entries(save.books).filter(([d]) => Number(d) >= from && Number(d) < day);
-  return { aircraft: save.fleet.length, people: flown.reduce((sum, f) => sum + f.sold, 0), profit: Math.round(books.reduce((sum, [, book]) => sum + Object.values(book).reduce((all, x) => all + x, 0), 0)) };
+  return { aircraft: save.fleet.length, people: flown.reduce((sum, f) => sum + f.sold, 0) + soldForUs(save, from, day).people, profit: Math.round(books.reduce((sum, [, book]) => sum + Object.values(book).reduce((all, x) => all + x, 0), 0)) };
 }
 // One day for every airline. Anything that changes who the player's passengers can choose from puts those flights back on sale.
 export function liveDay(world, save, at, out) {

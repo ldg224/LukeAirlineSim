@@ -6,6 +6,8 @@ import { homeZone } from './live.js';
 import { startOfDay } from './market.js';
 import { isCancelled, resultsOf } from './network.js';
 import { ratingOf } from './ratings.js';
+import { craftOf } from './fleet.js';
+import { soldForUs } from './contract-flights.js';
 
 const between = (least, x, most) => Math.max(least, Math.min(most, x));
 const round = (x, places) => Number(x.toFixed(places));
@@ -43,16 +45,19 @@ function rivalWeek(world, save, id, day) {
 }
 function yourWeek(world, save, day) {
   const from = startOfDay(world, save, day - WEEK.length), to = startOfDay(world, save, day), monday = day - WEEK.length, { weeks } = save.ratings;
-  const { onTime, load } = resultsOf(world, save.flights.filter((f) => f.landed && f.seats && !isCancelled(f) && f.landsAt >= from && f.landsAt < to));
+  // A flight for another airline counts for being on time. Its seats and passengers are that airline's.
+  const landed = save.flights.filter((f) => f.landed && (f.seats || f.contract) && !isCancelled(f) && f.landsAt >= from && f.landsAt < to), { onTime, seats, sold } = resultsOf(world, landed);
+  const away = landed.filter((f) => f.contract).reduce((sum, f) => { const plane = save.fleet.find((p) => p.id === f.aircraft); return sum + (plane ? craftOf(world, plane).seats : 0); }, 0);
+  const more = soldForUs(save, day - WEEK.length, day), all = seats + more.seats, load = all ? (sold + more.people) / all : null;
   const marks = ratingOf(world, { ...save, ratings: { ...save.ratings, weeks: { [monday]: weeks[monday] ?? {} } } });
-  return { onTime: onTime === null ? null : onTime * 100, happy: marks?.whole ?? null, full: load === null ? null : load * 100 };
+  return { onTime: onTime === null ? null : onTime * 100, happy: marks?.whole ?? null, full: load === null ? null : load * 100, away };
 }
 // Points for one round. rows: { airline, people, values }. Airlines level with each other share the place and its points. Growth has to be growth to earn any.
 export function score(world, rows, times) {
   const { measures, points, minimumPeople } = world.ladder;
   for (const row of rows) { row.points = 0; row.wins = 0; row.earned = {}; }
   for (const { id, unit } of measures) {
-    const ranked = rows.filter((x) => x.people >= minimumPeople && x.values[id] !== null && (unit !== 'growth' || x.values[id] > 0));
+    const ranked = rows.filter((x) => x.people + (id === 'onTime' ? x.away ?? 0 : 0) >= minimumPeople && x.values[id] !== null && (unit !== 'growth' || x.values[id] > 0));
     for (const row of ranked) {
       const place = ranked.filter((x) => x.values[id] > row.values[id]).length, won = (points[place] ?? 0) * times;
       row.earned[id] = won; row.points += won; if (!place) row.wins += 1;
@@ -60,14 +65,15 @@ export function score(world, rows, times) {
   }
   return rows;
 }
+// away is how many seats it flew for other airlines. They count towards the fewest passengers for being on time, and for nothing else.
 // The round for the week that has just finished, worked out on the Monday after it.
 export function playRound(world, save, day, times) {
   const { growthFloor, growthMost, decimals } = world.ladder, { table } = save.living, last = table.at(-1), before = new Map((table.at(-2)?.places ?? []).map((x) => [x.airline, x.people]));
   const rows = last.places.filter((x) => (x.people && !inShared(save)) || x.airline === YOU).map(({ airline, people }) => {
     const was = before.get(airline), week = airline === YOU ? yourWeek(world, save, day) : rivalWeek(world, save, airline, day);
-    const values = { ...week, growth: was === undefined ? null : Math.min(growthMost, (people - was) / Math.max(was, growthFloor) * 100) };
+    const { away, ...marks } = week, values = { ...marks, growth: was === undefined ? null : Math.min(growthMost, (people - was) / Math.max(was, growthFloor) * 100) };
     for (const [id, x] of Object.entries(values)) values[id] = x === null ? null : round(x, decimals[id]);
-    return { airline, people, values };
+    return { airline, people, values, ...(away && { away }) };
   });
   return score(world, rows, times);
 }
@@ -86,7 +92,7 @@ export function roundsOf(world, save, season) {
   const mine = [save.ladder, save.ladder?.before].find((x) => x?.season === season.number)?.rounds ?? []; return inShared(save) ? together(world, save, season.number, mine) : mine;
 }
 // The player's own results that go on their card: this season's, and the one before, for anyone who comes back after it ended.
-export const resultsToSend = (save) => [save.ladder?.before, save.ladder].filter(Boolean).flatMap(({ season, rounds }) => rounds.map(({ round, rows }) => { const { people, values } = rows.find((x) => x.airline === YOU); return { season, round, people, values }; }));
+export const resultsToSend = (save) => [save.ladder?.before, save.ladder].filter(Boolean).flatMap(({ season, rounds }) => rounds.map(({ round, rows }) => { const { people, values, away } = rows.find((x) => x.airline === YOU); return { season, round, people, values, ...(away && { away }) }; }));
 // Among players each game works out its own airline's results, and the points come from putting everyone's side by side, so every player sees the same ladder. A result that came in too late counts for nothing. One of the player's own that hasn't gone up yet still shows, until the round has closed for sure: a day later, so it has wherever they are.
 const beginsOn = (world, number) => firstDay(world) + (number - 1) * (world.ladder.weeks + world.ladder.breakWeeks) * WEEK.length;
 // Each player has one airline in the season, however many they run: their first. An airline is called by its player and when it began (idFor in sim/players.js).
@@ -105,7 +111,7 @@ function together(world, save, number, mine) {
   const { weeks, finalTimes } = world.ladder, sent = save.ladder?.sent ?? {}, told = save.ladder?.told ?? {}, ids = idsIn(save), isIn = yourEntry(save) === YOU, others = Object.entries({ ...save.living.airlines, ...save.living.kin }).filter(([airline]) => entersFor(ids, airline) === airline).flatMap(([airline, x]) => x.rounds.filter((r) => r.season === number).map((r) => ({ airline, ...r })));
   return Array.from({ length: weeks }, (_, i) => i + 1).flatMap((round) => {
     const own = mine.find((x) => x.round === round)?.rows.find((x) => x.airline === YOU), me = save.living.me ?? YOU, closes = closesAt(world, number, round), opens = opensAt(world, number, round), at = sent[`${number}.${round}`], isLate = at === undefined ? Boolean(save.living.me) && (save.living.day - 1) * DAY > closes : at > closes;
-    const rows = [...(own && isIn && !isLate ? [{ ...own, ...told[`${number}.${round}`] }] : []), ...others.filter((x) => x.round === round && x.at >= opens && x.at <= closes)].map(({ airline, people, values }) => ({ airline, key: airline === YOU ? me : airline, people, values }));
+    const rows = [...(own && isIn && !isLate ? [{ ...own, ...told[`${number}.${round}`] }] : []), ...others.filter((x) => x.round === round && x.at >= opens && x.at <= closes)].map(({ airline, people, values, away }) => ({ airline, key: airline === YOU ? me : airline, people, values, ...(away && { away }) }));
     return rows.length ? [{ round, day: beginsOn(world, number) + round * WEEK.length, rows: score(world, rows, round === weeks ? finalTimes : 1) }] : [];
   });
 }

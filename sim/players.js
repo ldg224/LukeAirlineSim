@@ -3,14 +3,15 @@
 // One of a player's airlines is { since, cash: 0, planes, routes, last: 0, poor: 0, stamp, face, weeks, rounds }. Its aircraft have legs (the flights of a week) where the others have trips. face is what lists show, in the shape of data/airlines.json.
 import { chance } from './chance.js';
 import { stateOf } from './aircraft-market.js';
-import { DAY, HOUR, MINUTE, WEEK, localAt, momentOf, offsetAt, weekday } from './clock.js';
+import { DAY, HOUR, MINUTE, WEEK, localAt, mondayOf, momentOf, offsetAt, weekday } from './clock.js';
 import { airportOf, routeId } from './demand.js';
 import { enginesOn } from './engines.js';
 import { isUsableCabin } from './fitting.js';
 import { layoutCalled } from './cabin.js';
-import { typeOf } from './fleet.js';
+import { craftOf, typeOf } from './fleet.js';
 import { flightOn, kindOf, routeCalled } from './living-costs.js';
-import { YOU, inShared, yourFlights } from './living-skies.js';
+import { YOU, hiredWeek, inShared, yourFlights } from './living-skies.js';
+import { contractsOf, keyOf, normalWeek, weeksOf } from './contract-flights.js';
 import { playerWeek } from './world.js';
 import { isLogo } from './systems/company.js';
 import { checkFounding } from './airline.js';
@@ -35,11 +36,13 @@ function kindFor(world, planes, percent) {
   return order.find((x) => (x.seats === undefined || crafts.every((c) => c.seats <= x.seats)) && (x.front === undefined || front >= x.front) && (x.percent === undefined || percent <= x.percent))?.kind ?? otherwise;
 }
 // The legs of a week as others are told them: at is when it really leaves by the clock there, mins how long it takes, with any time to spare in it, and seats how many it sells: fewer than there are where it would be too heavy.
-function weekOf(world, save, p, now) {
+function weekOf(world, save, p, now, hired) {
   const legs = (save.timetables.find((t) => t.aircraft === p.id)?.legs ?? []).filter((x) => x.days.length); if (!legs.length) return [];
   const sold = new Map(save.flights.filter((f) => f.aircraft === p.id && f.seats).map((f) => [f.number, f.seats])), monday = refMonday(now), flights = flightsOn(planFor(world, p, save), legs, monday, monday + WEEK.length - 1);
-  return legs.map(({ n, from, to, at, days }) => { const f = flights.find((x) => x.n === n); return { n, from, to, at: f ? localAt(f.leavesAt, f.zones[0]).minutes : at, days, ...(f && { mins: Math.round((f.landsAt - f.leavesAt) / MINUTE) }), ...(sold.has(n) && { seats: sold.get(n) }) }; });
+  return legs.map(({ n, from, to, at, days }) => { const f = flights.find((x) => x.n === n); return { n, from, to, at: f ? localAt(f.leavesAt, f.zones[0]).minutes : at, days, ...(f && { mins: Math.round((f.landsAt - f.leavesAt) / MINUTE) }), ...(sold.has(n) && { seats: sold.get(n) }), ...forOther(hired, p, n, days) }; });
 }
+// Which days a leg is flown for another airline, and under which contract.
+function forOther(hired, p, n, days) { const mine = days.filter((d) => hired.has(keyOf(p.id, n, d))); return mine.length ? { hired: { ref: hired.get(keyOf(p.id, n, mine[0])).ref, days: mine } } : {}; }
 // What an aircraft really does, where that isn't what its week says: from a day ago until the last flight on sale. Whatever the reason, others only need the difference.
 // since is when a week that has just started begins. off are flights of the week that it doesn't fly, called when they were cancelled. extra are flights, cancelled ones too, that others wouldn't expect, or not at that time: due is when it should have been, empty when nobody is on board.
 function differences(world, save, p, legs, now) {
@@ -47,8 +50,8 @@ function differences(world, save, p, legs, now) {
   const expected = new Map(); if (legs.length) for (let day = first; day <= last; day++) for (const x of planned(world, { legs, since }, day)) if (x.landsAt > from && x.leavesAt < until) expected.set(`${x.n} ${day}`, x);
   for (const f of save.flights) {
     if (f.aircraft !== p.id || f.landsAt <= from) continue; const day = localAt(f.plannedLeavesAt, airportOf(world, f.from).zone).day, key = `${f.number} ${day}`, x = expected.get(key); expected.delete(key);
-    if (x && x.from === f.from && x.to === f.to && carries(f) && Math.abs(x.leavesAt - f.leavesAt) < MINUTE && Math.abs(x.landsAt - f.landsAt) < MINUTE && (x.seats ?? f.seats) === f.seats) continue; const due = [f.plannedLeavesAt, f.plannedLandsAt].map(Math.round), is = [f.leavesAt, f.landsAt].map(Math.round);
-    extra.push({ n: f.number, from: f.from, to: f.to, leavesAt: is[0], landsAt: is[1], ...(is.some((x, i) => x !== due[i]) && { due }), ...(carries(f) ? { seats: f.seats } : { empty: true }) });
+    if (x && x.from === f.from && x.to === f.to && carries(f) && Math.abs(x.leavesAt - f.leavesAt) < MINUTE && Math.abs(x.landsAt - f.landsAt) < MINUTE && (f.contract || (x.seats ?? f.seats) === f.seats)) continue; const due = [f.plannedLeavesAt, f.plannedLandsAt].map(Math.round), is = [f.leavesAt, f.landsAt].map(Math.round);
+    extra.push({ n: f.number, from: f.from, to: f.to, leavesAt: is[0], landsAt: is[1], ...(is.some((x, i) => x !== due[i]) && { due }), ...(!carries(f) ? { empty: true } : f.contract ? {} : { seats: f.seats }) });
   }
   // A cancelled flight that is still in the week is only marked. One from a week that has changed since is told whole.
   for (const f of save.cancelled ?? []) {
@@ -62,25 +65,29 @@ function differences(world, save, p, legs, now) {
 const WEEKLY = ['aircraft', 'routes', 'flights', 'seats', 'passengers', 'filled', 'liked', 'onTime'];
 // Everything others may know about one airline, as it is now.
 export function cardOf(world, save, now) {
-  const { name, iata, icao, home, colour, logo } = save.airline, { card, fresh } = world.players, day = localAt(now, airportOf(world, home).zone).day, week = playerWeek(world, save, now), flown = yourFlights(world, save, day), bases = {};
+  const { name, iata, icao, home, colour, logo } = save.airline, { card, fresh } = world.players, day = localAt(now, airportOf(world, home).zone).day, week = playerWeek(world, save, now), flown = yourFlights(world, save, day), bases = {}, hired = normalWeek(world, save, weeksOf(save), { from: day }), theirs = hiredWeek(world, save, mondayOf(day));
   // Freighters are told apart: they carry nobody, so they aren't in the week that passengers choose from.
   const told = (p) => {
-    const { built, checkedAt } = stateOf(world, p, now), used = save.maintenance?.planes[p.id], set = enginesOn(world, save, p) ?? {}, type = typeOf(world, p), came = p.came ?? world.cabin.starts.find((s) => s.aircraft === type).id, legs = weekOf(world, save, p, now);
+    const { built, checkedAt } = stateOf(world, p, now), used = save.maintenance?.planes[p.id], set = enginesOn(world, save, p) ?? {}, type = typeOf(world, p), came = p.came ?? world.cabin.starts.find((s) => s.aircraft === type).id, legs = weekOf(world, save, p, now, hired);
     if (!p.freighter) for (const x of legs) for (const iata of [x.from, x.to]) bases[iata] = (bases[iata] ?? 0) + x.days.length;
     return { registration: p.registration, type, built: Math.round(built), checkedAt: Math.round(checkedAt), hours: Math.round((p.hours ?? 0) + (used?.hours ?? 0)), cycles: Math.round((p.cycles ?? 0) + (used?.cycles ?? 0)), engines: { make: set.make ?? p.engines, built: Math.round(set.built ?? built), hours: Math.round(set.hours ?? p.hours ?? 0) }, came, ...(p.cabin ? { cabin: p.cabin } : {}), at: p.at, legs, ...differences(world, save, p, legs, now) };
   }, planes = save.fleet.filter((p) => !p.freighter).map(told), freight = save.fleet.filter((p) => p.freighter).map(told);
-  const routes = {}; for (const [n, x] of flown) { const id = [...save.routes].find((r) => routeCalled(world, r.id)?.n === n).id; routes[id] = { fare: Math.round(x.percent), flights: x.flights, seats: x.seats, pull: two(x.pull), filled: filledOn(save, id, now) }; }
+  const routes = {}; for (const [n, all] of flown) { const x = withoutHired(all, theirs.filter((y) => y.r.n === n)); if (!x.flights) continue; const id = [...save.routes].find((r) => routeCalled(world, r.id)?.n === n).id; routes[id] = { fare: Math.round(x.percent), flights: x.flights, seats: x.seats, pull: two(x.pull), filled: filledOn(save, id, now) }; }
+  // What others fly for it, and what the weeks of its own contracts came to: the other side goes by those.
+  const hires = theirs.map((x) => ({ ref: x.ref, route: x.r.id, fare: Math.round(x.percent / x.flights), pull: two(x.pull) })), contracts = contractsOf(world, save).filter((c) => c.flies && save.agreements.settled[c.ref]?.length).map((c) => ({ ref: c.ref, weeks: save.agreements.settled[c.ref].map(({ week, flown }) => ({ week, flown })) }));
   const gave = (save.market?.gave ?? []).slice(-card.gave);
   const gates = (save.gates?.list ?? []).slice(0, card.gates).map(({ at, gate }) => ({ at, gate }));
   const turns = [...new Set(planes.flatMap((p) => p.legs.flatMap((x) => [x.from, x.to])))].flatMap((iata) => turnsFor(world, save, iata, now));
   const all = add(Object.values(routes), (x) => x.flights), percent = all ? Math.round(add(Object.values(routes), (x) => x.fare * x.flights) / all) : 100, most = Math.max(1, ...Object.values(bases));
   return {
     v: 1, founded: save.foundedAt, name, iata, icao, home, colour, ...(logo ? { logo } : {}), ...(save.company?.about ? { why: save.company.about } : {}), kind: kindFor(world, planes, percent), percent, quality: Math.round(week.liked ?? fresh.quality), onTime: Math.round(week.onTime === null ? fresh.onTime : week.onTime * 100),
-    bases: Object.fromEntries(Object.entries(bases).map(([iata, n]) => [iata, two(n / most)])), planes, ...(freight.length ? { freight } : {}), week: Object.fromEntries(WEEKLY.map((key) => [key, week[key]])), ...(gave.length ? { gave } : {}), ...(gates.length ? { gates } : {}), turns, routes, awake: Object.fromEntries(Object.keys(routes).filter((id) => save.living.awake[id] !== undefined).map((id) => [id, save.living.awake[id]])),
+    bases: Object.fromEntries(Object.entries(bases).map(([iata, n]) => [iata, two(n / most)])), planes, ...(freight.length ? { freight } : {}), ...(hires.length ? { hires } : {}), ...(contracts.length ? { contracts } : {}), week: Object.fromEntries(WEEKLY.map((key) => [key, week[key]])), ...(gave.length ? { gave } : {}), ...(gates.length ? { gates } : {}), turns, routes, awake: Object.fromEntries(Object.keys(routes).filter((id) => save.living.awake[id] !== undefined).map((id) => [id, save.living.awake[id]])),
     weeks: save.living.table.flatMap((t) => t.places.filter((x) => x.airline === YOU).map(({ aircraft, people }) => ({ week: t.week, aircraft, people }))).slice(-card.weeks),
     rounds: resultsToSend(save),
   };
 }
+
+const withoutHired = (all, list) => { const x = { ...all, percent: all.percent * all.flights }; for (const y of list) for (const key of ['flights', 'seats', 'pull', 'percent']) x[key] -= y[key]; return x.flights > 0 ? { ...x, percent: x.percent / x.flights } : { flights: 0 }; };
 
 // ---- Reading one ----
 // Text from another player, without anything that could be taken for part of a page.
@@ -112,7 +119,7 @@ export function readCard(world, id, raw) {
       try {
         const fit = aircraftIn(p); if (!fit || seen.has(fit.registration)) return []; const { registration } = fit, plane = { ...fit, at: place(p.at) ? p.at : raw.home, base: null, weekly: 0, readyAt: 0, livery: null, trips: [], ...(freighter && { freighter: true }) }; if (freighter && !freighterOf(world, fit.type)) return [];
         const has = kindOf(world, plane).seats, fits = (x) => whole(x) && figure(x, 1, has); if (!freighter && !(has > 0)) return [];
-        plane.legs = rows(p.legs, most.legs).filter((x) => whole(x.n) && figure(x.n, 1, most.number) && place(x.from) && place(x.to) && known(routeId(x.from, x.to)) && whole(x.at) && figure(x.at, 0, 24 * 60 - 1) && Array.isArray(x.days) && x.days.length <= WEEK.length && x.days.length && x.days.every((d) => WEEK.includes(d))).map(({ n, from, to, at, days, mins, seats }) => ({ n, from, to, at, days: WEEK.filter((d) => days.includes(d)), ...(whole(mins) && figure(mins, 1, longest / MINUTE) && { mins }), ...(fits(seats) && { seats }) }));
+        plane.legs = rows(p.legs, most.legs).filter((x) => whole(x.n) && figure(x.n, 1, most.number) && place(x.from) && place(x.to) && known(routeId(x.from, x.to)) && whole(x.at) && figure(x.at, 0, 24 * 60 - 1) && Array.isArray(x.days) && x.days.length <= WEEK.length && x.days.length && x.days.every((d) => WEEK.includes(d))).map(({ n, from, to, at, days, mins, seats, hired }) => ({ n, from, to, at, days: WEEK.filter((d) => days.includes(d)), ...(whole(mins) && figure(mins, 1, longest / MINUTE) && { mins }), ...(fits(seats) && { seats }), ...(isRef(hired?.ref) && Array.isArray(hired.days) && WEEK.some((d) => days.includes(d) && hired.days.includes(d)) && { hired: { ref: hired.ref, days: WEEK.filter((d) => days.includes(d) && hired.days.includes(d)) } }) }));
         if (figure(p.since, 1)) plane.since = p.since;
         const off = rows(p.off, most.differences).filter((x) => whole(x.n) && whole(x.day)).map(({ n, day, called }) => ({ n, day, called: called === true })); if (off.length) plane.off = off;
         // Cards sent by v1.1.19 have before in place of extra.
@@ -131,36 +138,55 @@ export function readCard(world, id, raw) {
     // Where its aircraft park: only at a gate that is there, between two flights of one aircraft that both fly there. A card from before v1.1.21 says nothing of it.
     const byNumber = new Map(planes.flatMap((p) => p.legs.map((x) => [x.n, { ...x, type: p.type, plane: p }]))), turns = Array.isArray(raw.turns) ? rows(raw.turns, most.turns).flatMap(({ at, n, next, lands, stays, gate, days }) => { const a = byNumber.get(n), b = byNumber.get(next); return a && b && a.plane === b.plane && a.to === at && b.from === at && whole(lands) && figure(lands, 0, 24 * 60 - 1) && figure(stays, 0, (WEEK.length * DAY) / MINUTE) && (gate === null || gatesAt(world, at).some((g) => g.id === gate)) && Array.isArray(days) && days.length <= WEEK.length ? [{ at, n, next, lands, stays, gate, days: WEEK.filter((d) => days.includes(d)), type: a.type, from: a.from, to: b.to }] : []; }) : null;
     // What it says it flies has to be what its aircraft fly.
-    const flown = new Map(); for (const p of planes) for (const x of p.legs) { const id = routeId(x.from, x.to), f = flown.get(id) ?? flown.set(id, { flights: 0, seats: 0 }).get(id); f.flights += x.days.length; f.seats += x.days.length * (x.seats ?? kindOf(world, p).seats); }
+    const flown = new Map(); for (const p of planes) for (const x of p.legs) { const id = routeId(x.from, x.to), f = flown.get(id) ?? flown.set(id, { flights: 0, seats: 0 }).get(id); const n = x.days.length - (x.hired?.days.length ?? 0); if (!n) { if (!f.flights) flown.delete(id); continue; } f.flights += n; f.seats += n * (x.seats ?? kindOf(world, p).seats); }
     const said = new Map(group(raw.routes).slice(0, most.routes)), routes = Object.fromEntries([...flown].map(([id, f]) => { const x = said.get(id) ?? {}, fare = figure(x.fare, least, highest) ? x.fare : 100; return [id, { fare, ...f, pull: Math.min(figure(x.pull) ? x.pull : f.flights * world.demand.rivals.usualTimes, f.flights * most.pull), ...(figure(x.filled, 0, 100) ? { filled: x.filled } : {}) }]; }));
+    const hires = rows(raw.hires, most.contracts).filter((x) => isRef(x.ref) && known(x.route) && figure(x.fare, least, highest) && figure(x.pull)).map(({ ref, route, fare, pull }) => ({ ref, route, fare, pull }));
+    const contracts = rows(raw.contracts, most.contracts).filter((x) => isRef(x.ref)).map((x) => ({ ref: x.ref, weeks: rows(x.weeks, most.contractWeeks).filter((y) => whole(y.week) && figure(y.week) && whole(y.flown) && figure(y.flown)).map(({ week, flown }) => ({ week, flown })) }));
     const values = (v) => Object.fromEntries(world.ladder.measures.map(({ id }) => [id, figure(v?.[id], -100, id === 'growth' ? world.ladder.growthMost : world.ladder.outOf[id]) ? v[id] : null]));
     return {
-      id, planes, freight, week, turns, gave, gates, routes, awake: Object.fromEntries(group(raw.awake).filter(([r, x]) => flown.has(r) && whole(x) && figure(x, 0, world.living.people.outOf))),
+      id, planes, freight, week, turns, gave, gates, routes, ...(hires.length && { hires }), ...(contracts.length && { contracts }), awake: Object.fromEntries(group(raw.awake).filter(([r, x]) => flown.has(r) && whole(x) && figure(x, 0, world.living.people.outOf))),
       weeks: rows(raw.weeks, most.weeks).filter((x) => figure(x.week) && figure(x.aircraft) && figure(x.people)).map(({ week, aircraft, people }) => ({ week, aircraft, people })),
-      rounds: rows(raw.rounds, most.rounds).filter((x) => whole(x.season) && whole(x.round) && figure(x.round, 1, world.ladder.weeks) && figure(x.people) && figure(sent[`${x.season}.${x.round}`])).map((x) => ({ season: x.season, round: x.round, people: x.people, values: values(x.values), at: sent[`${x.season}.${x.round}`] })),
+      rounds: rows(raw.rounds, most.rounds).filter((x) => whole(x.season) && whole(x.round) && figure(x.round, 1, world.ladder.weeks) && figure(x.people) && figure(sent[`${x.season}.${x.round}`])).map((x) => ({ season: x.season, round: x.round, people: x.people, values: values(x.values), ...(whole(x.away) && figure(x.away, 1) && { away: x.away }), at: sent[`${x.season}.${x.round}`] })),
       face: { id, player: true, ...airline, kind: world.airlines.kinds[raw.kind] ? raw.kind : world.players.kinds.otherwise, nations: [airportOf(world, raw.home).country], bases: Object.fromEntries(group(raw.bases).filter(([x, n]) => place(x) && figure(n, 0, 1))), types: [...new Set(planes.map((p) => p.type))], cabins: Object.fromEntries([...planes].reverse().map((p) => [p.type, p.cabin ?? p.came])), farePercent: figure(raw.percent, least, highest) ? raw.percent : 100, quality: figure(raw.quality, 0, 100) ? raw.quality : world.players.fresh.quality, onTimePercent: figure(raw.onTime, 0, 100) ? raw.onTime : world.players.fresh.onTime, keen: 0, wants: [], lounges: [], ...(isLogo(world, raw.logo) ? { logo: raw.logo } : {}), ...(raw.why ? { why: plain(raw.why, world.airlineRules.descriptionMost) } : {}) },
     };
   } catch { return null; }
+}
+
+// As much of one of this airline's own aircraft as others' have on their cards.
+const lookOf = (world, p) => { const type = typeOf(world, p); return { type, came: p.came ?? world.cabin.starts.find((s) => s.aircraft === type).id, ...(p.cabin && { cabin: p.cabin }) }; };
+const isRef = (x) => typeof x === 'string' && /^[\w-]+\.\d+$/.test(x);
+// Flights one of the others makes for another, or for this airline, once both cards say so. The one they are for has them among its own on the route, and the one that flies them doesn't. mine are the contracts others fly for this airline, by ref.
+// yours are the ones it flies itself: { flights, seats } a week, by ref.
+function joinHired(world, cards, me, mine, yours) {
+  const by = new Map(); for (const c of cards) for (const h of c.hires ?? []) by.set(h.ref, { ...h, id: c.id, routes: c.routes }); const most = world.players.card.pull;
+  return cards.map((c) => (c.planes.some((p) => p.legs.some((x) => x.hired)) ? { ...c, planes: c.planes.map((p) => ({ ...p, legs: p.legs.map((x) => { if (!x.hired) return x; const h = by.get(x.hired.ref); return { ...x, hired: { ...x.hired, ...(mine.has(x.hired.ref) ? { by: me } : h && h.id !== c.id && h.route === routeId(x.from, x.to) ? { by: h.id } : {}) } }; }) })) } : c)).map((c, _, all) => {
+    if (!c.hires?.length) return c; const routes = { ...c.routes };
+    for (const h of c.hires) { let { flights, seats } = yours.get(h.ref) ?? { flights: 0, seats: 0 }; for (const o of all) if (o.id !== c.id) for (const p of o.planes) for (const x of p.legs) if (x.hired?.ref === h.ref && x.hired.by === c.id) { flights += x.hired.days.length; seats += x.hired.days.length * (x.seats ?? kindOf(world, p).seats); } if (!flights) continue; const was = routes[h.route], pull = Math.min(h.pull, flights * most); routes[h.route] = was ? { ...was, flights: was.flights + flights, seats: was.seats + seats, pull: was.pull + pull } : { fare: h.fare, flights, seats, pull }; }
+    // The ones this airline flies itself aren't on anybody's aircraft here, so they are listed.
+    const byYou = c.hires.filter((h) => yours.has(h.ref)).map((h) => ({ route: h.route, ...yours.get(h.ref) })); return { ...c, routes, ...(byYou.length && { byYou }) };
+  });
 }
 
 // ---- Meeting them ----
 // Puts the airlines of the cards in the world, as they are now, and says what changed: the routes they opened and left, who started and who is gone. cards are what readCard gave, stamp is their version, and mine is when the player's own rounds went up.
 // me is { id, sent, kin }: what this airline is called on its own card, and the cards of the player's other airlines, which are on the ladder too. They compete by sim/systems/sisters.js, so they are kept apart. taken are the used aircraft others have.
 // For act(…, 'living', …): the third thing given is out. stamp says which cards these were.
-export function meet(world, save, out, cards, { id: me, sent = {}, told = {}, kin = [], taken, stamp } = {}) {
+export function meet(world, save, out, raw, { id: me, sent = {}, told = {}, kin = [], taken, stamp } = {}) {
   // A new object, because what was worked out from the old one is kept by it.
+  const signed = new Set((save.agreements?.list ?? []).filter((a) => a.state === 'signed').map((a) => a.ref)), hired = new Map(); for (const [key, c] of normalWeek(world, save, weeksOf(save), { from: save.living.day })) { const x = hired.get(c.ref) ?? hired.set(c.ref, { flights: 0, seats: 0 }).get(c.ref), plane = save.fleet.find((p) => key.startsWith(`${p.id} `)); x.flights += 1; x.seats += craftOf(world, plane).seats; x.plane = lookOf(world, plane); }
+  const cards = joinHired(world, raw, me, signed, hired);
   const living = save.living = structuredClone(save.living), { day } = living, here = new Map(cards.map((c) => [c.id, c])), yours = new Set(openRoutes(save).map((r) => r.id)), touched = new Set(), first = !living.met, tell = (kind, airline, more = {}) => living.moves.push({ day, airline, kind, ...more });
   const next = { ...living.airlines }, gone = { ...living.past }; living.met = true;
   const flying = (a, id) => a?.routes[id], differs = (a, b) => ['fare', 'flights', 'seats', 'pull'].some((key) => a?.[key] !== b?.[key]);
   for (const id of Object.keys(next)) if (!here.has(id)) { for (const r of Object.keys(next[id].routes)) if (yours.has(r)) touched.add(r); gone[id] = faceOnly(next[id].face); tell('closed', id, { because: { id: 'player', facts: {} } }); delete next[id]; }
-  for (const { id, face, planes, freight, week, turns, routes, awake, weeks, rounds } of cards) {
+  for (const { id, face, planes, freight, week, turns, routes, awake, weeks, rounds, contracts, byYou } of cards) {
     const was = next[id]; if (!was && !first) tell('started', id, { because: { id: 'player', facts: {} } });
     for (const r of new Set([...Object.keys(routes), ...Object.keys(was?.routes ?? {})])) {
       const now = flying({ routes }, r), before = flying(was, r); if (differs(now, before) && yours.has(r)) touched.add(r); if (Boolean(now) === Boolean(before) || first) continue;
       tell(now ? 'opened' : 'left', id, { route: r }); if (yours.has(r)) out.tell(now ? 'joined' : 'left', { airline: id, route: r, ...(now ? { flights: Math.round(now.flights / 2) } : {}) });
     }
     for (const [r, share] of Object.entries(awake)) if (share > (living.awake[r] ?? 0)) living.awake[r] = share;
-    next[id] = { since: was?.since ?? day, cash: 0, last: 0, poor: 0, planes, ...(freight.length && { freight }), ...(week && { week }), ...(turns && { turns }), routes, face, weeks, rounds }; delete gone[id];
+    next[id] = { since: was?.since ?? day, cash: 0, last: 0, poor: 0, planes, ...(freight.length && { freight }), ...(week && { week }), ...(turns && { turns }), ...(contracts && { contracts }), ...(byYou && { byYou }), routes, face, weeks, rounds }; delete gone[id];
   }
   living.airlines = next; living.past = gone; living.kin = kinOf(kin); living.me = me; living.stamp = stamp; living.faces = facesKey(world, next, gone, living.kin);
   if (save.ladder) { save.ladder.sent = { ...save.ladder.sent, ...sent }; if (Object.keys(told).length) save.ladder.told = { ...save.ladder.told, ...told }; }
@@ -195,10 +221,12 @@ export function tableAgain(save) {
 // What a week says for one day, with the moments: flights before the week begins are left out.
 const planned = (world, plane, day) => plane.legs.filter((x) => x.days.includes(weekday(day))).map((x) => { const leavesAt = momentOf(day, x.at, airportOf(world, x.from).zone); return { ...x, day, leavesAt, landsAt: leavesAt + x.mins * MINUTE }; }).filter((x) => !(x.leavesAt < plane.since));
 // What one aircraft really flies on one day, as far as its card says. Each is in the shape flightsNow gives (sim/living-views.js), with leavesAt and landsAt as they were planned, outAt and inAt as they are, and late in minutes, or null for one that is cancelled.
+// Whose seats are on a flight, when it isn't the airline that flies it. Only once both of them say so.
+const forOn = (leg, day) => (leg?.hired?.by && leg.hired.days.includes(weekday(day)) ? { for: leg.hired.by } : {});
 const days = new WeakMap();
 function reallyOn(world, id, code, plane, day) {
   if (!days.has(plane)) days.set(plane, new Map()); const known = days.get(plane); if (known.has(day)) return known.get(day);
-  const { type, registration } = plane, seats = kindOf(world, plane).seats, off = new Map((plane.off ?? []).filter((x) => x.day === day).map((x) => [x.n, x])), local = (ms, iata) => localAt(ms, airportOf(world, iata).zone), about = (n, from, to) => ({ airline: id, plane, n, number: `${code}${n}`, from, to, route: routeId(from, to), day, days: [weekday(day)], type, registration, ...(plane.freighter && { freight: true }) });
+  const { type, registration } = plane, seats = kindOf(world, plane).seats, off = new Map((plane.off ?? []).filter((x) => x.day === day).map((x) => [x.n, x])), local = (ms, iata) => localAt(ms, airportOf(world, iata).zone), about = (n, from, to) => ({ airline: id, plane, n, number: `${code}${n}`, from, to, route: routeId(from, to), day, days: [weekday(day)], type, registration, ...(plane.freighter && { freight: true }), ...forOn(plane.legs.find((x) => x.n === n), day) });
   const extra = (plane.extra ?? []).filter((x) => local(x.due[0], x.from).day === day).map(({ n, from, to, leavesAt: outAt, landsAt: inAt, due: [leavesAt, landsAt], empty, called, seats: sells = seats }) => { const a = local(leavesAt, from), b = local(landsAt, to); const { freight, ...is } = about(n, from, to); return { ...is, ...(freight && !empty && { freight }), leaves: a.minutes, lands: b.minutes + ((b.day - a.day) * DAY) / MINUTE, minutes: Math.round((landsAt - leavesAt) / MINUTE), leavesAt, landsAt, outAt, inAt, late: called ? null : Math.max(0, Math.round((outAt - leavesAt) / MINUTE)), seats: empty ? 0 : sells }; }), moved = new Set(extra.map((x) => x.n));
   const usual = legsOf(world, id, code, plane, day).filter((x) => !moved.has(x.n)).map((x) => { const leavesAt = momentOf(day, x.leaves, airportOf(world, x.from).zone), landsAt = leavesAt + x.minutes * MINUTE; return { ...x, ...about(x.n, x.from, x.to), leavesAt, landsAt, outAt: leavesAt, inAt: landsAt, late: off.has(x.n) ? null : 0, seats: x.seats ?? seats }; }).filter((x) => !(x.leavesAt < plane.since) && (x.late !== null || off.get(x.n).called));
   const all = [...usual, ...extra].sort((a, b) => a.outAt - b.outAt); known.set(day, all); return all;
@@ -208,6 +236,6 @@ export const reallyFlown = (world, save, first, last, only) => (only ? [only] : 
 // The flights an aircraft makes on one day, in order: times are minutes on the clocks of the two places, counted from midnight where each flight starts.
 export function legsOf(world, id, code, plane, day) {
   const noon = day * DAY + DAY / 2, kind = kindOf(world, plane), step = world.flying.stepMinutes, offset = (iata) => offsetAt(noon, airportOf(world, iata).zone) / MINUTE;
-  return plane.legs.filter((x) => x.days.includes(weekday(day))).map((x) => { const route = routeId(x.from, x.to), minutes = x.mins ?? Math.round((flightOn(world, kind, routeCalled(world, route)).hours * 60) / step) * step; return { airline: id, plane, n: x.n, route, from: x.from, to: x.to, leaves: x.at, lands: x.at + minutes + offset(x.to) - offset(x.from), minutes, number: `${code}${x.n}`, days: x.days, ...(x.seats && { seats: x.seats }) }; })
+  return plane.legs.filter((x) => x.days.includes(weekday(day))).map((x) => { const route = routeId(x.from, x.to), minutes = x.mins ?? Math.round((flightOn(world, kind, routeCalled(world, route)).hours * 60) / step) * step; return { airline: id, plane, n: x.n, route, from: x.from, to: x.to, leaves: x.at, lands: x.at + minutes + offset(x.to) - offset(x.from), minutes, number: `${code}${x.n}`, days: x.days, ...(x.seats && { seats: x.seats }), ...forOn(x, day) }; })
     .sort((a, b) => a.leaves - offset(a.from) - b.leaves + offset(b.from));
 }

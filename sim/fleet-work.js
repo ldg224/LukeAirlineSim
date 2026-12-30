@@ -22,7 +22,7 @@ export function availabilityOf(world, save, plane, now) {
 
 // Is it on its way somewhere empty? That lasts from when it first leaves until it gets there, with any landings for fuel on the way.
 export function isFerrying(save, planeId) {
-  const list = save.flights.filter((f) => f.aircraft === planeId).sort((a, b) => a.leavesAt - b.leavesAt), i = list.findIndex((f) => !f.landed), empty = (f) => Boolean(f) && !f.seats && !f.freight;
+  const list = save.flights.filter((f) => f.aircraft === planeId).sort((a, b) => a.leavesAt - b.leavesAt), i = list.findIndex((f) => !f.landed), empty = (f) => Boolean(f) && !f.seats && !f.freight && !f.contract;
   return empty(list[i]) && (Boolean(list[i].left) || empty(list[i - 1]));
 }
 

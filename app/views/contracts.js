@@ -2,10 +2,11 @@
 import { esc, icon, pageHead, placeName } from '../dom.js';
 import { named } from '../tail.js';
 import { segment } from '../money.js';
-import { LOOKS, WRONG, contractOf, doing, never, otherIn, routeText, showContract, styles as contractStyles } from '../contract.js';
+import { LOOKS, WRONG, contractOf, doing, never, otherIn, rentFor, routeText, seatsToSell, showContract, styles as contractStyles } from '../contract.js';
 import { airlineOf } from '../../sim/airlines.js';
 import { airportOf } from '../../sim/demand.js';
 import { craftOf, typeFacts, typeOf } from '../../sim/fleet.js';
+import { worthOf } from '../../sim/contract-worth.js';
 import { canFly, flightsAWeek, hourText, mondayAt, offerProblem, operatorOf, percentOf, playerOf, spanOf, standingOf, startsFrom, usualFee, weekOf } from '../../sim/agreements.js';
 
 export const styles = ['partners.tokens', 'partners', ...contractStyles];
@@ -54,8 +55,8 @@ export function show(root, ctx, open) {
       return list.map((x) => `<label class="pa-pick"><input type="radio" name="pa-type" value="${esc(x.type)}" ${x.type === now ? 'checked' : ''}><span><b>${esc(typeFacts(world, x.type).name)}</b></span><small>${fmt.whole(x.seats)} Seats</small></label>`).join('');
     }
     function result() {
-      const t = terms(); if (!t) return '<p class="empty">Choose a route to see what it is worth.</p>'; const wrong = offerProblem(world, all(), me, kept.to, t, ctx.now()), row = (label, value, note = '') => `<div><dt>${label}</dt><dd>${value}${note ? `<small>${note}</small>` : ''}</dd></div>`;
-      return `<dl>${row(kept.ours ? 'They Pay You' : 'You Pay Them', fmt.money(weekOf(t)), `a week, for ${fmt.whole(flightsAWeek(t))} flights`)}${row('Each Flight', fmt.money(t.fee))}${row('Flights Not Flown', fmt.money(t.missed), `each, paid by ${kept.ours ? 'you' : 'them'}`)}</dl>${wrong ? `<p class="bad" role="status">${WRONG[wrong]}</p>` : ''}<button type="button" class="button is-main" data-send ${wrong ? 'disabled' : ''}>Send Offer</button><p class="hint">${esc(partner().name)} has ${fmt.count(answerDays, 'day', 'days')} to answer. Nothing starts unless it says yes.</p>`;
+      const t = terms(); if (!t) return '<p class="empty">Choose a route to see what it is worth.</p>'; const wrong = offerProblem(world, all(), me, kept.to, t, ctx.now()), worth = worthOf(world, t, ctx.now(), kept.ours ? rentFor(world, ctx.save, t.type) : undefined), row = (label, value, note = '') => `<div><dt>${label}</dt><dd>${value}${note ? `<small>${note}</small>` : ''}</dd></div>`;
+      return `<dl>${row(kept.ours ? 'They Pay You' : 'You Pay Them', fmt.money(weekOf(t)), `a week, for ${fmt.whole(flightsAWeek(t))} flights`)}${row('Each Flight', fmt.money(t.fee))}${row('Flights Not Flown', fmt.money(t.missed), `each, paid by ${kept.ours ? 'you' : 'them'}`)}${row(`${kept.ours ? 'You' : 'They'} Keep`, `<span class="${worth.left < 0 ? 'bad' : ''}">${fmt.change(worth.left)}</span>`, 'a week after rent and staff, estimate')}${row(`Seats ${kept.ours ? 'They Have' : 'You Have'} to Sell`, seatsToSell(fmt, worth), 'to pay for it, estimate')}</dl>${wrong ? `<p class="bad" role="status">${WRONG[wrong]}</p>` : ''}<button type="button" class="button is-main" data-send ${wrong ? 'disabled' : ''}>Send Offer</button><p class="hint">${esc(partner().name)} has ${fmt.count(answerDays, 'day', 'days')} to answer. Nothing starts unless it says yes.</p>`;
     }
     const $ = (s) => root.querySelector(s), says = () => { $('[data-says="pay"]').innerHTML = `${fmt.whole(kept.pay)}% <small>of Usual</small>`; $('[data-says="missed"]').innerHTML = `${fmt.whole(kept.missed)}% <small>of the Price</small>`; }, again = () => { $('[data-picks]').innerHTML = picks(); $('[data-result]').innerHTML = result(); };
     function draw() {

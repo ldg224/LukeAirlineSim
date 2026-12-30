@@ -2,7 +2,7 @@
 import { DAY, HOUR, WEEK as DAYS, localAt, mondayOf } from './clock.js';
 import { airportOf } from './demand.js';
 import { airportWeekly } from './costs.js';
-import { homeZone, billsDue } from './live.js';
+import { carries, homeZone, billsDue } from './live.js';
 import { outlook, sharesOf } from './network.js';
 import { ownedBy } from './systems.js';
 
@@ -43,7 +43,7 @@ export function profitAWeek(world, save, now, weeks) {
 export function flightResults(world, save, now, days) {
   const from = now - days * DAY, hours = (f) => (f.plannedLandsAt - f.plannedLeavesAt) / HOUR, all = save.flights.filter((f) => f.landed), known = new Map();
   const kept = now - world.accounts.routeDays * DAY, fixed = world.accounts.groups.find((g) => g.id === 'fixed'), others = -add(save.ledger.filter((x) => x.at > kept && x.kind !== 'flight' && x.kind !== 'founding' && groupOf(world, { side: 'other', bill: billOf(x) }) === fixed.id && !['leases', 'airports'].includes(billOf(x))), (x) => x.amount), flown = add(all.filter((f) => f.landsAt > kept), hours);
-  const shares = (f) => { const key = `${f.aircraft}|${f.from}|${f.to}|${Boolean(f.seats || f.freight)}`; if (!known.has(key)) known.set(key, sharesOf(world, save, f)); return known.get(key); };
+  const shares = (f) => { const key = `${f.aircraft}|${f.from}|${f.to}|${carries(f)}`; if (!known.has(key)) known.set(key, sharesOf(world, save, f)); return known.get(key); };
   return all.filter((f) => f.landsAt > from).map((f) => { const { leases, airports } = shares(f), more = flown ? (others * hours(f)) / flown : 0, revenue = add(Object.values(f.money ?? {}).filter((x) => x > 0), (x) => x), cost = revenue - f.profit; return { f, revenue, cost, shared: Math.round(leases + airports + more), leases, airports, others: Math.round(more), profit: f.profit }; });
 }
 export function byRoute(rows) {

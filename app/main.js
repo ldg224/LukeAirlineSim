@@ -73,15 +73,15 @@ function catchUp(later = false) {
 const opening = (next) => { world.airlines = airlinesFor(world, next); return next; };
 // Puts the other players' airlines, as they are now, in the world of the open one. at is the moment it happens: for an airline that was shut that is when it was last flown, so the time since is flown among them.
 function meetPlayers(at = now()) {
-  if (!players) return; world.met = facesIn(world, players.everyone()); if (!save || !inShared(save)) { if (!save) world.airlines = airlinesFor(world, null); return; }
+  if (!players) return; hearAgreements(at); world.met = facesIn(world, players.everyone()); if (!save || !inShared(save)) { if (!save) world.airlines = airlinesFor(world, null); return; }
   if (following) return; const { others, me } = players.forSave(save); if (save.living.stamp === me.stamp && save.living.me === me.id) return;
   const before = world.airlines; world.airlines = airlinesFor(world, metBy(world, save, others, me)); const done = act(save, at, world, 'living', (_, copy, out) => meet(world, copy, out, others, me));
-  if (done.problem) { world.airlines = before; console.error(done.problem); return; } Object.assign(save, done.save); keep(true); showCount();
+  if (done.problem) { world.airlines = before; console.error(done.problem); return; } Object.assign(save, done.save); keep(true); showCount(); hearAgreements(at);
 }
-// Tells the open airline what has happened to its contracts with other players, once it has met them.
-function hearAgreements() {
+// Tells the open airline what has happened to its contracts with other players. It hears before it meets them, so that it knows whose flights are its own, and again the first time, when it didn't yet know which airline it is.
+function hearAgreements(at = now()) {
   const me = save?.living?.me; if (!agreements || following || !me || !inShared(save)) return; const found = agreements.of(me); if (JSON.stringify(found) === JSON.stringify(save.agreements.list)) return;
-  const done = act(save, now(), world, 'agreements', (mine, copy, out) => learn(world, mine, out, found, me)); if (done.problem) { console.error(done.problem); return; } Object.assign(save, done.save); keep(true); showCount(); screen?.heard?.();
+  const done = act(save, at, world, 'agreements', (mine, copy, out) => learn(world, mine, out, found, me)); if (done.problem) { console.error(done.problem); return; } Object.assign(save, done.save); keep(true); showCount(); screen?.heard?.();
 }
 // What the open airline can do about them. Each gives { problem } if it couldn't be done.
 const withAgreements = Object.fromEntries(['offer', 'sign', 'decline', 'takeBack', 'giveNotice', 'look'].map((what) => [what, async (...given) => { const done = await agreements[what](...(what === 'look' ? [] : [save.living.me]), ...given); hearAgreements(); return done; }]));
@@ -248,7 +248,7 @@ try {
   sisters = makeSisters({ world, now, opening: () => following, current: () => save, swap: (next) => Object.assign(save, next), changed: (flown) => online?.changed(flown), past: (name) => { past = name; }, unread: () => notice(`Your saved airline could not be read. ${online ? 'Reload the page to try again.' : 'A copy has been kept in this browser.'}`) });
   online = await openOnline(app, { world, fmt, now, notice, newer: follow });
   sisters.again(true); save = await readSave();
-  if (online && world.players.on) { players = makePlayers({ world, cloud: online.cloud, now, saves: savesToSend, met: async () => { if (!shownYet) return; meetPlayers(); if (agreements) { await agreements.look(); hearAgreements(); } }, lostGates }); if (world.agreements.on) agreements = makeAgreements({ world, cloud: online.cloud, now }); await Promise.all([players.look(), agreements?.look().catch((error) => { if (!error.kind) console.error(error); })]); meetPlayers(save?.advancedTo); shownYet = true; if (!save) players.closed(online.isEmpty); }
+  if (online && world.players.on) { players = makePlayers({ world, cloud: online.cloud, now, saves: savesToSend, met: async () => { if (!shownYet) return; if (agreements) await agreements.look().catch((error) => { if (!error.kind) console.error(error); }); meetPlayers(); hearAgreements(); }, lostGates }); if (world.agreements.on) agreements = makeAgreements({ world, cloud: online.cloud, now }); await Promise.all([players.look(), agreements?.look().catch((error) => { if (!error.kind) console.error(error); })]); meetPlayers(save?.advancedTo); shownYet = true; if (!save) players.closed(online.isEmpty); }
   addEventListener('hashchange', visit); app.addEventListener('pointerover', getReady);
   tapNotes(); watchForNewer({ rules: world.settings.ui.newer, canReload: () => !flying && !following && !online?.state().waiting });
   // The same airline open in another tab: follow what was done there.

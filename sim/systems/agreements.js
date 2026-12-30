@@ -1,16 +1,47 @@
 // Contracts with other real players, as this airline last heard of them, and the messages about them. The records themselves are online (app/online/agreements.js). What this can plug into is listed at the top of sim/systems.js.
 import { isAirline, otherOf, readTerms, standingOf, STATES } from '../agreements.js';
 import { airlineOf } from '../airlines.js';
-import { airportOf } from '../demand.js';
+import { airportOf, headCharges, isAbroad } from '../demand.js';
+import { DAY, WEEK, localAt } from '../clock.js';
+import { contractsOf, countFlown, covers, plannedFor, weeksDone } from '../contract-flights.js';
+import { hiredSales } from '../live.js';
 
-// The save keeps list, every contract this airline is in, and told, the offers of its own that it has been told nobody answered.
+const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0), real = Number.isFinite, wholeUp = (x) => Number.isInteger(x) && x >= 0;
+// A contract that is over is still here for as long as its record is, and so is what its weeks came to.
+const inPlace = (all, list) => Object.fromEntries(Object.entries(all).filter(([ref]) => list.some((a) => a.ref === ref)));
+// What yesterday's flights for this airline sold, by contract and day: { flights, seats, people, sales }, with sales after what airports charge for each passenger.
+function sellYesterday(world, save, mine, day) {
+  const done = new Set(); for (const c of contractsOf(world, save)) {
+    if (c.flies || !covers(c, day) || mine.sold[c.ref]?.[day] || done.has(c.id)) continue; done.add(c.id); const ends = c.terms.route, abroad = isAbroad(world, ...ends.map((x) => airportOf(world, x)));
+    for (const x of hiredSales(world, save, ends, day)) { const all = (mine.sold[x.ref] ??= {}), d = (all[day] ??= { flights: 0, seats: 0, people: 0, sales: 0 }); d.flights += 1; d.seats += x.seats; d.people += x.people; d.sales += x.sales - x.people * headCharges(world, airportOf(world, x.from), abroad, day * DAY); }
+  }
+}
+// The weeks that are over, each once: they are written down in the same save as the money. The operator counts its own flights. The carrier goes by that count, on the operator's card, and waits for it. When the operator's airline is gone nobody pays anything.
+function settle(world, save, mine, out, day) {
+  for (const c of contractsOf(world, save)) for (const { week, from, until } of weeksDone(c, day)) {
+    const all = (mine.settled[c.ref] ??= []); if (all.some((x) => x.week === week)) continue; const { terms: t } = c, need = 2 * t.flights, more = { agreement: c.ref };
+    if (c.flies) { const flown = countFlown(world, save, c, { from, until }), missed = need - flown; out.pay('contract-missed', missed * t.missed, more); all.push({ week, flown, missed, fees: flown * t.fee, missedFees: missed * t.missed }); continue; }
+    const operator = save.living.airlines[c.other], said = operator?.contracts?.find((x) => x.ref === c.ref)?.weeks.find((x) => x.week === week); if (operator && !said) continue;
+    const flown = Math.min(need, said?.flown ?? 0), missed = operator ? need - flown : 0, days = Object.entries(mine.sold[c.ref] ?? {}).filter(([d]) => Number(d) >= from && Number(d) < until).map(([, x]) => x), seen = add(days, (x) => x.flights), share = seen ? Math.min(1, flown / seen) : 0, sales = Math.round(add(days, (x) => x.sales) * share), people = Math.round(add(days, (x) => x.people) * share);
+    if (sales > 0) out.receive('contract-sales', sales, more); else out.pay('contract-sales', -sales, more); out.pay('contract-flying', flown * t.fee, more); out.receive('contract-missed', missed * t.missed, more); all.push({ week, flown, missed, fees: flown * t.fee, missedFees: missed * t.missed, people, sales });
+  }
+}
+
+// The save keeps list, every contract this airline is in, and told, the offers of its own that it has been told nobody answered. fares is what its seats cost on others' flights, in percent of the usual fare, by route.
+// sold is what each day of a contract sold, for the carrier, and settled what each week came to: { week, flown, missed, fees, missedFees }, with people and sales for the carrier.
 export const agreements = {
   data: ['agreements'],
-  fill: (world, save, mine) => (mine || world.agreements.on ? { list: [], told: [], ...mine } : undefined),
-  usable: (world, mine) => Array.isArray(mine.list) && Array.isArray(mine.told) && mine.list.every((a) => typeof a.ref === 'string' && STATES.includes(a.state) && isAirline(a.from) && isAirline(a.to) && [a.made, a.until, a.over].every(Number.isFinite) && (a.state !== 'signed' || Number.isFinite(a.answered)) && Boolean(readTerms(world, a.terms))),
+  fill: (world, save, mine) => (mine || world.agreements.on ? { list: [], told: [], fares: {}, sold: {}, settled: {}, ...mine } : undefined),
+  usable: (world, mine) => Array.isArray(mine.list) && Array.isArray(mine.told) && mine.list.every((a) => typeof a.ref === 'string' && STATES.includes(a.state) && isAirline(a.from) && isAirline(a.to) && [a.made, a.until, a.over].every(Number.isFinite) && (a.state !== 'signed' || Number.isFinite(a.answered)) && Boolean(readTerms(world, a.terms))) && [mine.fares, mine.sold, mine.settled].every((x) => x === undefined || (x && typeof x === 'object')) && Object.values(mine.fares ?? {}).every(real) && Object.values(mine.sold ?? {}).every((all) => Object.values(all).every((d) => [d.flights, d.seats, d.people, d.sales].every(real))) && Object.values(mine.settled ?? {}).every((all) => Array.isArray(all) && all.every((x) => [x.week, x.flown, x.missed].every(wholeUp) && [x.fees, x.missedFees].every(real))),
+  // The fee is for the whole flight, whoever is on board.
+  earns: (world, save, f) => { const c = f.contract && contractsOf(world, save).find((x) => x.ref === f.contract); return c ? { partners: c.terms.fee } : null; },
   daily(world, save, at, out) {
-    const mine = save.agreements, me = save.living?.me; if (!mine) return;
+    const mine = save.agreements, me = save.living?.me; if (!mine) return; const day = localAt(at, airportOf(world, save.airline.home).zone).day; if (me) { sellYesterday(world, save, mine, day - 1); settle(world, save, mine, out, day); if (contractsOf(world, save).some((c) => [c.first, c.last].some((d) => Math.abs(d - day) <= WEEK.length))) out.resell(); }
     for (const a of mine.list) if (a.from === me && standingOf(world, a, at) === 'late' && !mine.told.includes(a.ref)) { mine.told = [...mine.told, a.ref]; tell(out, 'late', a, me); }
+  },
+  // A contract that is on, or begins within a week, and has too few flights.
+  notices(world, save, now) {
+    const day = localAt(now, airportOf(world, save.airline.home).zone).day; return contractsOf(world, save).filter((c) => c.flies && day >= c.first - WEEK.length && day < c.last).flatMap((c) => { const { ways, need, kind } = plannedFor(world, save, c); if (!kind) return []; const [from, to] = c.terms.route.map((x) => { const p = airportOf(world, x); return p.city || p.name; }); return [{ title: `Too Few Flights for ${airlineOf(world, c.other)?.name ?? 'Another Airline'}`, text: `You agreed ${need} a week each way between ${from} and ${to}, and have ${ways[0]} out and ${ways[1]} back.`, page: `contracts/${c.ref}` }]; });
   },
   tells: Object.fromEntries(Object.entries({
     offer: [(name) => `${name} Offers You a Contract`, (name, route) => `${name} has sent you an offer for ${route}. Read it and say yes or no.`],
@@ -25,6 +56,9 @@ export const agreements = {
 };
 const tell = (out, kind, a, me, name) => out.tell(kind, { agreement: a.ref, airline: otherOf(a, me), route: a.terms.route, ...(name && { name }) });
 
+// What the airline asks for its seats on others' flights, in percent of the usual fare, on a route it doesn't fly itself.
+export function setFare(world, mine, out, id, percent) { const { least, most } = world.agreements.fare; if (!(percent >= least && percent <= most)) return { problem: { kind: 'fare' } }; mine.fares = { ...mine.fares, [id]: percent }; out.resell(); return {}; }
+
 // Puts what was found online in place of what the airline had heard, and sends a message for everything the other side did.
 export function learn(world, mine, out, found, me) {
   const had = new Map(mine.list.map((a) => [a.ref, a])), nameOf = (a) => airlineOf(world, otherOf(a, me))?.name;
@@ -34,5 +68,5 @@ export function learn(world, mine, out, found, me) {
     if (was.state !== a.state) { if (a.from === me && ['signed', 'declined'].includes(a.state)) say(a.state); if (a.to === me && a.state === 'withdrawn') say('withdrawn'); }
     if (a.notice && !was.notice && a.by !== me) say('notice');
   }
-  mine.list = found.map((a) => structuredClone(a)); mine.told = mine.told.filter((ref) => found.some((a) => a.ref === ref));
+  const signed = (list) => JSON.stringify(list.filter((a) => a.state === 'signed').map((a) => [a.ref, a.notice])), changed = signed(mine.list) !== signed(found); mine.list = found.map((a) => structuredClone(a)); mine.sold = inPlace(mine.sold, mine.list); mine.settled = inPlace(mine.settled, mine.list); if (changed) out.resell(); mine.told = mine.told.filter((ref) => found.some((a) => a.ref === ref));
 }

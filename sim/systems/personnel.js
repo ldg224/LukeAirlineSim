@@ -45,8 +45,8 @@ export const personnel = {
   costs: (world, save, f) => ({ crew: flyingPay(world, save, f.craft, f.plane, f.hours, { from: f.from, to: f.to }), ...(save.personnel?.ground[f.from] === undefined ? { ground: contractTurn(world, handledSeats(f.craft)) } : {}) }),
   sway: (world, save) => { const { mood } = world.personnel; return { pay: 0, times: save.personnel ? 1 + ((Math.round(servingMood(save.personnel) / mood.tellEvery) * mood.tellEvery - mood.start) / mood.start) * mood.sway : 1 }; },
   holds(world, save, plane, f) {
-    const mine = save.personnel, rules = world.personnel; if (!mine?.need || !(f.seats || f.freight)) return null; const rating = ratingOf(world, plane), missing = (key, have, need) => chance(`${save.seed}:${key}:${f.id}`, world.chance) < shortOf(have, need);
-    if (missing('pilots', pilotsFor(mine, rating), mine.need.pilots[rating])) return { cancel: rules.why.pilots }; if (f.seats && missing('crew', mine.crew, mine.need.crew)) return { cancel: rules.why.crew };
+    const mine = save.personnel, rules = world.personnel; if (!mine?.need || !(f.seats || f.freight || f.contract)) return null; const rating = ratingOf(world, plane), missing = (key, have, need) => chance(`${save.seed}:${key}:${f.id}`, world.chance) < shortOf(have, need);
+    if (missing('pilots', pilotsFor(mine, rating), mine.need.pilots[rating])) return { cancel: rules.why.pilots }; if ((f.seats || f.contract) && missing('crew', mine.crew, mine.need.crew)) return { cancel: rules.why.crew };
     const short = shortOf(mine.ground[f.from] ?? 0, mine.need.ground[f.from]); return short > 0 ? { until: f.leavesAt + Math.round(Math.min(rules.delay.most, short * rules.delay.perShortage)) * MINUTE, why: rules.why.ground } : null;
   },
   // Only for players who hire for themselves: a new week has to have the people to fly it.

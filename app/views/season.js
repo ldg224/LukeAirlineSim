@@ -58,6 +58,7 @@ export function show(root, ctx) {
     ['The Final Round', `Its points count ${many(rules.finalTimes)}.`],
     ['Winning', `Most points wins. The top ${fmt.whole(rules.trophies)} get a trophy. If airlines are level, the one with more first places is ahead.`],
     ['To Earn Points', `Fly at least ${fmt.whole(rules.minimumPeople)} passengers in the week. ${esc(growth.name)} of more than ${fmt.whole(rules.growthMost)}% counts as ${fmt.whole(rules.growthMost)}%.`],
+    ...(world.agreements?.on ? [['Flying for Others', 'Flights you fly for another airline count for being on time. Their passengers count for the airline that sells the seats.']] : []),
     ...(real ? [['Getting Your Points', 'Your airline keeps flying and earns points by itself. You don’t have to open the game each week.']] : []),
     ...(real ? [['One Each', 'Each player has one airline in the season: their first.']] : []),
     ['Joining Late', 'You start scoring after your first full week.'],

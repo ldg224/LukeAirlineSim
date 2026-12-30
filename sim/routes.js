@@ -15,8 +15,9 @@ import { limitFor, usedBy } from './rights.js';
 import { limitNow } from './living-limits.js';
 import { swayOf, problemsWith } from './systems.js';
 import { dayOf, daysBefore } from './summary.js';
-import { planFor, marketOf, marketAt, marketToday, numberFare, fareFor, spentOn, startOf, weeksWith as servedWeeks, longEnough, homeZone } from './live.js';
+import { planFor, marketOf, marketAt, marketToday, numberFare, fareFor, spentOn, startOf, weeksWith as servedWeeks, longEnough, homeZone, hiredOn } from './live.js';
 import { firstPlanes } from './fleet.js';
+import { keyOf, normalWeek } from './contract-flights.js';
 
 const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0);
 const placed = (save, id) => save.fleet.find((a) => a.id === id);
@@ -70,7 +71,7 @@ export function weekProblems(world, save, { aircraft, legs }, now) {
 // Every aircraft's flights in one week from the Monday the forecasts use.
 export function layOut(world, save, weeks, now) {
   const zone = homeZone(world, save), monday = refMonday(now), start = momentOf(monday, 0, zone), end = momentOf(monday + WEEK.length, 0, zone);
-  return weeks.map(({ plane, legs }) => { const plan = planFor(world, plane, save); return { plane, plan, flights: flightsBetween(plan, legs, start, end) }; });
+  const hired = normalWeek(world, save, weeks, { from: localAt(now, zone).day }); return weeks.map(({ plane, legs }) => { const plan = planFor(world, plane, save); return { plane, plan, flights: flightsBetween(plan, legs, start, end).map((f) => { const c = hired.get(keyOf(plane.id, f.n, weekday(f.day))); return c ? { ...f, contract: c.ref } : f; }) }; });
 }
 // A normal week on one route, with this plan for one aircraft beside the other aircraft's running weeks. Luck is averaged out. The player's other airlines are compared with the plan, not with the week it replaces (sim/systems/sisters.js).
 // The plan counts as one of the airline's weeks, because freight is shared by every flight on the route. Without it, each planned flight would get what a single one does.
@@ -82,11 +83,11 @@ export function oneDay(world, save, all, route, ends, i, now, real) {
   if (!dayKept.has(all)) dayKept.set(all, new Map()); const known = dayKept.get(all), key = `${ends} ${i} ${real}`; if (known.get(key)?.route !== route) known.set(key, { route, day: dayFor(world, save, all, route, ends, i, now, real) }); return known.get(key).day;
 }
 function dayFor(world, save, all, route, [from, to], i, now, real) {
-  const id = routeId(from, to), monday = refMonday(now), start = momentOf(monday, 0, homeZone(world, save)), day = WEEK[i], list = all.filter((x) => !x.plan.craft.freight).flatMap(({ plan, plane, flights }) => flights.filter((f) => f.from === from && f.to === to && weekday(f.day) === day).map((f) => ({ ...f, plan, plane }))), date = list[0]?.day ?? monday + i;
+  const id = routeId(from, to), monday = refMonday(now), start = momentOf(monday, 0, homeZone(world, save)), day = WEEK[i], list = all.filter((x) => !x.plan.craft.freight).flatMap(({ plan, plane, flights }) => flights.filter((f) => f.from === from && f.to === to && !f.contract && weekday(f.day) === day).map((f) => ({ ...f, plan, plane }))), date = list[0]?.day ?? monday + i;
   const fares = list.map((f) => (real ? fareFor(world, save, route, from, date, f.n) : numberFare(world, save, route, from, day, f.n, start))), that = marketAt(world, save, from, to, list[0]?.leavesAt ?? start, date, !real), usual = that.fare(airportOf(world, from), start), served = new Map(list.map((f) => [f.plane, effectOn(world, save, f.plan.craft, ...id.split('-')).fare]));
   const sways = list.map((f) => swayOf(world, save, { from, to, day: date, at: f.leavesAt, craft: f.plan.craft })), rows = list.map((f, k) => cabinsOn(world, save, f.plan.craft, id, fares[k], sways[k].pay, f.n));
-  const mine = list.map((f, k) => ({ times: sways[k].times, cabins: rows[k], leaves: localAt(f.leavesAt, f.zones[0]).minutes, lands: localAt(f.landsAt, f.zones[1]).minutes, fare: fares[k], pay: served.get(f.plane) + sways[k].pay, seats: f.plan.craft.seats, hours: f.hours }));
-  return { list, rows, mine, market: that, usual, share: shareOut(world, that, usual, day, mine) };
+  const mine = list.map((f, k) => ({ times: sways[k].times, cabins: rows[k], leaves: localAt(f.leavesAt, f.zones[0]).minutes, lands: localAt(f.landsAt, f.zones[1]).minutes, fare: fares[k], pay: served.get(f.plane) + sways[k].pay, seats: f.plan.craft.seats, hours: f.hours })), beside = hiredOn(world, save, from, to, date);
+  return { list, rows, mine, market: that, usual, share: shareOut(world, that, usual, day, [...mine, ...beside]) };
 }
 // Who changes planes in the week in all: { trips, on }, with on by flight number and weekday. Weeks repeat, so Sunday's flights meet Monday's. fares are for routes that are only planned.
 export function weekJoins(world, save, all, fares, now, real = false) {
@@ -129,17 +130,17 @@ function forecastOn(world, save, all, route, id, now, real = false, planned = {}
       into(made, full.made); into(sums, full.spent); const by_ = (flightsBy[f.n] ??= { flights: 0, sold: 0, seats: 0, profit: 0 }); by_.flights += 1; by_.sold += people; by_.seats += craft.seats; by_.profit += total(full.made) - total(full.spent); sold += people; fixed += total(empty.spent) - total(empty.made); d.flights += 1; d.seats += craft.seats; d.sold += people; d.asked += share.asked[i];
     });
   }
-  // Flights with freight only: no passengers, but everything else a flight makes and costs.
-  let freightWorth = 0; for (const f of mine) if (f.plan.craft.freight) {
-    const { made: brings, spent } = flightMoney(world, save, { plane: f.plane, craft: f.plan.craft, number: f.n, from: f.from, to: f.to, km: f.km, abroad: f.abroad, hours: f.hours, leavesAt: f.leavesAt, day: f.day, by: {} }, 0, 0); into(made, brings); into(sums, spent); fixed += total(spent) - total(brings); freightWorth += total(brings) - (spent.ground ?? 0); days[weekday(f.day)].flights += 1;
+  // Flights with freight only, or for another player's airline: no passengers of its own, but everything else a flight makes and costs.
+  let freightWorth = 0; for (const f of mine) if (f.plan.craft.freight || f.contract) {
+    const { made: brings, spent } = flightMoney(world, save, { plane: f.plane, craft: f.plan.craft, number: f.n, from: f.from, to: f.to, km: f.km, abroad: f.abroad, hours: f.hours, leavesAt: f.leavesAt, day: f.day, by: {}, ...(f.contract && { contract: f.contract }) }, 0, 0); into(made, brings); into(sums, spent); fixed += total(spent) - total(brings); if (!f.contract) freightWorth += total(brings) - (spent.ground ?? 0); else { const by_ = (flightsBy[f.n] ??= { flights: 0, sold: 0, seats: 0, profit: 0 }); by_.flights += 1; by_.profit += total(brings) - total(spent); } days[weekday(f.day)].flights += 1;
   }
   // An aircraft's rent is shared by its flying hours, and an airport's bill by the routes that use it.
   const hours = (list) => add(list, (f) => f.hours);
   for (const { plane, flights } of all) if (flights.length) sums.leases += (plane.weekly * hours(flights.filter((f) => routeId(f.from, f.to) === id))) / hours(flights);
   const routesAt = (iata) => new Set(all.flatMap(({ flights }) => flights).filter((f) => f.from === iata || f.to === iata).map((f) => routeId(f.from, f.to))).size, bills = mine.length ? add([a, b], (c) => airportWeekly(world, airportOf(world, c)) / Math.max(1, routesAt(c))) : 0;
   into(sums, { airports: bills }); fixed += bills + sums.leases;
-  const seats = add(mine, (f) => f.plan.craft.seats), earned = total(made), perHead = sold ? (earned - (total(sums) - fixed)) / sold : 0, profit = earned - total(sums), swing = seats * world.demand.forecastSwing * perHead, loads = freightWorth * world.demand.forecastSwing;
-  const seated = mine.filter((f) => !f.plan.craft.freight), good = seated.length ? add(seated, (f) => leavingAppeal(world, localAt(f.leavesAt, f.zones[0]).minutes)) / seated.length / world.demand.rivals.usualTimes : 1, usualBoth = add([a, b], (c) => market.fare(airportOf(world, c), start)) / 2, askBoth = add(route.fares, (v) => v) / 2, pay = seated.length ? add(seated, (f) => served.get(f.plane).fare) / seated.length : 0;
+  const seats = add(mine, (f) => (f.contract ? 0 : f.plan.craft.seats)), earned = total(made), perHead = sold ? (earned - (total(sums) - fixed)) / sold : 0, profit = earned - total(sums), swing = seats * world.demand.forecastSwing * perHead, loads = freightWorth * world.demand.forecastSwing;
+  const seated = mine.filter((f) => !f.plan.craft.freight && !f.contract), good = seated.length ? add(seated, (f) => leavingAppeal(world, localAt(f.leavesAt, f.zones[0]).minutes)) / seated.length / world.demand.rivals.usualTimes : 1, usualBoth = add([a, b], (c) => market.fare(airportOf(world, c), start)) / 2, askBoth = add(route.fares, (v) => v) / 2, pay = seated.length ? add(seated, (f) => served.get(f.plane).fare) / seated.length : 0;
   return { flightsBy, flights: mine.length, sold, changing, seats, load: seats ? sold / seats : 0, days, cabins, market, made, sums, profit, low: profit - swing - loads, high: profit + Math.min(swing, (seats - sold) * perHead) + loads, even: perHead > 0 && seats ? fixed / perHead / seats : null,
     share: us + them ? us / (us + them) : 0, timeEffect: good, fareEffect: (usualBoth / askBoth) ** world.appeal.farePower, serviceEffect: (askBoth / Math.max(askBoth - pay, askBoth * world.demand.leastFeltShare)) ** world.appeal.farePower };
 }

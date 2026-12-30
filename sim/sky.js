@@ -11,7 +11,7 @@ import { flyingNow } from './summary.js';
 export function inTheAir(world, save, now) {
   const { late } = world.airlines.rules, today = Math.floor(now / DAY), list = [];
   // It may still be yesterday, or already tomorrow, where a flight left. Real players' flights are where they say they are.
-  if (inShared(save)) { for (const f of reallyFlown(world, save, today - 2, today + 1)) if (f.late !== null && f.outAt <= now && f.inAt > now) list.push({ id: `${f.number}-${f.leavesAt}`, airline: f.airline, number: f.number, from: f.from, to: f.to, leavesAt: f.outAt, landsAt: f.inAt, lateMinutes: f.late, type: f.type, seats: f.seats, ...(f.freight && { freight: true }), registration: f.registration }); }
+  if (inShared(save)) { for (const f of reallyFlown(world, save, today - 2, today + 1)) if (f.late !== null && f.outAt <= now && f.inAt > now) list.push({ id: `${f.number}-${f.leavesAt}`, airline: f.airline, number: f.number, from: f.from, to: f.to, leavesAt: f.outAt, landsAt: f.inAt, lateMinutes: f.late, type: f.type, seats: f.seats, ...(f.freight && { freight: true }), ...(f.for && { for: f.for }), registration: f.registration }); }
   else for (const day of [today - 1, today, today + 1]) {
     const name = weekday(day), ahead = new Map(), zoneOf = (iata) => airportOf(world, iata).zone, noon = (day + 1 / 2) * DAY;
     const offset = (iata) => { if (!ahead.has(iata)) ahead.set(iata, offsetAt(noon, zoneOf(iata))); return ahead.get(iata); };

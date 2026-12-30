@@ -7,7 +7,7 @@ import { biggestAt, daysFlown } from '../story.js';
 import { openRoutes } from '../open-routes.js';
 
 const places = (world, id) => id.split('-').map((x) => airportOf(world, x).city).join(' to ');
-const flownIn = (save) => [...new Set([...(save.days ?? []).map((d) => d.route), ...(save.flights ?? []).filter((f) => f.landed && (f.seats || f.freight)).map((f) => f.route)])].filter((r) => r && r !== 'none');
+const flownIn = (save) => [...new Set([...(save.days ?? []).map((d) => d.route), ...(save.flights ?? []).filter((f) => f.landed && (f.seats || f.freight || f.contract)).map((f) => f.route)])].filter((r) => r && r !== 'none');
 // The most made in any seven days so far, so a save from before this part existed isn't told about an old record.
 function bestSoFar(world, save) { const days = daysFlown(world, save), size = WEEK.length * DAY; return Math.max(0, ...days.map((d) => days.reduce((sum, x) => sum + (x.at > d.at - size && x.at <= d.at ? x.profit : 0), 0))); }
 

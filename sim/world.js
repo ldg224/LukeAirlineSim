@@ -1,5 +1,7 @@
 // Every airline side by side for one week, the player's too, and the whole region added up.
-import { DAY, WEEK, localAt } from './clock.js';
+import { DAY, WEEK, localAt, mondayOf } from './clock.js';
+import { keyOf, normalWeek, soldForUs, weeksOf } from './contract-flights.js';
+import { hiredWeek } from './living-skies.js';
 import { airlinesIn, changesIn, fleetOf, networkOf } from './airlines.js';
 import { airlinesNow, isLiving } from './living.js';
 import { placesNow } from './race.js';
@@ -19,8 +21,10 @@ export function airlineWeek(world, save, id, day) {
 }
 export function playerWeek(world, save, now) {
   const rating = save.ratings && ratingOf(world, save), landed = save.flights.filter((f) => f.landsAt <= now && f.landsAt > now - WEEK.length * DAY && f.seats), planes = new Map(save.fleet.map((a) => [a.id, a])), seats = add(landed, (f) => f.seats), passengers = add(landed, (f) => f.sold);
-  const planned = save.timetables.filter((t) => planes.has(t.aircraft)).flatMap((t) => t.legs.map((x) => x.days.length * planFor(world, planes.get(t.aircraft), save).craft.seats));
-  return { airline: save.airline, own: true, yours: true, aircraft: save.fleet.length, routes: flownRoutes(save).length, flights: add(save.timetables, (t) => add(t.legs, (x) => x.days.length)), seats: add(planned, (x) => x), passengers: landed.length ? passengers : null, filled: seats ? passengers / seats : null,
+  // Seats it sold on flights others made for it in the same days are its own too.
+  const { day } = localAt(now, homeZone(world, save)), more = soldForUs(save, day - WEEK.length, day), week = save.living?.me ? hiredWeek(world, save, mondayOf(day)) : [], away = normalWeek(world, save, weeksOf(save), { on: day }), all = seats + more.seats;
+  const planned = save.timetables.filter((t) => planes.has(t.aircraft)).flatMap((t) => t.legs.map((x) => x.days.filter((d) => !away.has(keyOf(t.aircraft, x.n, d))).length * planFor(world, planes.get(t.aircraft), save).craft.seats));
+  return { airline: save.airline, own: true, yours: true, aircraft: save.fleet.length, routes: flownRoutes(save).length, flights: add(save.timetables, (t) => add(t.legs, (x) => x.days.length)) + add(week, (x) => x.flights), seats: add(planned, (x) => x) + add(week, (x) => x.seats), passengers: landed.length || more.flights ? passengers + more.people : null, filled: all ? (passengers + more.people) / all : null,
     liked: rating ? (rating.whole / world.ratings.marks) * 100 : null, onTime: landed.length ? landed.filter((f) => f.lateMinutes < world.flying.lateAfterMinutes).length / landed.length : null };
 }
 // own is the airline being played, and yours is any the player has. others are the saves of the ones not open, each with sister as its id.

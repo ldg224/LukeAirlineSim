@@ -2,10 +2,13 @@
 import { esc, placeName } from './dom.js';
 import { tail } from './tail.js';
 import { airlineOf } from '../sim/airlines.js';
-import { airportOf } from '../sim/demand.js';
-import { typeFacts } from '../sim/fleet.js';
+import { airportOf, routeId } from '../sim/demand.js';
+import { typeFacts, typeOf } from '../sim/fleet.js';
 import { flightsAWeek, hourText, mondayAt, operatorOf, otherOf, signProblem, spanOf, standingOf, weekOf } from '../sim/agreements.js';
-import { DAY } from '../sim/clock.js';
+import { DAY, WEEK } from '../sim/clock.js';
+import { contractsOf, plannedFor } from '../sim/contract-flights.js';
+import { worthOf } from '../sim/contract-worth.js';
+import { setFare } from '../sim/systems/agreements.js';
 
 export const styles = ['wish.tokens', 'wish'];
 export const contractOf = (save, ref) => save.agreements?.list.find((a) => a.ref === ref);
@@ -13,9 +16,19 @@ export const WRONG = { self: 'You can’t make a contract with your own airline.
 // The other airline, even when it has closed since.
 export const otherIn = (world, save, a) => airlineOf(world, otherOf(a, save.living.me)) ?? { id: null, name: 'An Airline That Has Closed', colour: 'var(--sunk)' };
 export const routeText = (world, { route }) => route.map((x) => placeName(airportOf(world, x))).join(' to ');
+// Who has the seats on a flight, when it isn't the airline that flies it: the name, not yet safe to put on a page, or null. f is one of the airline's own, or one of somebody else's.
+export function seatsOf(world, save, f) { const id = f.for ?? (f.contract && contractsOf(world, save).find((c) => c.ref === f.contract)?.other); return !id ? f.contract ? 'Another Airline' : null : id === save.living?.me ? 'You' : airlineOf(world, id)?.name ?? 'Another Airline'; }
+export const flownFor = (world, save, f) => { const name = seatsOf(world, save, f); return name && `For ${esc(name)}`; };
 // Notice given early enough ends one before its first day.
 export const never = (span) => Boolean(span) && span.begins >= span.ends;
 export const LOOKS = { offered: 'Waiting', late: 'Not Answered', declined: 'Turned Down', withdrawn: 'Taken Back', signed: 'Signed', running: 'Running', over: 'Ended' };
+const WHY = { type: 'The aircraft on this route isn’t the kind you agreed, or has too few seats.', hours: 'Some of your flights leave outside the hours you agreed.', few: 'You pay for the ones you don’t fly.' };
+// How full the flights have to be to pay for themselves.
+export const seatsToSell = (fmt, { full }) => (full > 1 ? '<span class="bad">More Than There Are</span>' : fmt.percent(full));
+// What the airline that flies has left, if those aircraft do nothing else.
+const leftFor = (fmt, { left }) => ['After Rent and Staff', `<b class="${left < 0 ? 'bad' : ''}">${fmt.change(left)}</b><small>a week, estimate</small>`];
+// The most this airline pays to rent one of a type, when it does.
+export const rentFor = (world, save, type) => Math.max(0, ...save.fleet.filter((p) => typeOf(world, p) === type).map((p) => p.weekly ?? 0)) || undefined;
 // Runs one change online, and says what went wrong if it couldn't be done. Gives whether it worked.
 export async function doing(ctx, box, job, done) {
   for (const b of box.querySelectorAll('button')) b.disabled = true;
@@ -30,14 +43,27 @@ export function showContract(box, ctx, ref, again) {
     const lead = flies ? `You fly ${route} for ${name}, in its name. It sets the fares and sells the seats, and pays you for each flight.` : `${name} flies ${route} for you, in your name. You set the fares and sell the seats, and pay for each flight.`;
     const rows = [['Flights a Week', `${fmt.whole(flightsAWeek(t))}<small>${fmt.whole(t.flights)} each way</small>`], ['Paid for Each Flight', money(t.fee)], ['Flights Not Flown', t.missed ? `${flies ? 'You Pay' : 'They Pay'} ${money(t.missed)}<small>each</small>` : 'Not Paid']];
     const facts = [['Aircraft', esc(typeFacts(world, t.type).name)], ['Seats', `At Least ${fmt.whole(t.seats)}`], ['Flights Leave Between', `${hourText(t.opens)} and ${hourText(t.shuts)}`], ['First Day', never(span) ? 'Never Starts' : date(mondayAt(world, t.starts))], ['Last Day', never(span) ? 'Never Starts' : `${date((span?.ends ?? a.over) - DAY / 2)}${a.notice ? '' : `<small>${fmt.count(t.weeks, 'week', 'weeks')}</small>`}`], ['Ending It Early', `${fmt.count(noticeDays, 'Day', 'Days')} of Notice`]];
+    const worth = worthOf(world, t, at, flies ? rentFor(world, ctx.save, t.type) : undefined), open = ['offered', 'signed', 'running'].includes(standing); if (open) facts.push(...(flies ? [['Each Flight Costs You', `${money(worth.cost)}<small>estimate</small>`], leftFor(fmt, worth)] : [['Seats to Sell', `${seatsToSell(fmt, worth)}<small>at the usual fare, estimate</small>`]]));
     const early = sure && spanOf(world, { ...a, notice: at, by: me }), problem = standing === 'offered' && a.to === me && signProblem(world, ctx.save.agreements.list, a, at);
     const answer = standing === 'offered' ? (a.to === me ? `${problem ? `<p class="bad" role="status">${WRONG[problem]}</p>` : ''}<button type="button" class="button is-main" data-do="sign" ${problem ? 'disabled' : ''}>Accept</button><button type="button" class="button" data-do="decline">Decline</button><small>Answer by ${date(a.until)}</small>` : `<button type="button" class="button" data-do="takeBack">Take Offer Back</button><small>They have until ${date(a.until)} to answer</small>`)
       : ['signed', 'running'].includes(standing) && !a.notice ? (sure ? `<p>${never(early) ? 'It would never start.' : `Its last day would be ${date(early.ends - DAY / 2)}.`} You can’t undo this.</p><button type="button" class="button is-bad" data-do="giveNotice">Give Notice</button><button type="button" class="button" data-keep>Keep the Contract</button>` : '<button type="button" class="button" data-sure>End This Contract</button>')
         : `<b tabindex="-1">${a.notice && (standing !== 'over' || never(span)) ? `${a.by === me ? 'You' : name} gave notice on ${date(a.notice)}.` : { late: 'Nobody answered in time.', declined: a.to === me ? 'You said no.' : `${name} said no.`, withdrawn: a.from === me ? 'You took this offer back.' : `${name} took this offer back.`, over: 'This contract has ended.' }[standing]}</b>`;
     box.innerHTML = `<div class="wish-page"><article class="card wish" style="--c:${esc(other.colour)}"><header class="wish-band">${other.id ? `${tail(other)}<a href="#airlines/${esc(other.id)}">${name}</a>` : `<span>${name}</span>`}<time>${LOOKS[standing]}</time></header>
       <div class="wish-body"><p>${lead}</p></div><div class="wish-gets"><p><b>${flies ? fmt.change(week) : fmt.change(-week)}</b><span>a Week, If Every Flight Is Flown</span></p><dl>${rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl></div><footer class="wish-answer" role="status">${answer}</footer></article>
-      <section class="card wish-about"><header class="card-head"><h2>Terms</h2></header><dl>${facts.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl></section></div>`;
+      <section class="card wish-about"><header class="card-head"><h2>Terms</h2></header><dl>${facts.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl></section></div>${progress(a, other, flies)}`;
   }
+  // How it is going: what the operator has planned or what the carrier asks for a seat, then what each week came to, the newest first.
+  function progress(a, other, flies) {
+    const c = contractsOf(world, ctx.save).find((x) => x.ref === a.ref); if (!c) return ''; const { save } = ctx, name = esc(other.name), day = (d) => fmt.day(mondayAt(world, d) + DAY / 2, zone), done = [...(save.agreements.settled[a.ref] ?? [])].reverse(), at = ctx.now(), over = mondayAt(world, c.last) <= at, latest = done[0]?.week ?? -1;
+    const waits = !flies && mondayAt(world, c.first + (latest + 2) * WEEK.length) <= at && c.first + (latest + 1) * WEEK.length < c.last;
+    let now = ''; if (!over && flies) { const { ways: [out, back], need, kind } = plannedFor(world, save, c); now = `<section class="card"><header class="card-head"><h2>Your Flights</h2><a class="button" href="#routes/${c.id}">Plan Flights</a></header><p class="hint ${kind ? 'bad' : ''}">You have ${fmt.whole(out)} out and ${fmt.whole(back)} back each week. You agreed ${fmt.whole(need)} each way. ${WHY[kind] ?? 'Your plan has enough.'}</p></section>`; }
+    if (!over && !flies) { const own = save.timetables.some((t) => t.legs.some((x) => x.days.length && routeId(x.from, x.to) === c.id)), { least, most, step } = world.agreements.fare, v = save.agreements.fares[c.id] ?? 100; now = `<section class="card"><header class="card-head"><h2>Your Fares</h2></header>${own ? `<p class="hint">These seats cost the same as on your own flights. <a href="#routes/${c.id}">Change the route’s fares</a>.</p>` : `<div class="fare"><label for="contract-fare">Fare</label><output class="price" data-fare-says>${fareSays(v)}</output><div class="rail"><input type="range" id="contract-fare" data-contract-fare="${c.id}" min="${least}" max="${most}" step="${step}" value="${v}" style="--v:${(v - least) / (most - least)}"></div></div>`}</section>`; }
+    const made = (w) => (flies ? w.fees - w.missedFees : w.sales - w.fees + w.missedFees), line = (w) => `<li><span><b>${day(c.first + w.week * WEEK.length)} to ${day(c.first + (w.week + 1) * WEEK.length - 1)}</b><small>${fmt.whole(w.flown)} flown${w.missed ? `, ${fmt.whole(w.missed)} not flown` : ''}</small></span><span class="pa-kind is-kept"><small>${flies ? `${money(w.fees)} for flying${w.missedFees ? `, less ${money(w.missedFees)}` : ''}` : `${fmt.count(w.people, 'passenger', 'passengers')}, ${money(w.sales)} in sales`}</small></span><span class="pa-money"><b class="${made(w) < 0 ? 'bad' : ''}">${fmt.change(made(w))}</b><small>${flies ? 'before costs' : 'after paying them'}</small></span></li>`;
+    return `<div class="pa-going">${now}<section class="card"><header class="card-head"><h2>Week by Week</h2></header>${waits ? `<p class="hint">Waiting for ${name} to say what it flew last week. That comes the next time they play.</p>` : ''}${done.length ? `<ul class="pa-list">${done.map(line).join('')}</ul>` : waits ? '' : `<p class="empty"><b>No Weeks Yet</b>Each week is added here on the Tuesday after it ends.</p>`}</section></div>`;
+  }
+  const fareSays = (v) => `${fmt.whole(v)}% <small>of Usual</small>`;
+  box.oninput = ({ target: t }) => { if (!t.dataset.contractFare) return; const { min, max, value } = t; t.style.setProperty('--v', (value - min) / (max - min)); box.querySelector('[data-fare-says]').innerHTML = fareSays(Number(value)); };
+  box.onchange = ({ target: t }) => { const id = t.dataset.contractFare; if (!id) return; const { problem } = ctx.act('agreements', (mine, save, out) => setFare(world, mine, out, id, Number(t.value))); ctx.notice(problem ? 'That could not be done.' : 'Fares changed.'); };
   const SAID = { sign: 'Contract signed.', decline: 'You turned the offer down.', takeBack: 'You took the offer back.', giveNotice: 'You gave notice.' };
   box.onclick = async (e) => {
     const b = e.target.closest('button'); if (!b) return; if ('sure' in b.dataset || 'keep' in b.dataset) { sure = 'sure' in b.dataset; draw(); box.querySelector('.wish-answer button').focus(); return; }

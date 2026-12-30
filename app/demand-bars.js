@@ -3,7 +3,12 @@
 import { esc } from './dom.js';
 import { demandLeft } from '../sim/demand-left.js';
 import { comingBack } from '../sim/living.js';
+import { hiredWeek } from '../sim/living-skies.js';
+import { mondayOf } from '../sim/clock.js';
+import { routeId } from '../sim/demand.js';
 
+// Flights another player's airline makes for this one on a route, said in a sentence.
+export const flownForYou = ({ world, save, fmt }, id) => { if (!save.living?.me) return ''; const x = hiredWeek(world, save, mondayOf(save.living.day)).find((y) => y.r.id === id); return x ? ` You also sell the seats on ${fmt.count(x.flights, 'flight', 'flights')} a week that another airline flies for you.` : ''; };
 export const otherFlights = (ctx, n) => (n ? `Other airlines fly ${ctx.fmt.count(n, 'flight', 'flights')} a week here.` : 'No other airline flies here.');
 // Says that a route is still growing, how far it has to go and what makes it grow. Nothing once everyone is back.
 function growing(ctx, id) {
@@ -56,6 +61,6 @@ export function demandCard(box, ctx, look) {
 export function makeDemandBars(box, ctx, { get }) {
   return demandCard(box, ctx, () => {
     const { ends, timetables, fares } = get(), found = demandLeft(ctx.world, ctx.save, [...ends].sort().join('-'), ctx.now(), { timetables, fares });
-    return { title: 'Demand Left', words: `What one more daily flight of yours would win, at your fares. ${otherFlights(ctx, found.rivals)}`, ends, open: false, found };
+    return { title: 'Demand Left', words: `What one more daily flight of yours would win, at your fares. ${otherFlights(ctx, found.rivals)}${flownForYou(ctx, routeId(...ends))}`, ends, open: false, found };
   });
 }
