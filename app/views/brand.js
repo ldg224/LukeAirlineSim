@@ -1,8 +1,6 @@
-// Liveries: what the airline's aircraft wear, and its logo. The player downloads the white plane, paints it in any app and uploads it here, one kind of aircraft at a time. Everything is saved as it is done.
+// Liveries: what the airline's aircraft wear. The player downloads the white plane, paints it in any app and uploads it here, one kind of aircraft at a time. Everything is saved as it is done.
 import { esc, icon, pageHead } from '../dom.js';
 import { segment } from '../money.js';
-import { tail } from '../tail.js';
-import { smallPicture } from '../pictures.js';
 import { drawnAs, drawPlane, planeOf } from '../plane.js';
 import { makeTemplate, readPainted, templateSize } from '../template.js';
 import { addLivery, cleanPlane, colourFrom, dropLivery, freighterDrawing, liveryOf, nameLivery, paintPlane, wear, wearing } from '../../sim/systems/brand.js';
@@ -14,7 +12,7 @@ const failed = { name: 'Give the livery a name.', taken: 'Another livery has tha
 const unread = { read: 'That picture could not be opened. Save it as a PNG or JPG.', small: 'That picture is too small. Keep the size of the white plane.', big: 'That picture has too much detail to keep. Try one with plainer colours.', blank: 'Nothing is painted on that picture yet.' };
 
 export function show(root, ctx, ...asked) {
-  const { world, save, fmt, notice } = ctx, { liveries: rules, airlineRules } = world, mine = () => save.brand, wanted = Number(asked.find((x) => Number(x)));
+  const { world, save, fmt, notice } = ctx, { liveries: rules } = world, mine = () => save.brand, wanted = Number(asked.find((x) => Number(x)));
   if (desk.founded !== save.foundedAt) desk = { founded: save.foundedAt };
   if (wanted) desk.livery = wanted;
   const names = new Map(); for (const t of world.aircraftTypes.types) for (const [id, name] of [[t.id, t.name], [freighterDrawing(t.id), `${t.name} Freighter`]]) { const at = world.planes.types.some((x) => x.id === id) && planeOf(world, id).id; if (at) names.set(at, [...(names.get(at) ?? []), name]); }
@@ -43,13 +41,12 @@ export function show(root, ctx, ...asked) {
       <div><h3>Who Wears It</h3><p class="dim">${all ? `Your whole fleet${others ? `, except ${fmt.count(others, 'aircraft', 'aircraft')}` : ''}. New aircraft arrive in it.` : on.length ? `${fmt.whole(on.length)} aircraft. Press one to put it on or take it off.` : 'No aircraft yet. Press one to put it on.'}</p>${all ? '' : `<div class="br-who">${save.fleet.map((a) => `<button type="button" data-wear="${a.id}" aria-pressed="${special[a.id] === l.id}">${esc(a.registration)}</button>`).join('')}</div>`}</div>
       <div class="actions">${sure('drop', `Delete ${esc(l.name)} and its paintings?`, 'Delete') ?? `${all ? '' : '<button type="button" class="button" data-fleet>Use for Whole Fleet</button>'}<button type="button" class="button" data-copy>Copy Livery</button><button type="button" class="button" data-ask="drop">Delete Livery</button>`}</div></section>`;
   }
-  const badge = () => `<section class="card side-card br-badge"><h2>Logo</h2><div>${tail(save.airline)}<p class="dim">${save.airline.logo ? 'Shown beside your name in lists.' : 'You have a plain tail for now.'} A square picture with a clear background looks best.</p></div><div class="actions">${file('data-logo', save.airline.logo ? 'Upload New Logo' : 'Upload Logo')}${save.airline.logo ? '<button type="button" class="button" data-no-logo>Remove Logo</button>' : ''}</div></section>`;
 
   function draw() {
     const { liveries } = mine(), now = livery(), held = document.activeElement, key = root.contains(held) && [...held.attributes].find((a) => a.name.startsWith('data-')), { scrollY: top } = window; desk.livery = now?.id; if (!list().includes(desk.drawing)) [desk.drawing] = list();
     root.innerHTML = `<div class="page br">${pageHead('Liveries', '', liveries.length && liveries.length < rules.most.liveries ? `<button type="button" class="button" data-new>${icon('add')}New Livery</button>` : '')}
       ${liveries.length > 1 ? `<nav class="page-tabs" aria-label="Your Liveries">${liveries.map((l) => `<a href="#brand/${l.id}" ${l === now ? 'aria-current="page"' : ''}>${esc(l.name)}</a>`).join('')}</nav>` : ''}
-      <section class="card br-stage">${stage()}</section><section class="card">${tiles()}</section><div class="pair">${about()}${badge()}</div></div>`;
+      <section class="card br-stage">${stage()}</section><section class="card">${tiles()}</section>${about()}</div>`;
     if (key) root.querySelector(`[${key.name}="${CSS.escape(key.value)}"]`)?.focus({ preventScroll: true }); scrollTo(0, top); aim(1 / 2, middle());
   }
   const say = (text) => { root.querySelector('[data-problem]').textContent = text; };
@@ -83,14 +80,12 @@ export function show(root, ctx, ...asked) {
     else if ('fleet' in d) { change((part) => wear(part, desk.livery)); draw(); notice('Your whole fleet wears it now.'); }
     else if (d.wear) { const id = Number(d.wear), on = liveryOf(save, id)?.id === desk.livery; change((part) => wear(part, on ? part.fleet : desk.livery, id)); draw(); }
     else if ('regAuto' in d) set((l) => { l.registration = { show: true, colour: null }; });
-    else if ('noLogo' in d) { ctx.act('brand', (part, all) => { const { logo, ...rest } = all.airline; all.airline = rest; }); draw(); notice('Your logo has been removed.'); }
   };
   root.onchange = async (e) => {
     const { target } = e, d = target.dataset, [picture] = target.files ?? [];
     if ('painted' in d) { target.value = ''; upload(picture); }
     else if ('reg' in d) set((l) => { l.registration = { colour: l.registration?.colour ?? null, show: target.checked }; });
     else if ('regColour' in d) set((l) => { l.registration = { show: true, colour: target.value }; });
-    else if ('logo' in d) { target.value = ''; const logo = picture && await smallPicture(picture, { px: airlineRules.logoPx, most: airlineRules.logoMost, quality: airlineRules.logoQuality }); if (!logo) { notice('That picture could not be used. Try a PNG or JPG.'); return; } ctx.act('brand', (part, all) => { all.airline = { ...all.airline, logo }; }); draw(); notice('Your logo has been saved.'); }
     else if (target.id === 'livery') rename(target);
   };
   const rename = (input) => { if (input.value.trim() === livery().name) return; const { problem } = change((part) => nameLivery(world, part, desk.livery, input.value)); if (problem) { input.form.querySelector('.problem').textContent = failed[problem.kind]; return; } draw(); notice('Name saved.'); };

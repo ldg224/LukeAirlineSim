@@ -1,5 +1,5 @@
 {
- "about": "Joining or starting an alliance of real players, in Australian dollars. Members feed each other passengers, pass on freight and can use each other's lounges for a set price. mostMembers counts the leader. feed is how many times likelier a route is to be chosen, less one, for the flights a week one member has out of an airport at either end: it is steeper than the one for deals with computer airlines, because a player's airline is far smaller, and feedMost in partnerships.json is the most all of it can come to. answerDays is how long an invitation stands, and config/firestore.rules allows a day more. askAgainDays is how long an airline that was turned down waits before it can ask the same alliance again. freightTimes is how far members bring freight compared with passengers: 1 is as far. dues are paid every week. read is how many records are fetched at once",
+ "about": "Joining or starting an alliance of real players, in Australian dollars. Members feed each other passengers, pass on freight and can use each other's lounges for a set price. mostMembers counts the leader. feed is how many times likelier a route is to be chosen, less one, for the flights a week one member has out of an airport at either end: it is steeper than the one for deals with computer airlines, because a player's airline is far smaller, and feedMost in partnerships.json is the most all of it can come to. answerDays is how long an invitation stands, and config/firestore.rules allows a day more. askAgainDays is how long an airline that was turned down waits before it can ask the same alliance again. freightTimes is how far members bring freight compared with passengers: 1 is as far. dues are paid every week. read is how many records are fetched at once. banner is the size in pixels an alliance's banner is kept at, the most letters it may take up in the store, which config/firestore.rules has too, and how finely it is saved, tried in turn until it is small enough. A logo is kept as an airline's is, by airline-rules.json",
  "joining": 50000,
  "founding": 150000,
  "dues": {"base": 2000, "perMember": 500, "perAircraft": 500},
@@ -13,6 +13,7 @@
  "codeLength": [2, 5],
  "aboutLength": 400,
  "mottoLength": 60,
+ "banner": {"w": 1200, "h": 240, "most": 160000, "qualities": [0.88, 0.75, 0.6, 0.45]},
  "colours": ["#1f5fa8", "#b07a12", "#12808a", "#6f4aa0", "#a3345b", "#2f6b3c"],
  "estimate": "Everything here is an estimate or game design"
 }

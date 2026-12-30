@@ -1,4 +1,4 @@
 /* Sizes only the Liveries page uses */
-:root { --br-plane: 1000 / 380; --br-plane-w: 60rem; --br-close: 260%; --br-step: 2.75rem; --br-tile: 13rem; --br-steps: 3; --br-badge: 6rem; --br-swatch: 2rem; --br-chip: 5.5rem; --br-count: 1.75rem; }
+:root { --br-plane: 1000 / 380; --br-plane-w: 60rem; --br-close: 260%; --br-step: 2.75rem; --br-tile: 13rem; --br-steps: 3; --br-swatch: 2rem; --br-chip: 5.5rem; --br-count: 1.75rem; }
 :root[data-size="small"] { --br-plane-w: 50rem; --br-tile: 11.5rem; }
 :root[data-layout="phone"] { --br-close: 320%; --br-tile: 9.5rem; }

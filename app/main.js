@@ -89,11 +89,12 @@ function hearAgreements(at = now()) {
 // Fetches both from the store. The airline goes on with what it knew when that can't be done.
 const lookAgreements = () => Promise.all((agreements ? [agreements.look(), alliances.look(save ? [idFor(online.cloud.account().uid, save)] : [])] : []).map((x) => x.catch((error) => { if (!error.kind) console.error(error); })));
 // The same for its alliance, and for who is in the others.
+let artSeen = '';
 function hearAlliances(at, me) {
-  const found = alliances.of(me), { groups, members, invites } = save.alliance; if (save.alliance.me === me && JSON.stringify(found) === JSON.stringify({ groups, members, invites })) return;
+  const found = alliances.of(me), { groups, members, invites } = save.alliance; if (save.alliance.me === me && JSON.stringify(found) === JSON.stringify({ groups, members, invites })) { if (artSeen !== alliances.artNow()) { artSeen = alliances.artNow(); screen?.heard?.(); } return; } artSeen = alliances.artNow();
   const done = act(save, at, world, 'alliance', (mine, copy, out) => learnAllies(world, mine, out, found, me)); if (done.problem) { console.error(done.problem); return; } Object.assign(save, done.save); keep(true); showCount(); screen?.heard?.();
 }
-const withAlliances = Object.fromEntries(['found', 'rename', 'setLogo', 'setOpen', 'ask', 'takeBack', 'invite', 'uninvite', 'accept', 'decline', 'admit', 'refuse', 'remove', 'pass', 'leave', 'look', 'logoOf'].map((what) => [what, what === 'logoOf' ? (id) => alliances.logoOf(id) : async (...given) => { const done = await alliances[what](...(what === 'look' ? [] : [save.living.me]), ...given); hearAgreements(); return done; }]));
+const withAlliances = Object.fromEntries(['found', 'rename', 'setArt', 'setOpen', 'ask', 'takeBack', 'invite', 'uninvite', 'accept', 'decline', 'admit', 'refuse', 'remove', 'pass', 'leave', 'look', 'artOf'].map((what) => [what, what === 'artOf' ? (id) => alliances.artOf(id) : async (...given) => { const done = await alliances[what](...(what === 'look' ? [] : [save.living.me]), ...given); hearAgreements(); return done; }]));
 // What the open airline can do about them. Each gives { problem } if it couldn't be done.
 const withAgreements = Object.fromEntries(['offer', 'sign', 'decline', 'takeBack', 'giveNotice', 'look'].map((what) => [what, async (...given) => { const done = await agreements[what](...(what === 'look' ? [] : [save.living.me]), ...given); hearAgreements(); return done; }]));
 // Airlines of the player's that have closed: whoever has a contract with one gets notice.

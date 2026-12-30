@@ -5,3 +5,4 @@
 /* One quiet list: what it is on the left, what you can change on the right */
 .set-list { max-width: var(--set-most); } .set-row { display: grid; grid-template-columns: var(--set-name) minmax(0, 1fr); gap: var(--s4) var(--s8); padding: var(--s6) var(--card-x); } .set-row + .set-row { border-top: var(--line-w) solid var(--line); } .set-row h2 { font-size: var(--text-l); } .set-row .lead { margin-top: var(--s1); font-size: var(--text-note); } .set-body { display: grid; gap: var(--s4); align-content: start; } .set-row.is-account { grid-template-columns: minmax(0, 1fr); } .set-list + .card { max-width: var(--set-most); }
 [data-layout="phone"] .set-row, [data-size="tablet"] .set-row { grid-template-columns: minmax(0, 1fr); padding: var(--s5) var(--card-x); }
+.set-logo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s5); } .set-logo .tail { width: var(--set-logo); height: var(--set-logo); object-fit: contain; }

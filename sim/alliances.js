@@ -35,6 +35,9 @@ export function readGroup(world, raw) {
 export const readMember = ({ id, alliance, state, at, since, left, by }) => (isAirline(id) && isAirline(alliance) && MEMBER.includes(state) && real(at) && (state !== 'member' || real(since)) && (state !== 'left' || (real(since) && real(left))) ? { airline: id, group: alliance, state, at, ...(real(since) && { since }), ...(real(left) && { left }), ...(state === 'left' && isAirline(by) && by !== id && { removed: true }) } : null);
 export const readInvite = ({ alliance, to, state, until }) => (isAirline(alliance) && isAirline(to) && INVITE.includes(state) && real(until) ? { group: alliance, to, state, until } : null);
 
+// Whether this is a banner the game made: a picture and never an address. Some browsers can only write a JPG.
+export const isBanner = ({ allianceRules: { banner } }, x) => typeof x === 'string' && x.length <= banner.most && /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(x);
+
 // ---- Who is in what ----
 export const groupCalled = (book, id) => book.groups.find((g) => g.id === id && g.state === 'open') ?? null;
 // The members of an alliance, the leader first and then who has been in longest. A player has one airline in it at most, and any past the most there can be don't count.

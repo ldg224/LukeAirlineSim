@@ -1,7 +1,9 @@
-// The airline itself (name, codes, description, home and hubs), how it is run, light or dark, backups and credits.
+// The airline itself (name, codes, description, logo, home and hubs), how it is run, light or dark, backups and credits.
 import { esc, icon, pageHead, placeName } from '../dom.js';
 import { backupOf, openBackup, wrongBackup } from '../sisters.js';
 import { segment } from '../money.js';
+import { smallPicture } from '../pictures.js';
+import { tail } from '../tail.js';
 import { bindPicker, searchAirports } from '../picker.js';
 import { checkFounding, checkTaken } from '../../sim/airline.js';
 import { airportOf } from '../../sim/demand.js';
@@ -12,12 +14,14 @@ import { typeOf } from '../../sim/fleet.js';
 export const styles = ['settings.tokens', 'settings'];
 
 export function show(root, ctx) {
-  const { world, save, fmt, keep, notice, replaceSave, now, home, redraw, theme, setTheme, online } = ctx, a = save.airline, rules = world.founding, game = world.settings.game, own = world.airlineRules, mineNow = save.company, city = (iata) => esc(placeName(airportOf(world, iata)));
+  const { world, save, fmt, keep, notice, replaceSave, now, home, redraw, theme, setTheme, online } = ctx, rules = world.founding, game = world.settings.game, own = world.airlineRules, city = (iata) => esc(placeName(airportOf(world, iata)));
+  let a = save.airline, mineNow = save.company;
   const credit = (c) => `<tr><th scope="row">${esc(c.what)}</th><td><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.who)}</a></td><td>${esc(c.licence)}</td></tr>`;
   // What it is on the left, what you can change on the right.
   const row = (name, about, body, more = '') => `<section class="set-row" ${more}><div><h2>${name}</h2>${about ? `<p class="lead">${about}</p>` : ''}</div><div class="set-body">${body}</div></section>`;
   root.innerHTML = `<div class="page">${pageHead('Settings', `${esc(a.name)} started on ${fmt.date(save.foundedAt, home.zone)} in ${city(a.began ?? home.iata)}.`)}
   <div class="card set-list"><form class="set-row" data-airline novalidate><div><h2>Your Airline</h2><p class="lead">The name and codes passengers see.</p></div><div class="set-body"><div class="form-grid"><p class="field"><label for="name">Name</label><input id="name" maxlength="${rules.name.max}" value="${esc(a.name)}"></p><p class="field"><label for="iata">Flight Code</label><input id="iata" class="code-input" maxlength="${rules.iataLength}" value="${esc(a.iata)}"></p><p class="field"><label for="icao">Radio Code</label><input id="icao" class="code-input" maxlength="${rules.icaoLength}" value="${esc(a.icao)}"></p><p class="field set-about"><label for="about">Description</label><textarea id="about" rows="4" maxlength="${own.descriptionMost}" aria-describedby="about-hint">${esc(mineNow.about ?? '')}</textarea><small class="hint" id="about-hint">What your airline is about. Up to ${fmt.whole(own.descriptionMost)} characters.</small></p></div><p class="problem" role="alert"></p><p class="actions"><button class="button" type="submit">Save Changes</button></p></div></form>
+  ${row('Logo', 'Shown beside your name in lists. A square picture with a clear background looks best.', '<div class="set-logo" data-logo-now></div>')}
   ${row('Home Base', `${city(home.iata)} (${home.iata}). New aircraft arrive here, and crews need no hotel. You can move to any airport in ${esc(world.region.countries[home.country])}, for free.`, `<div class="picker search">${icon('search')}<input id="new-home" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="new-home-list" aria-label="Find a new home base" placeholder="City, Airport or Code"><ul id="new-home-list" role="listbox" aria-label="Matching airports" hidden></ul></div><div data-move></div>`)}
   ${row('Hubs', `The airports your airline is built around, most important at the top. Up to ${fmt.whole(own.hubsMost)}.`, `<div data-hubs></div>`)}
   ${row('Fleet Numbers', `Numbers new aircraft as they join. The ones you have keep theirs.`, `<div data-numbers></div>`)}
@@ -39,6 +43,11 @@ export function show(root, ctx) {
     }
     Object.assign(a, next, { name: next.name.trim() }); mineNow.about = about; keep(); redraw(); notice('Changes saved.');
   };
+  // The logo is saved as it is chosen. Only its own row is drawn again, so a name that is typed but not saved stays there.
+  const logoRow = $('[data-logo-now]'), drawLogo = () => { const { logo } = save.airline; logoRow.innerHTML = `${tail(save.airline)}<p class="actions"><label class="button">${icon('upload')}${logo ? 'Upload New Logo' : 'Upload Logo'}<input type="file" accept="image/*" class="only-read" data-logo></label>${logo ? '<button type="button" class="button" data-no-logo>Remove Logo</button>' : ''}</p>`; };
+  const keepLogo = (picture) => { const { problem } = ctx.act('company', (_, all) => { const { logo, ...rest } = all.airline; all.airline = picture ? { ...rest, logo: picture } : rest; }); if (problem) return; a = save.airline; mineNow = save.company; drawLogo(); logoRow.querySelector('[data-logo]').focus({ preventScroll: true }); notice(picture ? 'Your logo has been saved.' : 'Your logo has been removed.'); };
+  logoRow.onclick = (e) => { if (e.target.closest('[data-no-logo]')) keepLogo(null); };
+  logoRow.onchange = async (e) => { const [file] = e.target.files; e.target.value = ''; if (!file) return; const picture = await smallPicture(file, { px: own.logoPx, most: own.logoMost, quality: own.logoQuality }); if (!root.contains(logoRow)) return; if (picture) keepLogo(picture); else notice('That picture could not be used. Try a PNG or JPG.'); }; drawLogo();
   const set = (change, said) => { const { problem } = ctx.act('company', change); if (problem) return problem; const { scrollY: top } = window, { id } = document.activeElement; redraw(); scrollTo(0, top); if (id) document.getElementById(id)?.focus({ preventScroll: true }); if (said) notice(said); return null; };
   root.querySelectorAll('[data-agents]').forEach((b) => { b.onclick = () => set((mine) => { mine.noAgents = b.dataset.agents === 'no'; }, b.dataset.agents === 'no' ? 'You sell your own tickets now.' : 'Travel agents sell your tickets now.'); });
 
