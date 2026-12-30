@@ -36,7 +36,12 @@ export const isDone = (world, a, now) => (['declined', 'withdrawn'].includes(a.s
 
 // ---- Who does what ----
 export const operatorOf = (a) => (a.terms.flier === 'from' ? a.from : a.to), carrierOf = (a) => (a.terms.flier === 'from' ? a.to : a.from), otherOf = (a, me) => (a.from === me ? a.to : a.from);
-const sameRoute = (a, b) => routeId(...a.terms.route) === routeId(...b.terms.route) && operatorOf(a) === operatorOf(b) && carrierOf(a) === carrierOf(b);
+// Every route of a contract with what one flight on it pays: [{ route, fee }]. One route is written as route and fee, and a network as routes.
+export const routesOf = (terms) => terms.routes ?? [{ route: terms.route, fee: terms.fee }];
+const idsOf = (terms) => routesOf(terms).map((x) => routeId(...x.route)), isOnly = (list) => new Set(list).size === list.length;
+// What one flight pays on average, if every route gets as many.
+export const feeOf = (terms) => { const all = routesOf(terms); return all.reduce((sum, x) => sum + x.fee, 0) / all.length; };
+const sameRoute = (a, b) => idsOf(a.terms).some((id) => idsOf(b.terms).includes(id)) && operatorOf(a) === operatorOf(b) && carrierOf(a) === carrierOf(b);
 const spansMeet = (world, a, b) => { const [p, q] = [a, b].map((x) => [mondayAt(world, x.terms.starts), overOf(world, x.terms)]); return p[0] < q[1] && q[0] < p[1]; };
 // Signed ones that count. Two players can each say yes to the other's offer for the same flying at the same moment: the one signed first counts, on both sides.
 export function counted(world, list) {
@@ -46,14 +51,17 @@ export function counted(world, list) {
 
 // ---- Terms ----
 // { route: [from, to], flier: 'from' or 'to', type, seats, flights, fee, missed, starts, weeks, opens, shuts }. flights is return trips a week, fee and missed are dollars for one flight, starts is a Monday as a day, and flights leave between the hours opens and shuts.
+// A network has routes: [{ route, fee }] in place of route and fee, flights for all of them together, and least, the return trips each of them always gets. missed is one amount for any flight.
 // Only what is known is taken over, because it comes from another player. null when any of it is wrong.
 export function readTerms(world, raw) {
-  const { terms: rules } = world.agreements, { route, flier, type, seats, flights, fee, missed, starts, weeks, opens, shuts } = raw ?? {};
-  if (!Array.isArray(route) || route.length !== 2 || !route.every((x) => typeof x === 'string' && airportOf(world, x)) || route[0] === route[1] || !['from', 'to'].includes(flier)) return null;
-  if (!canFly(world, type, route) || !within(seats, 1, world.partnerships.regional.oursMostSeats)) return null;
-  if (!rules.flights.includes(flights) || !rules.weeks.includes(weeks) || !within(fee, 1, rules.mostFee) || !within(missed, 0, Math.ceil((fee * rules.missed.most) / 100)) || !whole(starts) || mondayOf(starts) !== starts) return null;
+  const { terms: rules } = world.agreements, { route, routes, least, flier, type, seats, flights, fee, missed, starts, weeks, opens, shuts } = raw ?? {}, net = routes !== undefined, all = net ? routes : [{ route, fee }];
+  const isRoute = (x) => Array.isArray(x) && x.length === 2 && x.every((iata) => typeof iata === 'string' && airportOf(world, iata)) && x[0] !== x[1];
+  if (!Array.isArray(all) || (net && (route !== undefined || fee !== undefined || !within(all.length, 2, rules.network.mostRoutes))) || !all.every((x) => isRoute(x?.route) && within(x.fee, 1, rules.mostFee) && canFly(world, type, x.route)) || !isOnly(all.map((x) => routeId(...x.route))) || !['from', 'to'].includes(flier)) return null;
+  if (net && (!rules.network.least.includes(least) || least * all.length > flights)) return null;
+  if ( !within(seats, 1, world.partnerships.regional.oursMostSeats)) return null;
+  if (!(net ? rules.network : rules).flights.includes(flights) || !rules.weeks.includes(weeks) || !within(missed, 0, Math.ceil((feeOf({ routes: all }) * rules.missed.most) / 100)) || !whole(starts) || mondayOf(starts) !== starts) return null;
   if (!within(opens, rules.opens, rules.shuts) || !within(shuts, opens + rules.leastHours, rules.shuts)) return null;
-  return { route: [...route], flier, type, seats, flights, fee, missed, starts, weeks, opens, shuts };
+  return { ...(net ? { routes: all.map((x) => ({ route: [...x.route], fee: x.fee })), least } : { route: [...route], fee }), flier, type, seats, flights, missed, starts, weeks, opens, shuts };
 }
 // One record from the store, or null when it can't be used. at says who may be in it.
 export function readAgreement(world, raw) {
@@ -74,7 +82,7 @@ export const typesFor = (world, route) => world.aircraftTypes.types.filter((t) =
 // The usual price of one flight, and what a share of it comes to.
 export function usualFee(world, { route, type, seats }) { const km = distanceKm(...route.map((x) => airportOf(world, x)), world.astronomy); return flyingPrice(world, { seats, hours: flightHours(km, typeFacts(world, type), world.flying), flights: 1, ours: true }) / 2; }
 export const percentOf = (amount, percent) => Math.round((amount * percent) / 100);
-export const flightsAWeek = ({ flights }) => 2 * flights, weekOf = (terms) => flightsAWeek(terms) * terms.fee;
+export const flightsAWeek = ({ flights }) => 2 * flights, weekOf = (terms) => Math.round(flightsAWeek(terms) * feeOf(terms));
 
 // Why an offer can't be made, or null. list is everything the player has with others, me the airline that asks and to the one that is asked.
 // places is the same list with any that can't be read still in it, because they take up a place too.

@@ -54,8 +54,8 @@ export function paintedByOthers(world, save, day) { const seen = new Set(); retu
 // [{ brand, aircraft, flights }], with how many of its own aircraft are in each, and flights the ones others make: { by, route }, with by null for the player.
 export function brandsShown(world, save, airline) {
   const has = save.living.airlines[airline]; return (has?.brands ?? []).map((b) => {
-    const refs = new Set((has.sells ?? []).filter((x) => x.brand === b.id).map((x) => x.ref)), flights = contractsOf(world, save).filter((c) => c.flies && refs.has(c.ref)).map((c) => ({ by: null, route: c.id })), seen = new Set();
-    for (const [by, x] of Object.entries(save.living.airlines)) for (const p of x.planes) for (const leg of p.legs ?? []) if (leg.hired?.by === airline && refs.has(leg.hired.ref) && !seen.has(leg.hired.ref)) { seen.add(leg.hired.ref); flights.push({ by, route: routeId(leg.from, leg.to) }); }
+    const refs = new Set((has.sells ?? []).filter((x) => x.brand === b.id).map((x) => x.ref)), flights = contractsOf(world, save).filter((c) => c.flies && refs.has(c.ref)).flatMap((c) => c.routes.map((x) => ({ by: null, route: x.id }))), seen = new Set();
+    for (const [by, x] of Object.entries(save.living.airlines)) for (const p of x.planes) for (const leg of p.legs ?? []) { const route = routeId(leg.from, leg.to), key = `${leg.hired?.ref} ${route}`; if (leg.hired?.by === airline && refs.has(leg.hired.ref) && !seen.has(key)) { seen.add(key); flights.push({ by, route }); } }
     return { brand: brandOf(save, airline, b.id), aircraft: has.planes.filter((p) => p.brand === b.id).length, flights };
   });
 }

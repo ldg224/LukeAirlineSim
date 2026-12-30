@@ -1,6 +1,6 @@
 // Regional Brands: a name and a livery for some of the airline's flights, ones other players make for it or its own. #regional-brands/ and a number shows one of them.
 import { esc, icon, pageHead } from '../dom.js';
-import { routeName } from '../money.js';
+import { routeText } from '../contract.js';
 import { drawPlane, hasPaint, planeOf } from '../plane.js';
 import { pictureOfTheirs } from '../aircraft-picture.js';
 import { smallPicture } from '../pictures.js';
@@ -31,7 +31,7 @@ export function show(root, ctx, open) {
   }
   const chooser = (b, id, at) => at !== undefined && at !== b.id ? `<small>In ${esc(mine().list.find((x) => x.id === at).name)}</small>` : '';
   function sold(b) {
-    const list = flights(), row = (c) => { const at = mine().flights[c.ref], other = airlineOf(world, c.other); return `<li><label class="tick"><input type="checkbox" data-flights="${esc(c.ref)}" ${at === b.id ? 'checked' : ''}><span><b>${routeName(world, c.id, c.terms.route)}</b><small>Flown by ${esc(other?.name ?? 'an airline that has closed')}, ${fmt.whole(2 * c.terms.flights)} a week</small>${chooser(b, c.ref, at)}</span></label></li>`; };
+    const list = flights(), row = (c) => { const at = mine().flights[c.ref], other = airlineOf(world, c.other); return `<li><label class="tick"><input type="checkbox" data-flights="${esc(c.ref)}" ${at === b.id ? 'checked' : ''}><span><b>${esc(routeText(world, c.terms))}</b><small>Flown by ${esc(other?.name ?? 'an airline that has closed')}, ${fmt.whole(2 * c.terms.flights)} a week</small>${chooser(b, c.ref, at)}</span></label></li>`; };
     return `<section class="card side-card"><h2>Flown for You</h2>${list.length ? `<ul class="rb-list">${list.map(row).join('')}</ul><p class="dim">Sold under your code. Aircraft that mostly fly these wear the brand’s livery.</p>` : '<p class="dim">Sign a contract with another player to fly for you, and its flights are listed here.</p>'}</section>`;
   }
   function own(b) {

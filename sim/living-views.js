@@ -7,7 +7,7 @@ import { flightOn, kindOf, routeCalled, routesOf } from './living-costs.js';
 import { paintsOf } from './living-paint.js';
 import { legsOf, reallyFlown } from './players.js';
 import { wornByTheirs } from './regional-brands.js';
-import { contractsOf } from './contract-flights.js';
+import { contractsOf, isOn } from './contract-flights.js';
 import { WAYS, YOU, inShared, dayOf, fareOf, momentOn, routeOfTrip, skiesOf, yourFlights } from './living-skies.js';
 
 const add = (list, value) => { let sum = 0; for (const x of list) sum += value(x); return sum; };
@@ -56,7 +56,7 @@ function playersOn(world, save, route, day) {
 const selfRun = (world, save, route, day) => onRoute(world, save, route).flatMap(({ airline, fareTimes }) => legsOn(world, save, airline, route, day).map(({ plane, n, from, to, leaves, lands, minutes }) => ({ airline, number: `${codeOf(world, airline)}${n}`, registration: plane.registration, from, to, leaves, lands, minutes, type: plane.type, seats: kindOf(world, plane).seats, fareTimes, days: WEEK }))).sort((a, b) => a.leaves - b.leaves || (a.number < b.number ? -1 : 1));
 // One route on one day, with only what is really flown then, freighters too. In a world of real players a flight says how late it is, and one that isn't flown isn't there.
 // Flights others make for this airline have the fares it asks (yourFlights has them all together).
-const fareTimesOn = (world, save, route, day, who) => (who === save.living.me && contractsOf(world, save).some((c) => c.id === route) ? (yourFlights(world, save, day).get(routeCalled(world, route)?.n)?.percent ?? 100) / 100 : onRoute(world, save, route).find((y) => y.airline === who)?.fareTimes ?? 1);
+const fareTimesOn = (world, save, route, day, who) => (who === save.living.me && contractsOf(world, save).some((c) => isOn(c, route)) ? (yourFlights(world, save, day).get(routeCalled(world, route)?.n)?.percent ?? 100) / 100 : onRoute(world, save, route).find((y) => y.airline === who)?.fareTimes ?? 1);
 export const flightsThatDay = (world, save, route, day) => (inShared(save) ? reallyFlown(world, save, day, day).filter((x) => x.route === route && x.late !== null && (x.seats || x.freight)).map((x) => ({ ...x, fareTimes: fareTimesOn(world, save, route, day, x.for ?? x.airline) })) : flightsNow(world, save, route, day).filter((x) => x.days.includes(weekday(day))));
 // The other players' freighters in a normal week at one airport, in the shape flightsNow gives.
 export const freightersAt = (world, save, iata, day) => Object.entries(save.living?.airlines ?? {}).flatMap(([id, a]) => (a.freight ?? []).flatMap((p) => { const seen = new Set(), monday = mondayOf(day); return WEEK.flatMap((_, i) => legsOf(world, id, codeOf(world, id), p, monday + i)).filter((x) => (x.from === iata || x.to === iata) && !seen.has(x.n) && seen.add(x.n)).map(({ plane: _, route: __, ...x }) => ({ ...x, type: p.type, registration: p.registration, seats: 0, freight: true })); }));
