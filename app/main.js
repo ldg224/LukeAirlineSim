@@ -28,7 +28,7 @@ import { loadFilm, playFilm } from './film.js';
 import { showFounding } from './views/found.js';
 import { openOnline } from './online/online.js';
 import { makePlayers } from './online/players.js';
-import { makeBrandArt } from './online/brand-art.js';
+import { makeCardArt } from './online/card-art.js';
 import { makeAgreements } from './online/agreements.js';
 import { makeAlliances } from './online/alliances.js';
 import { learn } from '../sim/systems/agreements.js';
@@ -76,7 +76,7 @@ function catchUp(later = false) {
 const opening = (next) => { world.airlines = airlinesFor(world, next); return next; };
 // Puts the other players' airlines, as they are now, in the world of the open one. at is the moment it happens: for an airline that was shut that is when it was last flown, so the time since is flown among them.
 function meetPlayers(at = now()) {
-  if (!players) return; hearAgreements(at); world.met = facesIn(world, players.everyone()); if (!save || !inShared(save)) { if (!save) world.airlines = airlinesFor(world, null); return; }
+  if (!players) return; hearAgreements(at); const cards = players.everyone(); world.met = facesIn(world, cards); world.paints.clear(); for (const c of cards) if (c.paint) world.paints.set(c.id, c.paint); if (!save || !inShared(save)) { if (!save) world.airlines = airlinesFor(world, null); return; }
   if (following) return; const { others, me } = players.forSave(save); if (save.living.stamp === me.stamp && save.living.me === me.id) return;
   const before = world.airlines; world.airlines = airlinesFor(world, metBy(world, save, others, me)); const done = act(save, at, world, 'living', (_, copy, out) => meet(world, copy, out, others, me));
   if (done.problem) { world.airlines = before; console.error(done.problem); return; } Object.assign(save, done.save); keep(true); showCount(); hearAgreements(at);
@@ -263,7 +263,7 @@ try {
   sisters = makeSisters({ world, now, opening: () => following, current: () => save, swap: (next) => Object.assign(save, next), changed: (flown) => online?.changed(flown), past: (name) => { past = name; }, unread: () => notice(`Your saved airline could not be read. ${online ? 'Reload the page to try again.' : 'A copy has been kept in this browser.'}`) });
   online = await openOnline(app, { world, fmt, now, notice, newer: follow });
   sisters.again(true); save = await readSave();
-  if (online && world.players.on) { players = makePlayers({ world, cloud: online.cloud, now, saves: savesToSend, ...(world.agreements.on && { brandArt: makeBrandArt({ world, load: async (name) => { world[name] ??= await read(`data/${name}.json`); } }) }), met: async () => { if (!shownYet) return; await lookAgreements(); meetPlayers(); hearAgreements(); }, lostGates }); if (world.agreements.on) { agreements = makeAgreements({ world, cloud: online.cloud, now }); alliances = makeAlliances({ world, cloud: online.cloud, now }); } await Promise.all([players.look(), lookAgreements()]); meetPlayers(save?.advancedTo); shownYet = true; if (!save) players.closed(online.isEmpty); }
+  if (online && world.players.on) { world.paints = new Map(); players = makePlayers({ world, cloud: online.cloud, now, saves: savesToSend, cardArt: makeCardArt({ world, load: async (name) => { world[name] ??= await read(`data/${name}.json`); } }), met: async () => { if (!shownYet) return; await lookAgreements(); meetPlayers(); hearAgreements(); }, lostGates }); if (world.agreements.on) { agreements = makeAgreements({ world, cloud: online.cloud, now }); alliances = makeAlliances({ world, cloud: online.cloud, now }); } await Promise.all([players.look(), lookAgreements()]); meetPlayers(save?.advancedTo); shownYet = true; if (!save) players.closed(online.isEmpty); }
   addEventListener('hashchange', visit); app.addEventListener('pointerover', getReady);
   tapNotes(); watchForNewer({ rules: world.settings.ui.newer, canReload: () => !flying && !following && !online?.state().waiting });
   // The same airline open in another tab: follow what was done there.

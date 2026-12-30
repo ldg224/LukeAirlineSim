@@ -43,6 +43,14 @@ export function paintedSoFar(world, airline, type, { step, was }, { registration
 }
 // Whether a regional brand (sim/regional-brands.js) has a painting for a kind of aircraft.
 export const hasPaint = (world, brand, type) => Boolean(brand?.livery?.painted[planeOf(world, type)?.id]);
+// The drawing for one of another airline's aircraft.
+const theirDrawing = (world, { type, freighter }) => (freighter && planeOf(world, freighterDrawing(type)) ? freighterDrawing(type) : type);
+// Another player's aircraft in that player's own paint, or in the old paint of the airline it came from. Nothing when there is no picture of it. world.paints has what came on their cards.
+export function inTheirPaint(world, airline, aircraft, { small = true } = {}) {
+  const { wears, registration = '' } = aircraft, type = theirDrawing(world, aircraft), all = world.paints?.get(airline.id), livery = all?.liveries[wears]; if (wears === undefined) return '';
+  if (hasPaint(world, { livery }, type)) return drawPlane(world, type, livery, all.art, { registration, small, label: registration && `${registration} in the paint of ${airline.name}` });
+  return typeof wears === 'string' && world.planes.painted[wears]?.[planeOf(world, type)?.id] ? paintedFor(world, wears, type, { registration, small, label: registration && `${registration}, in the paint it came in` }) : '';
+}
 // One of the player's own aircraft as it looks today, in its box: painted, plain white, or still in the paint it came in (wears, until it is painted). Nothing if its type has no drawing.
 export function wearsNow(world, save, aircraft, { small = true } = {}) {
   const livery = liveryOf(save, aircraft.id), type = drawnAs(world, aircraft), { registration, wears, wearsDesign } = aircraft; if (!planeOf(world, type)) return '';

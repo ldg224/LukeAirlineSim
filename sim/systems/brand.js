@@ -6,8 +6,8 @@
 const HEX = /^#[0-9a-f]{6}$/i, PICTURE = /^data:image\/(png|webp);base64,[A-Za-z0-9+/=]+$/, FREIGHTER = '-freighter', has = (list, id) => list.some((x) => x.id === id), maybe = (x, test) => x === undefined || test(x);
 // A freighter has a drawing of its own, without cabin windows.
 export const freighterDrawing = (type) => `${type}${FREIGHTER}`;
-const drawn = (world, id) => has(world.aircraftTypes.types, id) || (id.endsWith(FREIGHTER) && Object.hasOwn(world.freighters.types, id.slice(0, -FREIGHTER.length)));
-const paintedOk = (world, mine, [id, p]) => drawn(world, id) && Object.hasOwn(mine.art, p.picture) && [true, false, null].includes(p.dark) && Array.isArray(p.tones) && p.tones.length > 0 && p.tones.every((c) => HEX.test(c)) && maybe(p.whole, (x) => typeof x === 'boolean');
+export const isDrawing = (world, id) => has(world.aircraftTypes.types, id) || (id.endsWith(FREIGHTER) && Object.hasOwn(world.freighters.types, id.slice(0, -FREIGHTER.length)));
+const paintedOk = (world, mine, [id, p]) => isDrawing(world, id) && Object.hasOwn(mine.art, p.picture) && [true, false, null].includes(p.dark) && Array.isArray(p.tones) && p.tones.length > 0 && p.tones.every((c) => HEX.test(c)) && maybe(p.whole, (x) => typeof x === 'boolean');
 const liveryOk = (world, mine, l) => Number.isInteger(l.id) && typeof l.name === 'string' && l.name.length <= world.liveries.most.name
   && maybe(l.painted, (x) => Object.entries(x).every((p) => paintedOk(world, mine, p))) && maybe(l.registration, (r) => typeof r.show === 'boolean' && (r.colour === null || HEX.test(r.colour)));
 export const isColour = (x) => typeof x === 'string' && HEX.test(x);
@@ -28,6 +28,8 @@ export const brand = {
 };
 
 export const liveryOf = ({ brand: mine }, aircraft) => mine?.liveries.find((l) => l.id === (mine.own[aircraft] ?? mine.fleet)) ?? null;
+// What others are told an aircraft wears: the number of one of the player's liveries, the airline whose old paint it is still in, or nothing for plain white.
+export const wearsToTell = (save, p) => (p.wears === undefined ? liveryOf(save, p.id)?.id : p.wears === 'you' ? p.wearsDesign : p.wears) ?? undefined;
 // Which of the player's aircraft wear a livery.
 export const wearing = (save, id) => save.fleet.filter((a) => liveryOf(save, a.id)?.id === id);
 const tidy = (mine) => { const used = mine.liveries.flatMap((l) => Object.values(l.painted).map((p) => p.picture)); mine.art = Object.fromEntries(Object.entries(mine.art).filter(([id]) => used.includes(id))); };

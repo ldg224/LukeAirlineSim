@@ -6,7 +6,7 @@ import { airportOf, routeId } from './demand.js';
 import { flightOn, kindOf, routeCalled, routesOf } from './living-costs.js';
 import { paintsOf } from './living-paint.js';
 import { legsOf, reallyFlown } from './players.js';
-import { wornByTheirs } from './regional-brands.js';
+import { soldBrand, wornByTheirs } from './regional-brands.js';
 import { contractsOf, isOn } from './contract-flights.js';
 import { WAYS, YOU, inShared, dayOf, fareOf, momentOn, routeOfTrip, skiesOf, yourFlights } from './living-skies.js';
 
@@ -90,7 +90,7 @@ export function planesAt(world, save, id, now) {
   if (inShared(save)) {
     const day = Math.floor(now / DAY), all = new Map(), as = (f) => f && { number: f.number, from: f.from, to: f.to, type: f.type, leavesAt: f.outAt, landsAt: f.inAt };
     for (const f of reallyFlown(world, save, day - 2, day + 2, id)) if (f.late !== null) all.set(f.plane, [...(all.get(f.plane) ?? []), f]);
-    return [...save.living.airlines[id].planes, ...(save.living.airlines[id].freight ?? [])].map((plane) => { const brand = wornByTheirs(world, save, id, plane), flights = (all.get(plane) ?? []).sort((a, b) => a.outAt - b.outAt), at = flights.findLastIndex((f) => f.outAt <= now), last = flights[at]; return { registration: plane.registration, type: plane.type, builtAt: plane.built, hours: plane.hours, at: last?.to ?? plane.at, flight: last && last.inAt > now ? as(last) : null, next: as(flights[at + 1]) ?? null, ...(brand && { brand }) }; });
+    return [...save.living.airlines[id].planes, ...(save.living.airlines[id].freight ?? [])].map((plane) => { const brand = wornByTheirs(world, save, id, plane), flights = (all.get(plane) ?? []).sort((a, b) => a.outAt - b.outAt), at = flights.findLastIndex((f) => f.outAt <= now), last = flights[at]; return { registration: plane.registration, type: plane.type, builtAt: plane.built, hours: plane.hours, at: last?.to ?? plane.at, flight: last && last.inAt > now ? as(last) : null, next: as(flights[at + 1]) ?? null, ...(brand && { brand, sold: Boolean(soldBrand(world, save, plane)) }), ...(plane.wears !== undefined && { wears: plane.wears }), ...(plane.freighter && { freighter: true }) }; });
   }
   const paints = paintsOf(world, save, id);
   return save.living.airlines[id].planes.map((plane) => {

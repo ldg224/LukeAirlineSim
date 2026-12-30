@@ -35,9 +35,11 @@ function wornToday(world, save) {
 // The brand one of the player's aircraft wears for another airline, or null while it wears the player's own paint.
 export function wornFor(world, save, plane) { if (!save.agreements?.list.length || !save.living?.me) return null; const x = wornToday(world, save).get(plane.id); return x ? brandOf(save, x.by, saidOf(save, x.by, x.ref)?.brand) : null; }
 // The same for an aircraft on somebody else's card, which may also be in a brand of its own airline.
-export function wornByTheirs(world, save, airline, plane) {
+export const wornByTheirs = (world, save, airline, plane) => soldBrand(world, save, plane) ?? brandOf(save, airline, plane.brand);
+// The brand it flies for another airline in, or null.
+export function soldBrand(world, save, plane) {
   const count = new Map(); let all = 0; for (const { days, hired } of plane.legs ?? []) { all += days.length; if (hired?.by) { const x = count.get(hired.ref) ?? { ref: hired.ref, by: hired.by, flights: 0 }; x.flights += hired.days.length; count.set(hired.ref, x); } }
-  const most = mostFor(world, all, [...count.values()]); return (most && brandOf(save, most.by, saidOf(save, most.by, most.ref)?.brand)) ?? brandOf(save, airline, plane.brand);
+  const most = mostFor(world, all, [...count.values()]); return most ? brandOf(save, most.by, saidOf(save, most.by, most.ref)?.brand) : null;
 }
 
 // ---- What others are told ----
