@@ -11,7 +11,7 @@ import { layoutCalled } from './cabin.js';
 import { craftOf, typeOf } from './fleet.js';
 import { flightOn, kindOf, routeCalled } from './living-costs.js';
 import { YOU, hiredWeek, inShared, yourFlights } from './living-skies.js';
-import { numberHired, contractsOf, isMade, keyOf, normalWeek, weeksOf } from './contract-flights.js';
+import { hiredLook, numberHired, contractsOf, isMade, keyOf, normalWeek, weeksOf } from './contract-flights.js';
 import { playerWeek } from './world.js';
 import { isLogo } from './systems/company.js';
 import { isColour, isPainting } from './systems/brand.js';
@@ -199,7 +199,7 @@ export function meet(world, save, out, raw, { id: me, sent = {}, told = {}, kin 
   const cards = joinHired(world, raw, me, signed, hired);
   const living = save.living = structuredClone(save.living), { day } = living, here = new Map(cards.map((c) => [c.id, c])), yours = new Set(openRoutes(save).map((r) => r.id)), touched = new Set(), first = !living.met, tell = (kind, airline, more = {}) => living.moves.push({ day, airline, kind, ...more });
   const next = { ...living.airlines }, gone = { ...living.past }; living.met = true;
-  const flying = (a, id) => a?.routes[id], differs = (a, b) => ['fare', 'flights', 'seats', 'pull'].some((key) => a?.[key] !== b?.[key]);
+  const looked = hiredLook(world, save), flying = (a, id) => a?.routes[id], differs = (a, b) => ['fare', 'flights', 'seats', 'pull'].some((key) => a?.[key] !== b?.[key]);
   for (const id of Object.keys(next)) if (!here.has(id)) { for (const r of Object.keys(next[id].routes)) if (yours.has(r)) touched.add(r); gone[id] = faceOnly(next[id].face); tell('closed', id, { because: { id: 'player', facts: {} } }); delete next[id]; }
   for (const { id, face, planes, freight, week, turns, routes, awake, weeks, rounds, contracts, byYou, brands, sells } of cards) {
     const was = next[id]; if (!was && !first) tell('started', id, { because: { id: 'player', facts: {} } });
@@ -219,6 +219,7 @@ export function meet(world, save, out, raw, { id: me, sent = {}, told = {}, kin 
     for (const c of [...cards, ...kin].sort((a, b) => (a.id < b.id ? 1 : -1))) for (const x of c.gates ?? []) if (!had.has(gateKey(x.at, x.gate))) moved[gateKey(x.at, x.gate)] = c.id; save.gates.moved = moved;
   }
   if (save.agreements) save.agreements = { ...save.agreements, numbers: numberHired(world, save) };
+  const look = hiredLook(world, save); for (const id of new Set([...looked.keys(), ...look.keys()])) if (looked.get(id) !== look.get(id)) touched.add(id);
   refresh(world, save, save.advancedTo, taken); tableAgain(save); if (touched.size) out.resell(...touched); return {};
 }
 // What is still said of an airline that is gone, so that old news and old ladders can name it.

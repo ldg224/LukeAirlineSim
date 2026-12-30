@@ -2,7 +2,7 @@
 import { DAY, HOUR, MINUTE, WEEK, localAt, momentOf, weekday } from './clock.js';
 import { airlineOf, airlinesOn, flightsOnDate, typeOf, weekOf } from './airlines.js';
 import { airportOf, isAbroad, leavingAppeal, routeId } from './demand.js';
-import { bookedBy, hiredSales, marketAt } from './live.js';
+import { bookedBy, hiredOn, hiredSales, marketAt } from './live.js';
 import { outlook } from './network.js';
 import { cabinOf } from './rival-planes.js';
 import { usualTimes } from './service.js';
@@ -10,6 +10,7 @@ import { distanceKm } from './geo.js';
 import { fareInTrip, tripsFrom } from './connections.js';
 import { typeOf as typeFlown } from './fleet.js';
 import { idOf } from './systems/sisters.js';
+import { hiredWays } from './contract-flights.js';
 
 const add = (list, value) => list.reduce((n, x) => n + value(x), 0);
 // How many of a flight's passengers have booked this long before it leaves.
@@ -50,7 +51,7 @@ function mine(world, save, from, to, day, airline = null) {
 
 // Flights others make for this airline, with how many people each is likely to have.
 function hired(world, save, from, to, day, list) {
-  const some = list.filter((f) => !f.airline); if (!some.length) return []; const sold = hiredSales(world, save, [from, to], day).filter((x) => x.from === from);
+  const some = list.filter((f) => !f.airline); if (!some.length) return []; const sold = hiredSales(world, save, [[from, to]], day).filter((x) => x.from === from);
   return some.map((f) => { const same = sold.filter((x) => x.ref === f.ref); return { ...f, people: same.length ? Math.min(f.seats, add(same, (x) => x.people) / same.length) : 0 }; });
 }
 // Every flight straight there that day. others are the saves of the player's other airlines. people is how many are likely to be on board, and share is that part of everyone flying the route that day.
@@ -66,14 +67,15 @@ export function straightThere(world, save, from, to, day, now, others = []) {
   return list.map((f) => { const { pull: _, flight: __, cabins: ___, ...rest } = f; return { ...rest, legs: [rest], share: total ? f.people / total : 0, left: free(f) }; });
 }
 
-// The player's own trips with changes, by the same rules the game sells them (sim/connections.js). Only the last cabin of each flight is sold on them, at one price.
+// The player's own trips with changes, by the same rules the game sells them (sim/connections.js), also on flights others make for this airline. Only the last cabin of each flight is sold on them, at one price.
 function mineWithChanges(world, save, from, to, day, now, airline = null) {
   const dayOf = (f) => localAt(f.leavesAt, airportOf(world, f.from).zone).day, economy = world.cabin.classes.at(-1).id, rows = new Map();
-  const flights = save.flights.filter((f) => f.seats && !f.left).map((f) => ({ ...f, leavesAt: f.plannedLeavesAt, landsAt: f.plannedLandsAt })); if (!flights.length) return [];
-  const legOf = (f) => { const key = `${f.from} ${f.to} ${dayOf(f)}`; if (!rows.has(key)) rows.set(key, straightThere(world, save, f.from, f.to, dayOf(f), now)); return rows.get(key).find((x) => x.id === f.id); };
-  return tripsFrom(world, airportOf(world, save.airline.home).country, flights, flights.filter((f) => f.from === from && dayOf(f) === day)).filter((way) => way.length > 1 && way.at(-1).to === to).map((way) => {
-    const legs = way.map(legOf), kinds = way.map((f) => f.cabins?.at(-1).id ?? economy), kind = kinds.includes(economy) ? economy : kinds[0];
-    return { airline, legs, number: legs[0].number, from, to, leavesAt: way[0].leavesAt, landsAt: way.at(-1).landsAt, waits: way.slice(1).map((f, i) => f.leavesAt - way[i].landsAt), left: { [kind]: Math.min(...legs.map((x, i) => x.left[kinds[i]])) }, share: null, fares: { [kind]: Math.round(add(way, (f) => fareInTrip(world, f, f.cabins?.at(-1).fare ?? f.each ?? f.fare))) } };
+  const flights = save.flights.filter((f) => f.seats && !f.left).map((f) => ({ ...f, leavesAt: f.plannedLeavesAt, landsAt: f.plannedLandsAt }));
+  for (const way of hiredWays(world, save, day - 1, day + WEEK.length)) for (let d = day - 1; d <= day + 2; d++) flights.push(...hiredOn(world, save, ...way.split('-'), d).filter((f) => f.leavesAt > now)); if (!flights.length) return [];
+  const legOf = (f) => { const key = `${f.from} ${f.to} ${dayOf(f)}`; if (!rows.has(key)) rows.set(key, straightThere(world, save, f.from, f.to, dayOf(f), now)); return rows.get(key).find((x) => (f.hired ? x.ref === f.hired && x.leavesAt === f.leavesAt : x.id === f.id)); };
+  return tripsFrom(world, airportOf(world, save.airline.home).country, flights, flights.filter((f) => f.from === from && dayOf(f) === day)).filter((way) => way.length > 1 && way.at(-1).to === to).map((way) => [way, way.map(legOf)]).filter(([, legs]) => legs.every(Boolean)).map(([way, legs]) => {
+    const kinds = way.map((f) => f.cabins?.at(-1).id ?? economy), kind = kinds.includes(economy) ? economy : kinds[0];
+    return { airline, legs, number: legs[0].number, from, to, leavesAt: way[0].leavesAt, landsAt: way.at(-1).landsAt, waits: way.slice(1).map((f, i) => f.leavesAt - way[i].landsAt), left: { [kind]: Math.min(...legs.map((x, i) => x.left[kinds[i]] ?? Object.values(x.left).at(-1))) }, share: null, fares: { [kind]: Math.round(add(way, (f) => fareInTrip(world, f, f.cabins?.at(-1).fare ?? f.each ?? f.fare))) } };
   });
 }
 // One change of plane, on one of the other airlines all the way. People don't change onto another airline's ticket, or go far out of their way.

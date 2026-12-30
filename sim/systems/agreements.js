@@ -16,9 +16,9 @@ const inPlace = (all, list) => Object.fromEntries(Object.entries(all).filter(([r
 // What yesterday's flights for this airline sold, by contract and day: { flights, seats, people, sales }, with sales after what airports charge for each passenger.
 function sellYesterday(world, save, mine, day) {
   const due = contractsOf(world, save).filter((c) => !c.flies && covers(c, day) && !mine.sold[c.ref]?.[day]), refs = new Set(due.map((c) => c.ref)), routes = new Map(due.flatMap((c) => c.routes.map((x) => [x.id, x.route])));
-  for (const ends of routes.values()) {
-    const abroad = isAbroad(world, ...ends.map((x) => airportOf(world, x)));
-    for (const x of hiredSales(world, save, ends, day)) if (refs.has(x.ref)) { const all = (mine.sold[x.ref] ??= {}), d = (all[day] ??= { flights: 0, seats: 0, people: 0, sales: 0 }); d.flights += 1; d.seats += x.seats; d.people += x.people; d.sales += x.sales - x.people * headCharges(world, airportOf(world, x.from), abroad, day * DAY); }
+  if (!routes.size) return;
+  for (const x of hiredSales(world, save, [...routes.values()], day)) {
+    if (refs.has(x.ref)) { const abroad = isAbroad(world, ...[x.from, x.to].map((y) => airportOf(world, y))), all = (mine.sold[x.ref] ??= {}), d = (all[day] ??= { flights: 0, seats: 0, people: 0, sales: 0 }); d.flights += 1; d.seats += x.seats; d.people += x.people; d.sales += x.sales - x.people * headCharges(world, airportOf(world, x.from), abroad, day * DAY); }
   }
 }
 // The weeks that are over, each once: they are written down in the same save as the money. The operator counts its own flights. The carrier goes by that count, on the operator's card, and waits for it. When the operator's airline is gone nobody pays anything.

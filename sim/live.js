@@ -14,7 +14,7 @@ import { cabinsOn, seatBooked } from './seating.js';
 import { foldDays } from './days.js';
 import { reopened } from './open-routes.js';
 import { cutShort } from './shorter.js';
-import { contractFor, feeFor, hiredFlights } from './contract-flights.js';
+import { contractFor, feeFor, hiredFlights, hiredWays } from './contract-flights.js';
 import { kindOf } from './living-costs.js';
 import { flightHours } from './geo.js';
 import { filledNow, isLiving, marketNow } from './living.js';
@@ -112,14 +112,16 @@ export function hiredOn(world, save, from, to, day, at = (minutes) => momentOf(d
   return hiredFlights(world, save, from, to, day).map(({ c, plane, leg }) => {
     const { craft } = kindOf(world, plane), leavesAt = at(leg.at), market = marketOf(world, from, to), minutes = leg.mins ?? Math.round(flightHours(market.km, craft, world.flying) * 60), landsAt = leavesAt + minutes * MINUTE, route = save.routes.find((r) => r.id === id && !r.closed && save.timetables.some((t) => t.legs.some((x) => x.days.length && routeId(x.from, x.to) === id)));
     const fare = route ? fareFor(world, save, route, from, day) : Math.round((market.fare(here, leavesAt) * hiredPercent(save, id)) / 100), sway = swayOf(world, save, { from, to, day, at: leavesAt, craft });
-    return { n: `${c.ref} ${leg.n}`, id: `${c.ref} ${leg.n} ${day}`, hired: c.ref, from, to, day, pay: effectOn(world, save, craft, from, to).fare + sway.pay, times: sway.times, cabins: cabinsOn(world, save, craft, id, fare, sway.pay), seats: craft.seats, leaves: leg.at, lands: localAt(landsAt, there.zone).minutes, fare, hours: minutes / 60, km: market.km, abroad: market.abroad, leavesAt, landsAt };
+    return { n: `${c.ref} ${leg.n}`, number: leg.n, id: `${c.ref} ${leg.n} ${day}`, hired: c.ref, from, to, day, pay: effectOn(world, save, craft, from, to).fare + sway.pay, times: sway.times, cabins: cabinsOn(world, save, craft, id, fare, sway.pay), seats: craft.seats, leaves: leg.at, lands: localAt(landsAt, there.zone).minutes, fare, hours: minutes / 60, km: market.km, abroad: market.abroad, leavesAt, landsAt };
   });
 }
-// What those flights sell on one day, both ways of a route together: [{ ref, from, seats, people, sales }]. Luck is averaged out.
-export function hiredSales(world, save, ends, day) {
-  const book = dayBook(world, save); return [ends, [...ends].reverse()].flatMap(([from, to]) => {
-    const { mine } = book.on(from, to, day), want = book.want(from, to, day);
-    return mine.filter((x) => x.hired).map((x) => { const by = want.get(x.n)?.by ?? {}, sold = x.cabins.map((c) => Math.min(c.seats, by[c.id] ?? 0)); return { ref: x.hired, from, seats: x.seats, people: sold.reduce((sum, n) => sum + n, 0), sales: x.cabins.reduce((sum, c, i) => sum + sold[i] * c.fare, 0) }; });
+// What those flights sell on one day, both ways of every route in routes, each as its two ends: [{ ref, from, to, seats, people, joined, sales }]. Luck is averaged out.
+// joined are the people who change planes, to or from any other flight this airline sells. They only get what is left in the last cabin.
+export function hiredSales(world, save, routes, day) {
+  const book = dayBook(world, save), list = routes.flatMap((ends) => [ends, [...ends].reverse()]).flatMap(([from, to]) => book.on(from, to, day).mine.filter((x) => x.hired)), joins = joinsOn(world, save, list, book);
+  return list.map((x) => {
+    const by = book.want(x.from, x.to, day).get(x.n)?.by ?? {}, sold = x.cabins.map((c) => Math.min(c.seats, by[c.id] ?? 0)), join = joins?.on.get(x.id), joined = join && x.cabins.length ? Math.min(join.want, x.cabins.at(-1).seats - sold.at(-1)) : 0;
+    return { ref: x.hired, from: x.from, to: x.to, seats: x.seats, people: sold.reduce((sum, n) => sum + n, joined), joined, sales: x.cabins.reduce((sum, c, i) => sum + sold[i] * c.fare, joined ? joined * join.each : 0) };
   });
 }
 const straightOn = (world, save, from, to, at, day) => { const market = marketAt(world, save, from, to, at, day); return { market, usual: market.fare(airportOf(world, from), at) }; };
@@ -136,14 +138,16 @@ function dayBook(world, save) {
   return { on, want };
 }
 // Who changes on to these flights from the airline's others, or the other way round: { trips, on }, or null when no two flights meet. It goes by the weeks, not by what is on sale, so a flight sells the same whichever day the next one opens.
+// Flights others make for this airline are its own to sell, so people change to and from those too. The ones it makes for others aren't: they have no seats here.
 function joinsOn(world, save, flights, book) {
-  const pairs = [...new Set([...save.timetables, ...save.queued].filter((t) => !onlyFreight(save, t)).flatMap((t) => t.legs.filter((x) => x.days.length).map((x) => `${x.from}-${x.to}`)).concat(save.flights.filter((f) => f.seats && waiting(f)).map((f) => `${f.from}-${f.to}`)))].map((x) => x.split('-'));
-  if (!flights.length || !canChange(pairs)) return null;
-  const span = world.connections.longestHours * HOUR, times = flights.map((f) => f.plannedLeavesAt), [from, until] = [Math.min(...times) - 2 * span, Math.max(...times) + span], all = [];
-  for (let day = Math.floor(from / DAY) - 1; day <= Math.floor((until + span) / DAY) + 1; day++) for (const [a, b] of pairs) all.push(...book.on(a, b, day).mine.filter((x) => !x.hired));
+  if (!flights.length) return null; const span = world.connections.longestHours * HOUR, times = flights.map((f) => f.plannedLeavesAt ?? f.leavesAt), [from, until] = [Math.min(...times) - 2 * span, Math.max(...times) + span], [first, last] = [Math.floor(from / DAY) - 1, Math.floor((until + span) / DAY) + 1];
+  // What a hired flight sold is worked out the day after, when the flights it met may have left already.
+  const past = flights.some((f) => f.hired), pairs = [...new Set([...save.timetables, ...save.queued].filter((t) => !onlyFreight(save, t)).flatMap((t) => t.legs.filter((x) => x.days.length).map((x) => `${x.from}-${x.to}`)).concat(save.flights.filter((f) => f.seats && (waiting(f) || (past && f.plannedLeavesAt >= from))).map((f) => `${f.from}-${f.to}`), hiredWays(world, save, first, last + 1)))].map((x) => x.split('-'));
+  if (!canChange(pairs)) return null; const all = [];
+  for (let day = first; day <= last; day++) for (const [a, b] of pairs) all.push(...book.on(a, b, day).mine);
   return joinUp(world, airportOf(world, save.airline.home).country, { flights: all, firsts: all.filter((f) => f.leavesAt >= from && f.leavesAt <= until), only: new Set(flights.map((f) => f.id)),
     straight: (a, b, first) => { const { mine, market, usual } = book.on(a, b, first.day); return market ? { mine, market, usual } : { mine, ...straightOn(world, save, a, b, first.leavesAt, first.day) }; },
-    room: (f) => { const last = f.cabins.at(-1), want = book.want(f.from, f.to, f.day).get(f.n); return last ? last.seats - Math.min(last.seats, (want?.by?.[last.id] ?? 0) * luckOf(world, save, f)) : 0; } });
+    room: (f) => { const last = f.cabins.at(-1), want = book.want(f.from, f.to, f.day).get(f.n); return last ? last.seats - Math.min(last.seats, (want?.by?.[last.id] ?? 0) * (f.hired ? 1 : luckOf(world, save, f))) : 0; } });
 }
 // The trips people make with one flight on the way, busiest first: [{ way, people }].
 export const tripsWith = (world, save, f) => { const joins = joinsOn(world, save, [f], dayBook(world, save)); return (joins?.trips ?? []).filter((t) => t.way.some((x) => x.id === f.id) && t.people > 0).map(({ way, people }) => ({ way, people })).sort((a, b) => b.people - a.people); };

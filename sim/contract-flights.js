@@ -73,6 +73,13 @@ export function hiredLegs(save, c, from, to, day) {
   const name = weekday(day), all = (save.living.airlines[c.other]?.planes ?? []).flatMap((plane) => (plane.legs ?? []).filter((leg) => leg.from === from && leg.to === to && leg.hired?.ref === c.ref && leg.hired.days.includes(name) && !plane.off?.some((x) => x.n === leg.n && x.day === day)).map((leg) => ({ c, plane, leg })));
   return all.slice(0, c.terms.flights);
 }
+// Every way that somebody flies for this airline on some day from one until another, as "MEL-SYD".
+export const hiredWays = (world, save, from, until) => [...new Set(contractsOf(world, save).filter((c) => !c.flies && c.first < until && c.last > from).flatMap((c) => waysOf(c).map((way) => way.join('-'))))];
+// What each route's flights for this airline look like now, by route, so that a change on the operator's card can be seen. People change planes between them and the airline's own flights, so those then sell again.
+export function hiredLook(world, save) {
+  const out = new Map(); for (const c of contractsOf(world, save)) if (!c.flies) for (const { plane, leg } of legsUnder(save, c)) { const id = routeId(leg.from, leg.to), all = out.get(id) ?? []; all.push([c.ref, plane.type, plane.cabin, leg, plane.off?.filter((x) => x.n === leg.n) ?? []]); out.set(id, all); }
+  return new Map([...out].map(([id, all]) => [id, JSON.stringify(all)]));
+}
 // How many of its flights a week go on each route of a contract, there and back, as the operator's card says.
 export const givenTo = (save, c) => c.routes.map(({ id }) => legsUnder(save, c).reduce((sum, { leg: x }) => sum + (routeId(x.from, x.to) === id ? x.hired.days.length : 0), 0));
 // The kinds of aircraft that fly under a contract, on one of its routes or on all of them.

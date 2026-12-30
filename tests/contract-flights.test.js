@@ -64,7 +64,7 @@ test('passengers and full flights are the carrier’s, and being on time counts 
   assert.ok(op.living.table.at(-1).places.find((p) => p.airline === 'you').people < ca.living.table.at(-1).places.find((p) => p.airline === 'you').people);
 });
 test('a dearer fare sells fewer seats, and the carrier’s own flights share the same people', () => {
-  const { ca } = play(both(), 2), people = (save) => hiredSales(at(save), save, ROUTE, starts + 3).reduce((n, x) => n + x.people, 0), dear = structuredClone(ca); dear.agreements.fares = { [ID]: 200 }; assert.ok(people(ca) > 0); assert.ok(people(dear) < people(ca)); assert.equal(hiredSales(at(ca), ca, ROUTE, starts + 3).length, 4);
+  const { ca } = play(both(), 2), people = (save) => hiredSales(at(save), save, [ROUTE], starts + 3).reduce((n, x) => n + x.people, 0), dear = structuredClone(ca); dear.agreements.fares = { [ID]: 200 }; assert.ok(people(ca) > 0); assert.ok(people(dear) < people(ca)); assert.equal(hiredSales(at(ca), ca, [ROUTE], starts + 3).length, 4);
 });
 test('the forecast of a contract route is the fees less what the flights cost', () => { const { op } = play(both(), 3), week = weekByRoute(at(op), op, op.advancedTo).find((x) => x.route.id === ID).week; assert.equal(week.sold, 0); assert.equal(week.made.partners, 28 * fee); assert.equal(week.flights, 28); assert.ok(Number.isFinite(week.profit) && week.sums.fuel > 0); });
 test('an airport counts each flight once, under the airline that sells its seats', () => {
