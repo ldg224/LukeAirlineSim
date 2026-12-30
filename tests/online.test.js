@@ -89,6 +89,7 @@ function fakeFirebase() {
     if (url.startsWith(rules.addresses.tokens)) return answer(200, { id_token: 'id2', refresh_token: 'r1', expires_in: '3600' });
     const sent = JSON.parse(body);
     if (what === 'signInWithPassword') return sent.password === 'rightpass' ? answer(200, { localId: 'me', email: sent.email, idToken: 'id1', refreshToken: 'r1', expiresIn: '3600' }) : answer(400, { error: { code: 400, message: 'INVALID_LOGIN_CREDENTIALS' } });
+    if (what === 'signUp') return sent.email === 'taken@example.com' ? answer(400, { error: { code: 400, message: 'EMAIL_EXISTS' } }) : answer(200, { localId: 'fresh', email: sent.email, idToken: 'id1', refreshToken: 'r1', expiresIn: '3600' });
     if (what === 'runQuery') return answer(200, [{ readTime: 'now' }]);
     if (what === 'batchGet') fire.asked += sent.documents.length;
     if (what === 'batchGet') return answer(200, sent.documents.map((name) => (docs.has(name) ? { found: docs.get(name) } : { missing: name })));
@@ -139,6 +140,10 @@ test('a lost connection carries on where it stopped, and a piece that isn’t ri
   // Another device saves while this one is still fetching.
   const slow = makeCloud({ rules, now: () => 0, fetch: fire.fetch }); slow.use({ uid: 'me', refresh: 'r1' }); await cloud.save('me', stamped(textOf(rowsOf(20000, 7)), 's2'), head); await assert.rejects(slow.load('me', head), { kind: 'changed' });
   const newest = await cloud.head('me'), [name] = [...fire.docs.keys()].filter((x) => x.includes('/parts/')); fire.docs.get(name).fields.data.bytesValue = await squash('not what was sent'); await assert.rejects(slow.load('me', newest, { whole: true }), { kind: 'broken' }); fire.docs.get(name).fields.data.bytesValue = 'AAAA'; await assert.rejects(slow.load('me', newest, { whole: true }), { kind: 'broken' }); fire.docs.delete(name); await assert.rejects(slow.load('me', newest, { whole: true }), { kind: 'broken' });
+});
+test('a new account is signed in straight away, and an email address that has one already says so', async () => {
+  const fire = fakeFirebase(), cloud = makeCloud({ rules, now: () => 0, fetch: fire.fetch }); await assert.rejects(cloud.signUp('taken@example.com', 'rightpass'), { kind: 'wrong', message: 'Another account already uses that email address.' }); assert.equal(cloud.account(), null);
+  assert.deepEqual(await cloud.signUp(' new@example.com ', 'rightpass'), { uid: 'fresh', email: 'new@example.com', refresh: 'r1' }); assert.equal(await cloud.head('fresh'), null); assert.deepEqual(fire.log, ['signUp', 'signUp', 'batchGet']);
 });
 test('a wrong password, no internet and a cancelled account each say so', async () => {
   const cloud = makeCloud({ rules, now: () => 0, fetch: fakeFirebase().fetch }); await assert.rejects(cloud.signIn('a@b.c', 'nope'), { kind: 'wrong' }); await assert.rejects(cloud.head('me'), { kind: 'signed-out' });

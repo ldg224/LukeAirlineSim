@@ -49,6 +49,12 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
     account = { uid: got.localId, email: got.email, refresh: got.refreshToken }; hold(got.idToken, got.expiresIn);
     return account;
   }
+  // A new account is signed in straight away.
+  async function signUp(email, password) {
+    const got = await accounts('signUp', { email: email.trim(), password, returnSecureToken: true });
+    account = { uid: got.localId, email: got.email, refresh: got.refreshToken }; hold(got.idToken, got.expiresIn);
+    return account;
+  }
   // Anything that changes the account asks for the password again, because the browser may have been left open.
   const sure = async (password) => { await signIn(account.email, password); return token.id; };
 
@@ -101,7 +107,7 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
   return {
     // The free allowance starts again at midnight where Firebase counts its days.
     limitEnds() { const at = now(), [hours, minutes] = new Intl.DateTimeFormat('en-GB', { timeZone: rules.limitZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at).split(':').map(Number); return at + ((24 - hours) * 60 - minutes) * 60 * 1000; },
-    use: (kept) => { account = kept; token = null; }, account: () => account, signIn,
+    use: (kept) => { account = kept; token = null; }, account: () => account, signIn, signUp,
     forgot: (email) => accounts('sendOobCode', { requestType: 'PASSWORD_RESET', email: email.trim() }),
     // The links in emails. finish does whatever the link was for, except a new password, which the player has to type.
     finish: (code) => accounts('update', { oobCode: code }),

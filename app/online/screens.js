@@ -12,8 +12,8 @@ export const drawFields = (fields) => fields.map(fieldFor).join('');
 export function checkFields(values, least) {
   if ('email' in values && !/^\S+@\S+\.\S+$/.test(values.email.trim())) return ['email', 'Type your email address, such as name@example.com.'];
   if ('password' in values && !values.password) return ['password', 'Type your password.'];
-  if ('next' in values && values.next.length < least) return ['next', `Use at least ${least} characters for the new password.`];
-  if ('again' in values && values.again !== values.next) return ['again', 'The two new passwords are not the same.'];
+  if ('next' in values && values.next.length < least) return ['next', `Use at least ${least} characters for the password.`];
+  if ('again' in values && values.again !== values.next) return ['again', 'The two passwords are not the same.'];
   return null;
 }
 // Runs a form: checks it, shows what went wrong beside the button, and stops it being sent twice.
@@ -32,9 +32,9 @@ export function runForm(form, { least, send, done }) {
 export function makeScreens(root, { world, fmt, rules, cloud, factsOf, download }) {
   const least = rules.passwordMin, name = world.settings.game.name;
   // One screen beside its photo, with the same look as starting an airline.
-  function page({ title, lead, body, foot = '' }) {
+  function page({ title, lead, body }) {
     document.title = `${title} - ${name}`;
-    root.innerHTML = `<main class="found">${photo(world.photos[rules.photo], 'found-photo')}<div class="found-form">${logo(name)}<h1 tabindex="-1">${title}</h1>${lead ? `<p class="lead">${lead}</p>` : ''}${body}<p class="hint on-foot">${foot}<button type="button" class="text-button" data-privacy>Privacy</button></p></div></main>`;
+    root.innerHTML = `<main class="found">${photo(world.photos[rules.photo], 'found-photo')}<div class="found-form">${logo(name)}<h1 tabindex="-1">${title}</h1>${lead ? `<p class="lead">${lead}</p>` : ''}${body}<p class="hint on-foot"><button type="button" class="text-button" data-privacy>Privacy</button></p></div></main>`;
     root.querySelector('[data-privacy]').onclick = () => showPrivacy(world); scrollTo(0, 0);
     return root.querySelector('.found-form');
   }
@@ -43,12 +43,20 @@ export function makeScreens(root, { world, fmt, rules, cloud, factsOf, download 
   async function signIn({ said = '', email = '' } = {}) {
     const here = await factsOf();
     return new Promise((done) => {
-      const box = page({ title: 'Sign In', lead: said || 'Your airline is kept in your account, so you can run it from any computer or phone.', foot: 'Accounts are given out by the game’s owner. ',
-        body: `${here ? `<p class="on-note"><b>${esc(here.name)} ${here.many ? 'are' : 'is'} still in this browser.</b> Sign in and you can move ${here.many ? 'them' : 'it'} to your account. <button type="button" class="text-button" data-copy>Download a Backup</button></p>` : ''}${form([FIELDS.email, FIELDS.password], 'Sign In', 'Signing In', '<button type="button" class="text-button" data-forgot>Forgot Password?</button>')}` });
+      const box = page({ title: 'Sign In', lead: said || 'Your airline is kept in your account, so you can run it from any computer or phone.',
+        body: `${here ? `<p class="on-note"><b>${esc(here.name)} ${here.many ? 'are' : 'is'} still in this browser.</b> Sign in and you can move ${here.many ? 'them' : 'it'} to your account. <button type="button" class="text-button" data-copy>Download a Backup</button></p>` : ''}${form([FIELDS.email, FIELDS.password], 'Sign In', 'Signing In', '<button type="button" class="text-button" data-forgot>Forgot Password?</button>')}<p class="hint on-foot">New here? <button type="button" class="text-button" data-new>Create an Account</button></p>` });
       const typed = box.querySelector('#email'); typed.value = email; (email ? box.querySelector('#password') : typed).focus();
       runForm(box.querySelector('form'), { least, send: ({ email: e, password }) => cloud.signIn(e, password), done });
+      box.querySelector('[data-new]').onclick = () => signUp(typed.value).then(done);
       box.querySelector('[data-forgot]').onclick = () => forgot(typed.value).then(done);
       if (here) box.querySelector('[data-copy]').onclick = () => download(here);
+    });
+  }
+  function signUp(email) {
+    return new Promise((done) => {
+      const box = page({ title: 'Create an Account', lead: 'Your airline is kept in your account, so you can run it from any computer or phone.', body: form([{ ...FIELDS.email, hint: 'Check it’s right. If you forget your password, this is where the link goes.' }, { ...FIELDS.next(least), label: 'Password' }, { ...FIELDS.again, label: 'Password Again' }], 'Create Account', 'Creating', '<button type="button" class="text-button" data-back>Back to Sign In</button>') });
+      const typed = box.querySelector('#email'); typed.value = email; (email ? box.querySelector('#next') : typed).focus(); box.querySelector('[data-back]').onclick = () => signIn({ email: typed.value }).then(done);
+      runForm(box.querySelector('form'), { least, send: ({ email: e, next }) => cloud.signUp(e, next), done });
     });
   }
   function forgot(email) {
