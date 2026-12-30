@@ -12,6 +12,7 @@ import { plannerFor, closedFor } from '../sim/timetable.js';
 import { advance, emptyWay, startOf, startWeek, planFor, fareOn, bookedBy, lateBecause } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { airportWeekly } from '../sim/costs.js';
+import { chanceWith, delayOf, delayWith, usualChance } from '../sim/on-time.js';
 import { chance } from '../sim/chance.js';
 import { MINUTE, HOUR, DAY } from '../sim/clock.js';
 
@@ -112,11 +113,15 @@ test('people who have booked keep their seat and price when things change', () =
   assert.ok(checked > 30 && [...before.values()].some((x) => x.sold > 50));
 });
 
+// Airlines for a year each, side by side on their own threads.
+async function years(list) {
+  const waiting = list.map((data, i) => ({ data, i })), done = [], fly = (workerData) => new Promise((ok, failed) => { const one = new Worker(new URL('./late-year.js', import.meta.url), { workerData }); one.once('message', ok); one.once('error', failed); one.once('exit', (code) => { if (code) failed(new Error(`a year stopped with ${code}`)); }); });
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(list.length, availableParallelism() - 1)) }, async () => { while (waiting.length) { const { data, i } = waiting.shift(); done[i] = await fly(data); } })); return done;
+}
 test('flights are late as often as the published figure, and spare time helps', async () => {
   // Six airlines for a year each, side by side, and each flies the same route with three aircraft: one for each spare time.
-  const { spareMinutesBetweenFlights: usual, flightsADay } = world.lateness.tunedFor, now = Date.UTC(2027, 0, 4), names = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6'], spares = [0, usual, 45], waiting = [...names], flown = [];
-  const fly = (iata) => new Promise((done, failed) => { const one = new Worker(new URL('./late-year.js', import.meta.url), { workerData: { iata, now, trips: flightsADay / 2, spares } }); one.once('message', done); one.once('error', failed); one.once('exit', (code) => { if (code) failed(new Error(`a year stopped with ${code}`)); }); });
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(names.length, availableParallelism() - 1)) }, async () => { while (waiting.length) flown.push(await fly(waiting.shift())); }));
+  const { spareMinutesBetweenFlights: usual, flightsADay } = world.lateness.tunedFor, now = Date.UTC(2027, 0, 4), names = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6'], spares = [0, usual, 45];
+  const flown = await years(names.map((iata) => ({ iata, now, trips: flightsADay / 2, spares })));
   // Nearly every flight of the year is counted: a few are called off, or are at an airport that is shut.
   const share = (spare) => { const years = flown.map((sums) => sums.find((x) => x.spare === spare)), all = add(years, (x) => x.all); assert.equal(years.length, names.length); assert.ok(all > names.length * 365 * flightsADay * 0.97, `${all} flights with ${spare} minutes`); return (add(years, (x) => x.late) / all) * 100; };
   const [none, some, lots] = [share(0), share(usual), share(45)];
@@ -124,6 +129,24 @@ test('flights are late as often as the published figure, and spare time helps', 
   assert.ok(none > some + 10 && some > lots + 2, `late with no spare time ${none.toFixed(1)}%, ${usual} minutes ${some.toFixed(1)}%, 45 minutes ${lots.toFixed(1)}%`);
 });
 
+test('an airline run well is late far less often than an ordinary one, and a careless one more', async () => {
+  const { limits } = world.lateness.run, now = Date.UTC(2027, 0, 4), names = ['Q1', 'Q2', 'Q3'], runs = { good: { pay: 1.2, years: 0, own: true, care: 'best' }, careless: { pay: 0.8, years: 30, own: false, care: 'basic' } }, list = Object.values(runs).flatMap((run) => names.map((iata) => ({ iata, now, trips: 3, spares: [45], run }))), flown = await years(list);
+  const share = (from, key) => { const some = flown.slice(from, from + names.length).flat(); return add(some, (x) => x[key]) / add(some, (x) => x.all); }, [good, careless] = [0, names.length].map((from) => ({ own: share(from, 'own'), late: share(from, 'late') })), said = JSON.stringify({ good, careless });
+  assert.ok(good.own > limits.least - 0.01 && good.own < 0.08, said); assert.ok(careless.own > 0.21 && careless.own < limits.most + 0.015, said); assert.ok(good.late < 0.1 && careless.late > 0.21, said);
+});
+test('a flight keeps the delay it had, whatever changes later, and one from before that was kept still says why', () => {
+  const now = seasons[0][1]; let save = airline('MEL', ['a220-asp'], now); save = advance(start(save, week(save, 1, 'MEL', 'HBA', now, { trips: 3, spare: 45 }), now), now + 20 * DAY, world);
+  const late = save.flights.filter((f) => f.landed && f.lateMinutes && f.own === f.lateMinutes); assert.ok(late.length); assert.ok(save.flights.filter((f) => f.known).every((f) => Number.isInteger(f.own)));
+  const after = reload(save); after.personnel.mood = { pilots: 0, crew: 0, ground: 0, office: 0 }; after.personnel.people.forEach((p) => { p.mood = 0; }); after.personnel.crew = 0; for (const f of late) assert.equal(lateBecause(world, after, f).kind, 'own', f.id);
+  // Before it was kept every flight had the usual chance, so that is what is worked out again.
+  const old = reload(save), rolled = old.flights.filter((f) => f.known).map((f) => { delete f.own; return delayOf(world, old, f); }); assert.ok(rolled.every((n) => n >= 0)); assert.ok(isUsableSave(old, 1, world)); const f = old.flights.find((x) => x.known); f.own = 'soon'; assert.ok(!isUsableSave(old, 1, world));
+  assert.equal(delayOf(world, old, { id: f.id }), delayWith(world, old, f, usualChance(world)));
+});
+test('what an airline does well makes the same flight no later, and the shares always add up', () => {
+  const save = { seed: 'luck' }, { least, most } = world.lateness.run.limits, usual = usualChance(world); assert.equal(chanceWith(world, 0), usual); assert.equal(chanceWith(world, -100), least); assert.equal(chanceWith(world, 100), most);
+  const counts = { [least]: 0, [usual]: 0, [most]: 0 }, many = 20000; for (let i = 0; i < many; i++) { const f = { id: `f${i}` }, got = [least, usual, most].map((c) => { const n = delayWith(world, save, f, c); counts[c] += Number(n >= world.lateness.lateAfterMinutes); return n >= world.lateness.lateAfterMinutes; }); assert.ok(got[0] <= got[1] && got[1] <= got[2]); }
+  for (const [c, n] of Object.entries(counts)) assert.ok(Math.abs(n / many - c) < 0.01, `${c}: ${n / many}`);
+});
 test('a late flight says why: a delay of its own, or the flight before it', () => {
   const seen = {}; for (const [name, from] of seasons) { const { save } = hourly(name, from), first = Math.min(...save.flights.map((x) => x.plannedLeavesAt)) + 2 * DAY;
     for (const f of save.flights.filter((x) => x.known && x.plannedLeavesAt > first)) { const x = lateBecause(world, save, f); if (!f.lateMinutes) { assert.equal(x, null); continue; } assert.ok(x, f.id); seen[x.kind] = (seen[x.kind] ?? 0) + 1; if (x.kind === 'inbound') { assert.equal(x.before.to, f.from); assert.ok(x.before.landsAt > x.before.plannedLandsAt); } } }

@@ -18,6 +18,7 @@ import { contractFor, hiredFlights } from './contract-flights.js';
 import { kindOf } from './living-costs.js';
 import { flightHours } from './geo.js';
 import { filledNow, isLiving, marketNow } from './living.js';
+import { delayOf, ownDelay } from './on-time.js';
 import { systems, having, swayOf, marketWith, fareWith, holdOn, isGrounded, billsOn } from './systems.js';
 
 const plans = new WeakMap(), markets = new WeakMap();
@@ -187,26 +188,20 @@ function setWants(world, save, flights, now, all = false) {
 }
 const inOrder = (a, b) => a.plannedLeavesAt - b.plannedLeavesAt || a.number - b.number;
 
-// A flight's own delay, before anything the aircraft was late for.
-function ownDelay(world, save, f) {
-  let at = chance(`${save.seed}:${f.id}:delay`, world.chance);
-  const part = world.lateness.ownDelay.find((x) => { if (at < x.share) return true; at -= x.share; return false; }) ?? world.lateness.ownDelay[0];
-  return Math.floor(part.fromMinutes + (part.toMinutes - part.fromMinutes) * chance(`${save.seed}:${f.id}:minutes`, world.chance));
-}
 // Just before it is due out, a flight finds out if the aircraft is there, free and on time. Gives back why it can't go, if it can't.
 const knownAt = (world, f) => Math.max(f.onSaleAt, f.plannedLeavesAt - world.lateness.knownMinutesBefore * MINUTE);
 function learn(world, save, f, before) {
   const plane = planeOf(save, f.aircraft), plan = planFor(world, plane, save), trip = plan.trip(f.from, f.to); if ((before?.to ?? plane.at) !== f.from) return world.flying.cancelled.away;
-  let leavesAt = openFrom(world, trip, Math.max(f.plannedLeavesAt + ownDelay(world, save, f) * MINUTE, before ? before.landsAt + plan.ground(before, f).minutes * MINUTE : 0));
+  const own = ownDelay(world, save, plane, f); let leavesAt = openFrom(world, trip, Math.max(f.plannedLeavesAt + own * MINUTE, before ? before.landsAt + plan.ground(before, f).minutes * MINUTE : 0));
   const held = holdOn(world, save, plane, { ...f, leavesAt }); if (held?.cancel) return held.cancel;
   if (held && held.until > leavesAt) { leavesAt = openFrom(world, trip, held.until); if (leavesAt > f.plannedLeavesAt + world.flying.cancelled.afterMinutes * MINUTE) return held.why; f.why = held.why; }
-  Object.assign(f, { leavesAt, landsAt: f.pad ? Math.max(f.plannedLandsAt, leavesAt + trip.ms) : leavesAt + trip.ms, lateMinutes: Math.round((leavesAt - f.plannedLeavesAt) / MINUTE), known: true });
+  Object.assign(f, { leavesAt, landsAt: f.pad ? Math.max(f.plannedLandsAt, leavesAt + trip.ms) : leavesAt + trip.ms, lateMinutes: Math.round((leavesAt - f.plannedLeavesAt) / MINUTE), known: true, own });
   return null;
 }
 // Why a flight leaves later than planned: { kind, before }, or null when it doesn't, or when its aircraft or the flight before it is no longer kept. held is what its own why says, such as a fault. own is a delay of its own. inbound is an aircraft that landed late from before, and turn one that needed longer on the ground after it. shut is an airport that wasn't open yet by then.
 export function lateBecause(world, save, f) {
   const plane = planeOf(save, f.aircraft); if (!f.known || !(f.lateMinutes > 0) || !plane) return null; if (f.why) return { kind: 'held', before: null };
-  const own = ownDelay(world, save, f); if (own === f.lateMinutes) return { kind: 'own', before: null };
+  const own = delayOf(world, save, f); if (own === f.lateMinutes) return { kind: 'own', before: null };
   const plan = planFor(world, plane, save), list = save.flights.filter((x) => x.aircraft === f.aircraft && inOrder(x, f) < 0).sort(inOrder), before = list.at(-1) ?? null, ready = before ? before.landsAt + plan.ground(before, f).minutes * MINUTE : 0, free = Math.max(ready, f.plannedLeavesAt + own * MINUTE);
   if (openFrom(world, plan.trip(f.from, f.to), free) > free) return { kind: 'shut', before: null }; return before && { kind: before.landsAt > before.plannedLandsAt ? 'inbound' : 'turn', before };
 }

@@ -9,8 +9,18 @@
   {"share": 0.0312, "fromMinutes": 40, "toMinutes": 90},
   {"share": 0.0078, "fromMinutes": 90, "toMinutes": 180}
  ],
+ "run": {
+  "about": "How well a flight is run changes its chance of an ownDelay long enough to be late. Each list goes from a value to flights in every hundred more, or fewer below zero, and they are added to the usual chance, which is what ownDelay comes to. condition is the aircraft's, from 0 to 1. pilots, crew and ground go by mood, out of 100; ground is for the airline's own people at the airport it leaves from, where there are enough of them, and a contractor changes nothing. staff is the share of the pilots, cabin crew or office staff missing, whichever is worst. An ordinary airline, with aircraft in fair condition, usual pay, contractors and enough people, comes to nothing. limits are the least and most the chance can be. shown is the order on the Passenger Ratings page",
+  "limits": {"least": 0.05, "most": 0.25},
+  "condition": [[0.3, 6], [0.5, 4.5], [0.6, 3], [0.7, 0.6], [0.73, 0], [0.83, 0], [0.9, -2], [0.97, -3.5]],
+  "pilots": [[20, 4.5], [50, 0], [90, -2.5]],
+  "crew": [[20, 3], [50, 0], [90, -2]],
+  "ground": [[20, 1.5], [50, -1.5], [90, -2.6]],
+  "staff": [[0, 0], [0.3, 4]],
+  "shown": [{"id": "condition", "name": "Aircraft Condition"}, {"id": "pilots", "name": "Mood of Your Pilots"}, {"id": "crew", "name": "Mood of Your Cabin Crew"}, {"id": "ground", "name": "Your Own Ground Staff"}, {"id": "staff", "name": "Enough Staff"}]
+ },
  "tunedFor": {"spareMinutesBetweenFlights": 20, "flightsADay": 6},
  "cancelledPercent": 0,
  "publishedCancelledPercent": 2.2,
- "estimate": ["ownDelay", "tunedFor", "knownMinutesBefore", "cancelledPercent"]
+ "estimate": ["ownDelay", "run", "tunedFor", "knownMinutesBefore", "cancelledPercent"]
 }

@@ -1,5 +1,5 @@
 {
- "about": "What passengers think of a flight once they have flown on it, in marks out of `marks`. Each list turns a fact about the flight into a mark, with everything between two rows in a straight line. fare is the fare against the usual one for that cabin. time is how much the leaving and landing times suit people, 1 being ordinary. seat is comfort points above or below a usual seat, and a lounge then lifts that mark for anyone who may use it. late is minutes. weight is how much each thing counts in the whole rating. reasonScale is the smallest percent a full bar stands for",
+ "about": "What passengers think of a flight once they have flown on it, in marks out of `marks`. Each list turns a fact about the flight into a mark, with everything between two rows in a straight line. fare is the fare against the usual one for that cabin. time is how much the leaving and landing times suit people, 1 being ordinary. seat is comfort points above or below a usual seat, and a lounge then lifts that mark for anyone who may use it. late is minutes. weight is how much each thing counts in the whole rating. reasonScale is the smallest percent a full bar stands for, and onTimeScale the fewest late flights in every hundred",
  "marks": 5,
  "things": [
   {"id": "fare", "name": "Fares", "line": "Against the usual fare", "weight": 0.3, "marks": [[0.5, 5], [0.8, 4.4], [1, 3.6], [1.2, 2.6], [1.5, 1.5], [2, 0.5]]},
@@ -13,6 +13,7 @@
  "daysShown": 14, "routesShown": 8, "routesMore": 20,
  "phoneDaysShown": 7,
  "reasonScale": 20,
+ "onTimeScale": 4,
  "poorBelow": 2.5,
  "goodFrom": 4,
  "estimate": "Everything here is game design"
