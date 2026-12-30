@@ -14,7 +14,7 @@ import { drawCard, showSaved } from './card.js';
 import { removeAll } from './agreements.js';
 import { makeAlliances } from './alliances.js';
 
-const style = (name) => new Promise((done) => document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `styles/${name}.css`, onload: done, onerror: done })));
+const style = (name) => new Promise((done) => document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: globalThis.fileNow?.(`styles/${name}.css`) ?? `styles/${name}.css`, onload: done, onerror: done })));
 const SLOW = ['offline', 'busy', 'limit'];
 
 export async function openOnline(root, { world, fmt, now, notice, newer }) {

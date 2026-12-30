@@ -19,9 +19,9 @@ function createGround(settings) {
   }
   // The helper runs in the background. A browser that can't do that runs it here instead.
   function begin() {
-    const about = { start: { style: new URL(rules.drawing, document.baseURI).href, outline: new URL(settings.map.outline, document.baseURI).href, frame, dots, rules } }, early = [about], here = () => import('./map-helper.js').then(({ createHelper }) => { const hear = createHelper(take); send = hear; for (const m of [...early]) hear(m); });
+    const about = { start: { style: new URL(globalThis.fileNow?.(rules.drawing) ?? rules.drawing, document.baseURI).href, outline: new URL(settings.map.outline, document.baseURI).href, frame, dots, rules } }, early = [about], here = () => import('./map-helper.js').then(({ createHelper }) => { const hear = createHelper(take); send = hear; for (const m of [...early]) hear(m); });
     send = (m) => early.push(m); if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') { here(); return; }
-    const worker = new Worker(new URL('./map-worker.js', import.meta.url), { type: 'module' }); let heard = false;
+    const worker = new Worker(import.meta.resolve?.('./map-worker.js') ?? new URL('./map-worker.js', import.meta.url), { type: 'module' }); let heard = false;
     worker.onmessage = ({ data }) => { heard = true; take(data); }; worker.onerror = () => { if (!heard) { worker.terminate(); here(); } }; worker.postMessage(about); send = (m) => { if (!heard) early.push(m); worker.postMessage(m); };
   }
   function photo(z, i, j, key) {

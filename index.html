@@ -12,269 +12,765 @@
 <meta name="description" content="Run your own airline in Australia, New Zealand, the Pacific and South-East Asia, in real time.">
 <meta name="ask-again" content="300 1000 2500">
 <title>LukeAirlineSim</title>
+<!-- file versions: written by tools/preload.mjs -->
+<script type="importmap" id="versions">
+{"imports":{
+"./app/aircraft-picture.js":"./app/aircraft-picture.js?v=b110d96a",
+"./app/airport-photo.js":"./app/airport-photo.js?v=715ea85d",
+"./app/ally.js":"./app/ally.js?v=86fc4d07",
+"./app/before-open.js":"./app/before-open.js?v=9b8b7c6a",
+"./app/blank.js":"./app/blank.js?v=198c705b",
+"./app/browser.js":"./app/browser.js?v=ab4a1915",
+"./app/cabin-choice.js":"./app/cabin-choice.js?v=2e7cdfa1",
+"./app/catch-up.js":"./app/catch-up.js?v=5033c1cb",
+"./app/choosing.js":"./app/choosing.js?v=18e6bc80",
+"./app/close-route.js":"./app/close-route.js?v=64f7e906",
+"./app/contract.js":"./app/contract.js?v=2a70a31f",
+"./app/deals.js":"./app/deals.js?v=596d644c",
+"./app/demand-bars.js":"./app/demand-bars.js?v=39c0a05f",
+"./app/dom.js":"./app/dom.js?v=529f8c7e",
+"./app/events.js":"./app/events.js?v=e9124d68",
+"./app/figures.js":"./app/figures.js?v=16b0f1e3",
+"./app/film.js":"./app/film.js?v=a1d4bb6f",
+"./app/gatemap.js":"./app/gatemap.js?v=cdafe9ab",
+"./app/ground.js":"./app/ground.js?v=5d668fdd",
+"./app/livemap.js":"./app/livemap.js?v=f00cad59",
+"./app/main.js":"./app/main.js?v=3729c4c7",
+"./app/map-ground.js":"./app/map-ground.js?v=3915fb7a",
+"./app/map-helper.js":"./app/map-helper.js?v=fbdacacf",
+"./app/map-marks.js":"./app/map-marks.js?v=33c9e406",
+"./app/map-paint.js":"./app/map-paint.js?v=406c3582",
+"./app/map-tile.js":"./app/map-tile.js?v=aa8a7eda",
+"./app/map-view.js":"./app/map-view.js?v=8db3b0b7",
+"./app/map-worker.js":"./app/map-worker.js?v=17015c68",
+"./app/map.js":"./app/map.js?v=bb07b099",
+"./app/meets.js":"./app/meets.js?v=dad9e768",
+"./app/menu.js":"./app/menu.js?v=d4f186cd",
+"./app/money.js":"./app/money.js?v=3f54ee50",
+"./app/new-flight.js":"./app/new-flight.js?v=9d39fe82",
+"./app/newer.js":"./app/newer.js?v=921ddbe2",
+"./app/numbers.js":"./app/numbers.js?v=c290b3eb",
+"./app/online/agreements.js":"./app/online/agreements.js?v=bc7b0227",
+"./app/online/alliances.js":"./app/online/alliances.js?v=1abdf815",
+"./app/online/brand-art.js":"./app/online/brand-art.js?v=4b723565",
+"./app/online/bundle.js":"./app/online/bundle.js?v=753730a5",
+"./app/online/card.js":"./app/online/card.js?v=51b17c9d",
+"./app/online/claims.js":"./app/online/claims.js?v=4d2e2f6c",
+"./app/online/clock.js":"./app/online/clock.js?v=5b635c97",
+"./app/online/cloud.js":"./app/online/cloud.js?v=16946d8d",
+"./app/online/early.js":"./app/online/early.js?v=09265da1",
+"./app/online/gates.js":"./app/online/gates.js?v=1f68cd05",
+"./app/online/names.js":"./app/online/names.js?v=4984144a",
+"./app/online/online.js":"./app/online/online.js?v=960f5c36",
+"./app/online/pieces.js":"./app/online/pieces.js?v=1af1b052",
+"./app/online/players.js":"./app/online/players.js?v=cd4d2d2c",
+"./app/online/privacy.js":"./app/online/privacy.js?v=e42af127",
+"./app/online/screens.js":"./app/online/screens.js?v=32478ccf",
+"./app/online/sync.js":"./app/online/sync.js?v=03046e72",
+"./app/open-route.js":"./app/open-route.js?v=b2ad2550",
+"./app/pack.js":"./app/pack.js?v=79814f4f",
+"./app/page-tabs.js":"./app/page-tabs.js?v=e1a478d6",
+"./app/pages.js":"./app/pages.js?v=5de0a69e",
+"./app/picker.js":"./app/picker.js?v=3dcdf9c4",
+"./app/pictures.js":"./app/pictures.js?v=8e7676ea",
+"./app/plan.js":"./app/plan.js?v=14ab32f6",
+"./app/plane-shape.js":"./app/plane-shape.js?v=ddbb7c37",
+"./app/plane.js":"./app/plane.js?v=c1266d3e",
+"./app/planner.js":"./app/planner.js?v=8487ecef",
+"./app/race.js":"./app/race.js?v=bc6f4ccd",
+"./app/seat.js":"./app/seat.js?v=77765afc",
+"./app/shelf.js":"./app/shelf.js?v=8d587a24",
+"./app/sister-note.js":"./app/sister-note.js?v=6c7dd858",
+"./app/sisters.js":"./app/sisters.js?v=1f8ce5ee",
+"./app/sorted.js":"./app/sorted.js?v=b664b898",
+"./app/squash.js":"./app/squash.js?v=4af4c5e7",
+"./app/store.js":"./app/store.js?v=8608e152",
+"./app/tail.js":"./app/tail.js?v=8616d66a",
+"./app/takeoff.js":"./app/takeoff.js?v=c9404f3e",
+"./app/tap-notes.js":"./app/tap-notes.js?v=4214649c",
+"./app/template.js":"./app/template.js?v=a705be00",
+"./app/topbar.js":"./app/topbar.js?v=1a86432e",
+"./app/tour.js":"./app/tour.js?v=2bf45d7b",
+"./app/unsaved.js":"./app/unsaved.js?v=85574eaa",
+"./app/views/aircraft-cabin.js":"./app/views/aircraft-cabin.js?v=c0620328",
+"./app/views/aircraft-deal.js":"./app/views/aircraft-deal.js?v=6d33381c",
+"./app/views/aircraft-engines.js":"./app/views/aircraft-engines.js?v=6153928f",
+"./app/views/aircraft-one.js":"./app/views/aircraft-one.js?v=3d3f9c7a",
+"./app/views/aircraft.js":"./app/views/aircraft.js?v=0df44a1e",
+"./app/views/airline-history.js":"./app/views/airline-history.js?v=c683fb3b",
+"./app/views/airline-page.js":"./app/views/airline-page.js?v=de1654d3",
+"./app/views/airlines.js":"./app/views/airlines.js?v=4a776dd0",
+"./app/views/airport-airlines.js":"./app/views/airport-airlines.js?v=a02c5434",
+"./app/views/airport-gates.js":"./app/views/airport-gates.js?v=2779562d",
+"./app/views/airport-overview.js":"./app/views/airport-overview.js?v=ca69f20a",
+"./app/views/airport-parts.js":"./app/views/airport-parts.js?v=89144cfc",
+"./app/views/airport-timetable.js":"./app/views/airport-timetable.js?v=50138149",
+"./app/views/airports.js":"./app/views/airports.js?v=8c09ec83",
+"./app/views/alliance-lounges.js":"./app/views/alliance-lounges.js?v=6ae6f661",
+"./app/views/alliance-members.js":"./app/views/alliance-members.js?v=7300b945",
+"./app/views/alliance-settings.js":"./app/views/alliance-settings.js?v=6862b39b",
+"./app/views/alliance.js":"./app/views/alliance.js?v=00483946",
+"./app/views/alliances.js":"./app/views/alliances.js?v=24507f4f",
+"./app/views/auctions.js":"./app/views/auctions.js?v=e0f7ba49",
+"./app/views/away.js":"./app/views/away.js?v=8ef0622d",
+"./app/views/brand.js":"./app/views/brand.js?v=dd192455",
+"./app/views/cabins.js":"./app/views/cabins.js?v=503ba611",
+"./app/views/cargo.js":"./app/views/cargo.js?v=7571aeea",
+"./app/views/closed.js":"./app/views/closed.js?v=8782eba1",
+"./app/views/codeshares.js":"./app/views/codeshares.js?v=43e8c3d5",
+"./app/views/contracts.js":"./app/views/contracts.js?v=a5bdbe9b",
+"./app/views/countries.js":"./app/views/countries.js?v=18fcdfa1",
+"./app/views/country-places.js":"./app/views/country-places.js?v=8ad133a1",
+"./app/views/dashboard.js":"./app/views/dashboard.js?v=b28a9dfe",
+"./app/views/editor.js":"./app/views/editor.js?v=2fdb3034",
+"./app/views/engine-storage.js":"./app/views/engine-storage.js?v=9bc8c5f1",
+"./app/views/finance.js":"./app/views/finance.js?v=ab27e03a",
+"./app/views/flight-map.js":"./app/views/flight-map.js?v=7304f405",
+"./app/views/flight-numbers.js":"./app/views/flight-numbers.js?v=1aee3908",
+"./app/views/flight-results.js":"./app/views/flight-results.js?v=9c5add26",
+"./app/views/flight-search.js":"./app/views/flight-search.js?v=567cf958",
+"./app/views/flight.js":"./app/views/flight.js?v=51f678a8",
+"./app/views/found.js":"./app/views/found.js?v=d3ade026",
+"./app/views/gate-deals.js":"./app/views/gate-deals.js?v=bcfd50c5",
+"./app/views/guide.js":"./app/views/guide.js?v=502c4a2c",
+"./app/views/hangar-calendar.js":"./app/views/hangar-calendar.js?v=1c437116",
+"./app/views/inbox.js":"./app/views/inbox.js?v=654f881d",
+"./app/views/ledger.js":"./app/views/ledger.js?v=18436028",
+"./app/views/loans.js":"./app/views/loans.js?v=223e7624",
+"./app/views/lounge-deals.js":"./app/views/lounge-deals.js?v=f5ff81c1",
+"./app/views/lounges.js":"./app/views/lounges.js?v=63a3126c",
+"./app/views/maintenance.js":"./app/views/maintenance.js?v=4b9ed4c5",
+"./app/views/manufacturers.js":"./app/views/manufacturers.js?v=17bd7b29",
+"./app/views/map.js":"./app/views/map.js?v=8c987232",
+"./app/views/market-overview.js":"./app/views/market-overview.js?v=564f9404",
+"./app/views/market.js":"./app/views/market.js?v=64c659b6",
+"./app/views/marketing.js":"./app/views/marketing.js?v=79a68ce9",
+"./app/views/news.js":"./app/views/news.js?v=fd972b35",
+"./app/views/operating-flights.js":"./app/views/operating-flights.js?v=9240ecea",
+"./app/views/order-new.js":"./app/views/order-new.js?v=e88c9e66",
+"./app/views/partnerships.js":"./app/views/partnerships.js?v=b85dfb8f",
+"./app/views/passenger-ratings.js":"./app/views/passenger-ratings.js?v=44a1b00f",
+"./app/views/personnel.js":"./app/views/personnel.js?v=6b6e250c",
+"./app/views/pricing.js":"./app/views/pricing.js?v=f4d7f097",
+"./app/views/profit-and-loss.js":"./app/views/profit-and-loss.js?v=fa3b9dd6",
+"./app/views/regional-brands.js":"./app/views/regional-brands.js?v=3108260c",
+"./app/views/regional.js":"./app/views/regional.js?v=7b364035",
+"./app/views/route-map.js":"./app/views/route-map.js?v=092b3b60",
+"./app/views/route.js":"./app/views/route.js?v=311817e3",
+"./app/views/routes.js":"./app/views/routes.js?v=a918c071",
+"./app/views/schedules.js":"./app/views/schedules.js?v=b9cd1729",
+"./app/views/season.js":"./app/views/season.js?v=fcabb621",
+"./app/views/seat-explorer.js":"./app/views/seat-explorer.js?v=7adcb3d2",
+"./app/views/seat-inventory.js":"./app/views/seat-inventory.js?v=62052e75",
+"./app/views/service.js":"./app/views/service.js?v=cc72a8e2",
+"./app/views/settings.js":"./app/views/settings.js?v=3869be65",
+"./app/views/slot-holdings.js":"./app/views/slot-holdings.js?v=e6309e78",
+"./app/views/statements.js":"./app/views/statements.js?v=3a6efb82",
+"./app/views/stations.js":"./app/views/stations.js?v=d7f51a57",
+"./app/views/sub-fleets.js":"./app/views/sub-fleets.js?v=a9f418f5",
+"./app/views/used-market.js":"./app/views/used-market.js?v=0b8973ec",
+"./app/views/world-overview.js":"./app/views/world-overview.js?v=3e266fbb",
+"./app/views/your-airlines.js":"./app/views/your-airlines.js?v=e65ec517",
+"./app/week.js":"./app/week.js?v=8adb1a56",
+"./app/wish.js":"./app/wish.js?v=a06723c0",
+"./assets/figures.json":"./assets/figures.json?v=ae18e422",
+"./config/online.json":"./config/online.json?v=cd648f75",
+"./config/settings.json":"./config/settings.json?v=6aac5f5f",
+"./data/accounts.json":"./data/accounts.json?v=56122573",
+"./data/agreements.json":"./data/agreements.json?v=17bdf003",
+"./data/aircraft-market.json":"./data/aircraft-market.json?v=6d9b4717",
+"./data/aircraft-running.json":"./data/aircraft-running.json?v=b3674597",
+"./data/aircraft-types.json":"./data/aircraft-types.json?v=e61ed087",
+"./data/aircraft.json":"./data/aircraft.json?v=991212bb",
+"./data/airline-pages.json":"./data/airline-pages.json?v=1a992a07",
+"./data/airline-rules.json":"./data/airline-rules.json?v=059a65dd",
+"./data/airlines.json":"./data/airlines.json?v=b43b9883",
+"./data/airport-pages.json":"./data/airport-pages.json?v=d60de541",
+"./data/airport-traffic-world.json":"./data/airport-traffic-world.json?v=b4111920",
+"./data/airport-traffic.json":"./data/airport-traffic.json?v=35fa80ff",
+"./data/airports.json":"./data/airports.json?v=898c2da7",
+"./data/alliance-rules.json":"./data/alliance-rules.json?v=db962b01",
+"./data/appeal.json":"./data/appeal.json?v=c68fcc1b",
+"./data/astronomy.json":"./data/astronomy.json?v=b02a2c9b",
+"./data/auctions.json":"./data/auctions.json?v=1b65938b",
+"./data/bills.json":"./data/bills.json?v=945191ee",
+"./data/bookings.json":"./data/bookings.json?v=3fd1e35c",
+"./data/cabin-care.json":"./data/cabin-care.json?v=6de3a2fd",
+"./data/cabin-fares.json":"./data/cabin-fares.json?v=137b1ecb",
+"./data/cabin.json":"./data/cabin.json?v=575a84f5",
+"./data/cargo.json":"./data/cargo.json?v=5f190a0c",
+"./data/chance.json":"./data/chance.json?v=639355fe",
+"./data/charges.json":"./data/charges.json?v=c422b3b4",
+"./data/checklist.json":"./data/checklist.json?v=c47db2c1",
+"./data/cities.json":"./data/cities.json?v=12a05344",
+"./data/connections.json":"./data/connections.json?v=b89dba29",
+"./data/countries.json":"./data/countries.json?v=fecfb63d",
+"./data/country-pages.json":"./data/country-pages.json?v=3c9c2281",
+"./data/credits.json":"./data/credits.json?v=b648d8bb",
+"./data/curfews.json":"./data/curfews.json?v=d28c80a2",
+"./data/demand.json":"./data/demand.json?v=ffa5cc82",
+"./data/economy.json":"./data/economy.json?v=07dc635c",
+"./data/equipment.json":"./data/equipment.json?v=a0908552",
+"./data/fares.json":"./data/fares.json?v=edbdafcb",
+"./data/fleet-work.json":"./data/fleet-work.json?v=147e3223",
+"./data/flight-costs.json":"./data/flight-costs.json?v=300ba547",
+"./data/flight-map.json":"./data/flight-map.json?v=225a9b15",
+"./data/flight-search.json":"./data/flight-search.json?v=85f25885",
+"./data/flown-today.json":"./data/flown-today.json?v=eed28af5",
+"./data/flying.json":"./data/flying.json?v=1cd5d09a",
+"./data/founding.json":"./data/founding.json?v=39815189",
+"./data/freighters.json":"./data/freighters.json?v=1b523294",
+"./data/gate-plans.json":"./data/gate-plans.json?v=d65d07f3",
+"./data/gates.json":"./data/gates.json?v=434741a5",
+"./data/great-reset.json":"./data/great-reset.json?v=c708ad67",
+"./data/guide.json":"./data/guide.json?v=1ac6ecce",
+"./data/international-airports.json":"./data/international-airports.json?v=b3e8aabe",
+"./data/intro.json":"./data/intro.json?v=89ef2ae8",
+"./data/ladder.json":"./data/ladder.json?v=383d35fa",
+"./data/lateness.json":"./data/lateness.json?v=c5884789",
+"./data/leases.json":"./data/leases.json?v=fa95a545",
+"./data/liveries.json":"./data/liveries.json?v=18100b5f",
+"./data/living-news.json":"./data/living-news.json?v=11d18af3",
+"./data/living-routes.json":"./data/living-routes.json?v=05ea4838",
+"./data/living.json":"./data/living.json?v=c51d83ea",
+"./data/loans.json":"./data/loans.json?v=8f5c7d65",
+"./data/lounges.json":"./data/lounges.json?v=bc819a5e",
+"./data/maintenance.json":"./data/maintenance.json?v=ff09af68",
+"./data/map-ground.json":"./data/map-ground.json?v=67e37ee9",
+"./data/market.json":"./data/market.json?v=19dcfa32",
+"./data/marketing.json":"./data/marketing.json?v=165f08b0",
+"./data/markets.json":"./data/markets.json?v=b2bdef0a",
+"./data/menu.json":"./data/menu.json?v=ee1c0afd",
+"./data/news.json":"./data/news.json?v=a99d498a",
+"./data/old-airlines.json":"./data/old-airlines.json?v=a7947d59",
+"./data/orders.json":"./data/orders.json?v=98ac1208",
+"./data/overseas-flown-today.json":"./data/overseas-flown-today.json?v=aacd1654",
+"./data/partnerships.json":"./data/partnerships.json?v=ddb49663",
+"./data/personnel.json":"./data/personnel.json?v=a26cb7e2",
+"./data/photos.json":"./data/photos.json?v=b2adc11a",
+"./data/planes.json":"./data/planes.json?v=d6388668",
+"./data/players.json":"./data/players.json?v=fec4ed61",
+"./data/pricing.json":"./data/pricing.json?v=d6b07fdd",
+"./data/ratings.json":"./data/ratings.json?v=aa3619e2",
+"./data/refits.json":"./data/refits.json?v=3cc84298",
+"./data/region.json":"./data/region.json?v=c4fb9197",
+"./data/regional-brands.json":"./data/regional-brands.json?v=8599ade0",
+"./data/registrations.json":"./data/registrations.json?v=04c0705b",
+"./data/reset.json":"./data/reset.json?v=f74640da",
+"./data/rights-estimates.json":"./data/rights-estimates.json?v=0928aacd",
+"./data/rights.json":"./data/rights.json?v=9c15b2cd",
+"./data/routes-overseas.json":"./data/routes-overseas.json?v=6061530c",
+"./data/routes.json":"./data/routes.json?v=8a71e39c",
+"./data/seasons.json":"./data/seasons.json?v=a00246c3",
+"./data/seat-explorer.json":"./data/seat-explorer.json?v=a4d2ec22",
+"./data/service.json":"./data/service.json?v=5675d859",
+"./data/sisters.json":"./data/sisters.json?v=fb045f3a",
+"./data/slots.json":"./data/slots.json?v=d51c8876",
+"./data/story.json":"./data/story.json?v=1813adaf",
+"./data/sub-fleets.json":"./data/sub-fleets.json?v=4d5085c4",
+"./data/tours.json":"./data/tours.json?v=252df308",
+"./data/travellers.json":"./data/travellers.json?v=44aab15c",
+"./data/turnaround.json":"./data/turnaround.json?v=12db5acf",
+"./data/wishes.json":"./data/wishes.json?v=cadf16ac",
+"./sim/agreements.js":"./sim/agreements.js?v=dbfb935c",
+"./sim/aircraft-market.js":"./sim/aircraft-market.js?v=06268156",
+"./sim/airline.js":"./sim/airline.js?v=4aa8ace5",
+"./sim/airlines.js":"./sim/airlines.js?v=5bac1938",
+"./sim/alliances.js":"./sim/alliances.js?v=f9996703",
+"./sim/auctions.js":"./sim/auctions.js?v=ae6575f8",
+"./sim/boards.js":"./sim/boards.js?v=fd9f94ad",
+"./sim/cabin-care.js":"./sim/cabin-care.js?v=6da2a26a",
+"./sim/cabin.js":"./sim/cabin.js?v=264abfbf",
+"./sim/cargo.js":"./sim/cargo.js?v=d1f001bd",
+"./sim/chance.js":"./sim/chance.js?v=9213d915",
+"./sim/clock.js":"./sim/clock.js?v=f60cdd42",
+"./sim/close-route.js":"./sim/close-route.js?v=77568bca",
+"./sim/connections.js":"./sim/connections.js?v=10001c6c",
+"./sim/contract-flights.js":"./sim/contract-flights.js?v=1f196463",
+"./sim/contract-worth.js":"./sim/contract-worth.js?v=02d2a647",
+"./sim/costs.js":"./sim/costs.js?v=a45787fe",
+"./sim/days.js":"./sim/days.js?v=b84b0b84",
+"./sim/demand-left.js":"./sim/demand-left.js?v=7408b13c",
+"./sim/demand.js":"./sim/demand.js?v=2208a2d0",
+"./sim/engine-visits.js":"./sim/engine-visits.js?v=4f0d3b58",
+"./sim/engines.js":"./sim/engines.js?v=f7b07be1",
+"./sim/equipment.js":"./sim/equipment.js?v=96349bf2",
+"./sim/faces.js":"./sim/faces.js?v=22e6ab39",
+"./sim/finance.js":"./sim/finance.js?v=977d871c",
+"./sim/first-aircraft.js":"./sim/first-aircraft.js?v=33f116c5",
+"./sim/fitting.js":"./sim/fitting.js?v=d0cbaf13",
+"./sim/fleet-work.js":"./sim/fleet-work.js?v=86e22798",
+"./sim/fleet.js":"./sim/fleet.js?v=437dc53a",
+"./sim/freighters.js":"./sim/freighters.js?v=6550657a",
+"./sim/fuel.js":"./sim/fuel.js?v=b61b198c",
+"./sim/gates.js":"./sim/gates.js?v=0761fab4",
+"./sim/geo.js":"./sim/geo.js?v=f584feef",
+"./sim/great-reset.js":"./sim/great-reset.js?v=8ea60af8",
+"./sim/ground.js":"./sim/ground.js?v=69dfbe3b",
+"./sim/hangars.js":"./sim/hangars.js?v=b4b54f7a",
+"./sim/ladder.js":"./sim/ladder.js?v=e06e80ef",
+"./sim/live.js":"./sim/live.js?v=73dfb20e",
+"./sim/living-costs.js":"./sim/living-costs.js?v=5b2e2257",
+"./sim/living-gates.js":"./sim/living-gates.js?v=47287629",
+"./sim/living-limits.js":"./sim/living-limits.js?v=4396352b",
+"./sim/living-mind.js":"./sim/living-mind.js?v=a6dfef73",
+"./sim/living-news.js":"./sim/living-news.js?v=7c087bb9",
+"./sim/living-paint.js":"./sim/living-paint.js?v=4a164704",
+"./sim/living-skies.js":"./sim/living-skies.js?v=b518b640",
+"./sim/living-views.js":"./sim/living-views.js?v=2c3c251e",
+"./sim/living.js":"./sim/living.js?v=02d8b88e",
+"./sim/lounges.js":"./sim/lounges.js?v=c09cc237",
+"./sim/maintenance-plans.js":"./sim/maintenance-plans.js?v=77c80b97",
+"./sim/maintenance.js":"./sim/maintenance.js?v=80564616",
+"./sim/market.js":"./sim/market.js?v=cbffb776",
+"./sim/marketing.js":"./sim/marketing.js?v=efe8ab28",
+"./sim/markets.js":"./sim/markets.js?v=bd64758e",
+"./sim/network.js":"./sim/network.js?v=ddb7d5ea",
+"./sim/new-flight.js":"./sim/new-flight.js?v=dde98e7f",
+"./sim/newsroom.js":"./sim/newsroom.js?v=03e9b7aa",
+"./sim/open-routes.js":"./sim/open-routes.js?v=ccd91e56",
+"./sim/partnerships.js":"./sim/partnerships.js?v=978150b1",
+"./sim/payload.js":"./sim/payload.js?v=f951ff6f",
+"./sim/personnel.js":"./sim/personnel.js?v=e2ed5254",
+"./sim/places.js":"./sim/places.js?v=86fe4c74",
+"./sim/placing.js":"./sim/placing.js?v=e878a867",
+"./sim/planner.js":"./sim/planner.js?v=8d863282",
+"./sim/players.js":"./sim/players.js?v=4d9e13aa",
+"./sim/pricing.js":"./sim/pricing.js?v=7c7f7c3d",
+"./sim/race.js":"./sim/race.js?v=ccfd62b2",
+"./sim/ratings.js":"./sim/ratings.js?v=95268c9e",
+"./sim/regional-brands.js":"./sim/regional-brands.js?v=b91ed0a7",
+"./sim/rights.js":"./sim/rights.js?v=c191c19d",
+"./sim/rival-planes.js":"./sim/rival-planes.js?v=35388278",
+"./sim/routes.js":"./sim/routes.js?v=d212c943",
+"./sim/schedule.js":"./sim/schedule.js?v=197ea86d",
+"./sim/seasons.js":"./sim/seasons.js?v=877a0473",
+"./sim/seating.js":"./sim/seating.js?v=dce83b81",
+"./sim/seats.js":"./sim/seats.js?v=3f87b845",
+"./sim/service.js":"./sim/service.js?v=2e928d7b",
+"./sim/shared-market.js":"./sim/shared-market.js?v=21fe31d3",
+"./sim/shorter.js":"./sim/shorter.js?v=da33bd48",
+"./sim/sister-routes.js":"./sim/sister-routes.js?v=eee051df",
+"./sim/sky.js":"./sim/sky.js?v=3269c642",
+"./sim/slots.js":"./sim/slots.js?v=dca2c27f",
+"./sim/starting.js":"./sim/starting.js?v=78ca6f55",
+"./sim/stops.js":"./sim/stops.js?v=1aaf8f94",
+"./sim/story.js":"./sim/story.js?v=7e9a1062",
+"./sim/summary.js":"./sim/summary.js?v=d0d3a57e",
+"./sim/systems.js":"./sim/systems.js?v=27121ebd",
+"./sim/systems/agreements.js":"./sim/systems/agreements.js?v=1703e918",
+"./sim/systems/alliance.js":"./sim/systems/alliance.js?v=23e5b6f9",
+"./sim/systems/auctions.js":"./sim/systems/auctions.js?v=406ef2d0",
+"./sim/systems/brand.js":"./sim/systems/brand.js?v=0e330ac5",
+"./sim/systems/cargo.js":"./sim/systems/cargo.js?v=aa17a1b5",
+"./sim/systems/company.js":"./sim/systems/company.js?v=8434a1be",
+"./sim/systems/gates.js":"./sim/systems/gates.js?v=2c365f30",
+"./sim/systems/great-reset.js":"./sim/systems/great-reset.js?v=a7242126",
+"./sim/systems/history.js":"./sim/systems/history.js?v=8207b404",
+"./sim/systems/inbox.js":"./sim/systems/inbox.js?v=7c2b31d1",
+"./sim/systems/ladder.js":"./sim/systems/ladder.js?v=b922c0fe",
+"./sim/systems/living.js":"./sim/systems/living.js?v=7f3c7744",
+"./sim/systems/loans.js":"./sim/systems/loans.js?v=df51f1d5",
+"./sim/systems/lounges.js":"./sim/systems/lounges.js?v=ee8af463",
+"./sim/systems/maintenance.js":"./sim/systems/maintenance.js?v=1a7ddd1f",
+"./sim/systems/market.js":"./sim/systems/market.js?v=0e553542",
+"./sim/systems/marketing.js":"./sim/systems/marketing.js?v=52046cd6",
+"./sim/systems/news.js":"./sim/systems/news.js?v=5dec4a61",
+"./sim/systems/orders.js":"./sim/systems/orders.js?v=a6d4970b",
+"./sim/systems/partnerships.js":"./sim/systems/partnerships.js?v=f06bc226",
+"./sim/systems/personnel.js":"./sim/systems/personnel.js?v=4de7701b",
+"./sim/systems/pricing.js":"./sim/systems/pricing.js?v=3109da6e",
+"./sim/systems/ratings.js":"./sim/systems/ratings.js?v=982bf9b4",
+"./sim/systems/regional-brands.js":"./sim/systems/regional-brands.js?v=5c4c517a",
+"./sim/systems/rivals.js":"./sim/systems/rivals.js?v=c2066239",
+"./sim/systems/seats.js":"./sim/systems/seats.js?v=73b3b0bb",
+"./sim/systems/sisters.js":"./sim/systems/sisters.js?v=ef969b91",
+"./sim/systems/slots.js":"./sim/systems/slots.js?v=975b22d2",
+"./sim/systems/sub-fleets.js":"./sim/systems/sub-fleets.js?v=894cc8a5",
+"./sim/timetable.js":"./sim/timetable.js?v=a5311953",
+"./sim/trips.js":"./sim/trips.js?v=82a0ac22",
+"./sim/turns.js":"./sim/turns.js?v=d3c19adf",
+"./sim/wishes.js":"./sim/wishes.js?v=b2547b3c",
+"./sim/world.js":"./sim/world.js?v=d8bbabb3",
+"./styles/aircraft-cabin.css":"./styles/aircraft-cabin.css?v=50b21929",
+"./styles/aircraft-cabin.tokens.css":"./styles/aircraft-cabin.tokens.css?v=a7bab4c9",
+"./styles/aircraft-market.css":"./styles/aircraft-market.css?v=dca2176d",
+"./styles/aircraft-market.tokens.css":"./styles/aircraft-market.tokens.css?v=3c65d234",
+"./styles/aircraft-picture.css":"./styles/aircraft-picture.css?v=3e1037fe",
+"./styles/aircraft-picture.tokens.css":"./styles/aircraft-picture.tokens.css?v=a71c0c78",
+"./styles/aircraft.css":"./styles/aircraft.css?v=52755a5d",
+"./styles/aircraft.tokens.css":"./styles/aircraft.tokens.css?v=389a91a9",
+"./styles/airline-pages.css":"./styles/airline-pages.css?v=ef31bf43",
+"./styles/airline-pages.tokens.css":"./styles/airline-pages.tokens.css?v=7923c5f9",
+"./styles/airlines.css":"./styles/airlines.css?v=e174f703",
+"./styles/airlines.tokens.css":"./styles/airlines.tokens.css?v=2391c477",
+"./styles/airport-map.css":"./styles/airport-map.css?v=642900f3",
+"./styles/airport-map.tokens.css":"./styles/airport-map.tokens.css?v=ea0a4c12",
+"./styles/airports.css":"./styles/airports.css?v=dc8a8126",
+"./styles/airports.tokens.css":"./styles/airports.tokens.css?v=9ac29bdc",
+"./styles/ally.css":"./styles/ally.css?v=9a6242b9",
+"./styles/app.css":"./styles/app.css?v=9993085f",
+"./styles/brand.css":"./styles/brand.css?v=95b5a8b3",
+"./styles/brand.tokens.css":"./styles/brand.tokens.css?v=fab0887b",
+"./styles/cabins.css":"./styles/cabins.css?v=f4c8c32c",
+"./styles/cabins.tokens.css":"./styles/cabins.tokens.css?v=56f06aaf",
+"./styles/cargo.css":"./styles/cargo.css?v=38d59f3b",
+"./styles/cargo.tokens.css":"./styles/cargo.tokens.css?v=e3532486",
+"./styles/catch-up.css":"./styles/catch-up.css?v=953bd6e7",
+"./styles/catch-up.tokens.css":"./styles/catch-up.tokens.css?v=8c6122e0",
+"./styles/countries.css":"./styles/countries.css?v=c1d23b1b",
+"./styles/dashboard.css":"./styles/dashboard.css?v=55ff7627",
+"./styles/dashboard.tokens.css":"./styles/dashboard.tokens.css?v=e1c8141d",
+"./styles/demand.css":"./styles/demand.css?v=8c40f310",
+"./styles/finance.css":"./styles/finance.css?v=f2601575",
+"./styles/finance.tokens.css":"./styles/finance.tokens.css?v=d0d80716",
+"./styles/flight-map.css":"./styles/flight-map.css?v=be7d0e7d",
+"./styles/flight-map.tokens.css":"./styles/flight-map.tokens.css?v=c789a41a",
+"./styles/flight-search.css":"./styles/flight-search.css?v=e08a6778",
+"./styles/flight-search.tokens.css":"./styles/flight-search.tokens.css?v=0eac4896",
+"./styles/gates.css":"./styles/gates.css?v=e5a0caca",
+"./styles/gates.tokens.css":"./styles/gates.tokens.css?v=86eaa11d",
+"./styles/guide.css":"./styles/guide.css?v=d02bdd25",
+"./styles/guide.tokens.css":"./styles/guide.tokens.css?v=6ea0b3a6",
+"./styles/hangar-calendar.css":"./styles/hangar-calendar.css?v=68a886fa",
+"./styles/hangar-calendar.tokens.css":"./styles/hangar-calendar.tokens.css?v=eb6736fa",
+"./styles/lounges.css":"./styles/lounges.css?v=976dfbf0",
+"./styles/lounges.tokens.css":"./styles/lounges.tokens.css?v=b820bf0b",
+"./styles/maintenance.css":"./styles/maintenance.css?v=1d628157",
+"./styles/maintenance.tokens.css":"./styles/maintenance.tokens.css?v=cbdfb936",
+"./styles/manufacturers.css":"./styles/manufacturers.css?v=f10fe07d",
+"./styles/manufacturers.tokens.css":"./styles/manufacturers.tokens.css?v=2a8bc415",
+"./styles/map-page.css":"./styles/map-page.css?v=28a74df8",
+"./styles/map-page.tokens.css":"./styles/map-page.tokens.css?v=bfbf5c60",
+"./styles/market-overview.css":"./styles/market-overview.css?v=bd218447",
+"./styles/market-overview.tokens.css":"./styles/market-overview.tokens.css?v=7b9db2a8",
+"./styles/marketing.css":"./styles/marketing.css?v=88da217d",
+"./styles/marketing.tokens.css":"./styles/marketing.tokens.css?v=f6d46fb4",
+"./styles/network.css":"./styles/network.css?v=cc59e4cd",
+"./styles/network.tokens.css":"./styles/network.tokens.css?v=70c2addc",
+"./styles/news.css":"./styles/news.css?v=97c8b7ff",
+"./styles/news.tokens.css":"./styles/news.tokens.css?v=6f2c972d",
+"./styles/online.css":"./styles/online.css?v=a57b8324",
+"./styles/online.tokens.css":"./styles/online.tokens.css?v=20f9b3ae",
+"./styles/open-route.css":"./styles/open-route.css?v=5eab9486",
+"./styles/open-route.tokens.css":"./styles/open-route.tokens.css?v=952e9936",
+"./styles/partners.css":"./styles/partners.css?v=d5617539",
+"./styles/partners.tokens.css":"./styles/partners.tokens.css?v=f4ae9e72",
+"./styles/passenger-ratings.css":"./styles/passenger-ratings.css?v=09d26fea",
+"./styles/passenger-ratings.tokens.css":"./styles/passenger-ratings.tokens.css?v=2975a7e3",
+"./styles/personnel.css":"./styles/personnel.css?v=5e531dad",
+"./styles/personnel.tokens.css":"./styles/personnel.tokens.css?v=024fc0dd",
+"./styles/plane.css":"./styles/plane.css?v=273af9fc",
+"./styles/plane.tokens.css":"./styles/plane.tokens.css?v=a4e9ebc8",
+"./styles/pricing.css":"./styles/pricing.css?v=b010d095",
+"./styles/pricing.tokens.css":"./styles/pricing.tokens.css?v=1443188b",
+"./styles/regional-brands.css":"./styles/regional-brands.css?v=b35cdc29",
+"./styles/regional-brands.tokens.css":"./styles/regional-brands.tokens.css?v=b72ff8b3",
+"./styles/routes.css":"./styles/routes.css?v=24d62428",
+"./styles/schedules.css":"./styles/schedules.css?v=3dc89eb6",
+"./styles/schedules.tokens.css":"./styles/schedules.tokens.css?v=5647d90b",
+"./styles/season.css":"./styles/season.css?v=57312658",
+"./styles/season.tokens.css":"./styles/season.tokens.css?v=3af820ef",
+"./styles/seat-explorer.css":"./styles/seat-explorer.css?v=25c8831a",
+"./styles/seat-explorer.tokens.css":"./styles/seat-explorer.tokens.css?v=d0ce2456",
+"./styles/seat-inventory.css":"./styles/seat-inventory.css?v=b12ec18d",
+"./styles/seat-inventory.tokens.css":"./styles/seat-inventory.tokens.css?v=107f2fb5",
+"./styles/service.css":"./styles/service.css?v=d40f7b85",
+"./styles/settings.css":"./styles/settings.css?v=4ec9245a",
+"./styles/settings.tokens.css":"./styles/settings.tokens.css?v=c6a8093b",
+"./styles/stations.css":"./styles/stations.css?v=8cc0a057",
+"./styles/stations.tokens.css":"./styles/stations.tokens.css?v=8026e833",
+"./styles/story.css":"./styles/story.css?v=397f3b8d",
+"./styles/story.tokens.css":"./styles/story.tokens.css?v=0236d130",
+"./styles/sub-fleets.css":"./styles/sub-fleets.css?v=95a7dd0e",
+"./styles/sub-fleets.tokens.css":"./styles/sub-fleets.tokens.css?v=b6df7c62",
+"./styles/tokens.css":"./styles/tokens.css?v=4b4b8481",
+"./styles/tour.css":"./styles/tour.css?v=080982b3",
+"./styles/tour.tokens.css":"./styles/tour.tokens.css?v=c0b2d7df",
+"./styles/used-market.css":"./styles/used-market.css?v=c2f7736e",
+"./styles/used-market.tokens.css":"./styles/used-market.tokens.css?v=ab135115",
+"./styles/wish.css":"./styles/wish.css?v=3a020fb5",
+"./styles/wish.tokens.css":"./styles/wish.tokens.css?v=4bd83190",
+"./styles/world-overview.css":"./styles/world-overview.css?v=08d38190",
+"./styles/world-overview.tokens.css":"./styles/world-overview.tokens.css?v=f7ef78e3"
+}}
+</script>
+<!-- end of file versions -->
+<script>
+// Browsers keep files for some minutes after an update. So each file is asked for by the version that belongs with this page: the list above does it for code, and fileNow for everything else.
+{ const list = JSON.parse(document.getElementById('versions').textContent).imports; globalThis.fileNow = (path) => list[`./${path}`] ?? path; }
+// The page itself can be an old one too. The site is asked for its date while the rest loads, and the game doesn't open an airline before the answer. If there is a newer page, it is fetched and opened, once for each update.
+globalThis.isLatest = (async () => {
+  try {
+    const here = location.pathname, reply = await fetch(here, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(3000) }), at = Date.parse(reply.headers.get('last-modified')), key = 'lukeairlinesim.newest';
+    if (!reply.ok || !(at > Date.parse(document.lastModified)) || sessionStorage.getItem(key) === String(at)) return;
+    sessionStorage.setItem(key, String(at)); await (await fetch(here, { cache: 'reload' })).arrayBuffer(); location.reload(); await new Promise(() => {});
+  } catch { /* Offline, or nothing can be kept: the game goes on with what it has. */ }
+})();
+</script>
 <script>performance.setResourceTimingBufferSize(3000); /* app/newer.js needs the name of every file that was read */</script>
 <link rel="icon" href="assets/icon.svg">
-<link rel="stylesheet" href="styles/tokens.css">
-<link rel="stylesheet" href="styles/app.css">
-<link rel="stylesheet" href="styles/catch-up.tokens.css">
-<link rel="stylesheet" href="styles/catch-up.css">
-<link rel="stylesheet" href="styles/routes.css">
-<link rel="stylesheet" href="styles/service.css">
-<link rel="stylesheet" href="styles/demand.css">
-<script type="module" src="app/online/early.js"></script>
+<link rel="stylesheet" href="styles/tokens.css?v=4b4b8481">
+<link rel="stylesheet" href="styles/app.css?v=9993085f">
+<link rel="stylesheet" href="styles/catch-up.tokens.css?v=8c6122e0">
+<link rel="stylesheet" href="styles/catch-up.css?v=953bd6e7">
+<link rel="stylesheet" href="styles/routes.css?v=24d62428">
+<link rel="stylesheet" href="styles/service.css?v=d40f7b85">
+<link rel="stylesheet" href="styles/demand.css?v=8c40f310">
+<script type="module" src="app/online/early.js?v=09265da1"></script>
 <!-- first files: written by tools/preload.mjs -->
-<link rel="modulepreload" href="app/online/early.js">
-<link rel="modulepreload" href="app/browser.js">
-<link rel="modulepreload" href="app/online/clock.js">
-<link rel="modulepreload" href="app/online/cloud.js">
-<link rel="modulepreload" href="app/squash.js">
-<link rel="modulepreload" href="app/online/pieces.js">
-<link rel="preload" as="fetch" crossorigin href="config/online.json">
-<link rel="modulepreload" href="app/main.js">
-<link rel="modulepreload" href="app/store.js">
-<link rel="modulepreload" href="sim/living.js">
-<link rel="modulepreload" href="sim/airlines.js">
-<link rel="modulepreload" href="sim/living-views.js">
-<link rel="modulepreload" href="sim/clock.js">
-<link rel="modulepreload" href="sim/boards.js">
-<link rel="modulepreload" href="sim/demand.js">
-<link rel="modulepreload" href="sim/geo.js">
-<link rel="modulepreload" href="sim/timetable.js">
-<link rel="modulepreload" href="sim/ground.js">
-<link rel="modulepreload" href="sim/live.js">
-<link rel="modulepreload" href="sim/chance.js">
-<link rel="modulepreload" href="sim/connections.js">
-<link rel="modulepreload" href="sim/rights.js">
-<link rel="modulepreload" href="sim/costs.js">
-<link rel="modulepreload" href="sim/fuel.js">
-<link rel="modulepreload" href="sim/fleet.js">
-<link rel="modulepreload" href="sim/cabin.js">
-<link rel="modulepreload" href="sim/fitting.js">
-<link rel="modulepreload" href="sim/equipment.js">
-<link rel="modulepreload" href="sim/service.js">
-<link rel="modulepreload" href="sim/cabin-care.js">
-<link rel="modulepreload" href="sim/lounges.js">
-<link rel="modulepreload" href="sim/gates.js">
-<link rel="modulepreload" href="sim/systems/sisters.js">
-<link rel="modulepreload" href="sim/aircraft-market.js">
-<link rel="modulepreload" href="sim/market.js">
-<link rel="modulepreload" href="sim/first-aircraft.js">
-<link rel="modulepreload" href="sim/routes.js">
-<link rel="modulepreload" href="sim/seating.js">
-<link rel="modulepreload" href="sim/rival-planes.js">
-<link rel="modulepreload" href="sim/stops.js">
-<link rel="modulepreload" href="sim/payload.js">
-<link rel="modulepreload" href="sim/living-limits.js">
-<link rel="modulepreload" href="sim/slots.js">
-<link rel="modulepreload" href="sim/living-skies.js">
-<link rel="modulepreload" href="sim/living-costs.js">
-<link rel="modulepreload" href="sim/cargo.js">
-<link rel="modulepreload" href="sim/freighters.js">
-<link rel="modulepreload" href="sim/fleet-work.js">
-<link rel="modulepreload" href="sim/systems/orders.js">
-<link rel="modulepreload" href="sim/systems/market.js">
-<link rel="modulepreload" href="sim/engines.js">
-<link rel="modulepreload" href="sim/shared-market.js">
-<link rel="modulepreload" href="sim/systems/brand.js">
-<link rel="modulepreload" href="sim/systems/seats.js">
-<link rel="modulepreload" href="sim/engine-visits.js">
-<link rel="modulepreload" href="sim/maintenance.js">
-<link rel="modulepreload" href="sim/systems/maintenance.js">
-<link rel="modulepreload" href="sim/hangars.js">
-<link rel="modulepreload" href="sim/network.js">
-<link rel="modulepreload" href="sim/personnel.js">
-<link rel="modulepreload" href="sim/systems.js">
-<link rel="modulepreload" href="sim/systems/company.js">
-<link rel="modulepreload" href="sim/systems/auctions.js">
-<link rel="modulepreload" href="sim/auctions.js">
-<link rel="modulepreload" href="sim/systems/sub-fleets.js">
-<link rel="modulepreload" href="sim/systems/regional-brands.js">
-<link rel="modulepreload" href="sim/airline.js">
-<link rel="modulepreload" href="sim/pricing.js">
-<link rel="modulepreload" href="sim/seasons.js">
-<link rel="modulepreload" href="sim/faces.js">
-<link rel="modulepreload" href="sim/players.js">
-<link rel="modulepreload" href="sim/contract-flights.js">
-<link rel="modulepreload" href="sim/agreements.js">
-<link rel="modulepreload" href="sim/partnerships.js">
-<link rel="modulepreload" href="sim/marketing.js">
-<link rel="modulepreload" href="sim/ratings.js">
-<link rel="modulepreload" href="sim/wishes.js">
-<link rel="modulepreload" href="sim/open-routes.js">
-<link rel="modulepreload" href="sim/systems/partnerships.js">
-<link rel="modulepreload" href="sim/systems/lounges.js">
-<link rel="modulepreload" href="sim/systems/gates.js">
-<link rel="modulepreload" href="sim/world.js">
-<link rel="modulepreload" href="sim/race.js">
-<link rel="modulepreload" href="sim/regional-brands.js">
-<link rel="modulepreload" href="sim/ladder.js">
-<link rel="modulepreload" href="sim/great-reset.js">
-<link rel="modulepreload" href="sim/living-news.js">
-<link rel="modulepreload" href="sim/systems/personnel.js">
-<link rel="modulepreload" href="sim/systems/slots.js">
-<link rel="modulepreload" href="sim/systems/loans.js">
-<link rel="modulepreload" href="sim/finance.js">
-<link rel="modulepreload" href="sim/systems/marketing.js">
-<link rel="modulepreload" href="sim/systems/cargo.js">
-<link rel="modulepreload" href="sim/systems/pricing.js">
-<link rel="modulepreload" href="sim/systems/agreements.js">
-<link rel="modulepreload" href="sim/systems/alliance.js">
-<link rel="modulepreload" href="sim/alliances.js">
-<link rel="modulepreload" href="sim/systems/ratings.js">
-<link rel="modulepreload" href="sim/systems/rivals.js">
-<link rel="modulepreload" href="sim/systems/living.js">
-<link rel="modulepreload" href="sim/systems/great-reset.js">
-<link rel="modulepreload" href="sim/systems/ladder.js">
-<link rel="modulepreload" href="sim/systems/news.js">
-<link rel="modulepreload" href="sim/systems/inbox.js">
-<link rel="modulepreload" href="sim/story.js">
-<link rel="modulepreload" href="sim/days.js">
-<link rel="modulepreload" href="sim/systems/history.js">
-<link rel="modulepreload" href="sim/schedule.js">
-<link rel="modulepreload" href="sim/planner.js">
-<link rel="modulepreload" href="sim/maintenance-plans.js">
-<link rel="modulepreload" href="sim/summary.js">
-<link rel="modulepreload" href="sim/shorter.js">
-<link rel="modulepreload" href="sim/living-paint.js">
-<link rel="modulepreload" href="sim/living-gates.js">
-<link rel="modulepreload" href="sim/living-mind.js">
-<link rel="modulepreload" href="app/sisters.js">
-<link rel="modulepreload" href="app/pack.js">
-<link rel="modulepreload" href="app/shelf.js">
-<link rel="modulepreload" href="app/catch-up.js">
-<link rel="modulepreload" href="app/dom.js">
-<link rel="modulepreload" href="app/figures.js">
-<link rel="modulepreload" href="app/topbar.js">
-<link rel="modulepreload" href="app/picker.js">
-<link rel="modulepreload" href="app/pages.js">
-<link rel="modulepreload" href="app/menu.js">
-<link rel="modulepreload" href="app/plan.js">
-<link rel="modulepreload" href="app/views/away.js">
-<link rel="modulepreload" href="app/views/closed.js">
-<link rel="modulepreload" href="app/takeoff.js">
-<link rel="modulepreload" href="app/film.js">
-<link rel="modulepreload" href="app/views/found.js">
-<link rel="modulepreload" href="sim/starting.js">
-<link rel="modulepreload" href="app/online/online.js">
-<link rel="modulepreload" href="app/online/sync.js">
-<link rel="modulepreload" href="app/online/bundle.js">
-<link rel="modulepreload" href="app/online/screens.js">
-<link rel="modulepreload" href="app/online/privacy.js">
-<link rel="modulepreload" href="app/online/card.js">
-<link rel="modulepreload" href="app/online/agreements.js">
-<link rel="modulepreload" href="app/online/alliances.js">
-<link rel="modulepreload" href="app/online/players.js">
-<link rel="modulepreload" href="app/online/claims.js">
-<link rel="modulepreload" href="app/online/names.js">
-<link rel="modulepreload" href="app/online/gates.js">
-<link rel="modulepreload" href="app/online/brand-art.js">
-<link rel="modulepreload" href="app/plane.js">
-<link rel="modulepreload" href="app/tap-notes.js">
-<link rel="modulepreload" href="app/newer.js">
-<link rel="modulepreload" href="app/views/dashboard.js">
-<link rel="modulepreload" href="app/livemap.js">
-<link rel="modulepreload" href="app/map.js">
-<link rel="modulepreload" href="app/map-ground.js">
-<link rel="modulepreload" href="app/gatemap.js">
-<link rel="modulepreload" href="app/map-marks.js">
-<link rel="modulepreload" href="app/map-view.js">
-<link rel="modulepreload" href="app/race.js">
-<link rel="modulepreload" href="app/tail.js">
-<link rel="modulepreload" href="app/wish.js">
-<link rel="modulepreload" href="app/deals.js">
-<link rel="modulepreload" href="app/tour.js">
-<link rel="preload" as="fetch" crossorigin href="config/settings.json">
-<link rel="preload" as="fetch" crossorigin href="data/menu.json">
-<link rel="preload" as="fetch" crossorigin href="data/airports.json">
-<link rel="preload" as="fetch" crossorigin href="data/region.json">
-<link rel="preload" as="fetch" crossorigin href="data/aircraft.json">
-<link rel="preload" as="fetch" crossorigin href="data/cabin.json">
-<link rel="preload" as="fetch" crossorigin href="data/economy.json">
-<link rel="preload" as="fetch" crossorigin href="data/founding.json">
-<link rel="preload" as="fetch" crossorigin href="data/flying.json">
-<link rel="preload" as="fetch" crossorigin href="data/astronomy.json">
-<link rel="preload" as="fetch" crossorigin href="data/photos.json">
-<link rel="preload" as="fetch" crossorigin href="data/credits.json">
-<link rel="preload" as="fetch" crossorigin href="data/leases.json">
-<link rel="preload" as="fetch" crossorigin href="data/registrations.json">
-<link rel="preload" as="fetch" crossorigin href="data/checklist.json">
-<link rel="preload" as="fetch" crossorigin href="data/bills.json">
-<link rel="preload" as="fetch" crossorigin href="data/story.json">
-<link rel="preload" as="fetch" crossorigin href="data/intro.json">
-<link rel="preload" as="fetch" crossorigin href="data/routes.json">
-<link rel="preload" as="fetch" crossorigin href="data/routes-overseas.json">
-<link rel="preload" as="fetch" crossorigin href="data/overseas-flown-today.json">
-<link rel="preload" as="fetch" crossorigin href="data/flown-today.json">
-<link rel="preload" as="fetch" crossorigin href="data/airport-traffic.json">
-<link rel="preload" as="fetch" crossorigin href="data/airport-traffic-world.json">
-<link rel="preload" as="fetch" crossorigin href="data/demand.json">
-<link rel="preload" as="fetch" crossorigin href="data/appeal.json">
-<link rel="preload" as="fetch" crossorigin href="data/bookings.json">
-<link rel="preload" as="fetch" crossorigin href="data/fares.json">
-<link rel="preload" as="fetch" crossorigin href="data/service.json">
-<link rel="preload" as="fetch" crossorigin href="data/travellers.json">
-<link rel="preload" as="fetch" crossorigin href="data/flight-costs.json">
-<link rel="preload" as="fetch" crossorigin href="data/charges.json">
-<link rel="preload" as="fetch" crossorigin href="data/curfews.json">
-<link rel="preload" as="fetch" crossorigin href="data/lateness.json">
-<link rel="preload" as="fetch" crossorigin href="data/aircraft-running.json">
-<link rel="preload" as="fetch" crossorigin href="data/turnaround.json">
-<link rel="preload" as="fetch" crossorigin href="data/chance.json">
-<link rel="preload" as="fetch" crossorigin href="data/rights.json">
-<link rel="preload" as="fetch" crossorigin href="data/connections.json">
-<link rel="preload" as="fetch" crossorigin href="data/rights-estimates.json">
-<link rel="preload" as="fetch" crossorigin href="data/international-airports.json">
-<link rel="preload" as="fetch" crossorigin href="data/airline-rules.json">
-<link rel="preload" as="fetch" crossorigin href="data/liveries.json">
-<link rel="preload" as="fetch" crossorigin href="data/orders.json">
-<link rel="preload" as="fetch" crossorigin href="data/aircraft-market.json">
-<link rel="preload" as="fetch" crossorigin href="data/auctions.json">
-<link rel="preload" as="fetch" crossorigin href="data/sub-fleets.json">
-<link rel="preload" as="fetch" crossorigin href="data/refits.json">
-<link rel="preload" as="fetch" crossorigin href="data/cabin-care.json">
-<link rel="preload" as="fetch" crossorigin href="data/equipment.json">
-<link rel="preload" as="fetch" crossorigin href="data/fleet-work.json">
-<link rel="preload" as="fetch" crossorigin href="data/freighters.json">
-<link rel="preload" as="fetch" crossorigin href="data/maintenance.json">
-<link rel="preload" as="fetch" crossorigin href="data/personnel.json">
-<link rel="preload" as="fetch" crossorigin href="data/gates.json">
-<link rel="preload" as="fetch" crossorigin href="data/gate-plans.json">
-<link rel="preload" as="fetch" crossorigin href="data/slots.json">
-<link rel="preload" as="fetch" crossorigin href="data/loans.json">
-<link rel="preload" as="fetch" crossorigin href="data/accounts.json">
-<link rel="preload" as="fetch" crossorigin href="data/lounges.json">
-<link rel="preload" as="fetch" crossorigin href="data/marketing.json">
-<link rel="preload" as="fetch" crossorigin href="data/countries.json">
-<link rel="preload" as="fetch" crossorigin href="data/cargo.json">
-<link rel="preload" as="fetch" crossorigin href="data/cabin-fares.json">
-<link rel="preload" as="fetch" crossorigin href="data/seasons.json">
-<link rel="preload" as="fetch" crossorigin href="data/partnerships.json">
-<link rel="preload" as="fetch" crossorigin href="data/airlines.json">
-<link rel="preload" as="fetch" crossorigin href="data/wishes.json">
-<link rel="preload" as="fetch" crossorigin href="data/agreements.json">
-<link rel="preload" as="fetch" crossorigin href="data/regional-brands.json">
-<link rel="preload" as="fetch" crossorigin href="data/alliance-rules.json">
-<link rel="preload" as="fetch" crossorigin href="data/ratings.json">
-<link rel="preload" as="fetch" crossorigin href="data/aircraft-types.json">
-<link rel="preload" as="fetch" crossorigin href="data/living.json">
-<link rel="preload" as="fetch" crossorigin href="data/living-routes.json">
-<link rel="preload" as="fetch" crossorigin href="data/players.json">
-<link rel="preload" as="fetch" crossorigin href="data/sisters.json">
-<link rel="preload" as="fetch" crossorigin href="data/market.json">
-<link rel="preload" as="fetch" crossorigin href="data/reset.json">
-<link rel="preload" as="fetch" crossorigin href="data/old-airlines.json">
-<link rel="preload" as="fetch" crossorigin href="data/great-reset.json">
-<link rel="preload" as="fetch" crossorigin href="data/ladder.json">
-<link rel="preload" as="fetch" crossorigin href="data/news.json">
-<link rel="preload" as="fetch" crossorigin href="data/living-news.json">
-<link rel="preload" as="fetch" crossorigin href="assets/figures.json">
-<link rel="preload" as="fetch" crossorigin href="data/tours.json">
-<link rel="preload" as="style" href="styles/world-overview.tokens.css">
-<link rel="preload" as="style" href="styles/world-overview.css">
-<link rel="preload" as="style" href="styles/dashboard.tokens.css">
-<link rel="preload" as="style" href="styles/dashboard.css">
-<link rel="preload" as="style" href="styles/tour.tokens.css">
-<link rel="preload" as="style" href="styles/tour.css">
+<link rel="modulepreload" href="app/online/early.js?v=09265da1">
+<link rel="modulepreload" href="app/browser.js?v=ab4a1915">
+<link rel="modulepreload" href="app/online/clock.js?v=5b635c97">
+<link rel="modulepreload" href="app/online/cloud.js?v=16946d8d">
+<link rel="modulepreload" href="app/squash.js?v=4af4c5e7">
+<link rel="modulepreload" href="app/online/pieces.js?v=1af1b052">
+<link rel="preload" as="fetch" crossorigin href="config/online.json?v=cd648f75">
+<link rel="modulepreload" href="app/main.js?v=3729c4c7">
+<link rel="modulepreload" href="app/store.js?v=8608e152">
+<link rel="modulepreload" href="sim/living.js?v=02d8b88e">
+<link rel="modulepreload" href="sim/airlines.js?v=5bac1938">
+<link rel="modulepreload" href="sim/living-views.js?v=2c3c251e">
+<link rel="modulepreload" href="sim/clock.js?v=f60cdd42">
+<link rel="modulepreload" href="sim/boards.js?v=fd9f94ad">
+<link rel="modulepreload" href="sim/demand.js?v=2208a2d0">
+<link rel="modulepreload" href="sim/geo.js?v=f584feef">
+<link rel="modulepreload" href="sim/timetable.js?v=a5311953">
+<link rel="modulepreload" href="sim/ground.js?v=69dfbe3b">
+<link rel="modulepreload" href="sim/live.js?v=73dfb20e">
+<link rel="modulepreload" href="sim/chance.js?v=9213d915">
+<link rel="modulepreload" href="sim/connections.js?v=10001c6c">
+<link rel="modulepreload" href="sim/rights.js?v=c191c19d">
+<link rel="modulepreload" href="sim/costs.js?v=a45787fe">
+<link rel="modulepreload" href="sim/fuel.js?v=b61b198c">
+<link rel="modulepreload" href="sim/fleet.js?v=437dc53a">
+<link rel="modulepreload" href="sim/cabin.js?v=264abfbf">
+<link rel="modulepreload" href="sim/fitting.js?v=d0cbaf13">
+<link rel="modulepreload" href="sim/equipment.js?v=96349bf2">
+<link rel="modulepreload" href="sim/service.js?v=2e928d7b">
+<link rel="modulepreload" href="sim/cabin-care.js?v=6da2a26a">
+<link rel="modulepreload" href="sim/lounges.js?v=c09cc237">
+<link rel="modulepreload" href="sim/gates.js?v=0761fab4">
+<link rel="modulepreload" href="sim/systems/sisters.js?v=ef969b91">
+<link rel="modulepreload" href="sim/aircraft-market.js?v=06268156">
+<link rel="modulepreload" href="sim/market.js?v=cbffb776">
+<link rel="modulepreload" href="sim/first-aircraft.js?v=33f116c5">
+<link rel="modulepreload" href="sim/routes.js?v=d212c943">
+<link rel="modulepreload" href="sim/seating.js?v=dce83b81">
+<link rel="modulepreload" href="sim/rival-planes.js?v=35388278">
+<link rel="modulepreload" href="sim/stops.js?v=1aaf8f94">
+<link rel="modulepreload" href="sim/payload.js?v=f951ff6f">
+<link rel="modulepreload" href="sim/living-limits.js?v=4396352b">
+<link rel="modulepreload" href="sim/slots.js?v=dca2c27f">
+<link rel="modulepreload" href="sim/living-skies.js?v=b518b640">
+<link rel="modulepreload" href="sim/living-costs.js?v=5b2e2257">
+<link rel="modulepreload" href="sim/cargo.js?v=d1f001bd">
+<link rel="modulepreload" href="sim/freighters.js?v=6550657a">
+<link rel="modulepreload" href="sim/fleet-work.js?v=86e22798">
+<link rel="modulepreload" href="sim/systems/orders.js?v=a6d4970b">
+<link rel="modulepreload" href="sim/systems/market.js?v=0e553542">
+<link rel="modulepreload" href="sim/engines.js?v=f7b07be1">
+<link rel="modulepreload" href="sim/shared-market.js?v=21fe31d3">
+<link rel="modulepreload" href="sim/systems/brand.js?v=0e330ac5">
+<link rel="modulepreload" href="sim/systems/seats.js?v=73b3b0bb">
+<link rel="modulepreload" href="sim/engine-visits.js?v=4f0d3b58">
+<link rel="modulepreload" href="sim/maintenance.js?v=80564616">
+<link rel="modulepreload" href="sim/systems/maintenance.js?v=1a7ddd1f">
+<link rel="modulepreload" href="sim/hangars.js?v=b4b54f7a">
+<link rel="modulepreload" href="sim/network.js?v=ddb7d5ea">
+<link rel="modulepreload" href="sim/personnel.js?v=e2ed5254">
+<link rel="modulepreload" href="sim/systems.js?v=27121ebd">
+<link rel="modulepreload" href="sim/systems/company.js?v=8434a1be">
+<link rel="modulepreload" href="sim/systems/auctions.js?v=406ef2d0">
+<link rel="modulepreload" href="sim/auctions.js?v=ae6575f8">
+<link rel="modulepreload" href="sim/systems/sub-fleets.js?v=894cc8a5">
+<link rel="modulepreload" href="sim/systems/regional-brands.js?v=5c4c517a">
+<link rel="modulepreload" href="sim/airline.js?v=4aa8ace5">
+<link rel="modulepreload" href="sim/pricing.js?v=7c7f7c3d">
+<link rel="modulepreload" href="sim/seasons.js?v=877a0473">
+<link rel="modulepreload" href="sim/faces.js?v=22e6ab39">
+<link rel="modulepreload" href="sim/players.js?v=4d9e13aa">
+<link rel="modulepreload" href="sim/contract-flights.js?v=1f196463">
+<link rel="modulepreload" href="sim/agreements.js?v=dbfb935c">
+<link rel="modulepreload" href="sim/partnerships.js?v=978150b1">
+<link rel="modulepreload" href="sim/marketing.js?v=efe8ab28">
+<link rel="modulepreload" href="sim/ratings.js?v=95268c9e">
+<link rel="modulepreload" href="sim/wishes.js?v=b2547b3c">
+<link rel="modulepreload" href="sim/open-routes.js?v=ccd91e56">
+<link rel="modulepreload" href="sim/systems/partnerships.js?v=f06bc226">
+<link rel="modulepreload" href="sim/systems/lounges.js?v=ee8af463">
+<link rel="modulepreload" href="sim/systems/gates.js?v=2c365f30">
+<link rel="modulepreload" href="sim/world.js?v=d8bbabb3">
+<link rel="modulepreload" href="sim/race.js?v=ccfd62b2">
+<link rel="modulepreload" href="sim/regional-brands.js?v=b91ed0a7">
+<link rel="modulepreload" href="sim/ladder.js?v=e06e80ef">
+<link rel="modulepreload" href="sim/great-reset.js?v=8ea60af8">
+<link rel="modulepreload" href="sim/living-news.js?v=7c087bb9">
+<link rel="modulepreload" href="sim/systems/personnel.js?v=4de7701b">
+<link rel="modulepreload" href="sim/systems/slots.js?v=975b22d2">
+<link rel="modulepreload" href="sim/systems/loans.js?v=df51f1d5">
+<link rel="modulepreload" href="sim/finance.js?v=977d871c">
+<link rel="modulepreload" href="sim/systems/marketing.js?v=52046cd6">
+<link rel="modulepreload" href="sim/systems/cargo.js?v=aa17a1b5">
+<link rel="modulepreload" href="sim/systems/pricing.js?v=3109da6e">
+<link rel="modulepreload" href="sim/systems/agreements.js?v=1703e918">
+<link rel="modulepreload" href="sim/systems/alliance.js?v=23e5b6f9">
+<link rel="modulepreload" href="sim/alliances.js?v=f9996703">
+<link rel="modulepreload" href="sim/systems/ratings.js?v=982bf9b4">
+<link rel="modulepreload" href="sim/systems/rivals.js?v=c2066239">
+<link rel="modulepreload" href="sim/systems/living.js?v=7f3c7744">
+<link rel="modulepreload" href="sim/systems/great-reset.js?v=a7242126">
+<link rel="modulepreload" href="sim/systems/ladder.js?v=b922c0fe">
+<link rel="modulepreload" href="sim/systems/news.js?v=5dec4a61">
+<link rel="modulepreload" href="sim/systems/inbox.js?v=7c2b31d1">
+<link rel="modulepreload" href="sim/story.js?v=7e9a1062">
+<link rel="modulepreload" href="sim/days.js?v=b84b0b84">
+<link rel="modulepreload" href="sim/systems/history.js?v=8207b404">
+<link rel="modulepreload" href="sim/schedule.js?v=197ea86d">
+<link rel="modulepreload" href="sim/planner.js?v=8d863282">
+<link rel="modulepreload" href="sim/maintenance-plans.js?v=77c80b97">
+<link rel="modulepreload" href="sim/summary.js?v=d0d3a57e">
+<link rel="modulepreload" href="sim/shorter.js?v=da33bd48">
+<link rel="modulepreload" href="sim/living-paint.js?v=4a164704">
+<link rel="modulepreload" href="sim/living-gates.js?v=47287629">
+<link rel="modulepreload" href="sim/living-mind.js?v=a6dfef73">
+<link rel="modulepreload" href="app/sisters.js?v=1f8ce5ee">
+<link rel="modulepreload" href="app/pack.js?v=79814f4f">
+<link rel="modulepreload" href="app/shelf.js?v=8d587a24">
+<link rel="modulepreload" href="app/catch-up.js?v=5033c1cb">
+<link rel="modulepreload" href="app/dom.js?v=529f8c7e">
+<link rel="modulepreload" href="app/figures.js?v=16b0f1e3">
+<link rel="modulepreload" href="app/topbar.js?v=1a86432e">
+<link rel="modulepreload" href="app/picker.js?v=3dcdf9c4">
+<link rel="modulepreload" href="app/pages.js?v=5de0a69e">
+<link rel="modulepreload" href="app/menu.js?v=d4f186cd">
+<link rel="modulepreload" href="app/plan.js?v=14ab32f6">
+<link rel="modulepreload" href="app/views/away.js?v=8ef0622d">
+<link rel="modulepreload" href="app/views/closed.js?v=8782eba1">
+<link rel="modulepreload" href="app/takeoff.js?v=c9404f3e">
+<link rel="modulepreload" href="app/film.js?v=a1d4bb6f">
+<link rel="modulepreload" href="app/views/found.js?v=d3ade026">
+<link rel="modulepreload" href="sim/starting.js?v=78ca6f55">
+<link rel="modulepreload" href="app/online/online.js?v=960f5c36">
+<link rel="modulepreload" href="app/online/sync.js?v=03046e72">
+<link rel="modulepreload" href="app/online/bundle.js?v=753730a5">
+<link rel="modulepreload" href="app/online/screens.js?v=32478ccf">
+<link rel="modulepreload" href="app/online/privacy.js?v=e42af127">
+<link rel="modulepreload" href="app/online/card.js?v=51b17c9d">
+<link rel="modulepreload" href="app/online/agreements.js?v=bc7b0227">
+<link rel="modulepreload" href="app/online/alliances.js?v=1abdf815">
+<link rel="modulepreload" href="app/online/players.js?v=cd4d2d2c">
+<link rel="modulepreload" href="app/online/claims.js?v=4d2e2f6c">
+<link rel="modulepreload" href="app/online/names.js?v=4984144a">
+<link rel="modulepreload" href="app/online/gates.js?v=1f68cd05">
+<link rel="modulepreload" href="app/online/brand-art.js?v=4b723565">
+<link rel="modulepreload" href="app/plane.js?v=c1266d3e">
+<link rel="modulepreload" href="app/tap-notes.js?v=4214649c">
+<link rel="modulepreload" href="app/newer.js?v=921ddbe2">
+<link rel="modulepreload" href="app/views/dashboard.js?v=b28a9dfe">
+<link rel="modulepreload" href="app/livemap.js?v=f00cad59">
+<link rel="modulepreload" href="app/map.js?v=bb07b099">
+<link rel="modulepreload" href="app/map-ground.js?v=3915fb7a">
+<link rel="modulepreload" href="app/gatemap.js?v=cdafe9ab">
+<link rel="modulepreload" href="app/map-marks.js?v=33c9e406">
+<link rel="modulepreload" href="app/map-view.js?v=8db3b0b7">
+<link rel="modulepreload" href="app/race.js?v=bc6f4ccd">
+<link rel="modulepreload" href="app/tail.js?v=8616d66a">
+<link rel="modulepreload" href="app/wish.js?v=a06723c0">
+<link rel="modulepreload" href="app/deals.js?v=596d644c">
+<link rel="modulepreload" href="app/tour.js?v=2bf45d7b">
+<link rel="preload" as="fetch" crossorigin href="config/settings.json?v=6aac5f5f">
+<link rel="preload" as="fetch" crossorigin href="data/menu.json?v=ee1c0afd">
+<link rel="preload" as="fetch" crossorigin href="data/airports.json?v=898c2da7">
+<link rel="preload" as="fetch" crossorigin href="data/region.json?v=c4fb9197">
+<link rel="preload" as="fetch" crossorigin href="data/aircraft.json?v=991212bb">
+<link rel="preload" as="fetch" crossorigin href="data/cabin.json?v=575a84f5">
+<link rel="preload" as="fetch" crossorigin href="data/economy.json?v=07dc635c">
+<link rel="preload" as="fetch" crossorigin href="data/founding.json?v=39815189">
+<link rel="preload" as="fetch" crossorigin href="data/flying.json?v=1cd5d09a">
+<link rel="preload" as="fetch" crossorigin href="data/astronomy.json?v=b02a2c9b">
+<link rel="preload" as="fetch" crossorigin href="data/photos.json?v=b2adc11a">
+<link rel="preload" as="fetch" crossorigin href="data/credits.json?v=b648d8bb">
+<link rel="preload" as="fetch" crossorigin href="data/leases.json?v=fa95a545">
+<link rel="preload" as="fetch" crossorigin href="data/registrations.json?v=04c0705b">
+<link rel="preload" as="fetch" crossorigin href="data/checklist.json?v=c47db2c1">
+<link rel="preload" as="fetch" crossorigin href="data/bills.json?v=945191ee">
+<link rel="preload" as="fetch" crossorigin href="data/story.json?v=1813adaf">
+<link rel="preload" as="fetch" crossorigin href="data/intro.json?v=89ef2ae8">
+<link rel="preload" as="fetch" crossorigin href="data/routes.json?v=8a71e39c">
+<link rel="preload" as="fetch" crossorigin href="data/routes-overseas.json?v=6061530c">
+<link rel="preload" as="fetch" crossorigin href="data/overseas-flown-today.json?v=aacd1654">
+<link rel="preload" as="fetch" crossorigin href="data/flown-today.json?v=eed28af5">
+<link rel="preload" as="fetch" crossorigin href="data/airport-traffic.json?v=35fa80ff">
+<link rel="preload" as="fetch" crossorigin href="data/airport-traffic-world.json?v=b4111920">
+<link rel="preload" as="fetch" crossorigin href="data/demand.json?v=ffa5cc82">
+<link rel="preload" as="fetch" crossorigin href="data/appeal.json?v=c68fcc1b">
+<link rel="preload" as="fetch" crossorigin href="data/bookings.json?v=3fd1e35c">
+<link rel="preload" as="fetch" crossorigin href="data/fares.json?v=edbdafcb">
+<link rel="preload" as="fetch" crossorigin href="data/service.json?v=5675d859">
+<link rel="preload" as="fetch" crossorigin href="data/travellers.json?v=44aab15c">
+<link rel="preload" as="fetch" crossorigin href="data/flight-costs.json?v=300ba547">
+<link rel="preload" as="fetch" crossorigin href="data/charges.json?v=c422b3b4">
+<link rel="preload" as="fetch" crossorigin href="data/curfews.json?v=d28c80a2">
+<link rel="preload" as="fetch" crossorigin href="data/lateness.json?v=c5884789">
+<link rel="preload" as="fetch" crossorigin href="data/aircraft-running.json?v=b3674597">
+<link rel="preload" as="fetch" crossorigin href="data/turnaround.json?v=12db5acf">
+<link rel="preload" as="fetch" crossorigin href="data/chance.json?v=639355fe">
+<link rel="preload" as="fetch" crossorigin href="data/rights.json?v=9c15b2cd">
+<link rel="preload" as="fetch" crossorigin href="data/connections.json?v=b89dba29">
+<link rel="preload" as="fetch" crossorigin href="data/rights-estimates.json?v=0928aacd">
+<link rel="preload" as="fetch" crossorigin href="data/international-airports.json?v=b3e8aabe">
+<link rel="preload" as="fetch" crossorigin href="data/airline-rules.json?v=059a65dd">
+<link rel="preload" as="fetch" crossorigin href="data/liveries.json?v=18100b5f">
+<link rel="preload" as="fetch" crossorigin href="data/orders.json?v=98ac1208">
+<link rel="preload" as="fetch" crossorigin href="data/aircraft-market.json?v=6d9b4717">
+<link rel="preload" as="fetch" crossorigin href="data/auctions.json?v=1b65938b">
+<link rel="preload" as="fetch" crossorigin href="data/sub-fleets.json?v=4d5085c4">
+<link rel="preload" as="fetch" crossorigin href="data/refits.json?v=3cc84298">
+<link rel="preload" as="fetch" crossorigin href="data/cabin-care.json?v=6de3a2fd">
+<link rel="preload" as="fetch" crossorigin href="data/equipment.json?v=a0908552">
+<link rel="preload" as="fetch" crossorigin href="data/fleet-work.json?v=147e3223">
+<link rel="preload" as="fetch" crossorigin href="data/freighters.json?v=1b523294">
+<link rel="preload" as="fetch" crossorigin href="data/maintenance.json?v=ff09af68">
+<link rel="preload" as="fetch" crossorigin href="data/personnel.json?v=a26cb7e2">
+<link rel="preload" as="fetch" crossorigin href="data/gates.json?v=434741a5">
+<link rel="preload" as="fetch" crossorigin href="data/gate-plans.json?v=d65d07f3">
+<link rel="preload" as="fetch" crossorigin href="data/slots.json?v=d51c8876">
+<link rel="preload" as="fetch" crossorigin href="data/loans.json?v=8f5c7d65">
+<link rel="preload" as="fetch" crossorigin href="data/accounts.json?v=56122573">
+<link rel="preload" as="fetch" crossorigin href="data/lounges.json?v=bc819a5e">
+<link rel="preload" as="fetch" crossorigin href="data/marketing.json?v=165f08b0">
+<link rel="preload" as="fetch" crossorigin href="data/countries.json?v=fecfb63d">
+<link rel="preload" as="fetch" crossorigin href="data/cargo.json?v=5f190a0c">
+<link rel="preload" as="fetch" crossorigin href="data/cabin-fares.json?v=137b1ecb">
+<link rel="preload" as="fetch" crossorigin href="data/seasons.json?v=a00246c3">
+<link rel="preload" as="fetch" crossorigin href="data/partnerships.json?v=ddb49663">
+<link rel="preload" as="fetch" crossorigin href="data/airlines.json?v=b43b9883">
+<link rel="preload" as="fetch" crossorigin href="data/wishes.json?v=cadf16ac">
+<link rel="preload" as="fetch" crossorigin href="data/agreements.json?v=17bdf003">
+<link rel="preload" as="fetch" crossorigin href="data/regional-brands.json?v=8599ade0">
+<link rel="preload" as="fetch" crossorigin href="data/alliance-rules.json?v=db962b01">
+<link rel="preload" as="fetch" crossorigin href="data/ratings.json?v=aa3619e2">
+<link rel="preload" as="fetch" crossorigin href="data/aircraft-types.json?v=e61ed087">
+<link rel="preload" as="fetch" crossorigin href="data/living.json?v=c51d83ea">
+<link rel="preload" as="fetch" crossorigin href="data/living-routes.json?v=05ea4838">
+<link rel="preload" as="fetch" crossorigin href="data/players.json?v=fec4ed61">
+<link rel="preload" as="fetch" crossorigin href="data/sisters.json?v=fb045f3a">
+<link rel="preload" as="fetch" crossorigin href="data/market.json?v=19dcfa32">
+<link rel="preload" as="fetch" crossorigin href="data/reset.json?v=f74640da">
+<link rel="preload" as="fetch" crossorigin href="data/old-airlines.json?v=a7947d59">
+<link rel="preload" as="fetch" crossorigin href="data/great-reset.json?v=c708ad67">
+<link rel="preload" as="fetch" crossorigin href="data/ladder.json?v=383d35fa">
+<link rel="preload" as="fetch" crossorigin href="data/news.json?v=a99d498a">
+<link rel="preload" as="fetch" crossorigin href="data/living-news.json?v=11d18af3">
+<link rel="preload" as="fetch" crossorigin href="assets/figures.json?v=ae18e422">
+<link rel="preload" as="fetch" crossorigin href="data/tours.json?v=252df308">
+<link rel="preload" as="style" href="styles/world-overview.tokens.css?v=f7ef78e3">
+<link rel="preload" as="style" href="styles/world-overview.css?v=08d38190">
+<link rel="preload" as="style" href="styles/dashboard.tokens.css?v=e1c8141d">
+<link rel="preload" as="style" href="styles/dashboard.css?v=55ff7627">
+<link rel="preload" as="style" href="styles/tour.tokens.css?v=c0b2d7df">
+<link rel="preload" as="style" href="styles/tour.css?v=080982b3">
 <!-- end of first files -->
 <script>
 // A code file that didn't come is only asked for again by opening the page again. What did come is kept by the browser, so that is quick. After a few turns the player is told.
@@ -284,7 +780,7 @@ function again() {
   else document.querySelector('.loading').textContent = 'A part of the game did not load. Check your connection, then reload the page. Your airline is safe.';
 }
 </script>
-<script type="module" src="app/main.js" onerror="again()" onload="try { sessionStorage.removeItem('lukeairlinesim.again'); } catch { /* Nothing is kept. */ }"></script>
+<script type="module" src="app/main.js?v=3729c4c7" onerror="again()" onload="try { sessionStorage.removeItem('lukeairlinesim.again'); } catch { /* Nothing is kept. */ }"></script>
 </head>
 <body><div id="app"><p class="loading">Loading the map and airports</p></div><div id="notice" role="status" aria-live="polite"></div></body>
 </html>

@@ -1,5 +1,5 @@
 // Draws one square of the map: from the detailed pieces, or from the coastline that comes with the game. What is drawn and how wide is in data/map-ground.json, and it runs in the background (app/map-helper.js).
-import { AREA, LINE, POINT, readTile } from './map-tile.js';
+import { AREA, LINE, POINT, readTile } from './map-tile.js?v=aa8a7eda';
 
 const KINDS = { area: AREA, line: LINE };
 // Between two of the zooms given, a line grows by the same times for every step in.

@@ -12,7 +12,7 @@ export const pagesIn = (items) => linesIn(items).flatMap((x) => x.tabs ?? [x]);
 export const isOn = (line, page) => (line.tabs ? line.tabs.some((x) => x.page === page) : line.page === page);
 export const pageReady = (page) => ready.get(page);
 const style = (name) => new Promise((done, failed) => {
-  const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `styles/${name}.css`, onload: done, onerror: () => { link.remove(); failed(new Error(`Could not load styles/${name}.css`)); } }); document.head.append(link);
+  const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: globalThis.fileNow?.(`styles/${name}.css`) ?? `styles/${name}.css`, onload: done, onerror: () => { link.remove(); failed(new Error(`Could not load styles/${name}.css`)); } }); document.head.append(link);
 });
 export async function loadPage(world, page) {
   if (ready.has(page)) return;

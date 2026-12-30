@@ -251,7 +251,10 @@ function watchSize() {
 }
 
 try {
-  world = await loadWorld();
+  // A page from before files carried their version (30 Dec 2026) is opened again, once: refreshing always gets the new one.
+  if (!globalThis.fileNow && !sessionStorage.getItem('lukeairlinesim.newest')) { sessionStorage.setItem('lukeairlinesim.newest', String(true)); location.reload(); await new Promise(() => {}); }
+  // An old page that is about to be refreshed never opens an airline (index.html).
+  [world] = await Promise.all([loadWorld(), globalThis.isLatest]);
   fmt = formats(world.settings.locale, world.economy.currency, world.settings.shortMoney); fig = drawFigures();
   root.dataset.theme = readText(world.settings.game.themeKey) === 'dark' ? 'dark' : 'light'; paintTop();
   watchSize();

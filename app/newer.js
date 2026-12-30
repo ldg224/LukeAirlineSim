@@ -3,6 +3,8 @@
 // Browsers keep the old files for a while (keptMs), and old ones mixed with new ones would break the game. So every file is fetched again before the refresh, and has to be from the new version. The site writes them within moments of each other (slackMs).
 const dateIn = (reply) => Date.parse(reply.headers.get('last-modified'));
 const dateOf = async () => { const reply = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }), at = dateIn(reply); return reply.ok && Number.isFinite(at) ? at : null; };
+// A page whose files all carry their version (index.html) can't have old ones among them, so it needn't wait.
+const isStamped = () => Boolean(globalThis.fileNow && HTMLScriptElement.supports?.('importmap'));
 // openMs is how long the page has been open. One opened just now may still have files from a visit before it, which it can't list, so it waits until those have run out.
 export const isNewer = (mine, found, openMs, keptMs) => found !== null && Number.isFinite(mine) && found > mine && openMs >= keptMs;
 
@@ -12,7 +14,7 @@ async function fetchAgain(paths, at, { slackMs, atOnce, goneStatus }) {
   const left = [...paths], late = []; await Promise.all(Array.from({ length: atOnce }, async () => { for (let path; (path = left.pop());) { const reply = await fetch(path, { cache: 'no-cache' }).catch(() => null); if (!reply || (reply.status !== goneStatus && !(reply.ok && dateIn(reply) >= at - slackMs))) late.push(path); else await reply.arrayBuffer().catch(() => late.push(path)); } })); return late;
 }
 async function filesNow() {
-  const page = new DOMParser().parseFromString(await (await fetch(location.pathname, { cache: 'no-cache' })).text(), 'text/html'), said = [...page.querySelectorAll('link[href], script[src]')].map((x) => x.getAttribute('href') ?? x.getAttribute('src')), read = performance.getEntriesByType('resource').map((x) => x.name);
+  const page = new DOMParser().parseFromString(await (await fetch(location.pathname, { cache: 'no-cache' })).text(), 'text/html'), said = [...page.querySelectorAll('link[href], script[src]')].map((x) => x.getAttribute('href') ?? x.getAttribute('src')), read = performance.getEntriesByType('resource').map((x) => x.name).filter((x) => !new URL(x).searchParams.has('v'));
   return [location.pathname, ...new Set([...said, ...read].map(here).filter((x) => x.origin === location.origin && GAME.test(x.pathname)).map((x) => x.pathname + x.search))];
 }
 
@@ -30,6 +32,6 @@ export function watchForNewer({ rules, canReload, read = dateOf, mine = Date.par
     box.querySelector('button').onclick = ({ currentTarget: b }) => { b.disabled = true; b.textContent = 'Refreshing'; const until = performance.now() + rules.mostMs, go = () => (ready && (canReload() || performance.now() > until) ? reload() : setTimeout(go, rules.againMs)); go(); };
     document.body.append(box); box.showModal(); prepare(at);
   };
-  const look = async () => { if (found) { alone(); return; } try { const at = await read(); if (!found && isNewer(mine, at, performance.now(), rules.keptMs)) show(at); } catch { /* offline: the next look will do */ } };
+  const look = async () => { if (found) { alone(); return; } try { const at = await read(); if (!found && isNewer(mine, at, performance.now(), isStamped() ? 0 : rules.keptMs)) show(at); } catch { /* offline: the next look will do */ } };
   document.addEventListener('visibilitychange', () => (document.hidden ? alone() : look())); setInterval(look, rules.lookMs);
 }
