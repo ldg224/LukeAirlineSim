@@ -26,6 +26,12 @@ export function networkOf(save) {
   return { routes, flights: add(routes, (r) => r.flights), airports: [...airports.values()].sort((a, b) => b.flights - a.flights || b.routes.length - a.routes.length || (a.iata < b.iata ? -1 : 1)) };
 }
 
+// The lines on the Dashboard's map, each pair of airports once: the routes in the week, flights still to come that carry something, and whatever is in the air. An empty flight to get an aircraft somewhere has a line only while it flies.
+export function linesOn(save, now) {
+  const pairs = [...flownRoutes(save).map((x) => x.route.ends), ...save.flights.filter((f) => f.landsAt > now && (carries(f) || f.leavesAt <= now)).map((f) => [f.from, f.to])];
+  return [...new Map(pairs.map((ends) => [routeId(...ends), [...ends].sort()])).values()];
+}
+
 // Every flight number in use, with its local times in a normal week.
 export function numbersOf(world, save, now) {
   const monday = refMonday(now);

@@ -7,6 +7,7 @@ import { isLiving } from '../../sim/living.js';
 import { readText, writeText } from '../store.js';
 import { airportWeekly } from '../../sim/costs.js';
 import { billsDue, carries } from '../../sim/live.js';
+import { linesOn } from '../../sim/network.js';
 import { noticesFrom } from '../../sim/systems.js';
 import { DAY } from '../../sim/clock.js';
 import { cashLately, today, flyingNow, flightBoard, profitByDay, billsAhead, problemsToFix, lastRoute, stepsDone, dayOf, firstLanded, bookedAhead } from '../../sim/summary.js';
@@ -113,9 +114,9 @@ export function show(root, ctx) {
   }
 
   function drawMap(now) {
-    const pairs = new Map(save.flights.map((f) => [[f.from, f.to].sort().join(), [f.from, f.to].sort().map(airport)])), up = flyingNow(save, now);
-    const places = [...new Set([home, ...save.fleet.map((a) => airport(a.at)), ...[...pairs.values()].flat()])];
-    map.draw({ places, routes: [...pairs.values()], flying: up.map((f) => ({ from: airport(f.from), to: airport(f.to), share: (now - f.leavesAt) / (f.landsAt - f.leavesAt), href: `#flight-map/${f.id}`, name: carries(f) ? `${save.airline.iata} ${f.number}, ${city(f.from)} to ${city(f.to)}` : `Empty Flight, ${city(f.from)} to ${city(f.to)}` })), label: `Map with ${fmt.count(places.length, 'airport', 'airports')} and ${fmt.count(up.length, 'flight', 'flights')} in the air` });
+    const routes = linesOn(save, now).map((ends) => ends.map(airport)), up = flyingNow(save, now);
+    const places = [...new Set([home, ...save.fleet.map((a) => airport(a.at)), ...routes.flat()])];
+    map.draw({ places, routes, flying: up.map((f) => ({ from: airport(f.from), to: airport(f.to), share: (now - f.leavesAt) / (f.landsAt - f.leavesAt), href: `#flight-map/${f.id}`, name: carries(f) ? `${save.airline.iata} ${f.number}, ${city(f.from)} to ${city(f.to)}` : `Empty Flight, ${city(f.from)} to ${city(f.to)}` })), label: `Map with ${fmt.count(places.length, 'airport', 'airports')} and ${fmt.count(up.length, 'flight', 'flights')} in the air` });
   }
 
   const sameDay = (a, b) => dayOf(a, home.zone) === dayOf(b, home.zone), dueOn = (b, now) => `${sameDay(b.at, b.last) ? '' : 'First '}Due ${sameDay(b.at, now) ? 'Today' : fmt.dayName(b.at, home.zone)}`;

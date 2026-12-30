@@ -10,7 +10,7 @@ import { airportOf, routeId } from '../sim/demand.js';
 import { airportWeekly } from '../sim/costs.js';
 import { DAY, localAt, weekday } from '../sim/clock.js';
 import { forecast, peopleIn, routeTotals, routeWeeks, whoCarries } from '../sim/routes.js';
-import { appealOf, crewAndGates, loadOf, networkOf, numbersOf, holderOf, flightsOnDay, flightById, outlook, sharesOf, breakEven, flagsOf, sellingOf, besideOf, everyNumber, resultsOf, numberProblem, numbersFrom, renumber, renumberAll, stateOf } from '../sim/network.js';
+import { appealOf, crewAndGates, linesOn, loadOf, networkOf, numbersOf, holderOf, flightsOnDay, flightById, outlook, sharesOf, breakEven, flagsOf, sellingOf, besideOf, everyNumber, resultsOf, numberProblem, numbersFrom, renumber, renumberAll, stateOf } from '../sim/network.js';
 
 const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0), start = Date.parse('2026-12-07T00:00:00Z');
 function fly(save, aircraft, from, to, now, trips) {
@@ -25,6 +25,11 @@ const now = start + 12 * DAY, running = advance(save, now, world), zone = homeZo
 test('the network counts every flight a week once for each end', () => {
   const net = networkOf(running), week = add(running.timetables, (t) => add(t.legs, (x) => x.days.length));
   assert.equal(net.flights, week); assert.equal(add(net.airports, (a) => a.flights), 2 * week); assert.equal(net.airports[0].iata, 'MEL'); assert.equal(net.airports[0].routes.length, 2);
+});
+test('the map draws the routes flown now, and an empty flight only while it is in the air', () => {
+  const has = (s, at, a, b) => linesOn(s, at).some((x) => x.join() === [a, b].sort().join()), empty = { id: 'e', aircraft: 1, number: 9001, from: 'PER', to: 'ADL', seats: 0, leavesAt: now + DAY, landsAt: now + DAY + 1000 }, sent = { ...running, flights: [...running.flights, empty] };
+  assert.ok(has(running, now, 'MEL', 'HBA') && has(running, now, 'MEL', 'SYD')); assert.equal(has(sent, now, 'PER', 'ADL'), false, 'before it leaves'); assert.equal(has(sent, empty.leavesAt, 'PER', 'ADL'), true, 'in the air'); assert.equal(has(sent, empty.landsAt, 'PER', 'ADL'), false, 'after it lands');
+  const stopped = { ...running, timetables: running.timetables.filter((t) => t.aircraft !== 1), flights: running.flights.filter((f) => f.aircraft !== 1 || f.landed) }; assert.ok(stopped.flights.some((f) => [f.from, f.to].includes('HBA'))); assert.equal(has(stopped, now, 'MEL', 'HBA'), false, 'a route that is flown no more'); assert.ok(has(stopped, now, 'MEL', 'SYD'));
 });
 test('every flight number is listed with the local times it really flies', () => {
   const list = numbersOf(world, running, now); assert.equal(list.length, add(running.timetables, (t) => t.legs.length));
