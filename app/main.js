@@ -33,7 +33,7 @@ import { makeCardArt } from './online/card-art.js';
 import { makeAgreements } from './online/agreements.js';
 import { makeAlliances } from './online/alliances.js';
 import { learn } from '../sim/systems/agreements.js';
-import { learnDeals } from '../sim/systems/deals.js';
+import { askProblem, learnDeals } from '../sim/systems/deals.js';
 import { learn as learnAllies } from '../sim/systems/alliance.js';
 import { facesIn, idFor, inShared, meet, metBy } from '../sim/players.js';
 import { tapNotes } from './tap-notes.js';
@@ -104,7 +104,7 @@ function hearAlliances(at, me) {
 }
 const withAlliances = Object.fromEntries(['found', 'rename', 'setArt', 'setOpen', 'ask', 'takeBack', 'invite', 'uninvite', 'accept', 'decline', 'admit', 'refuse', 'remove', 'pass', 'leave', 'look', 'artOf'].map((what) => [what, what === 'artOf' ? (id) => alliances.artOf(id) : async (...given) => { const done = await alliances[what](...(what === 'look' ? [] : [save.living.me]), ...given); hearAgreements(); return done; }]));
 // What the open airline can do about them. Each gives { problem } if it couldn't be done.
-const withAgreements = Object.fromEntries(['offer', 'sign', 'decline', 'takeBack', 'giveNotice', 'offerDeal', 'takeDeal', 'declineDeal', 'takeBackDeal', 'endDeal', 'look'].map((what) => [what, async (...given) => { const done = await agreements[what](...(what === 'look' ? [] : [save.living.me]), ...given); hearAgreements(); return done; }]));
+const withAgreements = Object.fromEntries(['offer', 'sign', 'decline', 'takeBack', 'giveNotice', 'offerDeal', 'askDeal', 'takeDeal', 'declineDeal', 'takeBackDeal', 'endDeal', 'look'].map((what) => [what, async (...given) => { const kind = what === 'askDeal' && askProblem(world, save, ...given, now()); if (kind) return { problem: { kind } }; const done = await agreements[what](...(what === 'look' ? [] : [save.living.me]), ...given); hearAgreements(); return done; }]));
 // Airlines of the player's that have closed: whoever has a contract with one gets notice.
 const leaveAgreements = (saves) => { const uid = online?.cloud.account()?.uid; if (!agreements || !uid || !saves.length) return; const ids = saves.map((x) => idFor(uid, x)); for (const kept of [agreements.leave(ids), alliances.gone(ids)]) kept.catch((error) => console.error(error)); };
 // The open airline. One that can't be read is kept beside it (app/sisters.js), and past is the name of one from before The Great Reset.
