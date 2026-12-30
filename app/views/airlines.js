@@ -8,7 +8,7 @@ import { airlineOf, airlinesIn } from '../../sim/airlines.js';
 import { airportOf } from '../../sim/demand.js';
 import { everyAirline } from '../../sim/world.js';
 
-export const styles = ['airline-pages.tokens', 'airline-pages', 'plane.tokens', 'plane', 'aircraft-picture', 'partners.tokens', 'ally', ...wishStyles];
+export const styles = ['airline-pages.tokens', 'airline-pages', 'aircraft-market.tokens', 'aircraft-market', 'plane.tokens', 'plane', 'aircraft-picture.tokens', 'aircraft-picture', 'partners.tokens', 'ally', ...wishStyles];
 export const needs = ['airline-pages', 'story', 'planes'];
 const plain = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(), none = '<span class="dim">-</span>';
 let sort = { by: 'passengers', down: true }, land = '', find = '';

@@ -1,6 +1,9 @@
-// One airline's page, in four parts: overview, routes, cabins and fleet. #airlines/<id>/<part> opens one, and #airlines/<id>/fleet/<aircraft> shows only that aircraft.
+// One airline's page, in four parts: overview, routes, cabins and fleet. #airlines/<id>/<part> opens one, and #airlines/<id>/fleet/<type> shows only that type. #airlines/<id>/aircraft/<registration> is one aircraft, where a real player's can be asked for (app/ask.js).
 import { esc, icon, pill, placeName } from '../dom.js';
 import { tail } from '../tail.js';
+import { askBox } from '../ask.js';
+import { ageOf } from '../../sim/aircraft-market.js';
+import { craftOf, typeFacts } from '../../sim/fleet.js';
 import { allyLooks } from '../ally.js';
 import { routeName } from '../money.js';
 import { airlineOf } from '../../sim/airlines.js';
@@ -23,7 +26,28 @@ import { airlineWeek } from '../../sim/world.js';
 const PARTS = [['', 'Overview'], ['routes', 'Routes'], ['cabins', 'Cabins'], ['fleet', 'Fleet']];
 const plain = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
+const pageOf = (x, registration) => `#airlines/${esc(x.id)}/aircraft/${encodeURIComponent(registration)}`;
+// Where one of its aircraft is, in two lines. link gives an airport's name with its page.
+const placeOf = ({ world, fmt }, link) => { const when = (ms, iata) => fmt.time(ms, airportOf(world, iata).zone), city = (c) => esc(placeName(airportOf(world, c))); return (p) => (p.flight ? `Flying ${link(p.flight.from)} to ${link(p.flight.to)}<small>${esc(p.flight.number)}, lands at ${when(p.flight.landsAt, p.flight.to)}</small>` : `At ${link(p.at)}<small>${p.next?.from === p.at ? `${esc(p.next.number)} to ${city(p.next.to)}, leaves at ${when(p.next.leavesAt, p.at)}` : 'Waiting for its next flight'}</small>`); };
+// The address of an aircraft, which anybody can type.
+const lettersIn = (text) => { try { return decodeURIComponent(text); } catch { return text; } };
+
+// One aircraft of another airline: what it is, where it is, and an offer for it.
+function showPlane(root, ctx, x, registration) {
+  const { world, save, fmt } = ctx, now = ctx.now(), p = planesOf(world, save, x.id, now).find((y) => y.registration === registration), back = `<a href="#airlines/${esc(x.id)}/fleet">${icon('arrow-left')}${esc(x.name)}’s Fleet</a>`;
+  if (!p) { root.innerHTML = `<div class="page"><header class="page-head"><div><p class="crumb">${back}</p><h1>${esc(registration)}</h1></div></header><section class="card"><p class="empty"><b>No Aircraft Here</b>${esc(x.name)} doesn’t have an aircraft with this registration now.</p></section></div>`; return () => {}; }
+  const living = save.living?.airlines[x.id], held = [...(living?.planes ?? []), ...(living?.freight ?? [])].find((y) => y.registration === registration), facts = typeFacts(world, p.type), years = ageOf(world, p.builtAt, now), link = (c) => `<a href="#airports/${c}">${esc(placeName(airportOf(world, c)))}</a>`;
+  const seats = held?.freighter ? null : held?.engines ? craftOf(world, { id: 0, ...held, engines: held.engines.make, weekly: 0 }).seats : seatsIn(world, x, typeOf(world, p.type)), row = (name, value) => `<tr><th scope="row">${name}</th><td>${value}</td></tr>`;
+  root.innerHTML = `<div class="page"><header class="page-head"><div><p class="crumb">${back}</p><h1>${esc(registration)}</h1><p><a href="#manufacturers/${p.type}">${esc(facts.name)}</a>, ${p.brand ? `flies as ${esc(p.brand.name)} for ` : 'flies for '}<a href="#airlines/${esc(x.id)}">${esc(x.name)}</a></p></div></header>
+    <section class="card al-hero">${pictureOfTheirs(world, x, p, '', { small: false })}</section>
+    <div class="split al-one"><section class="card am-step"><h2>The Aircraft</h2><table class="facts"><tbody>${row('Where It Is', `<span class="al-where">${placeOf(ctx, link)(p)}</span>`)}${seats === null ? row('Carries', 'Freight') : row('Seats', fmt.whole(seats))}${row('Age', years < 1 ? 'Under 1 Year' : fmt.count(Math.floor(years), 'Year', 'Years'))}${row('Flown', `${fmt.whole(p.hours)} Hours`)}${held?.cycles === undefined ? '' : row('Landings', fmt.whole(held.cycles))}${row('Range', fmt.km(facts.rangeKm))}</tbody></table></section><section class="card am-step" data-ask-box hidden></section></div></div>`;
+  const box = root.querySelector('[data-ask-box]'), ask = () => { box.hidden = !askBox(box, ctx, x, registration); }; ask();
+  // An answer may have come. A form somebody is filling in stays as it is.
+  ctx.heard = () => { if (!box.contains(document.activeElement)) ask(); }; return () => {};
+}
+
 export function showAirline(root, ctx, x, part = '', only = '') {
+  if (part === 'aircraft') return showPlane(root, ctx, x, lettersIn(only));
   const { world, save, fmt, home } = ctx, rules = world.airlinePages, now = ctx.now(), day = localAt(now, home.zone).day, base = airportOf(world, x.home), week = airlineWeek(world, save, x.id, day), fleet = fleetOf(world, save, x.id, day), sale = saleOf(world, save, x.id, weekNumber(day)), city = (c) => esc(placeName(airportOf(world, c))), land = (c) => world.region.countries[airportOf(world, c).country], typeName = (t) => esc(typeOf(world, t).name);
   const mine = new Set(openRoutes(save).map((r) => r.id)), bases = new Map(), found = networkOf(world, save, x.id, day); for (const r of found) for (const c of r.route.split('-')) bases.set(c, (bases.get(c) ?? 0) + 2 * r.flights);
   // Every route starts at whichever end the airline uses more.
@@ -87,13 +111,13 @@ export function showAirline(root, ctx, x, part = '', only = '') {
 
   function planes() {
     const list = planesOf(world, save, x.id, now), types = fleet.map((f) => f.type); let find = '', kind = types.includes(only) ? only : '', sort = 'reg', most = rules.planes; const sorts = { reg: (a, b) => a.registration.localeCompare(b.registration), old: (a, b) => a.builtAt - b.builtAt, young: (a, b) => b.builtAt - a.builtAt };
-    const when = (ms, iata) => fmt.time(ms, airportOf(world, iata).zone), where = (p) => (p.flight ? `Flying ${link(p.flight.from)} to ${link(p.flight.to)}<small>${esc(p.flight.number)}, lands at ${when(p.flight.landsAt, p.flight.to)}</small>` : `At ${link(p.at)}<small>${p.next?.from === p.at ? `${esc(p.next.number)} to ${city(p.next.to)}, leaves at ${when(p.next.leavesAt, p.at)}` : 'Waiting for its next flight'}</small>`);
+    const where = placeOf(ctx, link);
     // Each type as most of them look.
     const lookOf = (type) => { const looks = new Map(); for (const p of list) if (p.type === type && p.wears !== undefined) looks.set(p.wears, [...(looks.get(p.wears) ?? []), p]); const [best] = [...looks.values()].sort((a, b) => b.length - a.length); return best ? { type, wears: best[0].wears, freighter: best[0].freighter } : { type }; };
     box.innerHTML = `<div class="al-types" role="group" aria-label="Type of aircraft">${fleet.map((f) => `<button type="button" data-type="${f.type}">${pictureOfTheirs(world, x, { ...lookOf(f.type), registration: '' })}<b>${typeName(f.type)}</b><small>${fmt.whole(f.aircraft)} Aircraft</small></button>`).join('')}</div><section class="card"><header class="al-tools">${search('Registration, City or Code')}${choose('line-sort', 'Order', [['reg', 'Registration'], ['old', 'Oldest First'], ['young', 'Newest First']], sort)}</header><div data-list></div></section>`;
     function draw() {
       const shown = list.filter((p) => (!kind || p.type === kind) && plain(`${p.registration} ${typeOf(world, p.type).name} ${[p.at, p.flight?.from, p.flight?.to].filter(Boolean).map((c) => `${c} ${placeName(airportOf(world, c))}`).join(' ')}`).includes(plain(find.trim()))).sort(sorts[sort]);
-      const built = (p) => new Date(p.builtAt).getUTCFullYear(), who = (p) => `<div class="al-plane">${pictureOfTheirs(world, x, p)}<div><b>${esc(p.registration)}</b><small><a href="#manufacturers/${p.type}">${typeName(p.type)}</a></small></div></div>`; for (const b of box.querySelectorAll('[data-type]')) b.setAttribute('aria-pressed', b.dataset.type === kind);
+      const built = (p) => new Date(p.builtAt).getUTCFullYear(), who = (p) => `<div class="al-plane">${pictureOfTheirs(world, x, p)}<div><b><a href="${pageOf(x, p.registration)}">${esc(p.registration)}</a></b><small><a href="#manufacturers/${p.type}">${typeName(p.type)}</a></small></div></div>`; for (const b of box.querySelectorAll('[data-type]')) b.setAttribute('aria-pressed', b.dataset.type === kind);
       $('[data-list]').innerHTML = !shown.length ? nothing('No Aircraft Found', 'Try a registration or a city.') : (ctx.isPhone() ? `<ul>${shown.slice(0, most).map((p) => `<li class="al-craft"><div>${who(p)}</div><div>Built ${built(p)}<small>${fmt.whole(p.hours)} Hours Flown</small></div><div>${where(p)}</div></li>`).join('')}</ul>` : `<table class="al-table al-fleet"><thead><tr><th scope="col">Aircraft</th><th scope="col">Where It Is Now</th><th scope="col" class="num">Built</th><th scope="col" class="num">Hours Flown</th></tr></thead><tbody>${shown.slice(0, most).map((p) => `<tr><td>${who(p)}</td><td>${where(p)}</td><td class="num">${built(p)}</td><td class="num">${fmt.whole(p.hours)}</td></tr>`).join('')}</tbody></table>`) + more(most, shown.length);
     }
     $('#line-find').oninput = (e) => { find = e.target.value; most = rules.planes; draw(); }; $('#line-sort').onchange = (e) => { sort = e.target.value; draw(); };
