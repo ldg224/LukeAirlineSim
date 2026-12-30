@@ -203,6 +203,13 @@ function learn(world, save, f, before) {
   Object.assign(f, { leavesAt, landsAt: f.pad ? Math.max(f.plannedLandsAt, leavesAt + trip.ms) : leavesAt + trip.ms, lateMinutes: Math.round((leavesAt - f.plannedLeavesAt) / MINUTE), known: true });
   return null;
 }
+// Why a flight leaves later than planned: { kind, before }, or null when it doesn't, or when its aircraft or the flight before it is no longer kept. held is what its own why says, such as a fault. own is a delay of its own. inbound is an aircraft that landed late from before, and turn one that needed longer on the ground after it. shut is an airport that wasn't open yet by then.
+export function lateBecause(world, save, f) {
+  const plane = planeOf(save, f.aircraft); if (!f.known || !(f.lateMinutes > 0) || !plane) return null; if (f.why) return { kind: 'held', before: null };
+  const own = ownDelay(world, save, f); if (own === f.lateMinutes) return { kind: 'own', before: null };
+  const plan = planFor(world, plane, save), list = save.flights.filter((x) => x.aircraft === f.aircraft && inOrder(x, f) < 0).sort(inOrder), before = list.at(-1) ?? null, ready = before ? before.landsAt + plan.ground(before, f).minutes * MINUTE : 0, free = Math.max(ready, f.plannedLeavesAt + own * MINUTE);
+  if (openFrom(world, plan.trip(f.from, f.to), free) > free) return { kind: 'shut', before: null }; return before && { kind: before.landsAt > before.plannedLandsAt ? 'inbound' : 'turn', before };
+}
 // A cancelled flight isn't a flight any more, so it is kept in a list of its own. Everyone who had booked is looked after and flown by someone else.
 function cancel(world, save, f, why, at) {
   const { sold } = bookedBy(world, f, at), { id, number, aircraft, route, from, to, day, seats, plannedLeavesAt, plannedLandsAt } = f, gone = { id, number, aircraft, route, from, to, day, seats, plannedLeavesAt, plannedLandsAt, at, sold, why, ...(f.instead ? { instead: f.instead } : {}) };

@@ -9,7 +9,7 @@ import { bringForward, isUsableSave } from '../sim/airline.js';
 import { craftOf, typeFacts } from '../sim/fleet.js';
 import { emptyKm } from '../sim/payload.js';
 import { plannerFor, closedFor } from '../sim/timetable.js';
-import { advance, emptyWay, startOf, startWeek, planFor, fareOn, bookedBy } from '../sim/live.js';
+import { advance, emptyWay, startOf, startWeek, planFor, fareOn, bookedBy, lateBecause } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
 import { airportWeekly } from '../sim/costs.js';
 import { chance } from '../sim/chance.js';
@@ -124,6 +124,11 @@ test('flights are late as often as the published figure, and spare time helps', 
   assert.ok(none > some + 10 && some > lots + 2, `late with no spare time ${none.toFixed(1)}%, ${usual} minutes ${some.toFixed(1)}%, 45 minutes ${lots.toFixed(1)}%`);
 });
 
+test('a late flight says why: a delay of its own, or the flight before it', () => {
+  const seen = {}; for (const [name, from] of seasons) { const { save } = hourly(name, from), first = Math.min(...save.flights.map((x) => x.plannedLeavesAt)) + 2 * DAY;
+    for (const f of save.flights.filter((x) => x.known && x.plannedLeavesAt > first)) { const x = lateBecause(world, save, f); if (!f.lateMinutes) { assert.equal(x, null); continue; } assert.ok(x, f.id); seen[x.kind] = (seen[x.kind] ?? 0) + 1; if (x.kind === 'inbound') { assert.equal(x.before.to, f.from); assert.ok(x.before.landsAt > x.before.plannedLandsAt); } } }
+  assert.ok(seen.own > 0 && seen.inbound > 0, JSON.stringify(seen));
+});
 test('airlines saved by every earlier version still open, and can fly', () => {
   const now = seasons[0][1], full = airline('MEL', ['a220-asp'], now), first = ['version', 'foundedAt', 'lastOpenedAt', 'airline', 'cash', 'currency', 'nextCabinId', 'cabins'];
   for (const [kept, fleet] of [[first, false], [[...first, 'nextAircraftId', 'fleet'], true], [[...first, 'nextAircraftId', 'fleet', 'flights', 'ledger'], true]]) {
