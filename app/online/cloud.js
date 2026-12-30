@@ -94,6 +94,8 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
   const contract = (slot) => `${docs}/agreements/${slot}`, moment = (ms) => ({ timestampValue: new Date(ms).toISOString() }), stamps = (names) => names.map((fieldPath) => ({ fieldPath, setToServerValue: 'REQUEST_TIME' }));
   // One contract as sim/agreements.js reads it, with its times as numbers.
   const contractOf = ({ name, fields: f, updateTime }) => { const text = (key) => f[key]?.stringValue, time = (key) => (f[key] ? Date.parse(f[key].timestampValue) : undefined); return { slot: name.split('/').at(-1), version: updateTime, state: text('state'), from: text('from'), to: text('to'), by: text('by'), text: text('terms') ?? '', made: time('made'), until: time('until'), over: time('over'), answered: time('answered'), notice: time('notice') }; };
+  // One record about alliances: its text as it is, its times as numbers. stamp is when it was written, as the store says it.
+  const allyOf = ({ name, fields: f, updateTime }) => ({ id: name.split('/').at(-1), version: updateTime, stamp: f.at.timestampValue, ...Object.fromEntries(Object.entries(f).map(([key, x]) => [key, x.stringValue ?? x.booleanValue ?? Date.parse(x.timestampValue)])) });
   const still = (head) => ({ currentDocument: head ? { updateTime: head.time } : { exists: false } });
 
   return {
@@ -147,6 +149,12 @@ export function makeCloud({ rules, now, fetch = globalThis.fetch.bind(globalThis
     changeAgreement: ({ slot, version }, fields, at = []) => commit([{ update: { name: contract(slot), fields: Object.fromEntries(Object.entries(fields).map(([key, x]) => [key, { stringValue: x }])) }, updateMask: { fieldPaths: Object.keys(fields) }, updateTransforms: stamps([...at, 'at']), currentDocument: { updateTime: version } }], rules.waitMs),
     // Removes one that is over.
     dropAgreement: ({ slot, version }) => commit([{ delete: contract(slot), currentDocument: { updateTime: version } }], rules.waitMs),
+    // ---- Alliances (app/online/alliances.js) ----
+    // Records of one kind that were written after the one with this stamp, or every one: each as { id, version, stamp } with what it says, its times as numbers.
+    allyNews: async (kind, since, most) => (await after(kind, since, most)).map(allyOf),
+    allyInvites: async (field, value, most) => (await store('runQuery', { structuredQuery: { from: [{ collectionId: 'invites' }], where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: { stringValue: value } } }, limit: most } })).filter((x) => x.document).map((x) => allyOf(x.document)),
+    // Several changes that all happen or none does. set is what each record is to say, stamps the names that get the store's own time, and version the copy it is made from: null for a new one. whole replaces everything that was there, and drop removes it.
+    allyChange: (list) => commit(list.map(({ kind, id, set, stamps: marks, version, whole, drop: gone }) => { const name = `${docs}/${kind}/${id}`; return gone ? { delete: name } : { update: { name, fields: Object.fromEntries(Object.entries(set).map(([key, x]) => [key, typeof x === 'boolean' ? { booleanValue: x } : x.time ? moment(x.time) : { stringValue: x }])) }, ...(version && !whole && { updateMask: { fieldPaths: Object.keys(set) } }), updateTransforms: stamps([...marks, 'at']), currentDocument: version ? { updateTime: version } : { exists: false } }; }), rules.waitMs),
     // ---- Airport gates that are rented (app/online/gates.js) ----
     claimGate: (key, by) => first(gated(key), by), dropGate: (key) => drop(gated(key)),
     gatesOf: async (uid) => (await ofPlayer('gates', uid)).map(({ name, at }) => ({ key: name.slice(gated('').length), at })),

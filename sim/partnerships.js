@@ -5,7 +5,6 @@ import { DAY, WEEK } from './clock.js';
 import { airportOf, headCharges, isAbroad, marketFor, routeId } from './demand.js';
 import { distanceKm, flightHours } from './geo.js';
 import { airlineOf, networkOf, typeOf, seatsIn, weekNumber, fleetOf } from './airlines.js';
-import { allianceOf } from './alliances.js';
 import { craftOf } from './fleet.js';
 import { wholeImage } from './marketing.js';
 import { gatesAt, hoursAWeek, rentOf } from './gates.js';
@@ -14,8 +13,8 @@ import { fairPay, feelingOf, idleOf, rivalOf } from './wishes.js';
 
 const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0), limit = (v, least, most) => Math.max(least, Math.min(most, v));
 export const dealsOf = (save, kind) => (save.partnerships?.deals ?? []).filter((d) => !kind || d.kind === kind);
-// The other airlines in the player's alliance.
-export const allies = (world, save) => { const a = save.alliance; return a?.own ? a.own.members : a?.joined ? world.alliances.alliances.find((x) => x.id === a.joined)?.members ?? [] : []; };
+// The other airlines in the player's alliance today (sim/systems/alliance.js).
+export const allies = (world, save) => (world.agreements?.on ? save?.alliance?.friends ?? [] : []);
 
 const kept = new WeakMap();
 const once = (world, key, make) => { if (!kept.has(world)) kept.set(world, new Map()); const all = kept.get(world); if (!all.has(key)) all.set(key, make()); return all.get(key); };
@@ -27,17 +26,19 @@ export function flightsAt(world, save, airline, iata, day, not) {
 // What a codeshare keeps of each ticket, in percent. One signed before airlines chose their terms keeps the standard share, and nothing on our own seats.
 export const rateOf = (world, d) => d.commission ?? world.partnerships.commission.standard;
 const codeshareReach = (world, d) => { const { codeshareTimes, nonstop } = world.partnerships; return codeshareTimes * (d.nonstop ? nonstop.times : 1); };
-// Everyone who sells our flights as part of theirs: { airline, times }.
+// The members of its alliance, who go by a curve of their own.
+const members = (world, save, times) => allies(world, save).map((airline) => ({ airline, times, feed: world.allianceRules.feed }));
+// Everyone who sells our flights as part of theirs: { airline, times }, with feed for one that has its own curve.
 export function sellers(world, save) {
-  const found = new Map(allies(world, save).map((id) => [id, 1])); for (const d of dealsOf(save)) if (world.partnerships.kinds[d.kind]) found.set(d.airline, d.kind === 'codeshare' ? codeshareReach(world, d) : 1); return [...found].map(([airline, times]) => ({ airline, times }));
+  const found = new Map(); for (const d of dealsOf(save)) if (world.partnerships.kinds[d.kind]) found.set(d.airline, d.kind === 'codeshare' ? codeshareReach(world, d) : 1); return [...[...found].map(([airline, times]) => ({ airline, times })), ...members(world, save, 1)];
 }
 // How many times likelier a route is to be chosen because of people connecting at either end.
 export const feedTimes = (world, save, from, to, day) => timesFrom(world, save, sellers(world, save), from, to, day);
 // The same for freight, which only members of the player's alliance pass on.
-export const freightTimes = (world, save, from, to, day) => timesFrom(world, save, allies(world, save).map((airline) => ({ airline, times: world.allianceRules.freightTimes })), from, to, day);
+export const freightTimes = (world, save, from, to, day) => timesFrom(world, save, members(world, save, world.allianceRules.freightTimes), from, to, day);
 function timesFrom(world, save, list, from, to, day) {
-  if (!list.length) return 1; const { feed, feedMost } = world.partnerships, id = routeId(from, to);
-  return 1 + Math.min(feedMost, add(list, ({ airline, times }) => times * curve(feed, flightsAt(world, save, airline, from, day, id) + flightsAt(world, save, airline, to, day, id))));
+  if (!list.length) return 1; const { feed: usual, feedMost } = world.partnerships, id = routeId(from, to);
+  return 1 + Math.min(feedMost, add(list, ({ airline, times, feed = usual }) => times * curve(feed, flightsAt(world, save, airline, from, day, id) + flightsAt(world, save, airline, to, day, id))));
 }
 // Seats a week the airline has out of each airport.
 function seatsFrom(world, save) { const all = new Map(); for (const t of save.timetables) { const plane = save.fleet.find((a) => a.id === t.aircraft); if (plane) for (const x of t.legs) all.set(x.from, (all.get(x.from) ?? 0) + x.days.length * craftOf(world, plane).seats); } return all; }
@@ -74,10 +75,10 @@ function termPoints(world, save, d, same) {
 }
 // The chance out of 100 that an airline agrees, and why: [{ name, points }].
 export function chanceOf(world, save, { kind, airline, generous, lent, day, ...ask }) {
-  const { partnerships: rules } = world, a = airlineOf(world, airline), mine = save.routes.map((r) => r.id), theirs = networkOf(world, save, airline, day), ends = new Set(save.routes.flatMap((r) => r.ends)), meets = theirs.some((r) => r.route.split('-').some((x) => ends.has(x))), same = theirs.filter((r) => mine.includes(r.route)).length, theirsIs = allianceOf(world, airline), friend = allies(world, save).includes(airline);
+  const { partnerships: rules } = world, a = airlineOf(world, airline), mine = save.routes.map((r) => r.id), theirs = networkOf(world, save, airline, day), ends = new Set(save.routes.flatMap((r) => r.ends)), meets = theirs.some((r) => r.route.split('-').some((x) => ends.has(x))), same = theirs.filter((r) => mine.includes(r.route)).length, friend = allies(world, save).includes(airline);
   const parts = [{ name: 'How Keen They Are', points: a.keen }, { name: 'Kind of Deal', points: { ...Object.fromEntries(Object.entries(rules.kinds).map(([k, x]) => [k, x.points])), regional: rules.regional.points, lounge: rules.lounges.points, host: rules.lounges.hostPoints, gate: lent ? rules.gates.lendPoints : rules.gates.points, flying: rules.regional.oursPoints, swap: rules.swaps.base }[kind] }, { name: 'Your Image', points: (wholeImage(world, save) - world.marketing.usual) * rules.image }, { name: 'What They Want', points: add(a.wants, (w) => rules.wants[w] ?? 0) }];
   if (rules.kinds[kind]) parts.push({ name: 'Routes You Both Fly', points: -Math.min(rules.rivalMost, same * rules.rivalRoute) }, { name: meets ? 'You Meet at an Airport' : 'You Never Meet', points: meets ? rules.meets : -rules.rivalMost });
-  if (friend) parts.push({ name: 'Same Alliance', points: rules.sameAlliance }); else if (theirsIs && allies(world, save).length) parts.push({ name: 'Another Alliance', points: -rules.otherAlliance });
+  if (friend) parts.push({ name: 'Same Alliance', points: rules.sameAlliance });
   parts.push(...termPoints(world, save, { kind, airline, lent, day, ...ask }, same));
   const feeling = feelingOf(world, save, airline, day), rival = rivalOf(save, airline, day); if (feeling) parts.push({ name: 'How They Feel About You', points: (feeling / world.wishes.feelings.most) * world.wishes.feelings.points }); if (rival && rival.kind === kind) parts.push({ name: `Their Deal with ${airlineOf(world, rival.with).name}`, points: -world.wishes.rivals.points });
   if (generous) parts.push({ name: 'Bigger Signing Fee', points: rules.generous.points });

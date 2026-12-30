@@ -2,6 +2,7 @@
 import { curve } from './cabin.js';
 import { airportOf, routeId } from './demand.js';
 import { gatesAt } from './gates.js';
+import { allies } from './partnerships.js';
 import { profileOn, routeHours } from './service.js';
 
 const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0), extrasOf = (rules, d) => rules.extras.filter((x) => d.extras.includes(x.id));
@@ -37,11 +38,10 @@ export const qualityNow = ({ lounges: rules }, quality, { seats, peak, condition
 export const weeklyCost = (world, facts, guests) => facts.rent + facts.weekly + staffFor(world, guests) * world.lounges.staff.weekly;
 
 // Other airlines' lounges our people may use, through a deal or the alliance: { airline, tier, facts, quality }.
-const alliedTo = (world, save) => { const a = save?.alliance; return a?.own ? a.own.members : a?.joined ? world.alliances.alliances.find((x) => x.id === a.joined)?.members ?? [] : []; };
 const roomsOf = (world, airline) => world.airlines.airlines.find((a) => a.id === airline)?.lounges ?? [];
 export function guestRooms(world, save, iata, kind, rank = 0) {
   const { tiers, openTo } = world.partnerships.lounges, room = (airline, perGuest) => roomsOf(world, airline).filter((x) => x.airport === iata).map((x) => ({ airline, tier: x.tier, facts: { perGuest: perGuest ?? tiers[x.tier].perGuest }, quality: tiers[x.tier].quality })), front = world.cabin.classes.slice(0, openTo).some((c) => c.id === kind);
-  return [...(save?.partnerships?.deals ?? []).filter((d) => d.kind === 'lounge' && d.at === iata && d.cabins.includes(kind)).flatMap((d) => room(d.airline)), ...(front && rank >= 0 ? alliedTo(world, save).flatMap((id) => room(id, world.partnerships.allianceGuest)) : [])];
+  return [...(save?.partnerships?.deals ?? []).filter((d) => d.kind === 'lounge' && d.at === iata && d.cabins.includes(kind)).flatMap((d) => room(d.airline)), ...(front && rank >= 0 ? allies(world, save).flatMap((id) => room(id, world.partnerships.allianceGuest)) : [])];
 }
 // The terminals at an airport, with whether each has flights at home and abroad, and the terminal with most gates for flights like this. Where the gates aren't known it is one terminal with no name: null.
 export const terminalsAt = (world, iata) => [...Map.groupBy(gatesAt(world, iata), (g) => g.terminal)].map(([name, gates]) => ({ name, home: gates.some((g) => g.either || !g.abroad), abroad: gates.some((g) => g.either || g.abroad) }));
@@ -79,6 +79,6 @@ export function loungeLift(world, save, craft, a, b) {
   }
   return lifts.map((x) => ({ ...x, comfort: Math.min(1, x.comfort) }));
 }
-export const hasLounge = (world, save, a, b) => Boolean(save?.lounges?.list.some((x) => x.open && (x.at === a || x.at === b))) || Boolean(save?.partnerships?.deals.some((d) => d.kind === 'lounge' && (d.at === a || d.at === b))) || alliedTo(world, save).some((id) => roomsOf(world, id).some((x) => x.airport === a || x.airport === b));
+export const hasLounge = (world, save, a, b) => Boolean(save?.lounges?.list.some((x) => x.open && (x.at === a || x.at === b))) || Boolean(save?.partnerships?.deals.some((d) => d.kind === 'lounge' && (d.at === a || d.at === b))) || allies(world, save).some((id) => roomsOf(world, id).some((x) => x.airport === a || x.airport === b));
 
 export const isUsableDesign = ({ lounges: rules }, d) => { const within = (v, list) => Number.isInteger(v) && v >= 0 && v < list.length, between = (v, { least, most }) => Number.isFinite(v) && v >= least && v <= most; return between(d.area, rules.area) && between(d.space, rules.space) && within(d.finish, rules.finishes) && within(d.food, rules.food) && within(d.bar, rules.bar) && within(d.wifi, rules.wifi) && Number.isInteger(d.showers) && d.showers >= 0 && d.showers <= rules.showers.most && (d.showerGrade === undefined || within(d.showerGrade, rules.showerGrades)) && Array.isArray(d.extras) && d.extras.every((id) => rules.extras.some((x) => x.id === id)); };

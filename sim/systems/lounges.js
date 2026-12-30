@@ -6,7 +6,7 @@ import { refMonday } from '../timetable.js';
 import { gatePlan } from '../gates.js';
 import { profileOn, routeHours } from '../service.js';
 import { airlineOf } from '../airlines.js';
-import { playerAlliance } from '../alliance.js';
+import { allies } from '../partnerships.js';
 import { guestsOf } from './partnerships.js';
 import { hasLounge, loungeFacts, guestsFor, weeklyCost, loungeFor, isUsableDesign, refitCost, designOf, roleOf, comesFor, accessOf, ownFor, sharedBy, usualTerminal, tiersOf } from '../lounges.js';
 
@@ -35,7 +35,7 @@ export const hostedIn = (world, save, id) => add((save.partnerships?.deals ?? []
 export function alliedIn(world, save, x, now) {
   const tiers = tiersOf(world, save), rank = (l) => tiers.findIndex((t) => t.id === l.tier), can = (save.lounges?.list ?? []).filter((l) => l.at === x.at && l.role === x.role && l.open && tiers[rank(l)]?.allies), share = sharedBy(world, can.filter((l) => rank(l) === Math.max(...can.map(rank)))).find((y) => y.lounge.id === x.id)?.share;
   if (x.role === 'arrivals' || !share) return 0; const { day } = localAt(now, airportOf(world, save.airline.home).zone);
-  return share * add((playerAlliance(world, save)?.members ?? []).filter((id) => !airlineOf(world, id).lounges.some((l) => l.airport === x.at)), (id) => guestsOf(world, save, id, x.at, day));
+  return share * add(allies(world, save).filter((id) => !airlineOf(world, id).lounges.some((l) => l.airport === x.at)), (id) => guestsOf(world, save, id, x.at, day));
 }
 function count(world, save, x, now, past = flightsPast(world, save, x.at, x.role, now)) {
   const g = guestsFor(visitsTo(world, save, x, past), roleOf(world.lounges, x.role).stayMinutes), allied = alliedIn(world, save, x, now), others = hostedIn(world, save, x.id) + allied;

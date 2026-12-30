@@ -8,3 +8,6 @@
 .ally-brings li { grid-template-columns: var(--al-brings); }
 [data-layout="phone"] .ally-brings li { grid-template-columns: 1fr 1fr; }
 .ally-logo { width: var(--al-logo); height: var(--al-logo); object-fit: contain; } .page-head.ally-head:has(.ally-logo) { display: flex; align-items: center; justify-content: start; gap: var(--s4); } .ally-picture { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4); padding: 0 var(--card-x) var(--card-y); }
+/* The members, as their leader sees them: two buttons side by side */
+.ally-leads li { grid-template-columns: var(--al-leads); } .ally-leads .pa-end { display: flex; flex-wrap: wrap; justify-content: end; gap: var(--s2); }
+[data-size="tablet"] .ally-leads li { grid-template-columns: minmax(0, 1fr) auto; } [data-size="tablet"] .ally-leads .pa-end { grid-column: 1 / -1; justify-content: start; }

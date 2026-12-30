@@ -16,6 +16,7 @@ import { playerWeek } from './world.js';
 import { isLogo } from './systems/company.js';
 import { isColour, isPainting } from './systems/brand.js';
 import { brandsToTell } from './regional-brands.js';
+import { loungeFacts, tiersOf } from './lounges.js';
 import { checkFounding } from './airline.js';
 import { carries, planFor } from './live.js';
 import { freighterOf } from './freighters.js';
@@ -65,6 +66,11 @@ function differences(world, save, p, legs, now) {
 }
 // What an airline's own week says of it (playerWeek in sim/world.js), so that everybody is shown the same figures. null is one that isn't known yet.
 const WEEKLY = ['aircraft', 'routes', 'flights', 'seats', 'passengers', 'filled', 'liked', 'onTime'];
+// The departures lounges its alliance may use, each with the kind it is nearest to: { airport, tier }.
+function loungesToTell(world, save) {
+  if (!world.agreements?.on) return []; const open = new Set(tiersOf(world, save).filter((t) => t.allies).map((t) => t.id)), kinds = Object.entries(world.partnerships.lounges.tiers).sort((a, b) => a[1].quality - b[1].quality);
+  return (save.lounges?.list ?? []).filter((x) => x.open && x.role === 'departures' && open.has(x.tier)).slice(0, world.players.card.lounges).map((x) => ({ airport: x.at, tier: (kinds.findLast(([, k]) => k.quality <= loungeFacts(world, x).quality) ?? kinds[0])[0] }));
+}
 // Everything others may know about one airline, as it is now.
 export function cardOf(world, save, now) {
   const { name, iata, icao, home, colour, logo } = save.airline, { card, fresh } = world.players, day = localAt(now, airportOf(world, home).zone).day, week = playerWeek(world, save, now), flown = yourFlights(world, save, day), bases = {}, hired = normalWeek(world, save, weeksOf(save), { from: day }), theirs = hiredWeek(world, save, mondayOf(day));
@@ -79,11 +85,11 @@ export function cardOf(world, save, now) {
   const hires = theirs.map((x) => ({ ref: x.ref, route: x.r.id, fare: Math.round(x.percent / x.flights), pull: two(x.pull) })), contracts = contractsOf(world, save).filter((c) => c.flies && save.agreements.settled[c.ref]?.length).map((c) => ({ ref: c.ref, weeks: save.agreements.settled[c.ref].map(({ week, flown }) => ({ week, flown })) }));
   const gave = (save.market?.gave ?? []).slice(-card.gave);
   const gates = (save.gates?.list ?? []).slice(0, card.gates).map(({ at, gate }) => ({ at, gate }));
-  const turns = [...new Set(planes.flatMap((p) => p.legs.flatMap((x) => [x.from, x.to])))].flatMap((iata) => turnsFor(world, save, iata, now));
+  const lounges = loungesToTell(world, save), turns = [...new Set(planes.flatMap((p) => p.legs.flatMap((x) => [x.from, x.to])))].flatMap((iata) => turnsFor(world, save, iata, now));
   const all = add(Object.values(routes), (x) => x.flights), percent = all ? Math.round(add(Object.values(routes), (x) => x.fare * x.flights) / all) : 100, most = Math.max(1, ...Object.values(bases));
   return {
     v: 1, founded: save.foundedAt, name, iata, icao, home, colour, ...(logo ? { logo } : {}), ...(save.company?.about ? { why: save.company.about } : {}), kind: kindFor(world, planes, percent), percent, quality: Math.round(week.liked ?? fresh.quality), onTime: Math.round(week.onTime === null ? fresh.onTime : week.onTime * 100),
-    bases: Object.fromEntries(Object.entries(bases).map(([iata, n]) => [iata, two(n / most)])), planes, ...(freight.length ? { freight } : {}), ...(hires.length ? { hires } : {}), ...(contracts.length ? { contracts } : {}), ...brandsToTell(world, save, day), week: Object.fromEntries(WEEKLY.map((key) => [key, week[key]])), ...(gave.length ? { gave } : {}), ...(gates.length ? { gates } : {}), turns, routes, awake: Object.fromEntries(Object.keys(routes).filter((id) => save.living.awake[id] !== undefined).map((id) => [id, save.living.awake[id]])),
+    bases: Object.fromEntries(Object.entries(bases).map(([iata, n]) => [iata, two(n / most)])), planes, ...(freight.length ? { freight } : {}), ...(hires.length ? { hires } : {}), ...(contracts.length ? { contracts } : {}), ...brandsToTell(world, save, day), week: Object.fromEntries(WEEKLY.map((key) => [key, week[key]])), ...(gave.length ? { gave } : {}), ...(gates.length ? { gates } : {}), ...(lounges.length ? { lounges } : {}), turns, routes, awake: Object.fromEntries(Object.keys(routes).filter((id) => save.living.awake[id] !== undefined).map((id) => [id, save.living.awake[id]])),
     weeks: save.living.table.flatMap((t) => t.places.filter((x) => x.airline === YOU).map(({ aircraft, people }) => ({ week: t.week, aircraft, people }))).slice(-card.weeks),
     rounds: resultsToSend(save),
   };
@@ -94,7 +100,7 @@ const withoutHired = (all, list) => { const x = { ...all, percent: all.percent *
 // ---- Reading one ----
 // Text from another player, without anything that could be taken for part of a page.
 const SWAPS = { "'": '’', '"': '”', '`': '’' };
-const plain = (text, most) => String(text).replace(/[<>\p{Cc}\p{Cf}]/gu, '').replace(/['"`]/g, (x) => SWAPS[x]).slice(0, most).trim();
+export const plain = (text, most) => String(text).replace(/[<>\p{Cc}\p{Cf}]/gu, '').replace(/['"`]/g, (x) => SWAPS[x]).slice(0, most).trim();
 // A copy with every text made plain, and nothing deeper or longer than it may be. Throws if it is.
 function cleaned(x, { letters, deep, list }, depth = 0) {
   if (x === null || typeof x === 'boolean' || real(x)) return x; if (typeof x === 'string') return plain(x, letters); if (typeof x !== 'object' || depth > deep) throw new Error('Not a cabin');
@@ -151,7 +157,7 @@ export function readCard(world, id, raw) {
       id, planes, freight, week, turns, gave, gates, routes, ...(hires.length && { hires }), ...(contracts.length && { contracts }), ...(brands.length && { brands }), ...(sells.length && { sells }), awake: Object.fromEntries(group(raw.awake).filter(([r, x]) => flown.has(r) && whole(x) && figure(x, 0, world.living.people.outOf))),
       weeks: rows(raw.weeks, most.weeks).filter((x) => figure(x.week) && figure(x.aircraft) && figure(x.people)).map(({ week, aircraft, people }) => ({ week, aircraft, people })),
       rounds: rows(raw.rounds, most.rounds).filter((x) => whole(x.season) && whole(x.round) && figure(x.round, 1, world.ladder.weeks) && figure(x.people) && figure(sent[`${x.season}.${x.round}`])).map((x) => ({ season: x.season, round: x.round, people: x.people, values: values(x.values), ...(whole(x.away) && figure(x.away, 1) && { away: x.away }), at: sent[`${x.season}.${x.round}`] })),
-      face: { id, player: true, ...airline, kind: world.airlines.kinds[raw.kind] ? raw.kind : world.players.kinds.otherwise, nations: [airportOf(world, raw.home).country], bases: Object.fromEntries(group(raw.bases).filter(([x, n]) => place(x) && figure(n, 0, 1))), types: [...new Set(planes.map((p) => p.type))], cabins: Object.fromEntries([...planes].reverse().map((p) => [p.type, p.cabin ?? p.came])), farePercent: figure(raw.percent, least, highest) ? raw.percent : 100, quality: figure(raw.quality, 0, 100) ? raw.quality : world.players.fresh.quality, onTimePercent: figure(raw.onTime, 0, 100) ? raw.onTime : world.players.fresh.onTime, keen: 0, wants: [], lounges: [], ...(isLogo(world, raw.logo) ? { logo: raw.logo } : {}), ...(raw.why ? { why: plain(raw.why, world.airlineRules.descriptionMost) } : {}) },
+      face: { id, player: true, ...airline, kind: world.airlines.kinds[raw.kind] ? raw.kind : world.players.kinds.otherwise, nations: [airportOf(world, raw.home).country], bases: Object.fromEntries(group(raw.bases).filter(([x, n]) => place(x) && figure(n, 0, 1))), types: [...new Set(planes.map((p) => p.type))], cabins: Object.fromEntries([...planes].reverse().map((p) => [p.type, p.cabin ?? p.came])), farePercent: figure(raw.percent, least, highest) ? raw.percent : 100, quality: figure(raw.quality, 0, 100) ? raw.quality : world.players.fresh.quality, onTimePercent: figure(raw.onTime, 0, 100) ? raw.onTime : world.players.fresh.onTime, keen: 0, wants: [], lounges: rows(raw.lounges, most.lounges).filter((x) => place(x.airport) && Object.hasOwn(world.partnerships.lounges.tiers, x.tier)).map(({ airport, tier }) => ({ airport, tier })), ...(isLogo(world, raw.logo) ? { logo: raw.logo } : {}), ...(raw.why ? { why: plain(raw.why, world.airlineRules.descriptionMost) } : {}) },
     };
   } catch { return null; }
 }

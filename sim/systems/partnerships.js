@@ -86,7 +86,7 @@ function isSound(world, d) {
 }
 
 export const partnerships = {
-  data: ['partnerships', 'alliances', 'airlines', 'wishes'],
+  data: ['partnerships', 'airlines', 'wishes'],
   // asks wait for their answer, offers for ours. signed holds deals that start on a later date, past those that are over. refused remembers who said no and when they can be asked again.
   fill: (world, save, mine) => ({ deals: [], asks: [], refused: [], offers: [], signed: [], past: [], nextId: 1, ...mine }),
   usable: (world, mine) => { const list = (l) => l === undefined || Array.isArray(l); return whole(mine.nextId) && [mine.deals, mine.asks, mine.refused].every(Array.isArray) && [mine.offers, mine.signed, mine.past].every(list) && mine.refused.every((x) => isDeal(world, x)) && [mine.deals, mine.asks, mine.offers, mine.signed, mine.past].flatMap((l) => l ?? []).every((x) => isSound(world, x)) && mine.deals.every((d) => whole(d.since) && (d.kind !== 'host' || real(d.guests))) && Object.values(mine.feelings ?? {}).every((f) => real(f.points) && whole(f.day) && Array.isArray(f.why)) && Object.values(mine.wished ?? {}).every(whole) && list(mine.rivals) && (mine.rivals ?? []).every((x) => isDeal(world, x) && Boolean(airlineOf(world, x.with)) && whole(x.until)); },

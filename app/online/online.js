@@ -12,6 +12,7 @@ import { makeBundle, makeHolder } from './bundle.js';
 import { makeScreens } from './screens.js';
 import { drawCard, showSaved } from './card.js';
 import { removeAll } from './agreements.js';
+import { makeAlliances } from './alliances.js';
 
 const style = (name) => new Promise((done) => document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `styles/${name}.css`, onload: done, onerror: done })));
 const SLOW = ['offline', 'busy', 'limit'];
@@ -138,7 +139,7 @@ export async function openOnline(root, { world, fmt, now, notice, newer }) {
     // Signs out once everything is saved.
     signOut() { leaving = true; settle(); },
     // Whoever has a contract with one of the player's airlines gets notice first.
-    async deleteAccount(password) { await sync.inTurn(() => cloud.deleteAccount(password, async () => { if (world.agreements.on) await removeAll({ world, cloud, now, uid: cloud.account().uid }); })); goodbye(true); },
+    async deleteAccount(password) { await sync.inTurn(() => cloud.deleteAccount(password, async () => { if (world.agreements.on) { await removeAll({ world, cloud, now, uid: cloud.account().uid }); await makeAlliances({ world, cloud, now }).removeAll(); } })); goodbye(true); },
     // Settings gives it a block to fill. With no airline yet, the starting page gets one line that opens the same thing.
     card: (box, save) => drawCard(box, { world, online, rules, fmt, notice, zone: () => world.airports.find((a) => a.iata === save?.airline.home)?.zone, download: save && (async () => download(await onScreen())) }),
     foot(box) {

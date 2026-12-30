@@ -1,7 +1,7 @@
 // Deals with other airlines and alliances: who agrees, what they bring, what they cost, and that a closed game matches an open one.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { json, world } from './load.js';
+import { world as raw } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { leaseAircraft } from './first-four.js';
 import { fillWeek } from '../sim/timetable.js';
@@ -11,16 +11,12 @@ import { weekByRoute } from '../sim/routes.js';
 import { freightByRoute } from '../sim/cargo.js';
 import { chanceOf, feedTimes, freightTimes, regionalWeek, operatorsFor, commissionFrom, commissionTo, gatePrice } from '../sim/partnerships.js';
 import { propose, askProblem, endDeal, signingFor, withdraw, answerOffer, mostTheyPay } from '../sim/systems/partnerships.js';
-import { answerRequest, askToJoin, found, inviteAirline, leave, rename, setLogo, setOpen } from '../sim/systems/alliance.js';
-import { codeFor, freeAirlines, hasRoom, playerAlliance, needsOf } from '../sim/alliance.js';
-import { alliance } from '../sim/systems/alliance.js';
-import { searchAll } from '../app/picker.js';
 import { loungeFor } from '../sim/lounges.js';
-import { storiesIn } from '../sim/newsroom.js';
 import { othersGates, gatesAt, holderOf, rentOf, ownShare, clash } from '../sim/gates.js';
 import { DAY, HOUR } from '../sim/clock.js';
 
-const now = Date.UTC(2027, 4, 12, 21), day = Math.floor(now / DAY), reload = (s) => JSON.parse(JSON.stringify(s)), id = routeId('MEL', 'HBA'), { partnerships: rules, allianceRules } = world;
+const now = Date.UTC(2027, 4, 12, 21), day = Math.floor(now / DAY), reload = (s) => JSON.parse(JSON.stringify(s)), id = routeId('MEL', 'HBA'), world = { ...raw, agreements: { ...raw.agreements, on: true } }, { partnerships: rules } = world, among = (s, friends) => ({ ...s, alliance: { ...s.alliance, friends } });
+const CROSS = ['bluegum', 'swell', 'melati', 'straits', 'lotus'];
 function flying() {
   let save = bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, now, { economy: { ...world.economy, startingCash: 5e7 }, version: 1 }), world);
   save = leaseAircraft(save, world.leases.offers.find((o) => o.id === 'a220-asp'), 'VH-TSA', now, world.leases); save.fleet[0].at = 'MEL';
@@ -53,49 +49,15 @@ test('a small airline can fly a route for us, but not one we fly, and too many f
 });
 test('partner lounges open to our front cabins, through a deal or an alliance', () => {
   const [front] = world.cabin.classes, last = world.cabin.classes.at(-1), spot = (kind) => ({ at: 'MEL', role: 'departures', kind, ends: ['MEL', 'HBA'] }); assert.equal(loungeFor(world, save, spot(front.id)), null);
-  assert.ok(loungeFor(world, withDeal({ kind: 'lounge', airline: 'bluegum', at: 'MEL', cabins: [front.id] }), spot(front.id)).quality > 0); const s = { ...save, alliance: { ...save.alliance, joined: 'crosswind' } }; assert.ok(loungeFor(world, s, spot(front.id))); assert.equal(loungeFor(world, s, spot(last.id)), null);
-});
-test('joining an alliance needs a big enough airline, and dues are paid every week', () => {
-  assert.ok(needsOf(world, save).some((n) => !n.ok)); assert.equal(change(save, 'alliance', (mine, s, out) => askToJoin(world, s, mine, out, 'crosswind', day)).problem.kind, 'needs');
-  const asked = { ...save, alliance: { ...save.alliance, asks: [{ id: 'crosswind', answers: 1, yes: true }] } }, joined = advance(asked, now + 2 * DAY, world); assert.equal(joined.alliance.joined, 'crosswind'); assert.ok(feedTimes(world, joined, 'MEL', 'HBA', day) > 1); assert.equal(playerAlliance(world, joined).own, false);
-  const without = change(joined, 'alliance', (mine, s, out) => leave(world, s, mine, out), now + 2 * DAY).save; assert.equal(playerAlliance(world, without), null); assert.equal(feedTimes(world, without, 'MEL', 'HBA', day), 1);
-});
-test('the player can start an alliance and invite airlines that have none', () => {
-  const a = change(save, 'alliance', (mine, s, out) => found(world, mine, out, { name: ' Southern Sky ', motto: '', colour: allianceRules.colours[0] })).save; assert.equal(playerAlliance(world, a).name, 'Southern Sky'); assert.equal(a.cash, save.cash - allianceRules.founding);
-  assert.equal(change(a, 'alliance', (mine, s, out) => inviteAirline(world, s, mine, out, 'bluegum')).problem.kind, 'have'); const asked = change(a, 'alliance', (mine, s, out) => inviteAirline(world, s, mine, out, 'longreach')).save; asked.alliance.asks[0].yes = true; assert.deepEqual(advance(asked, now + 7 * DAY, world).alliance.own.members, ['longreach']);
-});
-const ours = (more = {}) => { const s = change(save, 'alliance', (mine, x, out) => found(world, mine, out, { name: 'Southern Sky', motto: '', colour: allianceRules.colours[0] })).save; return { ...s, alliance: { ...s.alliance, ...more } }; };
-test('airlines that fly from the same airports ask to join, unless the alliance is closed to them', () => {
-  const until = now + 90 * DAY, after = advance(ours(), until, world), shut = advance(change(ours(), 'alliance', (mine) => { setOpen(mine, false); }).save, until, world), asked = after.notes.filter((n) => n.system === 'alliance' && n.kind === 'request'); assert.ok(asked.length > 0); assert.equal(shut.notes.filter((n) => n.kind === 'request').length, 0);
-  for (const n of asked) assert.ok(freeAirlines(world, save).some((a) => a.id === n.airline)); assert.ok(after.alliance.requests.length <= allianceRules.requests.most); assert.deepEqual(after.alliance.own.members, []); assert.equal(after.cash, shut.cash);
-});
-test('a request can be accepted for nothing or turned down, and an alliance can fill up', () => {
-  const s = ours({ requests: [{ airline: 'longreach', until: 9 }] }), say = (from, yes) => change(from, 'alliance', (mine, x, out) => answerRequest(world, mine, out, 'longreach', yes)), yes = say(s, true).save, no = say(s, false).save;
-  assert.deepEqual(yes.alliance.own.members, ['longreach']); assert.equal(yes.cash, s.cash); assert.deepEqual(yes.alliance.requests, []); assert.deepEqual(no.alliance.own.members, []); assert.equal(change(no, 'alliance', (mine, x, out) => inviteAirline(world, x, mine, out, 'longreach')).problem.kind, 'refused'); assert.equal(say(yes, true).problem.kind, 'gone');
-  assert.equal(change(s, 'alliance', (mine, x, out) => inviteAirline(world, x, mine, out, 'longreach')).problem.kind, 'asked'); assert.deepEqual(advance(s, now + 12 * DAY, world).alliance.requests.filter((r) => r.airline === 'longreach' && r.until === 9), []);
-  const small = { ...world, allianceRules: { ...allianceRules, mostMembers: 1 } }; assert.equal(hasRoom(small, s.alliance), false); assert.equal(change(s, 'alliance', (mine, x, out) => answerRequest(small, mine, out, 'longreach', true)).problem.kind, 'full');
+  assert.ok(loungeFor(world, withDeal({ kind: 'lounge', airline: 'bluegum', at: 'MEL', cabins: [front.id] }), spot(front.id)).quality > 0); const s = among(save, CROSS); assert.ok(loungeFor(world, s, spot(front.id))); assert.equal(loungeFor(world, s, spot(last.id)), null);
 });
 test('members bring freight as well as passengers, and without an alliance nothing changes', () => {
-  const ally = { ...save, alliance: { ...save.alliance, joined: 'crosswind' } }, freight = (s) => freightByRoute(world, s, weekByRoute(world, s, now)).reduce((n, r) => n + r.asked, 0); assert.equal(freightTimes(world, save, 'MEL', 'HBA', day), 1); assert.ok(freightTimes(world, ally, 'MEL', 'HBA', day) > 1 && freightTimes(world, ally, 'MEL', 'HBA', day) <= 1 + rules.feedMost);
+  const ally = among(save, CROSS), freight = (s) => freightByRoute(world, s, weekByRoute(world, s, now)).reduce((n, r) => n + r.asked, 0); assert.equal(freightTimes(world, save, 'MEL', 'HBA', day), 1); assert.ok(freightTimes(world, ally, 'MEL', 'HBA', day) > 1 && freightTimes(world, ally, 'MEL', 'HBA', day) <= 1 + rules.feedMost);
   assert.ok(freight(ally) > freight(save)); assert.equal(freightTimes(world, withDeal({ kind: 'interline', airline: 'bluegum' }), 'MEL', 'HBA', day), 1);
-});
-test('an alliance has a code, made from its name when none is given', () => {
-  assert.equal(codeFor(world, 'Southern Sky'), 'SS'); assert.equal(codeFor(world, 'Qwerty'), 'QWERT'); assert.equal(codeFor(world, 'Southern Sky', 'sky 1!'), 'SKY1'); const named = (code) => change(ours(), 'alliance', (mine) => rename(world, mine, { ...mine.own, code })); assert.equal(named('x').problem.kind, 'code'); assert.equal(named('one').save.alliance.own.code, 'ONE');
-  const old = ours(); for (const key of ['code', 'about']) delete old.alliance.own[key]; for (const key of ['open', 'requests', 'log']) delete old.alliance[key]; assert.ok(isUsableSave(reload(old), 1, world), 'the game checks a save before it fills in what is new'); const open = bringForward(reload(old), world); assert.equal(open.alliance.own.code, 'SS'); assert.equal(open.alliance.open, true); assert.ok(isUsableSave(reload(open), 1, world));
-});
-test('an alliance can have a small picture as its logo, and never an address', () => {
-  const pick = (logo, from = ours()) => change(from, 'alliance', (mine) => setLogo(world, mine, logo)), small = 'data:image/webp;base64,AAAA', own = pick(small).save; assert.equal(own.alliance.own.logo, small); assert.ok(isUsableSave(reload(own), 1, world));
-  for (const bad of ['https://example.com/a.png', 'data:image/svg+xml;base64,AAAA', `data:image/webp;base64,${'A'.repeat(world.airlineRules.logoMost)}`]) { assert.equal(pick(bad).problem.kind, 'picture'); const s = reload(own); s.alliance.own.logo = bad; assert.equal(isUsableSave(s, 1, world), false); }
-  const kept = change(own, 'alliance', (mine) => rename(world, mine, { ...mine.own, name: 'New Name' })).save; assert.equal(kept.alliance.own.logo, small); assert.equal('logo' in pick(null, own).save.alliance.own, false);
-});
-test('joining, starting, growing and leaving an alliance is in the news, and a save without that log reads as before', () => {
-  const fmt = { whole: String, percent: String, cents: String, count: (n, one, many) => `${n} ${n === 1 ? one : many}` }, read = (s) => storiesIn(world, s, now + DAY, 0, fmt), s = change({ ...ours({ requests: [{ airline: 'longreach', until: 9 }] }) }, 'alliance', (mine, x, out) => answerRequest(world, mine, out, 'longreach', true)).save, gone = change(s, 'alliance', (mine, x, out) => { leave(world, x, mine, out); }).save;
-  const told = read(gone), extra = told.filter((x) => !read(save).some((y) => y.id === x.id)); assert.equal(extra.length, 3); for (const x of extra) { assert.ok(x.own); assert.ok(!`${x.headline} ${x.text.join(' ')}`.match(/undefined|null|[{}]/)); } assert.deepEqual(told.filter((x) => !extra.includes(x)), read(save));
-  const old = reload(save); delete old.alliance.log; assert.deepEqual(read(old), read(save));
 });
 test('older saves open with no deals and the same money, and a closed game matches an open one', () => {
   const old = reload(save); delete old.partnerships; delete old.alliance; const open = bringForward(old, world); assert.equal(profit(open), profit(save)); assert.ok(isUsableSave(reload(open), 1, world));
-  const start = { ...withDeal({ kind: 'codeshare', airline: 'longreach' }), alliance: { ...save.alliance, joined: 'crosswind' } }; let live = reload(start); for (let h = 11; h <= 24 * 15; h += 11) live = reload(advance(live, now + h * HOUR, world)); live = advance(live, now + 15 * DAY, world); const shut = advance(reload(start), now + 15 * DAY, world); assert.deepEqual(reload(live), reload(shut)); assert.ok(isUsableSave(reload(shut), 1, world));
+  const start = { ...withDeal({ kind: 'codeshare', airline: 'longreach' }), alliance: among(save, CROSS).alliance }; let live = reload(start); for (let h = 11; h <= 24 * 15; h += 11) live = reload(advance(live, now + h * HOUR, world)); live = advance(live, now + 15 * DAY, world); const shut = advance(reload(start), now + 15 * DAY, world); assert.deepEqual(reload(live), reload(shut)); assert.ok(isUsableSave(reload(shut), 1, world));
 });
 test('gates can be borrowed and lent for some hours, and lending never pays the whole rent', () => {
   const theirs = othersGates(world, 'MEL').find((g) => g.freeHoursADay >= 5), hours = { from: '06:00', until: '11:00' }, cost = gatePrice(world, theirs.weekly, 5, false), d = { kind: 'gate', airline: theirs.airline, airport: 'MEL', gate: theirs.id, hours, weekly: cost };
@@ -133,10 +95,4 @@ test('our aircraft can fly for another airline, which pays for each flight and s
 test('other airlines ask too, and an offer can be accepted, turned down or left', () => {
   let s = save, n = 0; while (!s.partnerships.offers.length && n < 90) { n += 1; s = advance(s, now + n * DAY, world); } const [o] = s.partnerships.offers; assert.ok(o, 'somebody asks within three months'); const answer = (ok) => change(s, 'partnerships', (mine, x, out) => answerOffer(world, x, mine, out, o.id, ok), now + n * DAY).save.partnerships;
   assert.equal(answer(true).deals.length, s.partnerships.deals.length + 1); assert.equal(answer(false).past[0].why, 'turnedDown'); const left = advance(s, now + (n + rules.offers.answerDays + 1) * DAY, world).partnerships; assert.ok(left.past.some((d) => d.id === o.id && d.why === 'lapsed')); assert.ok(isUsableSave(reload(s), 1, world));
-});
-test('while the Alliance folder is hidden, search finds no alliance, and one the player is in stands still and costs nothing', () => {
-  const without = { ...world, menu: world.menu.filter((x) => x.folder !== 'alliance') }, mine = { ...save, alliance: { ...save.alliance, joined: 'crosswind', since: day, asks: [{ id: 'crosswind', answers: 1, yes: true }] } }, search = (w) => searchAll({ ...w, region: json('data/region.json'), settings: json('config/settings.json') }, { fleet: [], cabins: [], routes: [] }, 'crosswind').length;
-  assert.equal(search(world), 1); assert.equal(search(without), 0);
-  const week = (w) => Array.from({ length: 7 }, (_, i) => alliance.bills(w, mine, now, day + i + 1)).flat().length; assert.equal(week(world), 1); assert.equal(week(without), 0);
-  assert.deepEqual(advance(mine, now + 2 * DAY, without).alliance, mine.alliance);
 });

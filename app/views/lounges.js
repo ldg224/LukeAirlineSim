@@ -9,7 +9,7 @@ import { flightsFrom } from '../../sim/marketing.js';
 import { MINUTE, DAY } from '../../sim/clock.js';
 import { refMonday } from '../../sim/timetable.js';
 import { profileOn } from '../../sim/service.js';
-import { hasAlliances } from '../../sim/alliance.js';
+import { hasAlliances } from '../../sim/alliances.js';
 import { comfortOver } from '../../sim/ratings.js';
 import { loungeFacts, guestsFor, qualityNow, weeklyCost, staffFor, refitCost, designOf, loungeFor, areaFor, roleOf, accessOf, terminalsAt } from '../../sim/lounges.js';
 import { flightsPast, visitsTo, withLounge, roomAt, buildLounge, refitLounge, closeLounge, admit, addTier, changeTier, moveTier, deleteTier } from '../../sim/systems/lounges.js';

@@ -15,10 +15,10 @@ export const isLiving = (save) => Boolean(save?.living);
 // The world as it is on the day everything starts again. day is a whole day at the player's home.
 // shared is true in the world where the others are real players.
 export const newWorld = (day, shared = false) => ({ ...(shared ? { shared } : {}), day, began: day, airlines: {}, gone: [], awake: {}, moves: [], table: [], sold: {} });
-// The world with only the airlines that are in it after The Great Reset (who in data/living.json), so nothing else needs to know that there are others. An alliance keeps the members that are left, if there are still two, and the hangars of the others are shut. everyone is who flies today, for what follows from that: which gates there are to rent.
+// The world with only the airlines that are in it after The Great Reset (who in data/living.json), so nothing else needs to know that there are others. The hangars of the others are shut. everyone is who flies today, for what follows from that: which gates there are to rent.
 export function onlyThoseIn(world) {
   const { on, who } = world.living, players = world.players?.on; if (!on || !(who || players)) return world; const here = new Set(players ? [] : who);
-  return { ...world, airlines: { ...world.airlines, airlines: world.airlines.airlines.filter((x) => here.has(x.id)), everyone: world.airlines.airlines }, maintenance: { ...world.maintenance, airlineHangars: world.maintenance.airlineHangars.filter((x) => here.has(x.airline)) }, alliances: { ...world.alliances, alliances: world.alliances.alliances.map((a) => ({ ...a, members: a.members.filter((id) => here.has(id)) })).filter((a) => a.members.length > 1) } };
+  return { ...world, airlines: { ...world.airlines, airlines: world.airlines.airlines.filter((x) => here.has(x.id)), everyone: world.airlines.airlines }, maintenance: { ...world.maintenance, airlineHangars: world.maintenance.airlineHangars.filter((x) => here.has(x.airline)) } };
 }
 const today = (world, save, at) => localAt(at, airportOf(world, save.airline.home).zone).day;
 

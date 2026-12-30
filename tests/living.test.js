@@ -182,7 +182,6 @@ test('an old aircraft gets its new paint in steps and never goes back one, and a
 test('only the airlines on the list are in the new world, and one let in later joins it', () => {
   const near = first.living.airlines, some = [...Object.keys(near).slice(0, 3), ...ids.filter((id) => !near[id]).slice(0, 2)], withThese = (who, on = true) => onlyThoseIn({ ...world, living: { ...world.living, on, who } }), few = withThese(some);
   assert.equal(withThese(some, false).airlines, world.airlines); assert.equal(withThese(null).airlines, world.airlines); assert.deepEqual(new Set(airlinesIn(few).map((x) => x.id)), new Set(some));
-  for (const a of few.alliances.alliances) { assert.ok(a.members.length > 1); assert.ok(a.members.every((id) => some.includes(id))); }
   assert.ok(few.maintenance.airlineHangars.every((x) => some.includes(x.airline))); assert.ok(shopsOf(few).length >= world.maintenance.workshops.length);
   const start = begin(few); assert.equal(airlinesNow(few, start).length, 3); const save = advance(start, on(5), few); assert.deepEqual(new Set(airlinesNow(few, save)), new Set(some)); assert.ok(tableOf(few, save).every((x) => x.airline === YOU || some.includes(x.airline)));
   const added = Object.keys(near)[3], more = withThese([...some, added]), next = advance(save, save.advancedTo + 7 * DAY, more); assert.ok(airlinesNow(more, next).includes(added)); assert.ok(next.living.airlines[added].since > save.living.day);

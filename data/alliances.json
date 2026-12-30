@@ -1,7 +1,0 @@
-{ "about": "Alliances of the computer airlines. All invented. An airline is in one at most, and those in none can be invited by the player", "alliances": [
-{ "id": "crosswind", "name": "Crosswind", "motto": "One Ticket, Any Tail", "colour": "#1f5fa8", "members": ["bluegum", "swell", "melati", "straits", "lotus"] },
-{ "id": "golden-meridian", "name": "Golden Meridian", "motto": "North and South on One Line", "colour": "#b07a12", "members": ["fernleaf", "nusa-raya", "saffron", "sampaguita"] },
-{ "id": "trade-wind", "name": "Trade Wind Circle", "motto": "Every Island, Next Door", "colour": "#12808a", "members": ["outrigger", "lagoon", "kagu", "birdwing"] },
-{ "id": "short-hop", "name": "Short Hop Club", "motto": "Small Aircraft, Big Welcome", "colour": "#6f4aa0", "members": ["mallee", "shearwater", "fantail", "flores", "teak"] },
-{ "id": "plain-fare", "name": "Plain Fare Link", "motto": "Two Low Fares Beat One High One", "colour": "#b8452f", "members": ["tembusu", "andaman", "lantern", "habagat"] }
-] }

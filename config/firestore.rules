@@ -66,6 +66,69 @@ service cloud.firestore {
       allow update: if signedIn() && ((isDone() && isOffer()) || isAnswer() || isTakenBack() || isNotice());
       allow delete: if signedIn() && isParty() && isDone();
     }
+    // Alliances (sim/alliances.js). Anyone signed in can read who is in which. members has one record for each airline, so none can be in two. What belongs together is sent as one change, and getAfter sees how all of it ends up.
+    function owns(airline) { return airline.matches(request.auth.uid + '-[0-9]+'); }
+    function ally(id) { return get(/databases/$(database)/documents/alliances/$(id)).data; }
+    function allyAfter(id) { return getAfter(/databases/$(database)/documents/alliances/$(id)).data; }
+    function memberAfter(id) { return getAfter(/databases/$(database)/documents/members/$(id)).data; }
+    function keyAfter(id) { return getAfter(/databases/$(database)/documents/allynames/$(id)).data; }
+    match /alliances/{id} {
+      function isRight(d) {
+        return d.keys().hasOnly(['name', 'code', 'leader', 'look', 'logo', 'open', 'state', 'made', 'at']) && d.keys().hasAll(['name', 'code', 'leader', 'look', 'open', 'state', 'made', 'at']) && d.at == request.time
+          && d.name is string && d.name.size() >= 1 && d.name.size() <= 28 && d.code is string && d.code.matches('[A-Z0-9]{2,5}') && d.look is string && d.look.size() <= 2000 && d.open is bool && d.leader is string && d.leader.size() <= 150 && (!('logo' in d) || (d.logo is string && d.logo.size() <= 80000));
+      }
+      allow get: if signedIn();
+      allow list: if signedIn() && request.query.limit <= 100;
+      // The one who starts it leads it and is in it, and its code is written down as its own.
+      allow create: if signedIn() && id.matches(request.auth.uid + '-[0-9]+') && isRight(request.resource.data) && request.resource.data.state == 'open' && request.resource.data.made == request.time && owns(request.resource.data.leader)
+        && memberAfter(request.resource.data.leader).alliance == id && memberAfter(request.resource.data.leader).state == 'member' && keyAfter('code-' + request.resource.data.code).alliance == id;
+      // Only its leader changes it, and only to somebody who is in it.
+      allow update: if signedIn() && owns(resource.data.leader) && resource.data.state == 'open' && isRight(request.resource.data) && request.resource.data.made == resource.data.made
+        && (request.resource.data.state == 'closed' || (request.resource.data.state == 'open' && keyAfter('code-' + request.resource.data.code).alliance == id
+          && memberAfter(request.resource.data.leader).alliance == id && memberAfter(request.resource.data.leader).state == 'member'));
+    }
+    // Names and codes that are taken. The first one in has it, and only its leader gives it up.
+    match /allynames/{key} {
+      allow get: if signedIn();
+      allow create: if signedIn() && key.size() <= 100 && key.matches('(name-.+|code-[A-Z0-9]{2,5})') && request.resource.data.keys().hasOnly(['alliance', 'at']) && request.resource.data.at == request.time && request.resource.data.alliance is string && owns(allyAfter(request.resource.data.alliance).leader);
+      allow delete: if signedIn() && owns(ally(resource.data.alliance).leader);
+    }
+    match /members/{id} {
+      function next() { return request.resource.data; }
+      function isRight() { return next().keys().hasOnly(['alliance', 'state', 'since', 'left', 'by', 'at']) && next().at == request.time && next().alliance is string && next().alliance.size() <= 150; }
+      function only(keys) { return next().diff(resource.data).affectedKeys().hasOnly(keys); }
+      function isAsking() { return next().keys().hasOnly(['alliance', 'state', 'at']) && next().state == 'asked' && ally(next().alliance).state == 'open' && ally(next().alliance).open; }
+      // Joining: by starting it, or with an invitation that is still open and is used up by this.
+      function isJoining() {
+        return next().keys().hasOnly(['alliance', 'state', 'since', 'at']) && next().state == 'member' && next().since == request.time && allyAfter(next().alliance).state == 'open'
+          && ((!exists(/databases/$(database)/documents/alliances/$(next().alliance)) && allyAfter(next().alliance).leader == id)
+            || (get(/databases/$(database)/documents/invites/$(next().alliance + '_' + id)).data.state == 'open' && request.time < get(/databases/$(database)/documents/invites/$(next().alliance + '_' + id)).data.until
+              && getAfter(/databases/$(database)/documents/invites/$(next().alliance + '_' + id)).data.state == 'accepted'));
+      }
+      function isTakenBack() { return resource.data.state == 'asked' && next().state == 'none' && only(['state', 'at']); }
+      // A leader can only go once somebody else leads, or when it closes.
+      function isLeaving() { return resource.data.state == 'member' && next().state == 'left' && next().left == request.time && only(['state', 'left', 'at']) && (allyAfter(resource.data.alliance).leader != id || allyAfter(resource.data.alliance).state == 'closed'); }
+      function isAnswer() { return resource.data.state == 'asked' && ((next().state == 'member' && next().since == request.time && only(['state', 'since', 'at'])) || (next().state == 'refused' && only(['state', 'at']))); }
+      function isRemoved() { return resource.data.state == 'member' && next().state == 'left' && next().left == request.time && next().by == ally(resource.data.alliance).leader && next().by != id && only(['state', 'left', 'by', 'at']); }
+      allow get: if signedIn();
+      allow list: if signedIn() && request.query.limit <= 100;
+      allow create: if signedIn() && owns(id) && isRight() && (isAsking() || isJoining());
+      allow update: if signedIn() && isRight() && ((owns(id) && ((resource.data.state != 'member' && (isAsking() || isJoining())) || isTakenBack() || isLeaving())) || (owns(ally(resource.data.alliance).leader) && ally(resource.data.alliance).state == 'open' && (isAnswer() || isRemoved())));
+      allow delete: if signedIn() && owns(id) && resource.data.state != 'member';
+    }
+    match /invites/{id} {
+      function next() { return request.resource.data; }
+      function isInvite() {
+        return next().keys().hasOnly(['alliance', 'to', 'state', 'until', 'at']) && next().at == request.time && next().state == 'open' && next().alliance is string && next().to is string && next().to.size() <= 150 && next().to.matches('[A-Za-z0-9]+-[0-9]+') && !owns(next().to) && id == next().alliance + '_' + next().to
+          && next().until is timestamp && next().until > request.time && next().until <= request.time + duration.value(8, 'd') && owns(ally(next().alliance).leader) && ally(next().alliance).state == 'open';
+      }
+      function isChange(state) { return resource.data.state == 'open' && next().state == state && next().at == request.time && next().diff(resource.data).affectedKeys().hasOnly(['state', 'at']); }
+      allow get: if signedIn();
+      allow list: if signedIn() && request.query.limit <= 100;
+      allow create: if signedIn() && isInvite();
+      allow update: if signedIn() && (isInvite() || (owns(resource.data.to) && (isChange('declined') || isChange('accepted'))) || (owns(ally(resource.data.alliance).leader) && isChange('withdrawn')));
+      allow delete: if signedIn() && owns(resource.data.to);
+    }
     match /airlines/{uid} {
       allow get, delete: if isOwner(uid);
       allow create, update: if isOwner(uid) && request.resource.data.keys().hasOnly(['stamp', 'root', 'parts'])

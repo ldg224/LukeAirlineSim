@@ -3,6 +3,7 @@
 import { json } from './load.js';
 import { makeCloud } from '../app/online/cloud.js';
 import { allowedContract, changed } from './contract-rules.js';
+import { allowedAlly, isAlly } from './alliance-rules.js';
 
 export const rules = { ...json('config/online.json'), project: 'p', key: 'k' };
 export function makeStore(start) {
@@ -19,14 +20,14 @@ export function makeStore(start) {
     if (what === 'batchGet') { store.reads += sent.documents.length; return say(200, sent.documents.map((name) => (docs.has(name) ? { found: docs.get(name), readTime } : { missing: name, readTime }))); }
     if (what === 'runQuery') {
       const people = sent.structuredQuery.where?.fieldFilter; if (sent.structuredQuery.from[0].collectionId === 'agreements') { if (people?.value.stringValue !== uid || !(sent.structuredQuery.limit <= 100)) return no('PERMISSION_DENIED', 403); const mine = [...docs.values()].filter((d) => short(d.name).startsWith('agreements/') && d.fields.people.arrayValue.values.some((x) => x.stringValue === uid)); store.reads += Math.max(1, mine.length); return say(200, mine.length ? mine.map((document) => ({ document, readTime })) : [{ readTime }]); }
-      const { from, where, orderBy, limit } = sent.structuredQuery; if (!(limit <= (from[0].collectionId === 'players' ? 100 : 1000))) return no('PERMISSION_DENIED', 403);
-      const tests = { GREATER_THAN: (a, b) => a > b, GREATER_THAN_OR_EQUAL: (a, b) => a >= b, LESS_THAN: (a, b) => a < b }, filters = (where?.compositeFilter?.filters ?? (where ? [where] : [])).map((x) => x.fieldFilter), [{ field, direction } = { field: null }] = orderBy ?? [];
+      const { from, where, orderBy, limit } = sent.structuredQuery; if (!(limit <= (['players', 'alliances', 'members', 'invites'].includes(from[0].collectionId) ? 100 : 1000))) return no('PERMISSION_DENIED', 403);
+      const tests = { EQUAL: (a, b) => a === b, GREATER_THAN: (a, b) => a > b, GREATER_THAN_OR_EQUAL: (a, b) => a >= b, LESS_THAN: (a, b) => a < b }, filters = (where?.compositeFilter?.filters ?? (where ? [where] : [])).map((x) => x.fieldFilter), [{ field, direction } = { field: null }] = orderBy ?? [];
       const found = [...docs.values()].filter((d) => short(d.name).split('/')[0] === from[0].collectionId && filters.every((f) => tests[f.op](valueOf(d.fields[f.field.fieldPath]), valueOf(f.value))));
       if (field) found.sort((a, b) => (valueOf(a.fields[field.fieldPath]) < valueOf(b.fields[field.fieldPath]) ? -1 : 1) * (direction === 'DESCENDING' ? -1 : 1)); const out = found.slice(0, limit); store.reads += Math.max(1, out.length); return say(200, out.length ? out.map((document) => ({ document, readTime })) : [{ readTime }]);
     }
-    if (!sent.writes.every((w) => allowed(uid, w))) return no('PERMISSION_DENIED', 403);
+    const allied = sent.writes.length > 0 && sent.writes.every((w) => isAlly(w.delete ?? w.update.name)); if (allied ? !allowedAlly(uid, sent.writes, docs, store.at + 1) : !sent.writes.every((w) => allowed(uid, w))) return no('PERMISSION_DENIED', 403);
     for (const w of sent.writes) if (w.currentDocument) { const had = docs.get(w.delete ?? w.update.name); if (w.currentDocument.exists === false ? had : had?.updateTime !== w.currentDocument.updateTime) return no('FAILED_PRECONDITION', 400); }
-    const updateTime = `t${++clock}`; store.at += 1; for (const w of sent.writes) if (w.delete) docs.delete(w.delete); else if (short(w.update.name).startsWith('agreements/')) docs.set(w.update.name, { name: w.update.name, updateTime, fields: changed(docs.get(w.update.name), w, store.at) }); else docs.set(w.update.name, { ...w.update, updateTime, fields: { ...w.update.fields, ...(w.updateTransforms && { at: { timestampValue: time(store.at) } }) } });
+    const updateTime = `t${++clock}`; store.at += 1; for (const w of sent.writes) if (w.delete) docs.delete(w.delete); else if (allied || short(w.update.name).startsWith('agreements/')) docs.set(w.update.name, { name: w.update.name, updateTime, fields: changed(docs.get(w.update.name), w, store.at) }); else docs.set(w.update.name, { ...w.update, updateTime, fields: { ...w.update.fields, ...(w.updateTransforms && { at: { timestampValue: time(store.at) } }) } });
     return say(200, { writeResults: sent.writes.map(() => ({ updateTime })), commitTime: time(store.at) });
   };
   // One device of one account.

@@ -68,7 +68,7 @@
   },
   "allyMember": {
    "headlines": ["{other} Joins {ally}", "{ally} Grows with {other}", "{other} Teams Up with {airline}"],
-   "leads": ["{other} has joined {ally}, the alliance {airline} started.", "{ally} has a new member. {other} is in."],
+   "leads": ["{other} has joined {ally}, the alliance {airline} is in.", "{ally} has a new member. {other} is in."],
    "ends": ["Its passengers can now connect to {airline} on one ticket.", "The two airlines will start selling each other's flights straight away."]
   },
   "allyLeft": {

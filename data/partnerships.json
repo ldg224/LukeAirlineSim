@@ -20,7 +20,6 @@
  "rivalRoute": 8,
  "rivalMost": 30,
  "sameAlliance": 35,
- "otherAlliance": 15,
  "meets": 12,
  "generous": {"times": 3, "points": 25},
  "leastChance": 3,
