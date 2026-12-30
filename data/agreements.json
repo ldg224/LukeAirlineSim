@@ -1,7 +1,7 @@
 {
  "about": "Contracts between two real players: one airline flies a route for the other, in the other's name. zone is whose Mondays the weeks begin on, the same for everybody. slots is how many offers and contracts of their own a player can have at once, and config/firestore.rules has the same number. answerDays is how long an offer stands, noticeDays the least time between giving notice and the last flight, and keptDays how long one that is over is kept so that both players see how it ended. read is how many are fetched at once",
  "estimate": ["everything"],
- "on": false,
+ "on": true,
  "zone": "Australia/Melbourne",
  "slots": 12, "answerDays": 7, "noticeDays": 7, "keptDays": 60, "read": 100, "mostLetters": 2000,
  "fare": { "about": "What the airline that sells the seats can ask on a route it doesn't fly itself, in percent of the usual fare", "least": 50, "most": 200, "step": 5 },
