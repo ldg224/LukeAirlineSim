@@ -5,6 +5,7 @@ import { find } from '../cabin.js';
 import { deliveriesOf, leaseEnd, leavingOf, levelNow, newQuote, stillMade, usedOn, usedTerms, yearMs } from '../aircraft-market.js';
 import { checkLetters, suggestLetters, typeFacts } from '../fleet.js';
 import { isLiving } from '../living.js';
+import { isPromised, rentedUnder } from '../aircraft-deals.js';
 import { letGo } from './market.js';
 import { fitCabin, fittingFor } from './seats.js';
 const DAY = 24 * 60 * 60 * 1000;
@@ -19,7 +20,7 @@ export const orders = {
     const mine = (save.orders ??= orders.fill(world, save)), due = mine.waiting.filter((w) => w.dueAt <= at); mine.waiting = mine.waiting.filter((w) => w.dueAt > at);
     for (const w of due) { const plane = handOver(world, save, w, at); out.tell('delivered', { aircraft: plane.id, registration: plane.registration, type: plane.type }); }
     for (const plane of save.fleet) {
-      if (plane.bought || plane.lease?.yearly) continue;
+      if (plane.bought || plane.lease?.yearly || rentedUnder(plane)) continue;
       const until = leaseEnd(world, plane), days = (until - at) / DAY, { endingDays } = world.orders, about = { aircraft: plane.id, registration: plane.registration, until };
       if (days <= endingDays && days > endingDays - 1) out.tell('lease-ending', about);
       if (days <= 0 && days > -1) out.tell('lease-over', about);
@@ -27,7 +28,7 @@ export const orders = {
     // A listing that has run out can't come back, so it needn't be remembered.
     const today = Math.floor(at / DAY); if (mine.taken.length && today % world.orders.used.listedDays[1] === 0) { const now = new Set(usedOn(world, { ...save, orders: { ...mine, taken: [] } }, at).map((x) => x.id)); mine.taken = mine.taken.filter((id) => now.has(id)); }
   },
-  notices: (world, save, now) => save.fleet.filter((p) => !p.bought && !p.lease?.yearly && leaseEnd(world, p) <= now).map((p) => ({ title: 'Lease Over', text: `The lease on ${p.registration} has ended. You can keep it from week to week, or hand it back for nothing.`, page: `aircraft/${p.id}` })),
+  notices: (world, save, now) => save.fleet.filter((p) => !p.bought && !p.lease?.yearly && !rentedUnder(p) && leaseEnd(world, p) <= now).map((p) => ({ title: 'Lease Over', text: `The lease on ${p.registration} has ended. You can keep it from week to week, or hand it back for nothing.`, page: `aircraft/${p.id}` })),
   // What the airline owns outright, for its accounts.
   owns: (world, save) => save.fleet.filter((a) => a.bought).map((a) => ({ bill: 'aircraft-bought', cost: a.bought.price, at: a.leasedAt, kind: 'aircraft', name: a.registration, aircraft: a.id })),
   tells: {
@@ -89,7 +90,7 @@ export function takeSeveral(world, save, out, { ids, finance, years }, now) {
 }
 // Sells an aircraft you own, or hands back one you lease. Its week stops, and anyone booked on it is looked after by the shared rules.
 export function giveUp(world, save, out, planeId, now) {
-  const plane = save.fleet.find((a) => a.id === planeId), leaving = leavingOf(world, save, plane, now); if (leaving.flying) return { problem: { kind: 'flying' } };
+  const plane = save.fleet.find((a) => a.id === planeId), leaving = leavingOf(world, save, plane, now); if (rentedUnder(plane) || isPromised(save, plane)) return { problem: { kind: 'promised' } }; if (leaving.flying) return { problem: { kind: 'flying' } };
   if (leaving.amount < 0 && !out.canPay(-leaving.amount)) return { problem: { kind: 'cash', short: -leaving.amount - save.cash } };
   letGo(world, save, plane, now); save.fleet = save.fleet.filter((a) => a !== plane);
   if (leaving.kind === 'sell') out.receive('aircraft-sold', leaving.amount, { aircraft: plane.id, registration: plane.registration, cost: plane.bought.price, boughtAt: plane.leasedAt });

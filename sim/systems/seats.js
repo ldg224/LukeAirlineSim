@@ -28,7 +28,7 @@ export const seats = {
 export const freshCabin = (world, plane) => { const came = cameOf(world, plane); return plane.cabin ?? (came ? { ...came, aircraft: typeOf(world, plane) } : null); };
 export function fittingFor(world, save, plane, design, now, fresh = false) {
   const quote = design ? quoteFitting(world, save.seats.store, plane.cabin ?? null, design, cameOf(world, plane), { fresh, bare: hasNoSeats(save, plane.id) }) : quoteNewSeats(world, craftOf(world, plane)), last = save.flights.find((f) => f.aircraft === plane.id && f.known && !f.landed) ?? null, startsAt = last?.landsAt ?? now;
-  const why = (design && design.aircraft !== typeOf(world, plane)) || plane.freighter ? 'type' : quote.plan.problems.length ? 'fits' : quote.same ? 'same' : plane.readyAt > now ? 'busy' : quote.total > save.cash ? 'cash' : null;
+  const why = plane.lease?.deal ? 'rented' : forSale(save, plane.id) ? 'selling' : (design && design.aircraft !== typeOf(world, plane)) || plane.freighter ? 'type' : quote.plan.problems.length ? 'fits' : quote.same ? 'same' : plane.readyAt > now ? 'busy' : quote.total > save.cash ? 'cash' : null;
   return { ...quote, why, last, startsAt, readyAt: startsAt + quote.ms };
 }
 // For ctx.act('seats', ...): pays, swaps the seats and keeps the aircraft on the ground until the work is done.
@@ -40,7 +40,7 @@ export function fitCabin(world, save, out, planeId, design, now, fresh = false) 
 // What taking seats out would mean, every one or those of one class, or why it can't be done now. The seats a leased aircraft came with belong to its owner.
 // Taking every seat out is only for an aircraft with nothing to fly. With one class gone it goes on flying, and whoever had booked those seats is looked after.
 export function takingFor(world, save, plane, kind, now) {
-  if (!plane.cabin || plane.freighter) return { why: plane.freighter ? 'type' : 'leased' };
+  if (!plane.cabin || plane.freighter || plane.lease?.deal) return { why: plane.freighter ? 'type' : 'leased' };
   const quote = stripped(world, plane.cabin, kind), mine = (x) => x.aircraft === plane.id, last = save.flights.find((f) => mine(f) && f.known && !f.landed) ?? null, startsAt = last?.landsAt ?? now, works = [...save.timetables, ...save.queued].some((t) => mine(t) && t.legs.length) || save.flights.some((f) => mine(f) && f.seats && !f.landed);
   const why = hasNoSeats(save, plane.id) ? 'bare' : !quote.count ? 'none' : forSale(save, plane.id) ? 'selling' : plane.goesBack ? 'leaving' : plane.readyAt > now ? 'busy' : !quote.rest && works ? 'week' : quote.total > save.cash ? 'cash' : null;
   return { ...quote, why, last, startsAt, readyAt: startsAt + quote.ms, worth: quote.out.reduce((sum, s) => sum + resaleOf(world, s.seat, s.count, save.seats.planes[plane.id]?.wear), 0) };

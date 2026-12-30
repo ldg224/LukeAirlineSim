@@ -36,7 +36,7 @@ export function showCabin(box, ctx, plane) {
     const kept = new Set(done.save.flights.map((f) => f.id)); return { flights: save.flights.filter((f) => f.aircraft === plane.id && f.seats && !f.left && !kept.has(f.id)).length, dropped: done.dropped };
   }
   const line = (name, value, look = '') => `<tr class="${look}"><th scope="row">${name}</th><td>${value}</td></tr>`;
-  const reasons = (q) => ({ fits: 'This design does not fit. Open it in Cabin Configuration to see what is wrong.', busy: `It is being worked on until ${when(plane.readyAt)}.`, cash: `You are ${fmt.money(q.total - save.cash)} short.`, week: 'It has a week to fly. Stop its week in Schedules, and let its last flights land.', selling: 'It is up for sale. Take it back first.', leaving: 'It is leaving your airline.' })[q.why];
+  const reasons = (q) => ({ fits: 'This design does not fit. Open it in Cabin Configuration to see what is wrong.', busy: `It is being worked on until ${when(plane.readyAt)}.`, cash: `You are ${fmt.money(q.total - save.cash)} short.`, week: 'It has a week to fly. Stop its week in Schedules, and let its last flights land.', rented: 'It belongs to another player, so its cabin stays as it is.', selling: 'It is up for sale. Take it back first.', leaving: 'It is leaving your airline.' })[q.why];
   // Everything under the prices: what else the work means, how long it takes, and the button.
   function ending(q, change, button) {
     const gone = q.why && q.why !== 'cash' ? null : q.why === 'cash' ? {} : lost(change), told = gone?.dropped?.lost ? droppedLine(ctx, gone.dropped) : null, all = q.total + (gone?.dropped?.cost ?? 0), short = !q.why && all > save.cash;

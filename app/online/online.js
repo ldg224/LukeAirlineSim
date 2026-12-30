@@ -129,7 +129,8 @@ export async function openOnline(root, { world, fmt, now, notice, newer }) {
     state: () => ({ email: cloud.account()?.email ?? '', waiting: unsaved(), stopped, sentAt: sync.note().sentAt }),
     // main.js says so after every save. flown is true when nothing but the clock changed it.
     // Opening another of the airlines isn't a change either, but the next device should open the same one, so it goes up at once.
-    changed: (flown = false) => { const turned = airlines.played() !== played; played = airlines.played(); sync.changed(flown, turned); if (!flown || turned) { plan(rules.saveAfterMs); show(); } },
+    // soon is for news from another player that shouldn't wait for the hourly save.
+    changed: (flown = false, soon = false) => { const turned = soon || airlines.played() !== played; played = airlines.played(); sync.changed(flown, turned); if (!flown || turned) { plan(rules.saveAfterMs); show(); } },
     // Gets anything newer another device saved. A page left open somewhere mustn't tell the other players what the airline was like hours ago.
     newest: () => sync.settle(),
     // Whether the account really has no airline, which isn't the same as one that couldn't be opened.

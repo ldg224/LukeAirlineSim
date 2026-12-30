@@ -11,6 +11,7 @@ import { typeFacts, typeOf } from '../fleet.js';
 import { firstPicks, airlinesNow, giveTo, isLiving } from '../living.js';
 import { YOU, add, brandNew, bringBack, cantTake, closeOf, closesOn, comeBack, depositOf, firstList, handOver, isFirstWeek, listingOf, priceLike, putUp, recordOf, rentAgain, settle, startOfDay, takeListed, takeOff } from '../market.js';
 import { inShared } from '../living-skies.js';
+import { isPromised, rentedUnder } from '../aircraft-deals.js';
 import { giveBack, refresh } from '../shared-market.js';
 import { liveryOf } from './brand.js';
 import { giveUp } from './orders.js';
@@ -81,7 +82,7 @@ export const market = {
       const was = plane.weekly; plane.weekly = rentAgain(world, save, recordFrom(world, save, plane, at), was, at); plane.lease = { ...plane.lease, until: Math.round(plane.lease.until + world.market.rent.years * yearMs(world)) }; if (plane.weekly < was) out.tell('rent-set', { aircraft: plane.id, registration: plane.registration, was, weekly: plane.weekly });
     }
   },
-  problems: (world, save, { aircraft, legs }) => (!legs.length ? [] : forSale(save, aircraft) ? [{ title: 'For Sale', text: 'This aircraft can\'t fly while it is on the Used Market.' }] : save.fleet.find((a) => a.id === aircraft)?.goesBack ? [{ title: 'Leaving', text: 'This aircraft leaves your airline at midnight.' }] : []),
+  problems: (world, save, { aircraft, legs }) => (!legs.length ? [] : isPromised(save, save.fleet.find((a) => a.id === aircraft)) ? [{ title: 'Offered to Another Airline', text: 'This aircraft can\'t fly until they answer, or you take the offer back.' }] : forSale(save, aircraft) ? [{ title: 'For Sale', text: 'This aircraft can\'t fly while it is on the Used Market.' }] : save.fleet.find((a) => a.id === aircraft)?.goesBack ? [{ title: 'Leaving', text: 'This aircraft leaves your airline at midnight.' }] : []),
   tells: {
     won: (world, save, note, fmt) => ({ title: `${note.registration} Is Yours`, text: `Yours was the best offer for the ${typeFacts(world, note.type).name}: ${fmt.money(note.amount)}${note.deal === 'buy' ? '' : ' a week'}. It is waiting at ${airportOf(world, note.place).city}.${note.unfitted ? ' There wasn\'t enough cash left for its new cabin.' : ''}`, page: `aircraft/${note.aircraft}` }),
     lost: (world, save, note, fmt) => ({ title: `${note.registration} Went to ${named(world, note.winner)}`, text: `They offered ${fmt.money(note.theirs)} a week for the ${typeFacts(world, note.type).name}. You offered ${fmt.money(note.amount)}${note.deal === 'buy' ? ' to buy it' : ' a week'}.`, page: 'used-market' }),
@@ -133,7 +134,7 @@ export function letGo(world, save, plane, now) {
 }
 // Selling or handing back an aircraft that is in the air: its other flights are cancelled now, and it leaves at the first midnight it is on the ground.
 export function leaveLater(world, save, out, planeId, now) {
-  const plane = save.fleet.find((a) => a.id === planeId), trip = save.flights.find((f) => f.aircraft === planeId && f.left && !f.landed), { amount } = leavingOf(world, save, plane, now);
+  const plane = save.fleet.find((a) => a.id === planeId); if (rentedUnder(plane) || isPromised(save, plane)) return { problem: { kind: 'promised' } }; const trip = save.flights.find((f) => f.aircraft === planeId && f.left && !f.landed), { amount } = leavingOf(world, save, plane, now);
   if (!trip) return { problem: { kind: 'landed' } }; if (amount < 0 && !out.canPay(-amount)) return { problem: { kind: 'cash', short: -amount - save.cash } };
   plane.goesBack = true; plane.readyAt = trip.landsAt; out.chosen(); return { landsAt: trip.landsAt };
 }

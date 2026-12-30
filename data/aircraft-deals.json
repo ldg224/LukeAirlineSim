@@ -1,0 +1,10 @@
+{
+ "about": "Aircraft that one real player sells or leases straight to another, or whose lease they pass on (sim/aircraft-deals.js). An offer stands for as many days as a contract's (answerDays in data/agreements.json) and takes one of the same places. price is the least and most that can be asked, in percent of what the game says the aircraft is worth or of its usual rent, with standard chosen at first. weeks is how long a lease can last, and startWeeks which is chosen at first. breakWeeks is the most weeks of rent a renter pays for handing it back early. clearHours is how long before a lease ends its last flight has to be down. endingDays is how long before the end the renter is told. slackMs is how far the clock here may be behind the store's when something has just been agreed",
+ "estimate": ["everything"],
+ "price": { "least": 50, "most": 150, "step": 5, "standard": 100 },
+ "weeks": [4, 8, 12, 24, 52], "startWeeks": 2,
+ "breakWeeks": 12,
+ "clearHours": 24,
+ "endingDays": 7,
+ "slackMs": 120000
+}

@@ -1,5 +1,6 @@
 // Borrowing and paying back, and what happens when the money runs out. What this can plug into is listed at the top of sim/systems.js.
 // save.loans is { list, nextId, shortSince, closedAt }. A loan is { id, at, amount, base, rate, weeks, weekly, start }: base is what was owed on day start (whole days since founding), to be paid back over weeks.
+import { isPromised, rentedUnder } from '../aircraft-deals.js';
 import { profitAWeek, worthOf } from '../finance.js';
 import { daysSince } from '../live.js';
 import { DAY } from '../clock.js';
@@ -58,9 +59,9 @@ export function shortOf(world, save, now) {
   const { shortSince } = mineOf(save), { takeBackDays, closeDays } = world.loans.short; if (save.cash >= 0) return null;
   const since = shortSince ?? now; return { since, takeBackAt: since + takeBackDays * DAY, closesAt: since + closeDays * DAY };
 }
-// The aircraft the bank takes first: one with nothing planned, then the one whose week flies the least.
+// The aircraft the bank takes first, never one that is another player's or promised to one: one with nothing planned, then the one whose week flies the least.
 function nextToGo(save) {
-  const busy = (a) => add(save.timetables.find((t) => t.aircraft === a.id)?.legs ?? [], (x) => x.days.length), free = save.fleet.filter((a) => !save.flights.some((f) => f.aircraft === a.id && f.left && !f.landed));
+  const busy = (a) => add(save.timetables.find((t) => t.aircraft === a.id)?.legs ?? [], (x) => x.days.length), free = save.fleet.filter((a) => !rentedUnder(a) && !isPromised(save, a) && !save.flights.some((f) => f.aircraft === a.id && f.left && !f.landed));
   return free.sort((a, b) => busy(a) - busy(b) || b.id - a.id)[0];
 }
 export const loans = {

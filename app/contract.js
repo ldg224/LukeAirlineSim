@@ -44,9 +44,9 @@ const leftFor = (fmt, { left }) => ['After Rent and Staff', `<b class="${left < 
 // The most this airline pays to rent one of a type, when it does.
 export const rentFor = (world, save, type) => Math.max(0, ...save.fleet.filter((p) => typeOf(world, p) === type).map((p) => p.weekly ?? 0)) || undefined;
 // Runs one change online, and says what went wrong if it couldn't be done. Gives whether it worked.
-export async function doing(ctx, box, job, done) {
+export async function doing(ctx, box, job, done, wrong = WRONG) {
   for (const b of box.querySelectorAll('button')) b.disabled = true;
-  try { const { problem } = await job(ctx.agreements); ctx.notice(problem ? WRONG[problem.kind] : done); return !problem; } catch (error) { ctx.notice(error.message); return false; }
+  try { const { problem } = await job(ctx.agreements); ctx.notice(problem ? wrong[problem.kind] : done); return !problem; } catch (error) { ctx.notice(error.message); return false; }
 }
 
 // Draws one into box and answers it there. again is called when something about it has changed.

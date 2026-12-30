@@ -5,7 +5,7 @@
  "historyKinds": {"all": "Everything", "aircraft": "Aircraft", "route": "Routes", "anniversary": "Anniversaries"},
  "rows": 12, "newsWeeks": 4, "newsPerWeek": 8,
  "topics": [
-  { "id": "aircraft", "name": "Aircraft", "about": "Deliveries, leases about to end and maintenance", "example": "Your new ATR 72-600 has arrived.", "from": ["orders", "maintenance", "engines"] },
+  { "id": "aircraft", "name": "Aircraft", "about": "Deliveries, leases about to end, maintenance and offers from other players", "example": "Your new ATR 72-600 has arrived.", "from": ["orders", "maintenance", "engines", "deals"] },
   { "id": "rivals", "name": "Other Airlines", "about": "When they join or leave your routes, or have a sale", "example": "Swift Coast now flies Sydney to Hobart.", "from": ["rivals"] },
   { "id": "money", "name": "Money", "about": "Loans, and cash below $0", "example": "Your cash is below $0.", "from": ["loans"] },
   { "id": "passengers", "name": "Passengers", "about": "Lounges, adverts, partners and contracts", "example": "Your lounge in Melbourne has opened.", "from": ["lounges", "marketing", "partnerships", "agreements", "alliance", "ratings"] },

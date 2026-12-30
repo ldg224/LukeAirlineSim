@@ -33,6 +33,7 @@ import { makeCardArt } from './online/card-art.js';
 import { makeAgreements } from './online/agreements.js';
 import { makeAlliances } from './online/alliances.js';
 import { learn } from '../sim/systems/agreements.js';
+import { learnDeals } from '../sim/systems/deals.js';
 import { learn as learnAllies } from '../sim/systems/alliance.js';
 import { facesIn, idFor, inShared, meet, metBy } from '../sim/players.js';
 import { tapNotes } from './tap-notes.js';
@@ -57,12 +58,13 @@ const markSeen = () => { if (save && !following && !online?.over()) writeText(wo
 const planOf = (design) => planCabin(design, find(world.aircraft, design.aircraft), world.cabin);
 
 // flown is true when only the clock has moved the airline on, not the player. A big airline goes in a moment later, but nothing has to wait for it.
-function keep(flown) {
+// soon sends it online straight away all the same.
+function keep(flown, soon) {
   // What the player does always counts, even in the moment between two stretches of flyOn: it stops, and what is left is flown the next time round.
   if (flying && flown !== true) { turn += 1; flying = following = false; }
   if (following) return;
   const { packFromLetters, squashFromLetters } = world.settings.game; save.lastOpenedAt = now();
-  put(sisters.key(), pack(save, packFromLetters), squashFromLetters, (kept) => { if (kept) { online?.changed(flown === true); players?.changed(); } else if (kept === false) notice('This browser refused to save. Download a backup in Settings before closing.'); });
+  put(sisters.key(), pack(save, packFromLetters), squashFromLetters, (kept) => { if (kept) { online?.changed(flown === true, soon); players?.changed(); } else if (kept === false) notice('This browser refused to save. Download a backup in Settings before closing.'); });
 }
 
 // Flies everything that was due since last time. Saved only when something happened, because it can always be worked out again. later is true when whoever asks saves it afterwards.
@@ -76,16 +78,21 @@ function catchUp(later = false) {
 // The other airlines are called what they are called in the airline that is opening.
 const opening = (next) => { world.airlines = airlinesFor(world, next); return next; };
 // Puts the other players' airlines, as they are now, in the world of the open one. at is the moment it happens: for an airline that was shut that is when it was last flown, so the time since is flown among them.
-function meetPlayers(at = now()) {
-  if (!players) return; hearAgreements(at); const cards = players.everyone(); world.met = facesIn(world, cards); world.paints.clear(); for (const c of cards) if (c.paint) world.paints.set(c.id, c.paint); if (!save || !inShared(save)) { if (!save) world.airlines = airlinesFor(world, null); return; }
+function meetPlayers(when) {
+  if (!players) return; const at = when ?? now(); hearAgreements(when); const cards = players.everyone(); world.met = facesIn(world, cards); world.paints.clear(); for (const c of cards) if (c.paint) world.paints.set(c.id, c.paint); if (!save || !inShared(save)) { if (!save) world.airlines = airlinesFor(world, null); return; }
   if (following) return; const { others, me } = players.forSave(save); if (save.living.stamp === me.stamp && save.living.me === me.id) return;
   const before = world.airlines; world.airlines = airlinesFor(world, metBy(world, save, others, me)); const done = act(save, at, world, 'living', (_, copy, out) => meet(world, copy, out, others, me));
-  if (done.problem) { world.airlines = before; console.error(done.problem); return; } Object.assign(save, done.save); keep(true); showCount(); hearAgreements(at);
+  if (done.problem) { world.airlines = before; console.error(done.problem); return; } Object.assign(save, done.save); keep(true); showCount(); hearAgreements(when);
 }
 // Tells the open airline what has happened to its contracts with other players. It hears before it meets them, so that it knows whose flights are its own, and again the first time, when it didn't yet know which airline it is.
-function hearAgreements(at = now()) {
-  const me = save?.living?.me; if (!agreements || following || !me || !inShared(save)) return; hearAlliances(at, me); const found = agreements.of(me); if (JSON.stringify(found) === JSON.stringify(save.agreements.list)) return;
+function hearAgreements(at) {
+  const live = at === undefined; at ??= now(); const me = save?.living?.me; if (!agreements || following || !me || !inShared(save)) return; hearAlliances(at, me); hearDeals(at, me, live); const found = agreements.of(me); if (JSON.stringify(found) === JSON.stringify(save.agreements.list)) return;
   const done = act(save, at, world, 'agreements', (mine, copy, out) => learn(world, mine, out, found, me)); if (done.problem) { console.error(done.problem); return; } Object.assign(save, done.save); keep(true); showCount(); screen?.heard?.();
+}
+// The same for aircraft that go from one player to another. live is true when this is now, and not the moment an airline that was shut was last flown.
+function hearDeals(at, me, live) {
+  const found = agreements.dealsOf(me); if (!found) return; const { list, moved } = save.deals, same = JSON.stringify(found) === JSON.stringify(list.slice(0, found.length)) && list.length === found.length; if (same && !(live && list.some((d) => d.state === 'signed' && !moved[d.ref]))) return;
+  const done = act(save, at, world, 'deals', (_, copy, out) => learnDeals(world, copy, out, found, me, live)); if (done.problem) { console.error(done.problem); return; } const news = !same || JSON.stringify(done.save.deals.moved) !== JSON.stringify(moved); Object.assign(save, done.save); keep(true, news); showCount(); screen?.heard?.();
 }
 // Fetches both from the store. The airline goes on with what it knew when that can't be done.
 const lookAgreements = () => Promise.all((agreements ? [agreements.look(), alliances.look(save ? [idFor(online.cloud.account().uid, save)] : [])] : []).map((x) => x.catch((error) => { if (!error.kind) console.error(error); })));
@@ -97,7 +104,7 @@ function hearAlliances(at, me) {
 }
 const withAlliances = Object.fromEntries(['found', 'rename', 'setArt', 'setOpen', 'ask', 'takeBack', 'invite', 'uninvite', 'accept', 'decline', 'admit', 'refuse', 'remove', 'pass', 'leave', 'look', 'artOf'].map((what) => [what, what === 'artOf' ? (id) => alliances.artOf(id) : async (...given) => { const done = await alliances[what](...(what === 'look' ? [] : [save.living.me]), ...given); hearAgreements(); return done; }]));
 // What the open airline can do about them. Each gives { problem } if it couldn't be done.
-const withAgreements = Object.fromEntries(['offer', 'sign', 'decline', 'takeBack', 'giveNotice', 'look'].map((what) => [what, async (...given) => { const done = await agreements[what](...(what === 'look' ? [] : [save.living.me]), ...given); hearAgreements(); return done; }]));
+const withAgreements = Object.fromEntries(['offer', 'sign', 'decline', 'takeBack', 'giveNotice', 'offerDeal', 'takeDeal', 'declineDeal', 'takeBackDeal', 'endDeal', 'look'].map((what) => [what, async (...given) => { const done = await agreements[what](...(what === 'look' ? [] : [save.living.me]), ...given); hearAgreements(); return done; }]));
 // Airlines of the player's that have closed: whoever has a contract with one gets notice.
 const leaveAgreements = (saves) => { const uid = online?.cloud.account()?.uid; if (!agreements || !uid || !saves.length) return; const ids = saves.map((x) => idFor(uid, x)); for (const kept of [agreements.leave(ids), alliances.gone(ids)]) kept.catch((error) => console.error(error)); };
 // The open airline. One that can't be read is kept beside it (app/sisters.js), and past is the name of one from before The Great Reset.

@@ -2,6 +2,7 @@
 import { DAY, HOUR, MINUTE } from './clock.js';
 import { airportOf } from './demand.js';
 import { fuelFor } from './ground.js';
+import { isPromised } from './aircraft-deals.js';
 import { forSale, leaseEnd, rentOf, stateOf, usedTerms, valueOf, yearMs } from './aircraft-market.js';
 import { inOldPaint, paint, typeOf } from './fleet.js';
 import { equipmentFor, equipmentOf, equipmentPrice, isUsableEquipment } from './equipment.js';
@@ -33,7 +34,7 @@ export function longerLease(world, plane, years, now) {
   return { years, until, weekly: term.weekly, deposit, due: deposit - plane.deposit, tooLong: until > now + world.fleetWork.mostYearsAhead * yearMs(world) };
 }
 export function extendLease(world, save, out, planeId, years, now) {
-  const plane = save.fleet.find((a) => a.id === planeId); if (plane.bought || plane.lease?.yearly) return { problem: { kind: 'owned' } };
+  const plane = save.fleet.find((a) => a.id === planeId); if (plane.bought || plane.lease?.yearly || plane.lease?.deal) return { problem: { kind: 'owned' } };
   const next = longerLease(world, plane, years, now); if (next.tooLong) return { problem: { kind: 'long' } }; if (next.due && !out.canPay(next.due)) return { problem: { kind: 'cash', short: next.due - save.cash } };
   const lessor = plane.lease?.lessor ?? world.orders.lessors[world.leases.offers.findIndex((o) => o.id === plane.offer)];
   plane.lease = { ...plane.lease, until: next.until, years, lessor }; plane.weekly = next.weekly; plane.deposit = next.deposit; note(world, plane, { at: now, kind: 'extended', until: next.until, weekly: next.weekly }); out.pay('deposits', next.due, { aircraft: plane.id }); return next;
@@ -59,7 +60,7 @@ export function stopPainting(save, out, planeId, now) {
 
 // Flies an aircraft with no week to another airport, empty.
 export function ferry(world, save, out, planeId, to, now) {
-  const plane = save.fleet.find((a) => a.id === planeId); if (save.maintenance.planes[planeId]?.bare) return { problem: { kind: 'bare' } }; if (availabilityOf(world, save, plane, now).state === 'working') return { problem: { kind: 'week' } };
+  const plane = save.fleet.find((a) => a.id === planeId); if (isPromised(save, plane)) return { problem: { kind: 'promised' } }; if (save.maintenance.planes[planeId]?.bare) return { problem: { kind: 'bare' } }; if (availabilityOf(world, save, plane, now).state === 'working') return { problem: { kind: 'week' } };
   const flight = out.fly(plane.id, to, Math.max(now + world.flying.noticeMinutes * 60 * 1000, plane.readyAt ?? 0)); if (!flight) return { problem: { kind: 'reach' } };
   const cost = Math.round(flight.cost); if (!out.canPay(cost)) return { problem: { kind: 'cash', short: cost - save.cash } }; return { flight, cost };
 }
@@ -68,7 +69,7 @@ export function ferry(world, save, out, planeId, to, now) {
 export function refitQuote(world, save, plane, ask, now) {
   const type = typeOf(world, plane), was = equipmentOf(plane), more = equipmentPrice(world, type, was, ask), swap = ask.engines !== plane.engines && ask.engines !== undefined, stored = swap && Boolean(storedMake(world, save, plane, ask.engines, now));
   const engines = swap && !stored ? enginePrice(world, type) : 0, hours = Math.max(more.hours, swap ? world.maintenance.engines.swapHours : 0), known = save.flights.find((f) => f.aircraft === plane.id && f.known && !f.landed), startsAt = known?.landsAt ?? now, cost = more.cost + engines;
-  const stop = swap ? cantTouch(world, save, plane, now) : plane.readyAt > now ? 'busy' : null, why = !hours ? 'same' : stop ?? (cost && cost > save.cash ? 'cash' : null);
+  const stop = plane.lease?.deal ? 'leased' : forSale(save, plane.id) ? 'auction' : swap ? cantTouch(world, save, plane, now) : plane.readyAt > now ? 'busy' : null, why = !hours ? 'same' : stop ?? (cost && cost > save.cash ? 'cash' : null);
   return { swap, stored, engines, equipment: more.cost, cost, hours, readyAt: startsAt + hours * HOUR, why };
 }
 export function refit(world, save, out, planeId, ask, now) {

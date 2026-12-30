@@ -9,6 +9,7 @@ import { isLiving } from './living.js';
 import { gapOf, levelOf, newAt } from './market.js';
 import { localAt } from './clock.js';
 import { airportOf } from './demand.js';
+import { isPromised } from './aircraft-deals.js';
 const DAY = 24 * 60 * 60 * 1000;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n)), hundreds = (n) => Math.round(n / 100) * 100;
 export const yearMs = (world) => world.orders.yearDays * DAY;
@@ -121,5 +122,5 @@ export function stateOf(world, plane, at) {
   const checkedAt = plane.checkedAt ?? plane.leasedAt - (ageOf(world, built, plane.leasedAt) % cycle) * yearMs(world), condition = conditionOf(world, facts.body, years, ageOf(world, checkedAt, at));
   return { built, years, condition, checkedAt, checkDue: checkedAt + cycle * yearMs(world) };
 }
-// Is one of the player's aircraft up for sale, on the Used Market or in an auction from before The Great Reset?
-export const forSale = (save, aircraft) => Boolean(save.market?.list.some((x) => x.aircraft === aircraft) || save.auctions?.selling.some((s) => s.aircraft === aircraft));
+// Is one of the player's aircraft up for sale: on the Used Market, in an auction from before The Great Reset, or offered to another player?
+export const forSale = (save, aircraft) => Boolean(save.market?.list.some((x) => x.aircraft === aircraft) || save.auctions?.selling.some((s) => s.aircraft === aircraft) || (save.deals?.list.length && isPromised(save, save.fleet.find((p) => p.id === aircraft))));

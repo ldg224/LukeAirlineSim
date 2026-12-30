@@ -33,6 +33,7 @@
   {"id": "contract-sales", "name": "Contract Ticket Sales"},
   {"id": "contract-flying", "name": "Contract Flying"},
   {"id": "contract-missed", "name": "Contract Flights Not Flown"},
+  {"id": "leased-out", "name": "Aircraft Leased Out"},
   {"id": "alliance", "name": "Alliance"},
   {"id": "loans", "name": "Loans"},
   {"id": "loan-payments", "name": "Loan Payments"},

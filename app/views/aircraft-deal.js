@@ -9,9 +9,11 @@ import { closeOf, startOfDay } from '../../sim/market.js';
 import { liveryOf } from '../../sim/systems/brand.js';
 import { cantSell, keepIt, leaveLater, sellOne, today } from '../../sim/systems/market.js';
 import { giveUp } from '../../sim/systems/orders.js';
+import { isPromised, rentedUnder } from '../../sim/aircraft-deals.js';
+import { rentedBox } from '../deal.js';
 import { planeOf } from '../plane.js';
 
-const NO = { leased: '', busy: 'Stop its week in Schedules first, and let its last flights land.', bare: 'It has no engines. Put a set on it first, under Engines & Equipment.', seats: 'It has no seats. Fit a cabin first, on the Cabin tab.', leaving: 'It is already leaving your airline.', selling: 'It is already for sale.', cash: 'There isn’t enough cash for that.', landed: 'It has just landed. Try again.', flying: 'It has just taken off. Try again.' };
+const NO = { leased: '', busy: 'Stop its week in Schedules first, and let its last flights land.', bare: 'It has no engines. Put a set on it first, under Engines & Equipment.', seats: 'It has no seats. Fit a cabin first, on the Cabin tab.', leaving: 'It is already leaving your airline.', selling: 'It is already for sale.', cash: 'There isn’t enough cash for that.', promised: 'It is offered to another airline. Take that offer back first.', landed: 'It has just landed. Try again.', flying: 'It has just taken off. Try again.' };
 
 export function showDeal(box, ctx, plane) {
   const { world, save, fmt, home } = ctx, { market: rules, orders, leases } = world, now = () => ctx.now(), id = plane.id, date = (ms) => fmt.date(ms, home.zone), row = (name, value) => `<tr><th scope="row">${name}</th><td>${value}</td></tr>`, facts = (rows) => `<table class="facts"><tbody>${rows.join('')}</tbody></table>`, night = (day) => `${fmt.weekday(startOfDay(world, save, day - 1), home.zone)} night`;
@@ -23,9 +25,10 @@ export function showDeal(box, ctx, plane) {
     const last = startOfDay(world, save, listing.day + rules.daysForSale);
     box.innerHTML = `<h2>For Sale</h2>${facts([row('Listed For', fmt.money(listing.value)), row('Next Offers Close', night(closeOf(world, save, listing, day))), row('On the List Until', date(last))])}<p>The best offer wins it. If nobody wants it by then, it stays yours.</p><p class="problem" role="alert">${problem}</p><p class="actions"><a class="button" href="#used-market/${esc(listing.id)}">See It on the Used Market</a><button type="button" class="button" data-keep>Stop Selling It</button></p>`;
   }
+  if (rentedUnder(plane)) { rentedBox(box, ctx, plane); return; }
   function draw() {
     if (listing) { selling(); return; }
-    const q = leavingOf(world, save, plane, now()), sell = q.kind === 'sell', no = sell && way === 'offers' ? cantSell(world, save, plane) : null, short = Math.max(0, -q.amount - save.cash), offers = sell && way === 'offers', word = offers ? 'Put It Up for Sale' : `${sell ? 'Sell It' : 'Hand It Back'}${q.flying ? ' When It Lands' : sell ? ' Today' : ''}`;
+    const q = leavingOf(world, save, plane, now()), sell = q.kind === 'sell', no = isPromised(save, plane) ? 'promised' : sell && way === 'offers' ? cantSell(world, save, plane) : null, short = Math.max(0, -q.amount - save.cash), offers = sell && way === 'offers', word = offers ? 'Put It Up for Sale' : `${sell ? 'Sell It' : 'Hand It Back'}${q.flying ? ' When It Lands' : sell ? ' Today' : ''}`;
     const choice = (value, title, price, text) => `<label class="am-choice"><input type="radio" name="way" value="${value}" ${way === value ? 'checked' : ''}><b>${title}</b><b>${price}</b><small>${text}</small></label>`, stop = plane.goesBack ? '' : problem || (no ? NO[no] : short ? `You are ${fmt.money(short)} short.` : '');
     const back = q.weeksLeft ? `The first year ties you to it, so leaving now costs ${fmt.money(q.fee)}. Your ${fmt.money(plane.deposit)} deposit comes back.` : `Its first year is over, so it costs nothing. Your ${fmt.money(plane.deposit)} deposit comes back.`, sum = q.amount >= 0 ? `You would receive ${fmt.money(q.amount)}.` : `You would pay ${fmt.money(-q.amount)}.`;
     const later = q.flying ? 'Its other flights are cancelled now, and it leaves at the first midnight after it lands.' : 'Its flights stop today.', lost = q.booked ? ` ${fmt.count(q.booked, 'flight', 'flights')} already on sale will be cancelled.` : '';

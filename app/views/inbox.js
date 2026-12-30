@@ -4,6 +4,7 @@ import { segment } from '../money.js';
 import { pagesIn } from '../pages.js';
 import { showWish, styles as wishStyles, wishOf } from '../wish.js';
 import { contractOf, showContract } from '../contract.js';
+import { dealOf, showDealCard } from '../deal.js';
 import { mark, markAllRead, messages, turn, unread } from '../../sim/story.js';
 
 export const styles = ['story.tokens', 'story', ...wishStyles];
@@ -23,6 +24,7 @@ export function show(root, ctx, id) {
     // An airline that waits for an answer gets it here.
     if (m.offer && wishOf(save, m.offer)) { root.innerHTML = `<div class="page">${pageHead(esc(m.title), '', '', ['#inbox', 'Inbox'])}<div data-wish></div></div>`; showWish(root.querySelector('[data-wish]'), ctx, m.offer, m); return; }
     if (m.agreement && contractOf(save, m.agreement)) { root.innerHTML = `<div class="page">${pageHead(esc(m.title), '', '', ['#inbox', 'Inbox'])}<div data-contract></div></div>`; const box = root.querySelector('[data-contract]'), draw = showContract(box, ctx, m.agreement, () => ctx.go('#inbox')); ctx.heard = () => { if (contractOf(ctx.save, m.agreement)) draw(); }; return; }
+    if (m.agreement && dealOf(save, m.agreement)) { root.innerHTML = `<div class="page">${pageHead(esc(m.title), '', '', ['#inbox', 'Inbox'])}<div data-deal></div></div>`; const draw = showDealCard(root.querySelector('[data-deal]'), ctx, m.agreement, () => ctx.go('#inbox')); ctx.heard = () => { if (dealOf(ctx.save, m.agreement)) draw(); }; return; }
     const page = m.page && pagesIn(world.menu).find((p) => p.page === m.page.split('/')[0]);
     root.innerHTML = `<div class="page">${pageHead(esc(m.title), `${m.from ? `From ${esc(m.from)}` : esc(nameOf(m.topic))}, ${fmt.day(m.at, home.zone)}, ${fmt.time(m.at, home.zone)}`, '', ['#inbox', 'Inbox'])}
       <section class="card story-one">${m.text.split(PARAGRAPH).map((t) => `<p>${esc(t)}</p>`).join('')}<p class="actions">${page ? `<a class="button is-main" href="#${esc(m.page)}">Open ${esc(page.title ?? page.name)}</a>` : ''}<button type="button" class="button" data-unread>Mark as Unread</button></p></section></div>`;

@@ -3,6 +3,8 @@ import { esc, icon, pageHead, placeName } from '../dom.js';
 import { named } from '../tail.js';
 import { segment } from '../money.js';
 import { LOOKS, WRONG, contractOf, doing, exampleText, feeText, never, otherIn, rentFor, routeText, seatsToSell, showContract, styles as contractStyles } from '../contract.js';
+import { DEAL_LOOKS, dealMoney, dealOf, dealText, showDealCard } from '../deal.js';
+import { dealStanding, leaseSpan } from '../../sim/aircraft-deals.js';
 import { airlineOf } from '../../sim/airlines.js';
 import { airportOf, routeId } from '../../sim/demand.js';
 import { craftOf, typeFacts, typeOf } from '../../sim/fleet.js';
@@ -14,7 +16,12 @@ const NEW = 'new', HOME = ['#contracts', 'Contracts']; let kept = null;
 
 export function show(root, ctx, open) {
   const { world, fmt } = ctx, { zone, terms: rules, answerDays } = world.agreements, me = ctx.save.living.me, date = (ms) => fmt.date(ms, zone), all = () => ctx.save.agreements.list;
-  if (open === NEW) return showNew(); if (open && contractOf(ctx.save, open)) return showOne(); return showAll();
+  if (open === NEW) return showNew(); if (open && contractOf(ctx.save, open)) return showOne(); if (open && dealOf(ctx.save, open)) return showDealPage(); return showAll();
+
+  function showDealPage() {
+    const draw = () => { const d = dealOf(ctx.save, open); if (!d) { ctx.go(HOME[0]); return; } root.innerHTML = `<div class="page">${pageHead(esc(dealText(world, d)), '', '', HOME)}<div data-one></div></div>`; showDealCard(root.querySelector('[data-one]'), ctx, open, () => ctx.go(HOME[0])); };
+    ctx.heard = draw; draw();
+  }
 
   function showOne() {
     const draw = () => { const a = contractOf(ctx.save, open); if (!a) { ctx.go(HOME[0]); return; } root.innerHTML = `<div class="page">${pageHead(esc(routeText(world, a.terms)), '', '', HOME)}<div data-one></div></div>`; showContract(root.querySelector('[data-one]'), ctx, open, () => ctx.go(HOME[0])); };
@@ -25,12 +32,15 @@ export function show(root, ctx, open) {
     const others = () => Object.values(ctx.save.living.airlines).some((x) => x.face.player && playerOf(x.face.id) !== playerOf(me));
     const line = (a) => { const now = ctx.now(), standing = standingOf(world, a, now), other = otherIn(world, ctx.save, a), flies = operatorOf(a) === me, week = weekOf(a.terms, world), span = spanOf(world, a), when = standing === 'offered' ? `Answer by ${date(a.until)}` : never(span) ? 'Never Starts' : standing === 'signed' ? `Starts ${date(span.begins)}` : standing === 'running' ? `Ends ${date(span.ends)}` : LOOKS[standing];
       return `<li><span><b>${other.id ? named(other) : esc(other.name)}</b><small>${flies ? 'You fly' : 'They fly'} ${esc(routeText(world, a.terms))}</small></span><span class="pa-kind is-kept"><small>${a.notice && standing !== 'over' ? `Notice Given. ${when}` : when}</small></span><span class="pa-money"><b>${flies ? fmt.change(week) : fmt.money(week)}</b><small>${flies ? 'a week, before your costs' : 'to pay a week, before your ticket sales'}</small></span><span class="pa-end"><a class="button" href="#contracts/${esc(a.ref)}">${standing === 'offered' && a.to === me ? 'Read Offer' : 'See Contract'}${icon('chevron-right')}</a></span></li>`; };
-    const block = (title, list) => (list.length ? `<section class="card"><header class="card-head"><h2>${title}</h2></header><ul class="pa-list">${list.sort((a, b) => b.made - a.made).map(line).join('')}</ul></section>` : '');
+    const deals = () => ctx.save.deals?.list ?? [], stands = (d) => dealStanding(d, ctx.now());
+    const dealLine = (d) => { const standing = stands(d), other = otherIn(world, ctx.save, d), gives = d.from === me, span = leaseSpan(d), when = standing === 'offered' ? `Answer by ${date(d.until)}` : standing === 'running' ? `Goes Back ${date(span.ends)}` : DEAL_LOOKS[standing], [amount, often] = dealMoney(fmt, d), does = { sell: ['You sell', 'They sell you'], lease: ['You lease out', 'They lease you'], pass: ['You pass on the lease of', 'They pass on the lease of'] }[d.terms.deal][gives ? 0 : 1];
+      return `<li><span><b>${other.id ? named(other) : esc(other.name)}</b><small>${does} ${esc(dealText(world, d))}</small></span><span class="pa-kind is-kept"><small>${when}</small></span><span class="pa-money"><b>${amount}</b><small>${often}${d.terms.deal === 'pass' ? ', to the leasing company' : gives ? ', to you' : ', to pay'}</small></span><span class="pa-end"><a class="button" href="#contracts/${esc(d.ref)}">${standing === 'offered' && !gives ? 'Read Offer' : standing === 'offered' ? 'See Offer' : 'See Deal'}${icon('chevron-right')}</a></span></li>`; };
+    const block = (title, list, more = []) => (list.length + more.length ? `<section class="card"><header class="card-head"><h2>${title}</h2></header><ul class="pa-list">${[...list.map((a) => [a.made, line(a)]), ...more.map((d) => [d.made, dealLine(d)])].sort((a, b) => b[0] - a[0]).map((x) => x[1]).join('')}</ul></section>` : '');
     const draw = () => {
       const now = ctx.now(), at = (a) => standingOf(world, a, now), offered = all().filter((a) => at(a) === 'offered'), anyone = others();
-      root.innerHTML = `<div class="page pa-page">${pageHead('Contracts', 'Fly a route or a whole network for another player’s airline, or have it fly for you.', anyone ? `<a class="button is-main" href="#contracts/${NEW}">Offer a Contract</a>` : '')}
-        ${all().length ? '' : `<section class="card"><p class="empty"><b>No Contracts Yet</b>${anyone ? 'Offers you send and get will be here.' : 'You need another player to make one with. When one starts an airline, you can send it an offer here.'}</p></section>`}
-        ${block('Waiting for Your Answer', offered.filter((a) => a.to === me))}${block('Waiting for Them', offered.filter((a) => a.from === me))}${block('Signed', all().filter((a) => ['signed', 'running'].includes(at(a))))}${block('Ended', all().filter((a) => ['late', 'declined', 'withdrawn', 'over'].includes(at(a))))}</div>`;
+      root.innerHTML = `<div class="page pa-page">${pageHead('Contracts', 'Fly a route or a whole network for another player’s airline, or have it fly for you. Offers of aircraft are here too.', anyone ? `<a class="button is-main" href="#contracts/${NEW}">Offer a Contract</a>` : '')}
+        ${all().length + deals().length ? '' : `<section class="card"><p class="empty"><b>No Contracts Yet</b>${anyone ? 'Offers you send and get will be here.' : 'You need another player to make one with. When one starts an airline, you can send it an offer here.'}</p></section>`}
+        ${block('Waiting for Your Answer', offered.filter((a) => a.to === me), deals().filter((d) => stands(d) === 'offered' && d.to === me))}${block('Waiting for Them', offered.filter((a) => a.from === me), deals().filter((d) => stands(d) === 'offered' && d.from === me))}${block('Signed', all().filter((a) => ['signed', 'running'].includes(at(a))), deals().filter((d) => stands(d) === 'running'))}${block('Ended', all().filter((a) => ['late', 'declined', 'withdrawn', 'over'].includes(at(a))), deals().filter((d) => ['late', 'declined', 'withdrawn', 'done'].includes(stands(d))))}</div>`;
     };
     ctx.heard = draw; draw(); ctx.agreements?.look().catch((error) => ctx.notice(error.message));
   }
