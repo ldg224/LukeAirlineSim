@@ -1,6 +1,9 @@
 // One airline's page, in four parts: overview, routes, cabins and fleet. #airlines/<id>/<part> opens one, and #airlines/<id>/fleet/<aircraft> shows only that aircraft.
 import { esc, icon, pill, placeName } from '../dom.js';
 import { tail } from '../tail.js';
+import { routeName } from '../money.js';
+import { airlineOf } from '../../sim/airlines.js';
+import { brandsShown } from '../../sim/regional-brands.js';
 import { pictureOfTheirs } from '../aircraft-picture.js';
 import { createLiveMap } from '../livemap.js';
 import { drawPlan } from '../plan.js';
@@ -38,12 +41,18 @@ export function showAirline(root, ctx, x, part = '', only = '') {
   function overview() {
     const bar = (v) => `<span class="meter"><i style="--v:${v}"></i></span>`, ally = allianceOf(world, x.id), yours = save.alliance?.own?.members.includes(x.id), names = (ids) => { const list = ids.slice(0, rules.newsRoutes).map((id) => `<a href="#market-overview/${id}">${id.split('-').map(city).join(' to ')}</a>`); return `${list.join(', ')}${ids.length > list.length ? ` and ${fmt.whole(ids.length - list.length)} more` : ''}`; };
     const said = { opened: (n) => `Started flying ${names(n.routes)}.`, closed: (n) => `Stopped flying ${names(n.routes)}.`, sale: (n) => `Took ${fmt.percent(n.percentOff / 100)} off every fare for a week.` }, lately = news(world, save, now).flatMap((w) => w.items.filter((n) => n.airline === x.id).map((n) => ({ ...n, monday: w.monday }))).slice(0, rules.newsItems);
-    const doing = `<section class="card"><header class="card-head"><div><h2>What It Has Been Doing</h2><p>Since you started your airline.</p></div></header>${lately.length ? `<ul class="al-news">${lately.map((n) => `<li><small>${fmt.shortDay(n.monday * DAY, 'UTC')}</small><p>${said[n.kind](n)}</p></li>`).join('')}</ul>` : nothing('Nothing New', 'New routes, dropped routes and sales are listed here.')}</section>`, feel = feelingsCard(ctx, x.id);
+    const doing = `<section class="card"><header class="card-head"><div><h2>What It Has Been Doing</h2><p>Since you started your airline.</p></div></header>${lately.length ? `<ul class="al-news">${lately.map((n) => `<li><small>${fmt.shortDay(n.monday * DAY, 'UTC')}</small><p>${said[n.kind](n)}</p></li>`).join('')}</ul>` : nothing('Nothing New', 'New routes, dropped routes and sales are listed here.')}</section>`, feel = x.player ? '' : feelingsCard(ctx, x.id);
     box.innerHTML = `<div class="split"><section class="card al-map"><header class="card-head"><div><h2>Where It Flies</h2>${net.length > rules.mapRoutes ? `<p>Its ${fmt.whole(rules.mapRoutes)} busiest routes.</p>` : ''}</div></header><div class="live-map"></div></section>
         <section class="card"><header class="card-head"><h2>What It Is Like</h2></header><ul class="al-bars">${[['Liked by Passengers', x.quality / 100, `${fmt.whole(x.quality)} of 100`], ['On Time', x.onTimePercent / 100, fmt.percent(x.onTimePercent / 100)]].map(([name, v, text]) => `<li><span>${name}</span>${bar(v)}<b>${text}</b></li>`).join('')}<li><span>Fares</span><b>${usual ? `${fmt.percent(Math.abs(usual) / 100)} ${usual > 0 ? 'Above' : 'Below'} Usual` : 'The Usual Fare'}</b></li>${hasAlliances(world) ? `<li><span>Alliance</span><b>${yours ? `<a href="#alliances">${esc(save.alliance.own.name)}</a>` : ally ? `<a href="#alliances/${ally.id}">${esc(ally.name)}</a>` : 'None'}</b></li>` : ''}</ul>
         <header class="card-head"><div><h2>Busiest Airports</h2><p>Flights a week, both ways.</p></div></header><ul class="al-bars">${busy.slice(0, rules.ranked / 2).map(([c, n]) => `<li>${link(c)}${bar(n / busy[0][1])}<b>${fmt.whole(n)}</b></li>`).join('')}</ul></section></div>
-      ${feel ? `<div class="split">${doing}${feel}</div>` : doing}`;
+      ${feel ? `<div class="split">${doing}${feel}</div>` : doing}${brandsCard()}`;
     const map = mapIn(); plot(map, net, `Map of where ${x.name} flies`); return () => map.destroy();
+  }
+
+  // The names some of its flights go under, and who flies them.
+  function brandsCard() {
+    const list = x.player ? brandsShown(world, save, x.id) : []; if (!list.length) return ''; const by = (f) => (f.by === null ? 'You' : `<a href="#airlines/${esc(f.by)}">${esc(airlineOf(world, f.by).name)}</a>`);
+    return `<section class="card"><header class="card-head"><h2>Regional Brands</h2></header><ul class="al-brands">${list.map(({ brand, aircraft, flights }) => `<li>${tail({ ...brand, colour: x.colour })}<div><b>${esc(brand.name)}</b>${flights.map((f) => `<small>${routeName(world, f.route)}, Flown by ${by(f)}</small>`).join('')}${aircraft ? `<small>${fmt.whole(aircraft)} Aircraft of Its Own</small>` : ''}</div></li>`).join('')}</ul></section>`;
   }
 
   function routes() {

@@ -7,7 +7,7 @@ import { makeClaims } from './claims.js';
 import { makeNames } from './names.js';
 import { makeGates } from './gates.js';
 
-export function makePlayers({ world, cloud, now, saves, met, lostGates }) {
+export function makePlayers({ world, cloud, now, saves, met, lostGates, brandArt = (save, card) => card }) {
   const rules = world.players.sending, uid = () => cloud.account()?.uid, all = new Map(), claims = makeClaims({ world, cloud, now }), names = makeNames({ cloud, now, keptMs: rules.namesKeptMs }), gates = makeGates({ cloud, now, keptMs: rules.namesKeptMs }); let called = '', rented = null, checked = 0, lookedAt = -Infinity, wholeAt = 0, since = null, looked = false, last = { text: '', plain: '', news: '', at: 0 }, timer, busy = Promise.resolve();
   const inTurn = (job) => { const next = busy.then(job); busy = next.catch(() => {}); return next; }, quiet = (error) => { if (!error.kind) console.error(error); };
   const airlinesOf = (text) => { try { const { airlines } = JSON.parse(text); return Array.isArray(airlines) ? airlines.slice(0, world.sisters.most).filter((x) => x && typeof x === 'object') : []; } catch { return []; } };
@@ -39,7 +39,7 @@ export function makePlayers({ world, cloud, now, saves, met, lostGates }) {
   let later; const again = (ms) => { clearTimeout(later); later = setTimeout(send, ms); };
   const send = () => inTurn(async () => {
     // Without having seen the last one, nobody could tell when its rounds went up.
-    if (!looked) { again(rules.everyMs); return; } const at = now(), list = await saves(); await settleNames(list); await settleGates(list); const airlines = list.map((save) => { const card = cardOf(worldFor(world, save), save, at), known = sentOf(idFor(uid(), save)), told = toldOf(idFor(uid(), save)); return { ...card, rounds: card.rounds.map((r) => ({ ...r, ...told[`${r.season}.${r.round}`] })), sent: Object.fromEntries(card.rounds.map((r) => { const key = `${r.season}.${r.round}`; return [key, known[key] ?? at]; })) }; });
+    if (!looked) { again(rules.everyMs); return; } const at = now(), list = await saves(); await settleNames(list); await settleGates(list); const airlines = await Promise.all(list.map(async (save) => { const card = await brandArt(save, cardOf(worldFor(world, save), save, at), save.living?.day), known = sentOf(idFor(uid(), save)), told = toldOf(idFor(uid(), save)); return { ...card, rounds: card.rounds.map((r) => ({ ...r, ...told[`${r.season}.${r.round}`] })), sent: Object.fromEntries(card.rounds.map((r) => { const key = `${r.season}.${r.round}`; return [key, known[key] ?? at]; })) }; }));
     const text = JSON.stringify({ airlines }), short = plain(airlines), news = flightNews(airlines), wait = short !== last.plain ? 0 : last.at + (news !== last.news ? rules.flightsMs : rules.hourlyMs) - at; if (text === last.text) return; if (wait > 0) { if (news !== last.news) again(wait); return; }
     await cloud.sendCard(uid(), text, rules.mostLetters); last = { text, plain: short, news, at }; all.set(uid(), { at: String(at), cards: airlines.map((raw) => readCard(world, `${uid()}-${raw.founded}`, raw)).filter(Boolean) }); await met();
   }).catch((error) => { quiet(error); if (error.kind !== 'changed') again(rules.everyMs); });

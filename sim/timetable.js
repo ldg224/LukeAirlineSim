@@ -145,8 +145,10 @@ export function check(plan, legs, now) {
   return [];
 }
 
+// The numbers this airline sells others' flights under, by contract (sim/contract-flights.js).
+export const numbersSold = (save) => Object.values(save.agreements?.numbers ?? {}).flatMap(Object.values);
 // Every flight number in use, planned or waiting for its date.
-export const numbersTaken = (save, ...more) => new Set([...save.timetables, ...save.drafts, ...(save.queued ?? []), ...more].flatMap((t) => t.legs.map((x) => x.n)));
+export const numbersTaken = (save, ...more) => new Set([...[...save.timetables, ...save.drafts, ...(save.queued ?? []), ...more].flatMap((t) => t.legs.map((x) => x.n)), ...numbersSold(save)]);
 // The next flight number nobody has used. It looks from one number up, and starts again from the first after the highest.
 export function nextNumber(world, used, from = world.flying.firstNumber) { let n = from; while (used.has(n)) n = n >= world.flying.numbers.highest ? world.flying.firstNumber : n + 1; return n; }
 // One for the way out and one for the way back, each looked for on its own. from is where each starts looking.

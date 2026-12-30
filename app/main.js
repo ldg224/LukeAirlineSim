@@ -28,6 +28,7 @@ import { loadFilm, playFilm } from './film.js';
 import { showFounding } from './views/found.js';
 import { openOnline } from './online/online.js';
 import { makePlayers } from './online/players.js';
+import { makeBrandArt } from './online/brand-art.js';
 import { makeAgreements } from './online/agreements.js';
 import { learn } from '../sim/systems/agreements.js';
 import { facesIn, idFor, inShared, meet, metBy } from '../sim/players.js';
@@ -248,7 +249,7 @@ try {
   sisters = makeSisters({ world, now, opening: () => following, current: () => save, swap: (next) => Object.assign(save, next), changed: (flown) => online?.changed(flown), past: (name) => { past = name; }, unread: () => notice(`Your saved airline could not be read. ${online ? 'Reload the page to try again.' : 'A copy has been kept in this browser.'}`) });
   online = await openOnline(app, { world, fmt, now, notice, newer: follow });
   sisters.again(true); save = await readSave();
-  if (online && world.players.on) { players = makePlayers({ world, cloud: online.cloud, now, saves: savesToSend, met: async () => { if (!shownYet) return; if (agreements) await agreements.look().catch((error) => { if (!error.kind) console.error(error); }); meetPlayers(); hearAgreements(); }, lostGates }); if (world.agreements.on) agreements = makeAgreements({ world, cloud: online.cloud, now }); await Promise.all([players.look(), agreements?.look().catch((error) => { if (!error.kind) console.error(error); })]); meetPlayers(save?.advancedTo); shownYet = true; if (!save) players.closed(online.isEmpty); }
+  if (online && world.players.on) { players = makePlayers({ world, cloud: online.cloud, now, saves: savesToSend, ...(world.agreements.on && { brandArt: makeBrandArt({ world, load: async (name) => { world[name] ??= await read(`data/${name}.json`); } }) }), met: async () => { if (!shownYet) return; if (agreements) await agreements.look().catch((error) => { if (!error.kind) console.error(error); }); meetPlayers(); hearAgreements(); }, lostGates }); if (world.agreements.on) agreements = makeAgreements({ world, cloud: online.cloud, now }); await Promise.all([players.look(), agreements?.look().catch((error) => { if (!error.kind) console.error(error); })]); meetPlayers(save?.advancedTo); shownYet = true; if (!save) players.closed(online.isEmpty); }
   addEventListener('hashchange', visit); app.addEventListener('pointerover', getReady);
   tapNotes(); watchForNewer({ rules: world.settings.ui.newer, canReload: () => !flying && !following && !online?.state().waiting });
   // The same airline open in another tab: follow what was done there.

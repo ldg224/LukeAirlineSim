@@ -1,7 +1,7 @@
 // Pictures of aircraft: one of the player's own, with its registration and its livery if it has one, or any type in plain white. A type that has left the game may have no drawing, and is a plain panel.
 // A page that uses this says needs: ['planes'] and styles: ['plane.tokens', 'plane', 'aircraft-picture']. look is the page's own class for it.
 import { esc } from './dom.js';
-import { isPainted, paintedFor, paintedSoFar, planeOf, wearsNow } from './plane.js';
+import { drawPlane, hasPaint, isPainted, paintedFor, paintedSoFar, planeOf, wearsNow } from './plane.js';
 import { typeOf } from '../sim/fleet.js';
 import { usedOn } from '../sim/aircraft-market.js';
 
@@ -17,9 +17,12 @@ export function pictureOfPlane(world, save, plane, look = '', { small = true } =
 }
 // One on the Used Market, with its registration and the paint its last airline left on it.
 export function pictureOfListing(world, save, x, look = '', { small = true } = {}) { return planeOf(world, x.type) ? fit(`<span class="plane-box">${paintedFor(world, x.livery, x.type, { save, design: x.design, small, registration: x.registration, label: `${x.registration}, a ${typeName(world, x.type)}` })}</span>`, look) : pictureOfType(world, x.type, look, { small }); }
+// brand is the regional brand it flies as, if any.
 // One of another airline's, with its registration, or a type in that airline's full design without one. Before The Great Reset theirs are plain white.
 const STEPS = { full: 'in its full design', tail: 'white with a painted tail', sticker: 'with a sticker on its old paint' };
-export function pictureOfTheirs(world, airline, { type, registration = '', paint = { step: airline.player ? 'sticker' : 'full', was: null } }, look = '', { small = true } = {}) {
+export function pictureOfTheirs(world, airline, { type, registration = '', brand = null, paint = { step: airline.player ? 'sticker' : 'full', was: null } }, look = '', { small = true } = {}) {
+  if (hasPaint(world, brand, type)) return fit(`<span class="plane-box">${drawPlane(world, type, brand.livery, brand.art, { registration, small, label: registration && `${registration} in the paint of ${brand.name}` })}</span>`, look);
+  if (brand) airline = { ...airline, name: brand.name, logo: brand.logo };
   return (airline.square || airline.player) && planeOf(world, type) ? fit(`<span class="plane-box">${paintedSoFar(world, airline, type, paint, { registration, small, label: registration && `${registration}, ${airline.player ? 'white with its name on' : STEPS[paint.step]}` })}</span>`, look) : pictureOfType(world, type, look, { small });
 }
 // One picture for a whole airline: its first painted aircraft, or its first one if none is. Nothing while it has no aircraft.

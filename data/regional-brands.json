@@ -1,0 +1,7 @@
+{
+ "about": "Regional brands: a name and a livery for some of an airline's flights, its own or ones another player's airline makes for it. most is how many an airline can have. wornFrom is the share of an aircraft's flights in a week it has to make for another airline before it wears that airline's paint. art is the small copy of a painting that other players' games get: at most pictures of them for one airline, each at most letters long, and tries are the widths and qualities it is made at, the best that fits",
+ "estimate": ["everything"],
+ "most": 4,
+ "wornFrom": 0.5,
+ "art": { "pictures": 6, "letters": 24000, "tries": [[480, 0.75], [480, 0.5], [360, 0.5], [240, 0.5]] }
+}

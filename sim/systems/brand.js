@@ -10,7 +10,9 @@ const drawn = (world, id) => has(world.aircraftTypes.types, id) || (id.endsWith(
 const paintedOk = (world, mine, [id, p]) => drawn(world, id) && Object.hasOwn(mine.art, p.picture) && [true, false, null].includes(p.dark) && Array.isArray(p.tones) && p.tones.length > 0 && p.tones.every((c) => HEX.test(c)) && maybe(p.whole, (x) => typeof x === 'boolean');
 const liveryOk = (world, mine, l) => Number.isInteger(l.id) && typeof l.name === 'string' && l.name.length <= world.liveries.most.name
   && maybe(l.painted, (x) => Object.entries(x).every((p) => paintedOk(world, mine, p))) && maybe(l.registration, (r) => typeof r.show === 'boolean' && (r.colour === null || HEX.test(r.colour)));
-const artOk = (list, { art, artLetters }) => Object.keys(list).length <= art && Object.values(list).every((x) => typeof x === 'string' && x.length <= artLetters && PICTURE.test(x)), room = (art) => Object.values(art).reduce((n, x) => n + x.length, 0);
+export const isColour = (x) => typeof x === 'string' && HEX.test(x);
+export const isPainting = (x, most) => typeof x === 'string' && x.length <= most && PICTURE.test(x);
+const artOk = (list, { art, artLetters }) => Object.keys(list).length <= art && Object.values(list).every((x) => isPainting(x, artLetters)), room = (art) => Object.values(art).reduce((n, x) => n + x.length, 0);
 
 // Until 27 December 2026 a livery could be designed in the game, from part colours (paint) and shapes, letters and pictures (pieces). The player chose to be rid of those. A livery that was nothing else goes, and one with paintings keeps only them.
 const wasDesign = ({ liveries: { white } }, { painted = {}, pieces, paint }) => !Object.keys(painted).length && Boolean(pieces?.length || Object.values(paint ?? {}).some((c) => c !== white));

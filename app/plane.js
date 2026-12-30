@@ -2,6 +2,7 @@
 // The white plane is the artist's picture (assets/planes). What the player painted is laid over it just as they painted it, cut to its shape. The first paintings go under its shadows, doors and windows instead (see whole in sim/systems/brand.js). data/planes.json says where each part is.
 import { esc } from './dom.js';
 import { freighterDrawing, liveryOf } from '../sim/systems/brand.js';
+import { wornFor } from '../sim/regional-brands.js';
 import { typeOf } from '../sim/fleet.js';
 
 let made = 0;
@@ -40,9 +41,13 @@ export function paintedSoFar(world, airline, type, { step, was }, { registration
   const { x, pad } = sticker, size = (sticker.size / 100) * body, y = plane.top + (sticker.y / 100) * body, font = size - 2 * pad, across = (badge ? size + pad : 2 * pad) + airline.name.length * font * sticker.wide;
   return framed(plane, label, `${old ? image(`liveries/${esc(was)}/${plane.id}`) : image(`planes/${plane.id}`)}<rect x="${x}" y="${y}" width="${across}" height="${size}" rx="${pad}" fill="${white}"/>${badge ? `<image href="${esc(badge)}" x="${x}" y="${y}" width="${size}" height="${size}"/>` : ''}<text x="${x + (badge ? size + pad : pad)}" y="${y + size / 2}" font-family="Onest" font-weight="700" dominant-baseline="central" font-size="${font}" fill="${reg.colour}">${esc(airline.name)}</text>${written}`);
 }
+// Whether a regional brand (sim/regional-brands.js) has a painting for a kind of aircraft.
+export const hasPaint = (world, brand, type) => Boolean(brand?.livery?.painted[planeOf(world, type)?.id]);
 // One of the player's own aircraft as it looks today, in its box: painted, plain white, or still in the paint it came in (wears, until it is painted). Nothing if its type has no drawing.
 export function wearsNow(world, save, aircraft, { small = true } = {}) {
   const livery = liveryOf(save, aircraft.id), type = drawnAs(world, aircraft), { registration, wears, wearsDesign } = aircraft; if (!planeOf(world, type)) return '';
+  // One that flies for another airline wears that one's paint, when its game has sent any.
+  const sold = wornFor(world, save, aircraft); if (hasPaint(world, sold, type)) return `<span class="plane-box">${drawPlane(world, type, sold.livery, sold.art, { small, registration, label: `${registration} in the paint of ${sold.name}` })}</span>`;
   if (wears !== undefined) return `<span class="plane-box">${paintedFor(world, wears, type, { save, design: wearsDesign, small, registration, label: `${registration}, ${wears ? 'in the paint it came in' : 'not painted yet'}` })}</span>`;
   return `<span class="plane-box">${drawPlane(world, type, livery, save.brand.art, { small, registration, label: livery ? `${registration} in ${livery.name}` : `${registration}, not painted yet` })}</span>`;
 }

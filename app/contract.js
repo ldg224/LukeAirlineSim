@@ -1,5 +1,5 @@
 // One contract with another real player: what it says, what it is worth, and the answers. The Contracts page shows it, and so does the Inbox when a message is about one that waits for an answer.
-import { esc, placeName } from './dom.js';
+import { esc, placeName, spaced } from './dom.js';
 import { tail } from './tail.js';
 import { airlineOf } from '../sim/airlines.js';
 import { airportOf, routeId } from '../sim/demand.js';
@@ -9,6 +9,7 @@ import { DAY, WEEK } from '../sim/clock.js';
 import { contractsOf, plannedFor } from '../sim/contract-flights.js';
 import { worthOf } from '../sim/contract-worth.js';
 import { setFare } from '../sim/systems/agreements.js';
+import { brandOf, soldAs } from '../sim/regional-brands.js';
 
 export const styles = ['wish.tokens', 'wish'];
 export const contractOf = (save, ref) => save.agreements?.list.find((a) => a.ref === ref);
@@ -16,9 +17,15 @@ export const WRONG = { self: 'You can’t make a contract with your own airline.
 // The other airline, even when it has closed since.
 export const otherIn = (world, save, a) => airlineOf(world, otherOf(a, save.living.me)) ?? { id: null, name: 'An Airline That Has Closed', colour: 'var(--sunk)' };
 export const routeText = (world, { route }) => route.map((x) => placeName(airportOf(world, x))).join(' to ');
-// Who has the seats on a flight, when it isn't the airline that flies it: the name, not yet safe to put on a page, or null. f is one of the airline's own, or one of somebody else's.
-export function seatsOf(world, save, f) { const id = f.for ?? (f.contract && contractsOf(world, save).find((c) => c.ref === f.contract)?.other); return !id ? f.contract ? 'Another Airline' : null : id === save.living?.me ? 'You' : airlineOf(world, id)?.name ?? 'Another Airline'; }
-export const flownFor = (world, save, f) => { const name = seatsOf(world, save, f); return name && `For ${esc(name)}`; };
+const GONE = 'Another Airline';
+// What one of the airline's own flights under a contract is sold as: whose it is, and the number on the ticket once that airline has given it one. null for every other flight.
+export function flownFor(world, save, f) { const x = soldAs(world, save, f); return x && `For ${esc(x.brand?.name ?? x.airline?.name ?? GONE)}${x.number ? `, ${esc(spaced(x.number))}` : ''}`; }
+// How a flight is shown to passengers, on boards, maps and in searches: { airline, number, by }. airline is a name and badge, a regional brand's when it has one, and by says who flies it when that isn't who sells it. flier is the airline that flies it.
+export function shownAs(world, save, f, flier) {
+  const x = soldAs(world, save, f), brand = x ? x.brand : brandOf(save, f.airline, f.brand), owner = x ? x.airline ?? { name: GONE, colour: flier.colour } : flier, airline = brand ? { colour: owner.colour, name: brand.name, logo: brand.logo } : owner;
+  return { airline, number: x?.number ?? f.number, by: x ? `Flown by ${f.airline ? esc(flier.name) : 'You'}` : '' };
+}
+const open = (standing) => ['offered', 'signed', 'running'].includes(standing);
 // Notice given early enough ends one before its first day.
 export const never = (span) => Boolean(span) && span.begins >= span.ends;
 export const LOOKS = { offered: 'Waiting', late: 'Not Answered', declined: 'Turned Down', withdrawn: 'Taken Back', signed: 'Signed', running: 'Running', over: 'Ended' };
@@ -43,7 +50,8 @@ export function showContract(box, ctx, ref, again) {
     const lead = flies ? `You fly ${route} for ${name}, in its name. It sets the fares and sells the seats, and pays you for each flight.` : `${name} flies ${route} for you, in your name. You set the fares and sell the seats, and pay for each flight.`;
     const rows = [['Flights a Week', `${fmt.whole(flightsAWeek(t))}<small>${fmt.whole(t.flights)} each way</small>`], ['Paid for Each Flight', money(t.fee)], ['Flights Not Flown', t.missed ? `${flies ? 'You Pay' : 'They Pay'} ${money(t.missed)}<small>each</small>` : 'Not Paid']];
     const facts = [['Aircraft', esc(typeFacts(world, t.type).name)], ['Seats', `At Least ${fmt.whole(t.seats)}`], ['Flights Leave Between', `${hourText(t.opens)} and ${hourText(t.shuts)}`], ['First Day', never(span) ? 'Never Starts' : date(mondayAt(world, t.starts))], ['Last Day', never(span) ? 'Never Starts' : `${date((span?.ends ?? a.over) - DAY / 2)}${a.notice ? '' : `<small>${fmt.count(t.weeks, 'week', 'weeks')}</small>`}`], ['Ending It Early', `${fmt.count(noticeDays, 'Day', 'Days')} of Notice`]];
-    const worth = worthOf(world, t, at, flies ? rentFor(world, ctx.save, t.type) : undefined), open = ['offered', 'signed', 'running'].includes(standing); if (open) facts.push(...(flies ? [['Each Flight Costs You', `${money(worth.cost)}<small>estimate</small>`], leftFor(fmt, worth)] : [['Seats to Sell', `${seatsToSell(fmt, worth)}<small>at the usual fare, estimate</small>`]]));
+    const brand = open(standing) && soldAs(world, ctx.save, { ref })?.brand; if (brand) facts.push(['Flies As', `${flies ? esc(brand.name) : `<a href="#regional-brands/${brand.id}">${esc(brand.name)}</a>`}<small>Aircraft that mostly fly it wear its paint</small>`]);
+    const worth = worthOf(world, t, at, flies ? rentFor(world, ctx.save, t.type) : undefined); if (open(standing)) facts.push(...(flies ? [['Each Flight Costs You', `${money(worth.cost)}<small>estimate</small>`], leftFor(fmt, worth)] : [['Seats to Sell', `${seatsToSell(fmt, worth)}<small>at the usual fare, estimate</small>`]]));
     const early = sure && spanOf(world, { ...a, notice: at, by: me }), problem = standing === 'offered' && a.to === me && signProblem(world, ctx.save.agreements.list, a, at);
     const answer = standing === 'offered' ? (a.to === me ? `${problem ? `<p class="bad" role="status">${WRONG[problem]}</p>` : ''}<button type="button" class="button is-main" data-do="sign" ${problem ? 'disabled' : ''}>Accept</button><button type="button" class="button" data-do="decline">Decline</button><small>Answer by ${date(a.until)}</small>` : `<button type="button" class="button" data-do="takeBack">Take Offer Back</button><small>They have until ${date(a.until)} to answer</small>`)
       : ['signed', 'running'].includes(standing) && !a.notice ? (sure ? `<p>${never(early) ? 'It would never start.' : `Its last day would be ${date(early.ends - DAY / 2)}.`} You can’t undo this.</p><button type="button" class="button is-bad" data-do="giveNotice">Give Notice</button><button type="button" class="button" data-keep>Keep the Contract</button>` : '<button type="button" class="button" data-sure>End This Contract</button>')

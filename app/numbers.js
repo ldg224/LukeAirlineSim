@@ -3,15 +3,16 @@ import { esc, icon, placeName } from './dom.js';
 import { airportOf } from '../sim/demand.js';
 import { holderOf, numberProblem, renumber } from '../sim/network.js';
 
+const SOLD = 'That number is on a flight another airline makes for you.';
 export function numberWrong({ world, save }, { why, n, leg }) {
   const city = (iata) => placeName(airportOf(world, iata)), { lowest, highest } = world.flying.numbers;
   if (why === 'used') return `${save.airline.iata} ${n} is taken. It flies from ${city(leg.from)} to ${city(leg.to)}.`;
-  return why === 'same' ? 'Each flight needs a number of its own.' : why === 'empty' ? 'That number is kept for flights without passengers.' : `Choose a number from ${lowest} to ${highest}.`;
+  return why === 'same' ? 'Each flight needs a number of its own.' : why === 'empty' ? 'That number is kept for flights without passengers.' : why === 'sold' ? SOLD : `Choose a number from ${lowest} to ${highest}.`;
 }
 
 // Why a flight can't be given a number. problem is what numberProblem in sim/network.js gives, and n the number asked for.
 export function renumberWrong({ world, save, fmt }, problem, n) {
-  const { lowest, highest } = world.flying.numbers; if (problem !== 'used') return { range: `Use a whole number from ${fmt.whole(lowest)} to ${highest}.`, empty: 'That number is kept for your empty flights.', flown: 'A flight with that number has already left today. Choose another, or try again tomorrow.' }[problem];
+  const { lowest, highest } = world.flying.numbers; if (problem !== 'used') return { range: `Use a whole number from ${fmt.whole(lowest)} to ${highest}.`, empty: 'That number is kept for your empty flights.', sold: SOLD, flown: 'A flight with that number has already left today. Choose another, or try again tomorrow.' }[problem];
   const { leg, aircraft, starts } = holderOf(save, n), city = (iata) => placeName(airportOf(world, iata)), plane = save.fleet.find((a) => a.id === aircraft)?.registration;
   return `${save.airline.iata} ${n} is taken. It is ${city(leg.from)} to ${city(leg.to)}${plane ? ` on ${plane}` : ''}${starts ? '' : ", in a week you haven't started"}.`;
 }

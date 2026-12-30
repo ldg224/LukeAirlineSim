@@ -1,0 +1,7 @@
+/* Regional Brands: how it looks, what flies in it, and its name */
+.rb .side-card h2 { margin: 0; } .rb-plane { display: grid; justify-content: center; grid-template-columns: minmax(0, var(--rb-plane-w)); padding: var(--s5) var(--card-x) var(--s4); } .rb-plane .br-view { cursor: default; } .rb-plane .plane-fit, .rb-plane .plane-box { height: 100%; }
+.rb .br-stage > footer { justify-content: start; align-items: end; } .rb .br-stage > footer > p { flex: 1 1 var(--rb-name); }
+.rb-form { display: grid; gap: var(--s2); } .rb-form > div { display: flex; flex-wrap: wrap; gap: var(--s2); } .rb-form input { flex: 0 1 var(--rb-name); min-width: 0; min-height: var(--touch); } .rb-form label { font-size: var(--text-s); font-weight: var(--strong); }
+.rb-list { display: grid; margin: 0; padding: 0; list-style: none; } .rb-list li + li { border-top: var(--line-w) solid var(--line); } .rb-list .tick { padding: var(--s2) 0; min-height: var(--touch); } .rb-list small { display: block; color: var(--ink-dim); font-size: var(--text-s); }
+.rb-logo { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--s4); } .rb-logo .tail { width: var(--rb-badge); height: var(--rb-badge); object-fit: contain; }
+[data-layout="phone"] .rb-form input { flex-basis: 100%; }

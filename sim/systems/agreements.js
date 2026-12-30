@@ -28,11 +28,11 @@ function settle(world, save, mine, out, day) {
 }
 
 // The save keeps list, every contract this airline is in, and told, the offers of its own that it has been told nobody answered. fares is what its seats cost on others' flights, in percent of the usual fare, by route.
-// sold is what each day of a contract sold, for the carrier, and settled what each week came to: { week, flown, missed, fees, missedFees }, with people and sales for the carrier.
+// sold is what each day of a contract sold, for the carrier, and settled what each week came to: { week, flown, missed, fees, missedFees }, with people and sales for the carrier. numbers is what those flights are sold as (numberHired in sim/contract-flights.js).
 export const agreements = {
   data: ['agreements'],
   fill: (world, save, mine) => (mine || world.agreements.on ? { list: [], told: [], fares: {}, sold: {}, settled: {}, ...mine } : undefined),
-  usable: (world, mine) => Array.isArray(mine.list) && Array.isArray(mine.told) && mine.list.every((a) => typeof a.ref === 'string' && STATES.includes(a.state) && isAirline(a.from) && isAirline(a.to) && [a.made, a.until, a.over].every(Number.isFinite) && (a.state !== 'signed' || Number.isFinite(a.answered)) && Boolean(readTerms(world, a.terms))) && [mine.fares, mine.sold, mine.settled].every((x) => x === undefined || (x && typeof x === 'object')) && Object.values(mine.fares ?? {}).every(real) && Object.values(mine.sold ?? {}).every((all) => Object.values(all).every((d) => [d.flights, d.seats, d.people, d.sales].every(real))) && Object.values(mine.settled ?? {}).every((all) => Array.isArray(all) && all.every((x) => [x.week, x.flown, x.missed].every(wholeUp) && [x.fees, x.missedFees].every(real))),
+  usable: (world, mine) => Array.isArray(mine.list) && Array.isArray(mine.told) && mine.list.every((a) => typeof a.ref === 'string' && STATES.includes(a.state) && isAirline(a.from) && isAirline(a.to) && [a.made, a.until, a.over].every(Number.isFinite) && (a.state !== 'signed' || Number.isFinite(a.answered)) && Boolean(readTerms(world, a.terms))) && [mine.fares, mine.sold, mine.settled, mine.numbers].every((x) => x === undefined || (x && typeof x === 'object')) && Object.values(mine.fares ?? {}).every(real) && Object.values(mine.sold ?? {}).every((all) => Object.values(all).every((d) => [d.flights, d.seats, d.people, d.sales].every(real))) && Object.values(mine.settled ?? {}).every((all) => Array.isArray(all) && all.every((x) => [x.week, x.flown, x.missed].every(wholeUp) && [x.fees, x.missedFees].every(real))),
   // The fee is for the whole flight, whoever is on board.
   earns: (world, save, f) => { const c = f.contract && contractsOf(world, save).find((x) => x.ref === f.contract); return c ? { partners: c.terms.fee } : null; },
   daily(world, save, at, out) {
@@ -68,5 +68,5 @@ export function learn(world, mine, out, found, me) {
     if (was.state !== a.state) { if (a.from === me && ['signed', 'declined'].includes(a.state)) say(a.state); if (a.to === me && a.state === 'withdrawn') say('withdrawn'); }
     if (a.notice && !was.notice && a.by !== me) say('notice');
   }
-  const signed = (list) => JSON.stringify(list.filter((a) => a.state === 'signed').map((a) => [a.ref, a.notice])), changed = signed(mine.list) !== signed(found); mine.list = found.map((a) => structuredClone(a)); mine.sold = inPlace(mine.sold, mine.list); mine.settled = inPlace(mine.settled, mine.list); if (changed) out.resell(); mine.told = mine.told.filter((ref) => found.some((a) => a.ref === ref));
+  const signed = (list) => JSON.stringify(list.filter((a) => a.state === 'signed').map((a) => [a.ref, a.notice])), changed = signed(mine.list) !== signed(found); mine.list = found.map((a) => structuredClone(a)); mine.sold = inPlace(mine.sold, mine.list); mine.settled = inPlace(mine.settled, mine.list); if (mine.numbers) mine.numbers = inPlace(mine.numbers, mine.list); if (changed) out.resell(); mine.told = mine.told.filter((ref) => found.some((a) => a.ref === ref));
 }

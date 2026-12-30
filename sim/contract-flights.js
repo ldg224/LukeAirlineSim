@@ -4,6 +4,7 @@
 import { DAY, WEEK, localAt, momentOf, mondayOf, weekday } from './clock.js';
 import { airportOf, routeId } from './demand.js';
 import { craftOf, typeOf } from './fleet.js';
+import { nextNumber, numbersTaken } from './timetable.js';
 import { carrierOf, counted, operatorOf, spanOf } from './agreements.js';
 
 const kept = new WeakMap(), MONDAY = 0;
@@ -55,6 +56,13 @@ export function hiredFlights(world, save, from, to, day) {
 export function hiredLegs(save, c, from, day) {
   const name = weekday(day), all = (save.living.airlines[c.other]?.planes ?? []).flatMap((plane) => (plane.legs ?? []).filter((leg) => leg.from === from && leg.hired?.ref === c.ref && leg.hired.days.includes(name) && !plane.off?.some((x) => x.n === leg.n && x.day === day)).map((leg) => ({ c, plane, leg })));
   return all.slice(0, c.terms.flights);
+}
+// The flights others make for this airline are sold under numbers of its own: { contract: { their number: its number } }, the lowest it isn't using. Each keeps its number for as long as the contract runs.
+export function numberHired(world, save) {
+  const was = save.agreements.numbers ?? {}, now = {}; for (const c of contractsOf(world, save)) if (!c.flies && c.last > save.living.day && was[c.ref]) now[c.ref] = { ...was[c.ref] };
+  const used = numbersTaken({ ...save, agreements: { numbers: now } }); for (const a of save.fleet) used.add(world.flying.emptyNumber + a.id - 1);
+  for (const c of contractsOf(world, save)) if (!c.flies && c.last > save.living.day) for (const n of [...new Set((save.living.airlines[c.other]?.planes ?? []).flatMap((p) => (p.legs ?? []).filter((x) => x.hired?.ref === c.ref).map((x) => x.n)))].sort((a, b) => a - b)) if (!now[c.ref]?.[n]) { const next = nextNumber(world, used); used.add(next); (now[c.ref] ??= {})[n] = next; }
+  return now;
 }
 
 // ---- Week by week ----
