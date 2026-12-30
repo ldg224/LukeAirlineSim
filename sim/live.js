@@ -5,7 +5,7 @@ import { chance } from './chance.js';
 import { canChange, joinUp } from './connections.js';
 import { airportOf, marketFor, routeId, shareOut } from './demand.js';
 import { flightMoney, airportWeekly, total } from './costs.js';
-import { craftOf, craftKey } from './fleet.js';
+import { craftOf, craftKey, typeOf } from './fleet.js';
 import { plannerFor, flightsBetween, flightsOn, openFrom, settle, check, numbersTaken, refMonday } from './timetable.js';
 import { doorsOn, serviceOf, effectOn } from './service.js';
 import { cleaningOn } from './cabin-care.js';
@@ -159,18 +159,19 @@ function putOnSale(world, save, timetable, from, until, now, held = new Map()) {
     const id = idOn(o.n, o.day), route = save.routes.find((r) => r.id === routeId(o.from, o.to)), hire = contractFor(world, save, { aircraft: plane.id, ...o }), fare = fareFor(world, save, route, o.from, o.day, o.n), before = held.get(id), seats = plan.craft.seats; if (off.has(id)) continue;
     const kept = before ? Math.min(seats, before.sold) : 0, onSaleAt = before?.onSaleAt ?? Math.max(now, o.leavesAt - windowMs(world));
     made.push({ id, number: o.n, aircraft: plane.id, route: route.id, from: o.from, to: o.to, km: o.km, abroad: o.abroad, day: o.day, plannedLeavesAt: o.leavesAt, plannedLandsAt: o.landsAt, leavesAt: o.leavesAt, landsAt: o.landsAt, lateMinutes: 0, ...(o.leg.pad && { pad: o.leg.pad }),
-      onSaleAt, ...(plan.craft.freight ? { fare, each: fare, freight: true } : hire ? forHire(hire, o) : pricesOn(world, save, plan.craft, route.id, fare, kept, before?.by, o.n)), seats: hire ? 0 : seats, sold: 0, profit: 0, held: hire ? 0 : kept, heldSales: before?.sold && !hire ? Math.round((before.sales * kept) / before.sold) : 0, since: before ? now : onSaleAt, want: 0, ...(before?.joined && !hire && { had: Math.min(kept, before.joined) }) });
+      onSaleAt, ...(plan.craft.freight ? { fare, each: fare, freight: true } : hire ? forHire(world, hire, o, plane) : pricesOn(world, save, plan.craft, route.id, fare, kept, before?.by, o.n)), seats: hire ? 0 : seats, sold: 0, profit: 0, held: hire ? 0 : kept, heldSales: before?.sold && !hire ? Math.round((before.sales * kept) / before.sold) : 0, since: before ? now : onSaleAt, want: 0, ...(before?.joined && !hire && { had: Math.min(kept, before.joined) }) });
   }
   return made;
 }
-const forHire = (c, f) => ({ fare: feeFor(c, f.from, f.to), each: 0, contract: c.ref });
+// The price goes by the aircraft that was planned, also when another one steps in. An open contract is counted by its type, so the flight keeps it.
+const forHire = (world, c, f, plane) => { const type = typeOf(world, plane); return { fare: feeFor(world, c, f.from, f.to, type), each: 0, contract: c.ref, ...(c.open && { type }) }; };
 // Which flights still to leave are under a contract can change: one is signed, somebody gives notice, or the week is changed. Whoever had booked on a flight that becomes the carrier's keeps their seat there and is refunded here. Gives the ones that sell seats again.
 function sortHired(world, save, now) {
   const back = []; if (!save.agreements?.list.length) return back;
   for (const f of save.flights) {
     const plane = planeOf(save, f.aircraft); if (f.left || f.freight || !f.route || !plane || plane.freighter) continue; const c = contractFor(world, save, { aircraft: f.instead ?? f.aircraft, n: f.number, from: f.from, to: f.to, day: f.day }); if ((c?.ref ?? null) === (f.contract ?? null)) continue;
-    for (const key of ['cabins', 'join', 'had', 'by', 'contract']) delete f[key]; Object.assign(f, { held: 0, heldSales: 0, want: 0, since: Math.max(now, f.onSaleAt) });
-    if (c) { Object.assign(f, forHire(c, f), { seats: 0 }); continue; } const { craft } = planFor(world, plane, save); Object.assign(f, pricesOn(world, save, craft, f.route, fareFor(world, save, save.routes.find((r) => r.id === f.route), f.from, f.day, f.number), 0, undefined, f.number), { seats: craft.seats }); back.push(f);
+    for (const key of ['cabins', 'join', 'had', 'by', 'contract', 'type']) delete f[key]; Object.assign(f, { held: 0, heldSales: 0, want: 0, since: Math.max(now, f.onSaleAt) });
+    if (c) { Object.assign(f, forHire(world, c, f, planeOf(save, f.instead ?? f.aircraft) ?? plane), { seats: 0 }); continue; } const { craft } = planFor(world, plane, save); Object.assign(f, pricesOn(world, save, craft, f.route, fareFor(world, save, save.routes.find((r) => r.id === f.route), f.from, f.day, f.number), 0, undefined, f.number), { seats: craft.seats }); back.push(f);
   }
   return back;
 }
@@ -218,7 +219,7 @@ const enter = (save, line) => { save.ledger.push(line); save.cash += line.amount
 
 function leave(world, save, f) {
   const plane = planeOf(save, f.aircraft), { craft, ...plan } = planFor(world, plane, save), { km, abroad, hours } = plan.trip(f.from, f.to), { sold, sales, by, joined } = bookedBy(world, f, f.plannedLeavesAt);
-  const { made, spent } = flightMoney(world, save, { plane, craft, number: f.number, from: f.from, to: f.to, km, abroad, hours, leavesAt: f.leavesAt, fuelAt: f.leavesAt, day: f.day, by, empty: !carries(f), ...(f.contract && { contract: f.contract }) }, sold, sales);
+  const { made, spent } = flightMoney(world, save, { plane, craft, number: f.number, from: f.from, to: f.to, km, abroad, hours, leavesAt: f.leavesAt, fuelAt: f.leavesAt, day: f.day, by, empty: !carries(f), ...(f.contract && { contract: f.contract, fee: f.fare }) }, sold, sales);
   // What it made and cost, by name, in whole dollars. It adds up to the profit.
   const money = Object.fromEntries([...Object.entries(made), ...Object.entries(spent).map(([kind, cost]) => [kind, -cost])].map(([kind, x]) => [kind, Math.round(x)]).filter(([, x]) => x));
   Object.assign(f, { sold, sales, money, profit: Object.values(money).reduce((sum, x) => sum + x, 0), left: true }); if (f.cabins) { f.by = by; delete f.cabins; } if (joined) f.joined = joined; delete f.join; delete f.had;

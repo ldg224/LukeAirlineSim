@@ -2,7 +2,7 @@
 // What the player sets is in sim/systems/regional-brands.js. Others' come on their cards (sim/players.js): brands, brand on an aircraft, and sells, which says for each contract the brand and the numbers its flights are sold under.
 import { airlineOf } from './airlines.js';
 import { routeId } from './demand.js';
-import { contractsOf, normalWeek, weeksOf } from './contract-flights.js';
+import { contractsOf, normalWeek, typesUnder, weeksOf } from './contract-flights.js';
 
 const isOwn = (save, id) => id === null || id === undefined || id === save.living?.me;
 export const brandsOf = (save) => save.regionalBrands?.list ?? [];
@@ -48,7 +48,7 @@ export function brandsToTell(world, save, day) {
   return { ...(brands.length && { brands }), ...(sells.length && { sells }) };
 }
 // The kinds of aircraft others fly under each brand: [{ brand, type }]. Their players need the painting.
-export function paintedByOthers(world, save, day) { const seen = new Set(); return contractsOf(world, save).filter((c) => !c.flies && c.last > day).map((c) => ({ brand: save.regionalBrands?.flights[c.ref], type: c.terms.type })).filter(({ brand, type }) => brand !== undefined && !seen.has(`${brand} ${type}`) && seen.add(`${brand} ${type}`)); }
+export function paintedByOthers(world, save, day) { const seen = new Set(); return contractsOf(world, save).filter((c) => !c.flies && c.last > day).flatMap((c) => typesUnder(world, save, c).map((type) => ({ brand: save.regionalBrands?.flights[c.ref], type }))).filter(({ brand, type }) => brand !== undefined && !seen.has(`${brand} ${type}`) && seen.add(`${brand} ${type}`)); }
 
 // ---- An airline's brands, for its page ----
 // [{ brand, aircraft, flights }], with how many of its own aircraft are in each, and flights the ones others make: { by, route }, with by null for the player.

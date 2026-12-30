@@ -6,8 +6,8 @@ import { pictureOfTheirs } from '../aircraft-picture.js';
 import { smallPicture } from '../pictures.js';
 import { tail } from '../tail.js';
 import { airlineOf } from '../../sim/airlines.js';
-import { mondayAt } from '../../sim/agreements.js';
-import { contractsOf } from '../../sim/contract-flights.js';
+import { exampleOf, mondayAt } from '../../sim/agreements.js';
+import { contractsOf, typesUnder } from '../../sim/contract-flights.js';
 import { typeFacts, typeOf } from '../../sim/fleet.js';
 import { brandOf } from '../../sim/regional-brands.js';
 import { addBrand, dropBrand, nameBrand, putAircraft, putFlights, setBrandLivery, setBrandLogo } from '../../sim/systems/regional-brands.js';
@@ -22,7 +22,7 @@ export function show(root, ctx, open) {
   const form = (key, label, value, button, more = '') => `<form class="rb-form" data-${key} novalidate><label for="rb-${key}">${label}</label><div><input id="rb-${key}" maxlength="${max}" value="${esc(value)}" autocomplete="off"><button type="submit" class="button ${key === 'add' ? 'is-main' : ''}">${button}</button>${more}</div><p class="problem" role="alert"></p></form>`;
 
   // The aircraft the brand is shown on: one that others fly for it, then one of its own, then the first in the fleet.
-  function sample(b) { const { flights: sold, aircraft } = mine(), c = flights().find((x) => sold[x.ref] === b.id), plane = ctx.save.fleet.find((a) => aircraft[a.id] === b.id && !a.freighter) ?? ctx.save.fleet.find((a) => !a.freighter); return c ? c.terms.type : plane ? typeOf(world, plane) : null; }
+  function sample(b) { const { flights: sold, aircraft } = mine(), c = flights().find((x) => sold[x.ref] === b.id), plane = ctx.save.fleet.find((a) => aircraft[a.id] === b.id && !a.freighter) ?? ctx.save.fleet.find((a) => !a.freighter); return c ? typesUnder(world, ctx.save, c)[0] ?? (c.open ? exampleOf(world, c.terms)?.type : c.terms.type) ?? null : plane ? typeOf(world, plane) : null; }
   function look(b) {
     const { liveries } = ctx.save.brand, shown = brandOf(ctx.save, null, b.id), type = sample(b), painted = type && hasPaint(world, shown, type), name = type && esc(typeFacts(world, type).name), livery = liveries.find((l) => l.id === b.livery);
     const says = !livery ? 'White, with the brand’s name.' : painted ? `Shown on the ${name}.` : `${esc(livery.name)} has no painting for the ${name} yet, so it is white with the brand’s name.`;

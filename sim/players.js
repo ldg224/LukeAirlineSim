@@ -11,7 +11,7 @@ import { layoutCalled } from './cabin.js';
 import { craftOf, typeOf } from './fleet.js';
 import { flightOn, kindOf, routeCalled } from './living-costs.js';
 import { YOU, hiredWeek, inShared, yourFlights } from './living-skies.js';
-import { numberHired, contractsOf, keyOf, normalWeek, weeksOf } from './contract-flights.js';
+import { numberHired, contractsOf, isMade, keyOf, normalWeek, weeksOf } from './contract-flights.js';
 import { playerWeek } from './world.js';
 import { isLogo } from './systems/company.js';
 import { isColour, isPainting } from './systems/brand.js';
@@ -82,7 +82,7 @@ export function cardOf(world, save, now) {
   }, planes = save.fleet.filter((p) => !p.freighter).map(told), freight = save.fleet.filter((p) => p.freighter).map(told);
   const routes = {}; for (const [n, all] of flown) { const x = withoutHired(all, theirs.filter((y) => y.r.n === n)); if (!x.flights) continue; const id = [...save.routes].find((r) => routeCalled(world, r.id)?.n === n).id; routes[id] = { fare: Math.round(x.percent), flights: x.flights, seats: x.seats, pull: two(x.pull), filled: filledOn(save, id, now) }; }
   // What others fly for it, and what the weeks of its own contracts came to: the other side goes by those.
-  const hires = theirs.map((x) => ({ ref: x.ref, route: x.r.id, fare: Math.round(x.percent / x.flights), pull: two(x.pull) })), contracts = contractsOf(world, save).filter((c) => c.flies && save.agreements.settled[c.ref]?.length).map((c) => ({ ref: c.ref, weeks: save.agreements.settled[c.ref].map(({ week, flown, by }) => ({ week, flown, ...(by && { by }) })) }));
+  const hires = theirs.map((x) => ({ ref: x.ref, route: x.r.id, fare: Math.round(x.percent / x.flights), pull: two(x.pull) })), contracts = contractsOf(world, save).filter((c) => c.flies && save.agreements.settled[c.ref]?.length).map((c) => ({ ref: c.ref, weeks: save.agreements.settled[c.ref].map(({ week, flown, by, made }) => ({ week, flown, ...(by && { by }), ...(made && { made }) })) }));
   const gave = (save.market?.gave ?? []).slice(-card.gave);
   const gates = (save.gates?.list ?? []).slice(0, card.gates).map(({ at, gate }) => ({ at, gate }));
   const lounges = loungesToTell(world, save), turns = [...new Set(planes.flatMap((p) => p.legs.flatMap((x) => [x.from, x.to])))].flatMap((iata) => turnsFor(world, save, iata, now));
@@ -150,7 +150,7 @@ export function readCard(world, id, raw) {
     const flown = new Map(); for (const p of planes) for (const x of p.legs) { const id = routeId(x.from, x.to), f = flown.get(id) ?? flown.set(id, { flights: 0, seats: 0 }).get(id); const n = x.days.length - (x.hired?.days.length ?? 0); if (!n) { if (!f.flights) flown.delete(id); continue; } f.flights += n; f.seats += n * (x.seats ?? kindOf(world, p).seats); }
     const said = new Map(group(raw.routes).slice(0, most.routes)), routes = Object.fromEntries([...flown].map(([id, f]) => { const x = said.get(id) ?? {}, fare = figure(x.fare, least, highest) ? x.fare : 100; return [id, { fare, ...f, pull: Math.min(figure(x.pull) ? x.pull : f.flights * world.demand.rivals.usualTimes, f.flights * most.pull), ...(figure(x.filled, 0, 100) ? { filled: x.filled } : {}) }]; }));
     const hires = rows(raw.hires, most.contracts * world.agreements.terms.network.mostRoutes).filter((x) => isRef(x.ref) && known(x.route) && figure(x.fare, least, highest) && figure(x.pull)).map(({ ref, route, fare, pull }) => ({ ref, route, fare, pull }));
-    const contracts = rows(raw.contracts, most.contracts).filter((x) => isRef(x.ref)).map((x) => ({ ref: x.ref, weeks: rows(x.weeks, most.contractWeeks).filter((y) => whole(y.week) && figure(y.week) && whole(y.flown) && figure(y.flown)).map(({ week, flown, by }) => ({ week, flown, ...(Array.isArray(by) && by.length <= world.agreements.terms.network.mostRoutes && by.every((n) => whole(n) && figure(n)) && { by: [...by] }) })) }));
+    const contracts = rows(raw.contracts, most.contracts).filter((x) => isRef(x.ref)).map((x) => ({ ref: x.ref, weeks: rows(x.weeks, most.contractWeeks).filter((y) => whole(y.week) && figure(y.week) && whole(y.flown) && figure(y.flown)).map(({ week, flown, by, made }) => ({ week, flown, ...(Array.isArray(made) && made.length <= most.legs && made.every((y) => isMade(y) && known(y[0])) && { made: made.map((y) => [...y]) }), ...(Array.isArray(by) && by.length <= world.agreements.terms.network.mostRoutes && by.every((n) => whole(n) && figure(n)) && { by: [...by] }) })) }));
     const sells = rows(raw.sells, most.contracts).filter((x) => isRef(x.ref)).map((x) => ({ ref: x.ref, ...(brands.some((b) => b.id === x.brand) && { brand: x.brand }), numbers: Object.fromEntries(group(x.numbers).slice(0, most.legs).filter(([n, now]) => /^\d+$/.test(n) && whole(now) && figure(now, 1, most.number))) }));
     const values = (v) => Object.fromEntries(world.ladder.measures.map(({ id }) => [id, figure(v?.[id], -100, id === 'growth' ? world.ladder.growthMost : world.ladder.outOf[id]) ? v[id] : null]));
     return {
