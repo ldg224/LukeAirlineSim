@@ -36,7 +36,7 @@
 "./app/gatemap.js":"./app/gatemap.js?v=cdafe9ab",
 "./app/ground.js":"./app/ground.js?v=5d668fdd",
 "./app/livemap.js":"./app/livemap.js?v=f00cad59",
-"./app/main.js":"./app/main.js?v=41cc5808",
+"./app/main.js":"./app/main.js?v=5b9141d0",
 "./app/map-ground.js":"./app/map-ground.js?v=3915fb7a",
 "./app/map-helper.js":"./app/map-helper.js?v=fbdacacf",
 "./app/map-marks.js":"./app/map-marks.js?v=33c9e406",
@@ -531,7 +531,7 @@ globalThis.isLatest = (async () => {
 <link rel="modulepreload" href="app/squash.js?v=4af4c5e7">
 <link rel="modulepreload" href="app/online/pieces.js?v=1af1b052">
 <link rel="preload" as="fetch" crossorigin href="config/online.json?v=cd648f75">
-<link rel="modulepreload" href="app/main.js?v=41cc5808">
+<link rel="modulepreload" href="app/main.js?v=5b9141d0">
 <link rel="modulepreload" href="app/store.js?v=8608e152">
 <link rel="modulepreload" href="sim/living.js?v=02d8b88e">
 <link rel="modulepreload" href="sim/airlines.js?v=5bac1938">
@@ -789,7 +789,7 @@ function again() {
   else document.querySelector('.loading').textContent = 'A part of the game did not load. Check your connection, then reload the page. Your airline is safe.';
 }
 </script>
-<script type="module" src="app/main.js?v=41cc5808" onerror="again()" onload="try { sessionStorage.removeItem('lukeairlinesim.again'); } catch { /* Nothing is kept. */ }"></script>
+<script type="module" src="app/main.js?v=5b9141d0" onerror="again()" onload="try { sessionStorage.removeItem('lukeairlinesim.again'); } catch { /* Nothing is kept. */ }"></script>
 </head>
 <body><div id="app"><p class="loading">Loading the map and airports</p></div><div id="notice" role="status" aria-live="polite"></div></body>
 </html>

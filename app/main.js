@@ -87,7 +87,7 @@ function meetPlayers(when) {
 // Tells the open airline what has happened to its contracts with other players. It hears before it meets them, so that it knows whose flights are its own, and again the first time, when it didn't yet know which airline it is.
 function hearAgreements(at) {
   const live = at === undefined; at ??= now(); const me = save?.living?.me; if (!agreements || following || !me || !inShared(save)) return; hearAlliances(at, me); hearDeals(at, me, live); const found = agreements.of(me); if (JSON.stringify(found) === JSON.stringify(save.agreements.list)) return;
-  const done = act(save, at, world, 'agreements', (mine, copy, out) => learn(world, mine, out, found, me)); if (done.problem) { console.error(done.problem); return; } Object.assign(save, done.save); keep(true); showCount(); screen?.heard?.();
+  const done = act(save, at, world, 'agreements', (mine, copy, out) => learn(world, mine, out, found, me)); if (done.problem) { console.error(done.problem); return; } Object.assign(save, done.save); keep(true, true); showCount(); screen?.heard?.();
 }
 // The same for aircraft that go from one player to another. live is true when this is now, and not the moment an airline that was shut was last flown.
 function hearDeals(at, me, live) {
