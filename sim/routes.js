@@ -17,6 +17,7 @@ import { swayOf, problemsWith } from './systems.js';
 import { dayOf, daysBefore } from './summary.js';
 import { planFor, marketOf, marketAt, marketToday, numberFare, fareFor, spentOn, startOf, weeksWith as servedWeeks, longEnough, homeZone, hiredOn } from './live.js';
 import { firstPlanes } from './fleet.js';
+import { YOU } from './living-skies.js';
 import { hiredWays, keyOf, normalWeek } from './contract-flights.js';
 
 const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0);
@@ -229,6 +230,6 @@ export function destinationsFrom(world, save, crafts, from) {
 }
 // The aircraft a player can try a route with: their own, or a few they could start with while they have none. plan is how each one flies.
 export function aircraftToTry(world, save) {
-  const planes = save.fleet.length ? save.fleet.map((a) => [String(a.id), a, a.registration]) : firstPlanes(world).map((p) => [p.type, p]);
+  const held = (save.market?.list ?? []).filter((x) => x.held?.airline === YOU), planes = save.fleet.length ? save.fleet.map((a) => [String(a.id), a, a.registration]) : held.length ? held.map((x) => [x.type, x]) : firstPlanes(world).map((p) => [p.type, p]);
   return planes.map(([id, plane, letters]) => { const plan = planFor(world, plane, save); return { id, name: letters ? `${letters}, ${plan.craft.name}` : plan.craft.name, craft: plan.craft, plan }; });
 }

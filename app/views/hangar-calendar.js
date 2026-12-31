@@ -53,7 +53,7 @@ export function hangarCalendar(box, ctx, asked = null, askedKind = null) {
     return `<div class="hb" style="--span:${n};--weeks:${weeks()}"><div class="hb-row hb-top"><div class="hb-name">${legend(a)}</div><div class="hb-weeks">${days.filter((d) => d === mondayOf(d)).map((d) => `<span><b>${short(at(d))}</b></span>`).join('')}</div></div>
       ${a && nights.length ? `<div class="hb-row hb-sleeps"><div class="hb-name"><b>Where It Sleeps</b><small>${esc(a.plane.registration)}, each night</small></div><div class="hb-days">${nights.map((x) => `<span class="${x.days > 1 ? '' : 'is-one'}" style="--at:${x.day - first};--days:${x.days}" title="${city(x.at)}">${x.at}</span>`).join('')}</div></div>` : ''}
       ${rows.map(line).join('')}${rows.length ? '' : '<p class="empty"><b>Nothing Booked</b>Hangars you build and bays you rent show here even when they are empty.</p>'}
-      <div class="hb-marks" aria-hidden="true">${inside(today()) ? `<i class="is-today" style="--at:${today() - first}"><b>Today</b></i>` : ''}${due === null ? '' : `<i class="is-due" style="--at:${due - first}"><b>Due</b></i>`}</div></div>
+      ${rows.length || nights.length ? `<div class="hb-marks" aria-hidden="true">${inside(today()) ? `<i class="is-today" style="--at:${today() - first}"><b>Today</b></i>` : ''}${due === null ? '' : `<i class="is-due" style="--at:${due - first}"><b>Due</b></i>`}</div>` : ''}</div>
       ${open.length > shown.length ? `<p class="mt-more"><button type="button" class="button" data-whole>Show More Hangars</button></p>` : ''}
 `;
   }

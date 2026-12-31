@@ -32,4 +32,4 @@
 @media (prefers-reduced-motion: reduce) { .pricing-page .meter i { transition: none; } }
 .pr-presets { padding: 0 var(--card-x) var(--s4); } .pr-presets[hidden] { display: none; } .pr-presets [aria-pressed="true"] { outline: var(--focus-w) solid var(--accent-text); }
 [data-layout="phone"] .pr-list .pr-told { min-width: 0; } [data-layout="phone"] .pr-list li:has(.pill) .pr-told { grid-column: 1 / -1; } [data-layout="phone"] .pr-list li:has(.pill) .pr-profit { grid-column: 1 / -1; text-align: left; }
-[data-layout="phone"] .pr-bar .answer { grid-column: 1 / -1; } [data-layout="phone"] .pr-bar .begin .actions { grid-column: 1 / -1; justify-content: flex-end; margin: var(--s2) 0 0; } [data-layout="phone"] .page:has(.pr-bar) { padding-bottom: calc(var(--forecast-room) + var(--s8) + var(--s8)); }
+[data-layout="phone"] .pr-bar .answer { grid-column: 1 / -1; } [data-layout="phone"] .pr-bar .begin .actions { grid-column: 1 / -1; justify-content: flex-end; margin: var(--s2) 0 0; } [data-layout="phone"] .page:has(.pr-bar:not([hidden])) { padding-bottom: calc(var(--forecast-room) + var(--s8) + var(--s8)); }
