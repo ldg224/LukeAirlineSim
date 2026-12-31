@@ -511,6 +511,5 @@
   {"iata": "ZAM", "yearEnds": "2025-12-31", "passengersAYear": 1174625, "source": "wiki-ph", "evidence": "second hand"},
   {"iata": "ZNE", "yearEnds": "2026-06-30", "domesticAYear": 448100, "source": "bitre", "evidence": "read"},
   {"iata": "ZQN", "yearEnds": "2026-06-30", "passengersAYear": 2821623, "internationalAYear": 1066488, "domesticAYear": 1755135, "source": "akl", "evidence": "read"},
-  {"iata": "ZRH", "yearEnds": "2025-12-31", "passengersAYear": 32593966, "domesticAYear": 651879, "domesticEvidence": "estimate", "source": "world-2026", "evidence": "second hand"}
- ]
+  {"iata": "ZRH", "yearEnds": "2025-12-31", "passengersAYear": 32593966, "domesticAYear": 651879, "domesticEvidence": "estimate", "source": "world-2026", "evidence": "second hand"},{"iata": "NBJ", "passengersAYear": 5000000, "domesticAYear": 2500000, "domesticEvidence": "estimate", "source": "world-2026", "evidence": "estimate"}]
 }

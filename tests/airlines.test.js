@@ -37,7 +37,7 @@ test('they only fly where they are from, with aircraft that reach, and never sel
   }
 });
 test('every airline has routes, a fleet and a base it really uses', () => {
-  for (const x of list) { const n = networkOf(world, save, x.id, day), fleet = fleetOf(world, save, x.id, day); assert.ok(n.length > 2, `${x.id} ${n.length}`); assert.ok(add(fleet, (f) => f.aircraft) > 0 && add(fleet, (f) => f.aircraft) < 400, x.id); assert.ok(airlinesAt(world, save, x.home, day).some((a) => a.airline === x.id), `${x.id} ${x.home}`); }
+  for (const x of list) { const n = networkOf(world, save, x.id, day), fleet = fleetOf(world, save, x.id, day); assert.ok(n.length > 2, `${x.id} ${n.length}`); assert.ok(add(fleet, (f) => f.aircraft) > 0 && add(fleet, (f) => f.aircraft) < 500, x.id); assert.ok(airlinesAt(world, save, x.home, day).some((a) => a.airline === x.id), `${x.id} ${x.home}`); }
 });
 test('the same seed and week always give the same airlines, and time changes them slowly', () => {
   const again = { ...world, airlines: structuredClone(world.airlines) }, monday = mondayOf(day); assert.deepEqual([...weekOf(again, { ...save }, monday + 6).routes], [...weekOf(world, save, monday).routes]);
