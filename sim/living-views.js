@@ -19,7 +19,8 @@ function keep(world, save, name, make) { const skies = skiesOf(world, save), kno
 export const onRoute = (world, save, id) => keep(world, save, `on ${id}`, (skies) => {
   const r = routeCalled(world, id), here = r && skies.on.get(r.n); if (!here) return []; // A real player's card says how strongly its flights draw people. The others are split by how often they fly.
   const weight = (x) => x.pull ?? x.flights, all = add(here.values(), weight);
-  return [...here.values()].map((row) => {
+  // Guests (living.guests) count in the shares, and aren't among the airlines asked about.
+  return [...here.values()].filter((row) => save.living.airlines[row.id]).map((row) => {
     const kinds = [...row.kinds.values()].sort((a, b) => b.flights - a.flights), seats = Math.round(add(kinds, (k) => k.flights * k.kind.seats) / row.flights), { filled } = save.living.airlines[row.id].routes[id], flights = row.flights / WAYS;
     return { airline: row.id, route: id, type: kinds[0].kind.type, flights, seats, fareTimes: fareOf(save.living, row.id, r) / 100, share: all ? weight(row) / all : 0, passengers: Math.round((flights * seats * (filled ?? 0)) / 100) };
   }).sort((a, b) => b.flights - a.flights || (a.airline < b.airline ? -1 : 1));

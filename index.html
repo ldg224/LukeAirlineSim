@@ -207,7 +207,7 @@
 "./data/charges.json":"./data/charges.json?v=c422b3b4",
 "./data/checklist.json":"./data/checklist.json?v=c47db2c1",
 "./data/cities.json":"./data/cities.json?v=12a05344",
-"./data/computer-airlines.json":"./data/computer-airlines.json?v=7a825899",
+"./data/computer-airlines.json":"./data/computer-airlines.json?v=55cc5d89",
 "./data/connections.json":"./data/connections.json?v=b89dba29",
 "./data/countries.json":"./data/countries.json?v=fecfb63d",
 "./data/country-pages.json":"./data/country-pages.json?v=3c9c2281",
@@ -292,6 +292,7 @@
 "./sim/chance.js":"./sim/chance.js?v=9213d915",
 "./sim/clock.js":"./sim/clock.js?v=f60cdd42",
 "./sim/close-route.js":"./sim/close-route.js?v=7847d465",
+"./sim/computers.js":"./sim/computers.js?v=0a1c7901",
 "./sim/connections.js":"./sim/connections.js?v=10001c6c",
 "./sim/contract-flights.js":"./sim/contract-flights.js?v=66f1efed",
 "./sim/contract-worth.js":"./sim/contract-worth.js?v=a045a6fc",
@@ -320,16 +321,16 @@
 "./sim/living-costs.js":"./sim/living-costs.js?v=5b2e2257",
 "./sim/living-gates.js":"./sim/living-gates.js?v=47287629",
 "./sim/living-limits.js":"./sim/living-limits.js?v=4396352b",
-"./sim/living-mind.js":"./sim/living-mind.js?v=a6dfef73",
+"./sim/living-mind.js":"./sim/living-mind.js?v=19618b22",
 "./sim/living-news.js":"./sim/living-news.js?v=7c087bb9",
 "./sim/living-paint.js":"./sim/living-paint.js?v=4a164704",
-"./sim/living-skies.js":"./sim/living-skies.js?v=df5d6a75",
-"./sim/living-views.js":"./sim/living-views.js?v=150901eb",
-"./sim/living.js":"./sim/living.js?v=02d8b88e",
+"./sim/living-skies.js":"./sim/living-skies.js?v=cc53edf0",
+"./sim/living-views.js":"./sim/living-views.js?v=981f92d0",
+"./sim/living.js":"./sim/living.js?v=91fa3ec6",
 "./sim/lounges.js":"./sim/lounges.js?v=c09cc237",
 "./sim/maintenance-plans.js":"./sim/maintenance-plans.js?v=77c80b97",
 "./sim/maintenance.js":"./sim/maintenance.js?v=80564616",
-"./sim/market.js":"./sim/market.js?v=cbffb776",
+"./sim/market.js":"./sim/market.js?v=7b1f7c53",
 "./sim/marketing.js":"./sim/marketing.js?v=efe8ab28",
 "./sim/markets.js":"./sim/markets.js?v=bd64758e",
 "./sim/network.js":"./sim/network.js?v=d96decfa",
@@ -539,9 +540,9 @@ globalThis.isLatest = (async () => {
 <link rel="preload" as="fetch" crossorigin href="config/online.json?v=cd648f75">
 <link rel="modulepreload" href="app/main.js?v=8e001e34">
 <link rel="modulepreload" href="app/store.js?v=24ed4297">
-<link rel="modulepreload" href="sim/living.js?v=02d8b88e">
+<link rel="modulepreload" href="sim/living.js?v=91fa3ec6">
 <link rel="modulepreload" href="sim/airlines.js?v=11bd0b1e">
-<link rel="modulepreload" href="sim/living-views.js?v=150901eb">
+<link rel="modulepreload" href="sim/living-views.js?v=981f92d0">
 <link rel="modulepreload" href="sim/clock.js?v=f60cdd42">
 <link rel="modulepreload" href="sim/boards.js?v=19387e10">
 <link rel="modulepreload" href="sim/demand.js?v=f7f12704">
@@ -566,7 +567,7 @@ globalThis.isLatest = (async () => {
 <link rel="modulepreload" href="sim/gates.js?v=0761fab4">
 <link rel="modulepreload" href="sim/systems/sisters.js?v=ef969b91">
 <link rel="modulepreload" href="sim/aircraft-market.js?v=25a805f4">
-<link rel="modulepreload" href="sim/market.js?v=cbffb776">
+<link rel="modulepreload" href="sim/market.js?v=7b1f7c53">
 <link rel="modulepreload" href="sim/first-aircraft.js?v=33f116c5">
 <link rel="modulepreload" href="sim/routes.js?v=63a1f802">
 <link rel="modulepreload" href="sim/seating.js?v=dce83b81">
@@ -575,7 +576,7 @@ globalThis.isLatest = (async () => {
 <link rel="modulepreload" href="sim/payload.js?v=bd9801c2">
 <link rel="modulepreload" href="sim/living-limits.js?v=4396352b">
 <link rel="modulepreload" href="sim/slots.js?v=dca2c27f">
-<link rel="modulepreload" href="sim/living-skies.js?v=df5d6a75">
+<link rel="modulepreload" href="sim/living-skies.js?v=cc53edf0">
 <link rel="modulepreload" href="sim/living-costs.js?v=5b2e2257">
 <link rel="modulepreload" href="sim/cargo.js?v=d1f001bd">
 <link rel="modulepreload" href="sim/freighters.js?v=6550657a">
@@ -649,7 +650,7 @@ globalThis.isLatest = (async () => {
 <link rel="modulepreload" href="sim/on-time.js?v=1e0927ed">
 <link rel="modulepreload" href="sim/living-paint.js?v=4a164704">
 <link rel="modulepreload" href="sim/living-gates.js?v=47287629">
-<link rel="modulepreload" href="sim/living-mind.js?v=a6dfef73">
+<link rel="modulepreload" href="sim/living-mind.js?v=19618b22">
 <link rel="modulepreload" href="app/sisters.js?v=1f8ce5ee">
 <link rel="modulepreload" href="app/pack.js?v=79814f4f">
 <link rel="modulepreload" href="app/shelf.js?v=8d587a24">
@@ -774,7 +775,7 @@ globalThis.isLatest = (async () => {
 <link rel="preload" as="fetch" crossorigin href="data/living.json?v=c51d83ea">
 <link rel="preload" as="fetch" crossorigin href="data/living-routes.json?v=039d8ad6">
 <link rel="preload" as="fetch" crossorigin href="data/players.json?v=7c70c930">
-<link rel="preload" as="fetch" crossorigin href="data/computer-airlines.json?v=7a825899">
+<link rel="preload" as="fetch" crossorigin href="data/computer-airlines.json?v=55cc5d89">
 <link rel="preload" as="fetch" crossorigin href="data/sisters.json?v=fb045f3a">
 <link rel="preload" as="fetch" crossorigin href="data/market.json?v=19dcfa32">
 <link rel="preload" as="fetch" crossorigin href="data/reset.json?v=f74640da">
