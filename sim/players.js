@@ -185,7 +185,7 @@ export function readCard(world, id, raw) {
     const branded = rows(raw.flown, most.contracts).filter((x) => isRef(x.ref) && brands.some((b) => b.id === x.brand)).map(({ ref, brand }) => ({ ref, brand }));
     // The numbers it puts on its codeshare partners' flights.
     const codes = rows(raw.codes, most.codes).filter((x) => isRef(x.ref) && [x.n, x.code].every((n) => whole(n) && figure(n, 1, most.number))).map(({ ref, n, code }) => ({ ref, n, code }));
-    const values = (v) => Object.fromEntries(world.ladder.measures.map(({ id }) => [id, figure(v?.[id], -100, id === 'growth' ? world.ladder.growthMost : world.ladder.outOf[id]) ? v[id] : null]));
+    const values = (v) => Object.fromEntries(world.ladder.measures.map(({ id }) => [id, figure(v?.[id], 0, world.ladder.outOf[id]) ? v[id] : null]));
     return {
       id, planes, freight, week, turns, gave, gates, routes, ...(hires.length && { hires }), ...(contracts.length && { contracts }), ...(brands.length && { brands }), ...(sells.length && { sells }), ...(branded.length && { flown: branded }), ...(returned.length && { returned }), ...(handed.length && { handed }), ...(codes.length && { codes }), ...(paint && { paint }), awake: Object.fromEntries(group(raw.awake).filter(([r, x]) => flown.has(r) && whole(x) && figure(x, 0, world.living.people.outOf))),
       weeks: rows(raw.weeks, most.weeks).filter((x) => figure(x.week) && figure(x.aircraft) && figure(x.people)).map(({ week, aircraft, people }) => ({ week, aircraft, people })),

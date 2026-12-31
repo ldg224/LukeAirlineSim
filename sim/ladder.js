@@ -52,12 +52,12 @@ function yourWeek(world, save, day) {
   const marks = ratingOf(world, { ...save, ratings: { ...save.ratings, weeks: { [monday]: weeks[monday] ?? {} } } });
   return { onTime: onTime === null ? null : onTime * 100, happy: marks?.whole ?? null, full: load === null ? null : load * 100, away };
 }
-// Points for one round. rows: { airline, people, values }. Airlines level with each other share the place and its points. Growth has to be growth to earn any.
+// Points for one round. rows: { airline, people, values }. Airlines level with each other share the place and its points.
 export function score(world, rows, times) {
   const { measures, points, minimumPeople } = world.ladder;
   for (const row of rows) { row.points = 0; row.wins = 0; row.earned = {}; }
-  for (const { id, unit } of measures) {
-    const ranked = rows.filter((x) => x.people + (id === 'onTime' ? x.away ?? 0 : 0) >= minimumPeople && x.values[id] !== null && (unit !== 'growth' || x.values[id] > 0));
+  for (const { id } of measures) {
+    const ranked = rows.filter((x) => x.people + (id === 'onTime' ? x.away ?? 0 : 0) >= minimumPeople && x.values[id] !== null);
     for (const row of ranked) {
       const place = ranked.filter((x) => x.values[id] > row.values[id]).length, won = (points[place] ?? 0) * times;
       row.earned[id] = won; row.points += won; if (!place) row.wins += 1;
@@ -68,10 +68,10 @@ export function score(world, rows, times) {
 // away is how many seats it flew for other airlines. They count towards the fewest passengers for being on time, and for nothing else.
 // The round for the week that has just finished, worked out on the Monday after it.
 export function playRound(world, save, day, times) {
-  const { growthFloor, growthMost, decimals } = world.ladder, { table } = save.living, last = table.at(-1), before = new Map((table.at(-2)?.places ?? []).map((x) => [x.airline, x.people]));
+  const { decimals } = world.ladder, last = save.living.table.at(-1);
   const rows = last.places.filter((x) => (x.people && !inShared(save)) || x.airline === YOU).map(({ airline, people }) => {
-    const was = before.get(airline), week = airline === YOU ? yourWeek(world, save, day) : rivalWeek(world, save, airline, day);
-    const { away, ...marks } = week, values = { ...marks, growth: was === undefined ? null : Math.min(growthMost, (people - was) / Math.max(was, growthFloor) * 100) };
+    const week = airline === YOU ? yourWeek(world, save, day) : rivalWeek(world, save, airline, day);
+    const { away, ...values } = week;
     for (const [id, x] of Object.entries(values)) values[id] = x === null ? null : round(x, decimals[id]);
     return { airline, people, values, ...(away && { away }) };
   });

@@ -14,7 +14,7 @@ test('the calendar: before, each round, the break, then the next season', () => 
   assert.equal(seasonOn(world, first).state, 'on'); assert.equal(seasonOn(world, first + L.weeks * W + 1).state, 'break'); assert.equal(seasonOn(world, first + whole * W).number, 2);
 });
 test('points: ties share, the last round counts more, missing marks earn nothing', () => {
-  const row = (airline, onTime, people = 5000) => ({ airline, people, values: { onTime, happy: null, full: null, growth: null } });
+  const row = (airline, onTime, people = 5000) => ({ airline, people, values: { onTime, happy: null, full: null } });
   const rows = score(world, [row('a', 90), row('b', 90), row('c', 80), row('d', null), row('e', 99, 1)], 1), p = Object.fromEntries(rows.map((r) => [r.airline, r.points]));
   assert.deepEqual(p, { a: L.points[0], b: L.points[0], c: L.points[2], d: 0, e: 0 });
   assert.equal(score(world, [row('a', 90)], L.finalTimes)[0].points, L.points[0] * L.finalTimes);
@@ -39,4 +39,7 @@ test('a second airline has a ladder of its own, and starts it with nothing', () 
 test('each player has one airline in the season, the first they started', () => {
   const all = ['a-200', 'a-100', 'b-c-300', 'b-c-1000']; assert.equal(entersFor(all, 'a-200'), 'a-100'); assert.equal(entersFor(all, 'a-100'), 'a-100'); assert.equal(entersFor(all, 'b-c-1000'), 'b-c-300'); assert.equal(entersFor([], 'x-1'), 'x-1');
 });
-test('growing very fast counts the same as growing well', () => { const played = to(begin(), 2 * W + 1); for (const { rows } of played.ladder.rounds) for (const x of rows) assert.ok(x.values.growth === null || x.values.growth <= L.growthMost); });
+test('a round has a result for each measure and nothing else, and how much an airline grew earns nothing', () => {
+  const played = to(begin(), 2 * W + 1), ids = L.measures.map((m) => m.id).sort(); for (const { rows } of played.ladder.rounds) for (const x of rows) assert.deepEqual(Object.keys(x.values).sort(), ids);
+  const [row] = score(world, [{ airline: 'a', people: 5000, values: { onTime: null, happy: null, full: null, growth: 25 } }], 1); assert.equal(row.points, 0); for (const g of L.goals) assert.ok(!g.measure || ids.includes(g.measure), g.id);
+});

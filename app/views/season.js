@@ -44,21 +44,21 @@ export function show(root, ctx) {
   const entry = yourEntry(save), other = entry === YOU ? '' : `<section class="card">${head('Not in the Season', `Each player has one airline in the season, their first. Yours is ${who(entry)}.`)}</section>`;
 
   // ---- Your last round, or how points are won ----
-  const last = rounds.at(-1), mine = last && own(last), value = (m, x) => (m.unit === 'marks' ? `${fmt.one(x)} of ${fmt.whole(rules.outOf[m.id])}` : `${m.unit === 'growth' && x > 0 ? '+' : ''}${fmt.whole(Math.round(x))}%${m.unit === 'growth' && x >= rules.growthMost ? ' or More' : ''}`);
+  const last = rounds.at(-1), mine = last && own(last), value = (m, x) => (m.unit === 'marks' ? `${fmt.one(x)} of ${fmt.whole(rules.outOf[m.id])}` : `${fmt.whole(Math.round(x))}%`);
   const placed = (m) => last.rows.filter((x) => x.earned[m.id] !== undefined && x.values[m.id] > mine.values[m.id]).length + 1;
   const measure = (m) => {
     const earned = mine?.earned[m.id], got = mine && mine.values[m.id] !== null;
     return `<li><div><b>${esc(m.name)}</b><span>${esc(m.how)}</span></div>${mine ? `<div class="season-got"><b>${got ? value(m, mine.values[m.id]) : 'No Result'}</b><span>${earned === undefined ? 'No Points' : `Place ${fmt.whole(placed(m))}, ${points(earned)}`}</span></div>` : ''}</li>`;
   };
   // ---- How it works, folded away until it is asked for. It stays as it was left when the page is drawn again ----
-  const many = (n) => (n === 2 ? 'double' : `${fmt.whole(n)} times`), names = rules.measures.map((m) => m.name), growth = rules.measures.find((m) => m.unit === 'growth');
+  const many = (n) => (n === 2 ? 'double' : `${fmt.whole(n)} times`), names = rules.measures.map((m) => esc(m.name)), listed = (word) => `${names.slice(0, -1).join(', ')} ${word} ${names.at(-1)}`;
   const parts = [
     ['The Season', `${fmt.count(rules.weeks, 'weekly round', 'weekly rounds')}, then ${fmt.count(rules.breakWeeks, 'week', 'weeks')} off. Everyone plays the same dates.`],
-    ['Every Monday', `Last week is scored. You are ranked against the other airlines on ${names.slice(0, -1).map(esc).join(', ')} and ${esc(names.at(-1))}.`],
+    ['Every Monday', `Last week is scored. You are ranked against the other airlines on ${listed('and')}.`],
     ['Points for Each One', `<ol class="season-points">${rules.points.map((n, i) => `<li><span>Place ${fmt.whole(i + 1)}</span><b>${fmt.whole(n)}</b></li>`).join('')}</ol>`],
     ['The Final Round', `Its points count ${many(rules.finalTimes)}.`],
     ['Winning', `Most points wins. The top ${fmt.whole(rules.trophies)} get a trophy. If airlines are level, the one with more first places is ahead.`],
-    ['To Earn Points', `Fly at least ${fmt.whole(rules.minimumPeople)} passengers in the week. ${esc(growth.name)} of more than ${fmt.whole(rules.growthMost)}% counts as ${fmt.whole(rules.growthMost)}%.`],
+    ['To Earn Points', `Fly at least ${fmt.whole(rules.minimumPeople)} passengers in the week.`],
     ...(world.agreements?.on ? [['Flying for Others', 'Flights you fly for another airline count for being on time. Their passengers count for the airline that sells the seats.']] : []),
     ...(real ? [['Getting Your Points', 'Your airline keeps flying and earns points by itself. You don’t have to open the game each week.']] : []),
     ...(real ? [['One Each', 'Each player has one airline in the season: their first.']] : []),
@@ -69,7 +69,7 @@ export function show(root, ctx) {
   const measures = `<section class="card">${head(mine ? last.round === season.rounds ? 'Your Final Round' : `Your Round ${fmt.whole(last.round)}` : 'Ways to Win Points', 'You are ranked against the other airlines on each of these.')}<ul class="season-list">${rules.measures.map(measure).join('')}</ul></section>`;
 
   // ---- Goals ----
-  const task = (g) => { const m = rules.measures.find((x) => x.id === g.measure); return m ? `${esc(m.name)} of ${value(m, g.atLeast)} or better in ${fmt.count(g.rounds, 'round', 'rounds')}` : g.wins ? 'Come first in any of the four in a round' : `Earn ${fmt.count(g.points, 'point', 'points')} this season`; };
+  const task = (g) => { const m = rules.measures.find((x) => x.id === g.measure); return m ? `${esc(m.name)} of ${value(m, g.atLeast)} or better in ${fmt.count(g.rounds, 'round', 'rounds')}` : g.wins ? `Come first for ${listed('or')} in a round` : `Earn ${fmt.count(g.points, 'point', 'points')} this season`; };
   const goal = (g) => { const p = progressOf(g, rounds); return `<li data-done="${p.done}"><div><b>${esc(g.name)}</b><span>${task(g)}</span></div><div class="season-got"><b>${p.done ? `${icon('check')}Done` : `${fmt.whole(p.have)} of ${fmt.whole(p.need)}`}</b></div><span class="season-bar" style="--part:${p.have / p.need}"></span></li>`; };
   const goals = `<section class="card">${head('Season Goals', `${fmt.whole(rules.goalsEach)} to aim for, new every season.`)}<ul class="season-list">${goalsIn(world, season.number).map(goal).join('')}</ul></section>`;
 

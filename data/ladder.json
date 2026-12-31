@@ -9,15 +9,13 @@
  "finalTimes": 2,
  "closes": { "about": "Among real players, how many hours after the Monday begins (in universal time) a result can still come in, and how many days after it the round is told and the season decided. earlyHours is how long before that Monday the week can already be over, in the furthest east. 65 hours is the end of Wednesday in the furthest west of the region. A weekly job outside the game sends in the results of players who have not opened it", "hours": 65, "days": 4, "earlyHours": 14 },
  "minimumPeople": 200, "minimumAbout": "Passengers an airline has to fly in a week before it can earn points",
- "growthFloor": 500, "growthMost": 25, "growthAbout": "Growth is in percent of the passengers the week before, or of growthFloor if it was fewer. Growing by growthMost or more all counts the same, so an airline that has only just started doesn't beat one that grows well",
- "decimals": { "onTime": 1, "happy": 1, "full": 1, "growth": 1 },
- "outOf": { "onTime": 100, "happy": 5, "full": 100, "growth": null },
+ "decimals": { "onTime": 1, "happy": 1, "full": 1 },
+ "outOf": { "onTime": 100, "happy": 5, "full": 100 },
  "luck": { "about": "How far another airline's week can be from its usual, up or down: points of a percent for flights on time, marks out of 5 for its passengers", "onTime": 6, "happy": 0.3 },
  "measures": [
   { "id": "onTime", "name": "Flights On Time", "unit": "percent", "how": "The share of your flights that arrive on time." },
   { "id": "happy", "name": "Happy Passengers", "unit": "marks", "how": "The marks your passengers give you, out of 5." },
-  { "id": "full", "name": "Full Flights", "unit": "percent", "how": "The share of your seats that are sold." },
-  { "id": "growth", "name": "Growth", "unit": "growth", "how": "How many more passengers you flew than the week before." }
+  { "id": "full", "name": "Full Flights", "unit": "percent", "how": "The share of your seats that are sold." }
  ],
  "seasons": [
   { "name": "The Reef Season", "photo": "reef" },
@@ -31,8 +29,7 @@
   { "id": "points", "name": "Fifty On The Board", "points": 50 },
   { "id": "full", "name": "Nearly Full", "measure": "full", "atLeast": 80, "rounds": 2 },
   { "id": "happy", "name": "Crowd Favourite", "measure": "happy", "atLeast": 4, "rounds": 2 },
-  { "id": "wins", "name": "Best In The Region", "wins": 1 },
-  { "id": "growth", "name": "On The Way Up", "measure": "growth", "atLeast": 10, "rounds": 2 }
+  { "id": "wins", "name": "Best In The Region", "wins": 1 }
  ],
  "trophies": 3, "trophiesAbout": "How many places at the end of a season earn a trophy"
 }
