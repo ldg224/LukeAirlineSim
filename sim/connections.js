@@ -101,10 +101,10 @@ function wantedOn(world, groups, straight, near) {
   }
   return trips;
 }
-// A flight without room for everyone takes the same share of each trip, and a trip is as full as its fullest flight allows.
+// A flight without room for everyone takes the same share of each trip, and a trip is as full as its fullest flight allows. tight is that flight, on a trip that some people can't get a seat on.
 function fillUp(trips, room) {
   const rooms = new Map(), roomOn = (f) => { if (!rooms.has(f.id)) rooms.set(f.id, Math.max(0, room(f))); return rooms.get(f.id); }, asked = new Map(); for (const { way, want } of trips) for (const f of way) asked.set(f.id, (asked.get(f.id) ?? 0) + want);
-  for (const t of trips) t.people = t.want * Math.min(1, ...t.way.map((f) => roomOn(f) / asked.get(f.id))); return trips;
+  for (const t of trips) { let part = 1; for (const f of t.way) { const own = roomOn(f) / asked.get(f.id); if (own < part) { part = own; t.tight = f; } } t.people = t.want * part; } return trips;
 }
 function joinOwn(world, home, { flights, firsts, straight, room, only }) {
   const on = new Map(), groups = groupUp(tripsFrom(world, home, flights, firsts));

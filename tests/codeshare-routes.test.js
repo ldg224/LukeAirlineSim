@@ -57,6 +57,12 @@ test('a closed game comes to the same as an open one', () => {
   const list = [SYD, { ...PER, notice: now + 5 * DAY, by: SKS }], shut = run(hear(kw, list), END); let live = hear(kw, list); for (let t = now + 5 * HOUR; t < END; t += 17 * HOUR) live = copy(run(live, t)); live = run(live, END); assert.equal(live.cash, shut.cash); assert.deepEqual(copy(live.flights), copy(shut.flights));
 });
 
+test('it says how many want a trip beside how many get a seat, and whose flights are full', () => {
+  const [a] = both([SYD]), look = (s) => shareWeek(at(s), s, SYD.ref, END), x = look(a); assert.ok(x.wanted >= x.people && x.people > 0); assert.ok(Math.abs(add(x.trips, (t) => t.wanted) - x.wanted) < 1e-9);
+  // With no seats left on the partner's flights nobody gets one, but as many want to go, and the route can still be chosen.
+  const full = copy(a); for (const r of Object.values(full.living.airlines[KAWUNG].routes)) r.filled = 100; const y = look(full); assert.equal(y.people, 0); assert.ok(Math.abs(y.wanted - x.wanted) < 0.05 * x.wanted); assert.equal(y.full, 'theirs'); assert.ok(routesToShare(at(full), { ...full, codeshares: { ...full.codeshares, list: [] } }, KAWUNG, END).some((r) => r.route === 'CGK-SYD'));
+});
+
 // ---- Flight numbers ----
 const [plainA, plainB] = both([SYD]), named = number(plainA, SYD.ref, 111, 101).save, told = sees(plainB, card(named, SKS, END));
 test('SK100 then SK101, operated by Kawung as KW111, from both sides', () => {
