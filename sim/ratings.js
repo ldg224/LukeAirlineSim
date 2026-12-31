@@ -12,9 +12,9 @@ const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0), tidy = 
 // Who sat where. Flights from before cabins sold on their own only kept the total, so their people are spread over the seats.
 const seatedOn = (craft, f) => f.by ?? craft.cabins.reduce((by, c) => ({ ...by, [c.class]: (by[c.class] ?? 0) + (f.sold * c.seats) / craft.seats }), {});
 
-// How comfortable one cabin is, as a mark: its seats first, with how clean and how worn they are, then any lounge those people may use takes it part of the way to perfect.
+// How comfortable one cabin is, as a mark: its seats first, with how clean and how worn they are and how much a bed is worth on a flight this long, then any lounge those people may use takes it part of the way to perfect.
 export function comfortMark(world, craft, effect, kind) {
-  const seats = craft.cabins.filter((c) => c.class === kind), points = add(seats, (c) => (c.extraComfort ?? 0) * c.seats) / Math.max(1, add(seats, (c) => c.seats)) + (effect.feel ?? 0), mark = curve(world.ratings.things.find((t) => t.id === 'seat').marks, points);
+  const seats = craft.cabins.filter((c) => c.class === kind), bed = curve(world.ratings.lying, effect.hours), points = add(seats, (c) => ((c.extraComfort ?? 0) + (c.lies ?? 0) * bed) * c.seats) / Math.max(1, add(seats, (c) => c.seats)) + (effect.feel ?? 0), mark = curve(world.ratings.things.find((t) => t.id === 'seat').marks, points);
   return mark + (world.ratings.marks - mark) * (effect.cabins.find((c) => c.id === kind).comfort ?? 0);
 }
 // The marks one flight got in each cabin: { cabin: { people, marks: { fare, time, ... } } }.

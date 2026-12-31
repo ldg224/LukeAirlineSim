@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import { world } from './load.js';
 import { foundAirline, bringForward, isUsableSave } from '../sim/airline.js';
 import { leaseAircraft } from './first-four.js';
+import { cabinFacts } from '../sim/fitting.js';
 import { craftOf } from '../sim/fleet.js';
 import { fillWeek } from '../sim/timetable.js';
 import { advance, startWeek, act, planFor, marketOf } from '../sim/live.js';
 import { airportOf, routeId } from '../sim/demand.js';
-import { marksFor, ratingOf, routeReasons, wholeOf, missed, newRatings, ratedCabins } from '../sim/ratings.js';
+import { comfortMark, marksFor, ratingOf, routeReasons, wholeOf, missed, newRatings, ratedCabins } from '../sim/ratings.js';
 import { DAY, HOUR } from '../sim/clock.js';
 
 const now = Date.UTC(2027, 4, 12, 21), add = (list, value) => list.reduce((n, x) => n + value(x), 0), reload = (s) => JSON.parse(JSON.stringify(s)), today = Math.floor(now / DAY);
@@ -48,4 +49,11 @@ test('every route says what draws people and what loses them', () => {
   const reasons = (times) => routeReasons(world, flying('MEL', 'HBA', 'a220-asp', times).save, now)[0].reasons, usual = reasons(1), dear = reasons(1.3), cheap = reasons(0.8);
   assert.ok(Math.abs(usual.fare - 1) < 0.02); assert.ok(dear.fare < 1 && cheap.fare > 1); assert.equal(dear.time, usual.time); assert.ok(Math.abs(usual.service - 1) < 0.02 && Math.abs(usual.seat - 1) < 1e-9);
   assert.deepEqual(routeReasons(world, bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, now, { economy: world.economy, version: 1 }), world), now), []);
+});
+test('beds beat recliners on long flights, make no difference on short ones, and never lower a mark', () => {
+  const seats = { recliner: { extraComfort: 1.67, lies: 0 }, bed: { extraComfort: 1.51, lies: 1 }, angled: { extraComfort: 1.51, lies: 0.5 } }, mark = (id, hours) => comfortMark(world, { cabins: [{ class: 'business', seats: 16, ...seats[id] }] }, { hours, cabins: [{ id: 'business' }] }, 'business');
+  assert.ok(mark('bed', 9) > mark('recliner', 9) + 0.3); assert.ok(mark('bed', 4.5) > mark('recliner', 4.5)); assert.ok(Math.abs(mark('bed', 1.5) - mark('recliner', 1.5)) < 0.15); assert.ok(mark('angled', 9) > mark('angled', 1.5) && mark('angled', 9) < mark('bed', 9));
+  assert.equal(mark('recliner', 9), mark('recliner', 1.5)); for (let h = 1; h < 16; h++) assert.ok(mark('bed', h + 1) >= mark('bed', h) && mark('bed', h) <= world.ratings.marks);
+  const usual = world.cabin.seats.filter((s) => s.bedLengthM || s.kind === 'angled'); assert.ok(usual.length && usual.every((s) => world.cabin.seatComfort.kinds[s.kind].lies > 0), 'every bed counts as one');
+  const beds = world.cabin.starts.map((s) => cabinFacts(world, s).cabins).flat(); assert.ok(beds.every((c) => c.lies >= 0 && c.lies <= 1) && beds.some((c) => c.lies === 1)); assert.ok(beds.filter((c) => c.class === 'economy').every((c) => c.lies === 0));
 });

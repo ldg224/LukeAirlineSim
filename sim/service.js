@@ -71,8 +71,9 @@ export function cabinEffect(world, profile, kind, at) {
   // Films play on seat screens, or on passengers' own phones.
   const films = curve(rules.library.worth, hours) * care, screens = rules.library.needsScreens.includes(at.screens), level = rules.library.levels[set.library], phones = set.stream ? films * (screens && set.library ? rules.stream.withScreensTimes : rules.stream.worthTimes) : 0;
   also('films', films, screens ? films * level.worthTimes : 0, screens ? level.cost : 0); also('stream', 0, phones, set.stream ? rules.stream.cost : 0);
-  const online = curve(rules.wifi.worth, hours) * care, buyers = Math.max(0, rules.wifi.takers * (rules.sale.demandAtNothing - ((rules.sale.demandAtNothing - 1) * set.wifiPrice) / rules.wifi.price));
-  if (at.wifi) also('wifi', online, set.wifi === 'free' ? online : set.wifi === 'sale' ? online * rules.sale.worthTimes * Math.min(1, rules.wifi.price / set.wifiPrice) : 0, set.wifi === 'free' ? rules.wifi.cost : set.wifi === 'sale' ? buyers * rules.wifi.unitCost : 0, set.wifi === 'sale' ? (buyers * set.wifiPrice) / gst : 0);
+  // Wi-Fi is a treat nobody counts on, so having it never costs a mark. What it adds to the score grows with the flight, and selling it adds only part.
+  const online = curve(rules.wifi.worth, hours) * care, given = !at.wifi || set.wifi === 'none' ? 0 : set.wifi === 'free' ? 1 : rules.sale.worthTimes * Math.min(1, rules.wifi.price / set.wifiPrice), buyers = Math.max(0, rules.wifi.takers * (rules.sale.demandAtNothing - ((rules.sale.demandAtNothing - 1) * set.wifiPrice) / rules.wifi.price));
+  if (at.wifi) also('wifi', 0, online * given, set.wifi === 'free' ? rules.wifi.cost : set.wifi === 'sale' ? buyers * rules.wifi.unitCost : 0, set.wifi === 'sale' ? (buyers * set.wifiPrice) / gst : 0);
   for (const x of rules.airport) { const v = x.worth * care + (mine.posh ? x.posh : 0); also(x.id, v, set[x.id] ? v : 0, set[x.id] ? x.cost : 0); }
   // Bags and seats. A fee brings money in, but people count it when they choose, and some leave the bag at home.
   const { bags, seatFee, feeNotice } = rules, many = curve(bags.takers, hours) * mix('bagTimes'), second = curve(bags.secondWorth, hours) * care, third = bags.thirdWorth * care, notice = curve(feeNotice.byHours, hours) * mix('noticeTimes');
@@ -82,7 +83,7 @@ export function cabinEffect(world, profile, kind, at) {
   for (const [fee, asked, takers, lost, usualFee] of [[profile.bagFee, !set.bags, many, bags.takersLostPerDollar, usual.bagFee], [profile.seatFee, mine.seatFee, seatFee.takers, seatFee.takersLostPerDollar, usual.seatFee]]) if (asked) { fees += (buying(fee, takers, lost) * fee) / gst; burden += felt(fee, takers, lost); spared += felt(usualFee, takers, lost); } else if (takers === many) spared += felt(usualFee, takers, lost);
   // Stairs at the back mean a walk outside, on an aircraft that has a door there.
   if (at.rearDoors) worth -= boardingOf(world, profile).walk * care;
-  return { parts, worth: worth - burden, share: (worth + (spared - burden) * feeNotice.scoreShare) / (ideal + spared * feeNotice.scoreShare), ideal, sell: sellingTimes(world, profile, kind), sold, fees, food: foodCost, other, load: sum(all, 'load'), meals: sum(all, 'meals') };
+  return { parts, worth: worth - burden, share: (worth - online * given + (spared - burden) * feeNotice.scoreShare) / (ideal + spared * feeNotice.scoreShare) + curve(rules.wifi.scoreShare, hours) * given, ideal, sell: sellingTimes(world, profile, kind), sold, fees, food: foodCost, other, load: sum(all, 'load'), meals: sum(all, 'meals') };
 }
 
 // Trolleys have some room to spare, so a little more or less food than usual makes no difference to loading.
