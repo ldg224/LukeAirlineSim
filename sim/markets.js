@@ -1,6 +1,6 @@
 // Every route in the region, to look into before choosing an aircraft: who travels, who flies it already and whether this airline may.
 import { DAY, WEEK, localAt } from './clock.js';
-import { airportOf, rivalFlights, routeId, yearlyPassengers } from './demand.js';
+import { airportOf, isAbroad, rivalFlights, routeId, yearlyPassengers } from './demand.js';
 import { airlinesOn, airlineOf, typeOf } from './airlines.js';
 import { limitFor } from './rights.js';
 import { limitNow } from './living-limits.js';
@@ -13,13 +13,16 @@ import { firstPlanes } from './fleet.js';
 const kept = new WeakMap(), once = (world, key, make) => { if (!kept.has(world.demand)) kept.set(world.demand, new Map()); const mine = kept.get(world.demand); if (!mine.has(key)) mine.set(key, make()); return mine.get(key); };
 const nameOf = (a) => a.city || a.name;
 
-// Pairs of airports that some airline flies today.
-const flownPairs = (world) => once(world, 'flown', () => {
+// Pairs of airports that some airline flies today. Looking at every two airports takes too long for a page, so the game reads them from data/living-routes.json, which tools/living-routes.mjs writes with findFlown.
+const flownPairs = (world) => (world.livingRoutes ? once(world, 'flown', () => world.livingRoutes.routes.split(' ').map((id) => id.split('-'))) : findFlown(world));
+export function findFlown(world) {
   const listed = [...world.routes.routes, ...world.routesOverseas.routes].map((r) => r.between), pairs = new Map([...listed, ...world.flownToday.pairs, ...world.overseasFlownToday.pairs].map((p) => [routeId(...p), p]));
   // Flights inside the other countries aren't listed anywhere, so the busy ones are taken as flown.
   for (const country of new Set(world.airports.map((a) => a.country))) world.airports.filter((a) => a.country === country).forEach((a, i, list) => { for (const b of list.slice(i + 1)) if (!pairs.has(routeId(a.iata, b.iata)) && yearlyPassengers(world, a, b).flown) pairs.set(routeId(a.iata, b.iata), [a.iata, b.iata]); });
+  // Between countries, the ones nobody looked up are taken as flown when enough people would travel.
+  world.airports.forEach((a, i, list) => { for (const b of list.slice(i + 1)) if (isAbroad(world, a, b) && !pairs.has(routeId(a.iata, b.iata)) && yearlyPassengers(world, a, b).flown) pairs.set(routeId(a.iata, b.iata), [a.iata, b.iata]); });
   return [...pairs.values()];
-});
+}
 
 // Routes from one airport, or every route someone flies in the real world when from is null. Each route starts at that airport, or at home, or is in order of name.
 const pairsFrom = (world, home, from) => once(world, `${home}>${from}`, () => {
