@@ -36,7 +36,9 @@ export function foundAirline(input, now, { economy, version, living, players, ai
     version,
     foundedAt: now,
     lastOpenedAt: now,
-    airline: { name: input.name.trim(), iata: input.iata, icao: input.icao, home: input.home, colour: input.colour },
+    airline: { name: input.name.trim(), iata: input.iata, icao: input.icao, home: input.home, colour: input.colour, ...(input.logo && { logo: input.logo }) },
+    // A logo only counts beside what the player has set for the airline (sim/systems/company.js).
+    ...(input.logo && { company: {} }),
     cash: economy.startingCash,
     currency: economy.currency,
     nextCabinId: 1,

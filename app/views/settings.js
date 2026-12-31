@@ -2,7 +2,7 @@
 import { esc, icon, pageHead, placeName } from '../dom.js';
 import { backupOf, openBackup, wrongBackup } from '../sisters.js';
 import { segment } from '../money.js';
-import { smallPicture } from '../pictures.js';
+import { keepLogo as saveLogo, logoFrom, uploadLogo } from '../your-logo.js';
 import { tail } from '../tail.js';
 import { bindPicker, searchAirports } from '../picker.js';
 import { checkFounding, checkTaken } from '../../sim/airline.js';
@@ -44,10 +44,10 @@ export function show(root, ctx) {
     Object.assign(a, next, { name: next.name.trim() }); mineNow.about = about; keep(); redraw(); notice('Changes saved.');
   };
   // The logo is saved as it is chosen. Only its own row is drawn again, so a name that is typed but not saved stays there.
-  const logoRow = $('[data-logo-now]'), drawLogo = () => { const { logo } = save.airline; logoRow.innerHTML = `${tail(save.airline)}<p class="actions"><label class="button">${icon('upload')}${logo ? 'Upload New Logo' : 'Upload Logo'}<input type="file" accept="image/*" class="only-read" data-logo></label>${logo ? '<button type="button" class="button" data-no-logo>Remove Logo</button>' : ''}</p>`; };
-  const keepLogo = (picture) => { const { problem } = ctx.act('company', (_, all) => { const { logo, ...rest } = all.airline; all.airline = picture ? { ...rest, logo: picture } : rest; }); if (problem) return; a = save.airline; mineNow = save.company; drawLogo(); logoRow.querySelector('[data-logo]').focus({ preventScroll: true }); notice(picture ? 'Your logo has been saved.' : 'Your logo has been removed.'); };
+  const logoRow = $('[data-logo-now]'), drawLogo = () => { const { logo } = save.airline; logoRow.innerHTML = `${tail(save.airline)}<p class="actions">${uploadLogo(logo)}${logo ? '<button type="button" class="button" data-no-logo>Remove Logo</button>' : ''}</p>`; };
+  const keepLogo = (picture) => { if (!saveLogo(ctx, picture)) return; a = save.airline; mineNow = save.company; drawLogo(); logoRow.querySelector('[data-logo]').focus({ preventScroll: true }); };
   logoRow.onclick = (e) => { if (e.target.closest('[data-no-logo]')) keepLogo(null); };
-  logoRow.onchange = async (e) => { const [file] = e.target.files; e.target.value = ''; if (!file) return; const picture = await smallPicture(file, { px: own.logoPx, most: own.logoMost, quality: own.logoQuality }); if (!root.contains(logoRow)) return; if (picture) keepLogo(picture); else notice('That picture could not be used. Try a PNG or JPG.'); }; drawLogo();
+  logoRow.onchange = async (e) => { const picture = await logoFrom(ctx, e.target); if (picture && root.contains(logoRow)) keepLogo(picture); }; drawLogo();
   const set = (change, said) => { const { problem } = ctx.act('company', change); if (problem) return problem; const { scrollY: top } = window, { id } = document.activeElement; redraw(); scrollTo(0, top); if (id) document.getElementById(id)?.focus({ preventScroll: true }); if (said) notice(said); return null; };
   root.querySelectorAll('[data-agents]').forEach((b) => { b.onclick = () => set((mine) => { mine.noAgents = b.dataset.agents === 'no'; }, b.dataset.agents === 'no' ? 'You sell your own tickets now.' : 'Travel agents sell your tickets now.'); });
 

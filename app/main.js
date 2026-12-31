@@ -37,6 +37,7 @@ import { askProblem, learnDeals } from '../sim/systems/deals.js';
 import { learn as learnAllies } from '../sim/systems/alliance.js';
 import { facesIn, idFor, inShared, meet, metBy } from '../sim/players.js';
 import { tapNotes } from './tap-notes.js';
+import { askForLogo } from './your-logo.js';
 import { watchForNewer } from './newer.js';
 import { clock as serverClock } from './online/clock.js';
 
@@ -280,7 +281,7 @@ try {
   if (save) { catchUp(true); await settle(); hearAgreements(); }
   await Promise.all([...new Set([pagesIn(world.menu)[0], address()[0]].map((p) => p.page))].map(fetchPage));
   draw();
-  tell();
+  tell(); askForLogo(context(), () => draw());
   // Saving a big airline takes a moment, so the page is shown first. Closing the game before then loses nothing: it is worked out again.
   if (save) setTimeout(() => { keep(true); markSeen(); }, world.settings.ui.settleMs);
   setInterval(() => { if (following) return; if (players && serverClock.isApart(online.clockApartMs)) players.look(); if (save && isLong(save.advancedTo)) wake(); else catchUp(); markSeen(); }, world.settings.ui.dashboardRefreshMs);

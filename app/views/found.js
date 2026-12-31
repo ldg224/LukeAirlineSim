@@ -1,6 +1,8 @@
 // The first screen: name the airline, give it codes and choose its home airport.
 import { esc, photo, icon, logo, placeName } from '../dom.js';
 import { bindPicker, searchAirports } from '../picker.js';
+import { tail } from '../tail.js';
+import { LATER, logoFrom, uploadLogo } from '../your-logo.js';
 import { openBackup, wrongBackup } from '../sisters.js';
 import { mayLiveIn } from '../../sim/systems/sisters.js';
 import { checkFounding, checkTaken, foundAirline } from '../../sim/airline.js';
@@ -13,7 +15,7 @@ export function showFounding(root, { world, now, takeNames, replaceSave, startAi
   const { leastMove } = world.sisters, mayLive = (a) => !parent || mayLiveIn(world, parent.airline.home, a.iata), family = parent ? [parent.airline, ...parent.sisters.others] : [], same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
   const ours = (input) => Object.fromEntries(['name', 'iata', 'icao'].flatMap((key) => (input[key] && family.some((x) => same(x[key], input[key])) ? [[key, 'One of your airlines has this already.']] : [])));
   const amountNow = () => Math.round(Number(root.querySelector('#amount')?.value)), amountWrong = () => { if (!parent) return ''; const n = amountNow(); return !(n >= leastMove) ? `Move ${fmt.money(leastMove)} or more.` : n > parent.cash ? `${parent.airline.name} has ${fmt.money(parent.cash)}.` : ''; };
-  const rules = world.founding, input = { name: '', iata: '', icao: '', home: '', colour: rules.colour }, ids = ['name', 'iata', 'icao', 'home'];
+  const rules = world.founding, input = { name: '', iata: '', icao: '', home: '', colour: rules.colour }, ids = ['name', 'iata', 'icao', 'logo', 'home']; let later = false;
   const field = (id, label, hint, extra) => `<div class="field"><label for="${id}">${label}</label>${extra}<p class="hint" id="${id}-hint">${hint}</p><p class="problem" id="${id}-problem"></p></div>`;
   const free = (id) => `<span class="found-codes" data-free="${id}"></span>`, areas = rules.homes.areas.filter((x) => homesFor(world, x.name).some((y) => mayLive(y.airport))), first = typeFacts(world, rules.firstTypes[0]); let area = areas[0].name;
   root.innerHTML = `<main class="found">${photo(world.photos[rules.photo], 'found-photo')}
@@ -22,6 +24,7 @@ export function showFounding(root, { world, now, takeNames, replaceSave, startAi
     ${field('name', 'Airline Name', 'You can change this later.', `<input id="name" autocomplete="off" maxlength="${rules.name.max}" aria-describedby="name-hint name-problem">`)}
     <div class="field-row">${field('iata', 'Flight Code', `${fmt.whole(rules.iataLength)} characters, used in flight numbers<span data-example></span>.`, `<input id="iata" class="code-input" autocomplete="off" maxlength="${rules.iataLength}" aria-describedby="iata-hint iata-problem">${free('iata')}`)}
     ${field('icao', 'Radio Code', `${fmt.whole(rules.icaoLength)} letters, used by air traffic control.`, `<input id="icao" class="code-input" autocomplete="off" maxlength="${rules.icaoLength}" aria-describedby="icao-hint icao-problem">${free('icao')}`)}</div>
+    <div class="field found-logo" role="group" aria-labelledby="logo-title"><b id="logo-title">Airline Logo</b><div data-logo-now></div><p class="hint">Every player sees it beside your name. A square picture with a clear background looks best.</p><p class="problem" id="logo-problem"></p></div>
     ${field('home', 'Home Airport', 'Search by city, airport, country or code.', `<div class="picker search">${icon('search')}<input id="home" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="home-list" aria-describedby="home-hint home-problem"><ul id="home-list" role="listbox" aria-label="Matching airports" hidden></ul></div>`)}
     <section class="found-homes"><h2>Good Places to Start</h2><div class="segment" role="group" aria-label="Part of the world">${areas.map((x) => `<button type="button" data-area="${esc(x.name)}">${esc(x.name)}</button>`).join('')}</div><div class="found-cards" data-homes></div><p class="hint">Routes one ${esc(first.name)} could fill with a flight a day each way${world.living.on ? ' from the first day' : ', beside the airlines there now'}. Estimates. <span data-weekly></span></p></section>
     ${parent ? field('amount', 'Money to Move Across', `It comes from ${esc(parent.airline.name)}, which has ${fmt.money(parent.cash)}. You can move more later.`, `<input id="amount" type="number" inputmode="numeric" min="${leastMove}" value="${leastMove}" aria-describedby="amount-hint amount-problem">`) : ''}<div class="found-go"><button class="button is-main" type="submit">${parent ? 'Start This Airline' : `Start with ${fmt.money(world.economy.startingCash)}`}</button></div>
@@ -31,10 +34,14 @@ export function showFounding(root, { world, now, takeNames, replaceSave, startAi
   let tried = false; const lost = {};
   const check = () => {
     // Something another airline has is said at once. The rest waits until the player tries to start.
-    const taken = { ...Object.fromEntries(Object.entries(lost).filter(([id, was]) => was === input[id]).map(([id]) => [id, 'Another player has just taken this. Choose another.'])), ...checkTaken(world, input), ...ours(input) }, problems = { ...checkFounding(input, rules, world.airports), ...taken }, shown = tried ? problems : taken;
+    const taken = { ...Object.fromEntries(Object.entries(lost).filter(([id, was]) => was === input[id]).map(([id]) => [id, 'Another player has just taken this. Choose another.'])), ...checkTaken(world, input), ...ours(input) }, problems = { ...checkFounding(input, rules, world.airports), ...(input.logo || later ? {} : { logo: `Upload a logo, or press ${LATER}.` }), ...taken }, shown = tried ? problems : taken;
     for (const id of ids) { $(`#${id}-problem`).textContent = shown[id] ?? ''; $(`#${id}`).setAttribute('aria-invalid', Boolean(shown[id])); }
     $('[data-example]').textContent = input.iata.length === rules.iataLength ? `, such as ${input.iata} ${world.flying.firstNumber}` : ''; if (parent) { const wrong = amountWrong(); $('#amount-problem').textContent = wrong; $('#amount').setAttribute('aria-invalid', Boolean(wrong)); } return problems;
   };
+  // A logo is needed, unless the player asks to be reminded the next time the game is opened (app/your-logo.js).
+  const logoRow = $('[data-logo-now]'), drawLogo = (at) => { logoRow.innerHTML = `${input.logo ? tail(input) : ''}<p class="actions">${uploadLogo(input.logo)}${input.logo ? '' : `<button type="button" class="button" data-later aria-pressed="${later}">${icon('check')}${LATER}</button>`}</p>`; logoRow.querySelector('input').id = 'logo'; logoRow.querySelector('input').setAttribute('aria-describedby', 'logo-problem'); if (at) logoRow.querySelector(at).focus({ preventScroll: true }); };
+  logoRow.onclick = (e) => { if (e.target.closest('[data-later]')) { later = !later; drawLogo('[data-later]'); check(); } };
+  logoRow.onchange = async (e) => { const picture = await logoFrom({ world, notice }, e.target); if (picture && root.contains(logoRow)) { input.logo = picture; drawLogo('input'); check(); } }; drawLogo();
   // Codes follow the name until the player writes their own. More shows the next few.
   const own = { iata: false, icao: false }, from = { iata: 0, icao: 0 };
   const offer = (id) => {
