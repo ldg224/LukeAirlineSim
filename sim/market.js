@@ -57,7 +57,7 @@ export function newAt(world, type, price, level) { const weekly = rentOf(world, 
 export const newRent = (world, save, type) => newAt(world, type, marketOf(world, type).newPrice, levelOf(world, save)).weekly;
 
 // --- The list ---
-const lettersUsed = (world, save) => new Set([...save.fleet, ...(save.orders?.waiting ?? []), ...save.market.list, ...airlinesNow(world, save).flatMap((id) => planesOf(world, save, id))].map((a) => a.registration));
+const lettersUsed = (world, save) => new Set([...save.fleet, ...(save.orders?.waiting ?? []), ...save.market.list, ...airlinesNow(world, save).flatMap((id) => planesOf(world, save, id)), ...Object.values(save.living?.guests ?? {}).flatMap((x) => x.planes)].map((a) => a.registration));
 // A registration nobody has, from the country an airport is in.
 export function freshLetters(world, save, iata, name) {
   const { alphabet, letters, prefixes } = world.registrations, used = lettersUsed(world, save), all = alphabet.length ** letters, from = Math.floor(luck(world, save, `${name}:letters`) * all);
@@ -181,7 +181,7 @@ export function settle(world, save, day, can = () => true, ask = offersFrom) {
     return { listing: x, winner: null, offers: [...others, ...(yours && x.by !== YOU && !waits(YOU) ? [{ airline: YOU, kind: yours.kind, amount: yours.amount, design: yours.design }] : [])].map((o) => ({ ...o, level: levelOfOffer(world, x, o), beside: (levelOfOffer(world, x, o) * x.weekly) / asNew(world, x.type), draw: luck(world, save, `${x.id}:${day}:${o.airline}`) })) };
   });
   for (const { of, offer } of all.flatMap((of) => of.offers.map((offer) => ({ of, offer }))).sort((a, b) => b.offer.beside - a.offer.beside || b.offer.draw - a.offer.draw || a.of.listing.id - b.of.listing.id)) {
-    if (of.winner || (won.get(offer.airline) ?? 0) >= wins) continue; if (offer.airline === YOU && !can(of.listing, offer)) { of.short = true; continue; }
+    if (of.winner || (won.get(offer.airline) ?? 0) >= Math.min(wins, roomFor(save, offer.airline))) continue; if (offer.airline === YOU && !can(of.listing, offer)) { of.short = true; continue; }
     of.winner = offer; won.set(offer.airline, (won.get(offer.airline) ?? 0) + 1);
   }
   return all;
@@ -194,6 +194,8 @@ function nextFrom(world, save, airline, type, day) { const gap = gapOf(world, ty
 // Days until the maker could hand over the next one of a type.
 export const waitFor = (world, save, airline, type, day) => nextFrom(world, save, airline, type, day).dueDay - day;
 export const onOrder = (save, airline) => (airline === YOU ? save.orders.waiting.length : save.market.makers.filter((m) => m.airline === airline).length);
+// How many more aircraft an airline may have, counting what it has ordered. Only the computer airlines among real players have a limit (living.most, from sim/computers.js).
+export const roomFor = (save, airline) => (save.living?.most?.[airline] === undefined ? Infinity : save.living.most[airline] - (save.living.airlines[airline]?.planes.length ?? 0) - onOrder(save, airline));
 // For the airlines that run themselves. The player orders on the Order New page.
 export function orderNew(world, save, { airline, type, day }) {
   const facts = typeOfId(world, type); if (facts.noLongerMade || facts.left) return { problem: 'type' };

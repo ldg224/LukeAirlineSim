@@ -1,15 +1,21 @@
 {
-  "about": "Computer airlines among real players. They are the same for everybody: a job online runs them and puts each on a card of its own, under account, which nobody can sign in as. id is the airline in data/airlines.json, whose name, colours and livery it has. They compete for passengers, and take no part in the season, alliances, contracts or aircraft deals.",
+  "about": "Computer airlines among real players. They are the same for everybody: a job online runs them and puts each on a card of its own, under account, which nobody can sign in as. id is the airline in data/airlines.json, whose name, colours and livery it has. They compete for passengers, and take no part in the season, alliances, contracts or aircraft deals. One with a home of its own here is based there instead of where data/airlines.json has it, with nations for where it may fly from, bases for its other airports, the one that matters most first, and why for its story. Until its home is in data/airports.json it stays where it was.",
+  "estimate": ["size"],
   "label": "Computer Airline",
+  "size": {
+    "about": "How many aircraft each may have. The middle one is taken of how many every real player's airline with flights has, times times, and up to half of spread more or less for each airline, by its own luck. Where fewer than enough real airlines fly, the missing ones count as having usual aircraft, so one big player doesn't decide it alone. Never fewer than least. One with more gives back an aircraft a week",
+    "enough": 5, "usual": 3, "times": 1, "spread": 0.6, "least": 2
+  },
+  "watcher": { "about": "The airline with no aircraft whose eyes the job looks through. Days begin at midnight at its home. It is never on a card, and nobody sees it", "name": "Watcher", "iata": "0W", "icao": "WTX", "home": "MEL", "colour": "#07402f" },
   "airlines": [
     { "id": "bluegum", "account": "computerbluegum" },
-    { "id": "swift-coast", "account": "computerswiftcoast" },
-    { "id": "longreach", "account": "computerlongreach" },
-    { "id": "lantern", "account": "computerlantern" },
-    { "id": "swell", "account": "computerswell" },
+    { "id": "swift-coast", "account": "computerswiftcoast", "home": "LHR", "nations": ["GB"], "bases": ["LHR", "LGW", "MAN", "EDI"], "why": "Named after a small, bright parrot that always flies in a crowd. It wants to be the easiest airline to spot in a grey London sky." },
+    { "id": "longreach", "account": "computerlongreach", "home": "JFK", "nations": ["US"], "bases": ["JFK", "BOS", "ORD", "MIA", "MCO"], "why": "Its founder came to New York from Brisbane with a saying from home: everyone deserves a fair go, and a decent seat at a decent price." },
+    { "id": "lantern", "account": "computerlantern", "home": "HND", "nations": ["JP"], "bases": ["HND", "KIX", "CTS", "FUK", "OKA"], "why": "Paper lanterns light the streets of Japan on summer nights. The founder wanted people to feel as welcome on board." },
+    { "id": "swell", "account": "computerswell", "home": "LAX", "nations": ["US"], "bases": ["LAX", "HNL", "SFO", "SEA"], "why": "Fly west from Los Angeles over the Pacific and you land a day later than you left. The date line on the map gave it its name." },
     { "id": "straits", "account": "computerstraits" },
-    { "id": "melintas", "account": "computermelintas" },
-    { "id": "andaman", "account": "computerandaman" },
+    { "id": "melintas", "account": "computermelintas", "home": "GRU", "nations": ["BR"], "bases": ["GRU", "GIG", "BSB", "CGH"], "why": "Three Kusuma brothers settled in São Paulo, and each wanted the airline named after himself. The surname settled it." },
+    { "id": "andaman", "account": "computerandaman", "home": "DXB", "nations": ["AE"], "bases": ["DXB", "AUH", "SHJ"], "why": "Every fare ends in 99 dirhams, so nobody has to wonder what a ticket will cost." },
     { "id": "selaras", "account": "computerselaras" }
   ]
 }

@@ -19,6 +19,8 @@ import { swayOf } from './systems.js';
 export const YOU = 'you', WAYS = 2;
 // Whether the other airlines are real players' (sim/players.js), and don't run themselves.
 export const inShared = (save) => Boolean(save?.living?.shared);
+// Where real players and the airlines that run themselves share the sky (sim/computers.js), living.guests has the players', as sim/players.js has them. The others compete with them and never run them.
+export const whoIs = (living, id) => living.airlines[id] ?? living.guests?.[id];
 const add = (list, value) => { let sum = 0; for (const x of list) sum += value(x); return sum; }, clamp = (n, from, until) => Math.min(until, Math.max(from, n));
 export const luck = (world, save, name) => chance(`${save.seed}:living:${name}`, world.chance);
 // The moment a day starts, as far as prices go.
@@ -28,7 +30,7 @@ export const momentOn = (day) => day * DAY;
 const facts = new WeakMap();
 export function aboutAirline(world, id) {
   if (!facts.has(world.airlines)) facts.set(world.airlines, new Map()); const known = facts.get(world.airlines); if (known.has(id)) return known.get(id);
-  const x = world.airlines.airlines.find((a) => a.id === id), { byKind, spread, styles } = world.living.dials, { from } = routesOf(world), dials = Object.fromEntries(Object.entries(byKind[x.kind]).map(([name, usual]) => [name, x.dials?.[name] ?? clamp(Math.round(usual + spread * (chance(`${id}:${name}`, world.chance) - 1 / 2)), 0, 100)]));
+  const x = world.airlines.airlines.find((a) => a.id === id) ?? world.airlines.guests.find((a) => a.id === id), { byKind, spread, styles } = world.living.dials, { from } = routesOf(world), dials = Object.fromEntries(Object.entries(byKind[x.kind]).map(([name, usual]) => [name, x.dials?.[name] ?? clamp(Math.round(usual + spread * (chance(`${id}:${name}`, world.chance) - 1 / 2)), 0, 100)]));
   const bases = [x.home, ...Object.entries(x.bases).sort((a, b) => b[1] - a[1]).map(([iata]) => iata).filter((iata) => iata !== x.home)].filter((iata) => from.has(iata)), nation = (c) => world.rights.countryFor[c] ?? c;
   const about = { id, home: x.home, kind: x.kind, nations: new Set(x.nations.map(nation)), bases, types: new Set(x.types), ...dials, style: styles.find((s) => dials[s.dial] >= s.from)?.style ?? world.service.usual };
   known.set(id, about); return about;
@@ -56,6 +58,8 @@ export function skiesOf(world, save) {
   // Once everybody's flights are in place, because some of them are flown for another airline.
   if (living.shared) for (const [id, a] of Object.entries(living.airlines)) for (const { route, plane, flights } of a.byYou ?? []) { const r = routeCalled(world, route), kind = kindOf(world, plane), here = skies.on.get(r.n) ?? skies.on.set(r.n, new Map()).get(r.n), row = here.get(id) ?? here.set(id, { id, flights: 0, kinds: new Map() }).get(id); row.flights += flights; row.kinds.set(kind.key, { kind, flights: (row.kinds.get(kind.key)?.flights ?? 0) + flights }); }
   if (living.shared) for (const [id, a] of Object.entries(living.airlines)) for (const [route, { pull, seats }] of Object.entries(a.routes)) Object.assign(skies.on.get(routeCalled(world, route)?.n)?.get(id) ?? {}, { pull, seats });
+  for (const [id, a] of Object.entries(living.guests ?? {})) for (const plane of a.planes) placeLegs(world, skies, id, plane, living.guests);
+  for (const [id, a] of Object.entries(living.guests ?? {})) for (const [route, { pull, seats }] of Object.entries(a.routes)) Object.assign(skies.on.get(routeCalled(world, route)?.n)?.get(id) ?? {}, { pull, seats });
   return skies;
 }
 // The ends of a route where every landing and take-off on it needs a slot.
@@ -128,7 +132,7 @@ export function backOn(world, living, r, day = living.day) {
 export function pullOf(world, kind, r, style, fare, usual) {
   const { appeal, demand } = world; return demand.rivals.usualTimes * (usual / Math.max(fare - classesOn(world, kind, r, style).worth, fare * demand.leastFeltShare)) ** appeal.farePower;
 }
-export const fareOf = (living, id, r) => living.airlines[id].routes[r.id]?.fare ?? 100;
+export const fareOf = (living, id, r) => whoIs(living, id).routes[r.id]?.fare ?? 100;
 // Everyone else on a route: how strongly they draw people, how many seats they have and how many flights they make in a week. The player is one of them, unless it is the player who asks.
 export function othersOn(world, save, r, id, day) {
   const usual = usualFare(world, r, momentOn(day)), here = skiesOf(world, save).on.get(r.n), you = id === YOU ? null : yourFlights(world, save, day).get(r.n), all = { pull: you?.pull ?? 0, seats: you?.seats ?? 0, flights: you?.flights ?? 0, lowest: you?.percent ?? Infinity, who: you ? YOU : null };
@@ -160,7 +164,7 @@ export function weekForAll(world, save, day) {
   const { living } = save, at = momentOn(day), skies = skiesOf(world, save), per = new Map(), airlines = new Map(), filled = new Map();
   for (const [n, here] of skies.on) {
     const r = routesOf(world).routes[n], people = r.people * backOn(world, living, r, day), fill = new Map(); filled.set(n, fill);
-    for (const row of here.values()) { const x = weekOn(world, { r, people, kinds: [...row.kinds.values()], others: othersOn(world, save, r, row.id, day), percent: fareOf(living, row.id, r), style: aboutAirline(world, row.id).style, at }); fill.set(row.id, Math.round((100 * x.sold) / x.seats)); per.set(`${row.id} ${n}`, x); }
+    for (const row of here.values()) { if (!living.airlines[row.id]) continue; const x = weekOn(world, { r, people, kinds: [...row.kinds.values()], others: othersOn(world, save, r, row.id, day), percent: fareOf(living, row.id, r), style: aboutAirline(world, row.id).style, at }); fill.set(row.id, Math.round((100 * x.sold) / x.seats)); per.set(`${row.id} ${n}`, x); }
   }
   for (const [id, a] of Object.entries(living.airlines)) {
     const places = new Set(), { style } = aboutAirline(world, id); let people = 0;
