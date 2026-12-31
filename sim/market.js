@@ -112,7 +112,7 @@ export function comeBack(world, save, day) {
   const { aWeek, stopAt } = world.market.back, mine = save.market; if (isFirstWeek(world, save, day)) return;
   for (let n = countOn(world, save, aWeek, day, 'back'); n > 0; n--) {
     if (mine.short) { mine.short -= 1; continue; } if (mine.list.filter((x) => x.by !== YOU).length >= stopAt) return;
-    const name = `back:${mine.next}`, { id: type, facts } = pick(mixOf(world), luck(world, save, `${name}:type`)), places = parkingFor(world, facts);
+    const name = `back:${mine.next}`, { id: type, facts } = pick(mixOf(world), luck(world, save, `${name}:type`)), places = parkingFor(world, facts, day);
     comesBack(world, save, { type, at: places[Math.floor(luck(world, save, `${name}:at`) * places.length)].iata, day, name, because: { id: 'back' } });
   }
 }

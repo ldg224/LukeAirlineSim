@@ -65,3 +65,7 @@ test('one that was claimed and never bought is still there for whoever claimed i
   assert.ok(!await b.take(x, 'b-1')); await a.giveBack(x); assert.ok(await b.take(x, 'b-1'));
 });
 test('without a connection nothing is taken', async () => { const store = makeStore(), a = makeClaims({ world: base, cloud: store.for('a'), now: () => T }); store.breaks(true); await assert.rejects(a.take(onSale(base, T)[0], 'a-1'), /No connection/); assert.equal(store.docs.size, 0); });
+test('new airports are parking places only for aircraft that come up for sale from the day the world opens', async () => {
+  const { parkingFor } = await import('../sim/aircraft-market.js'), { json, world: w } = await import('./load.js'), { parkedIn, everywhereFrom } = json('data/orders.json').used, first = Date.parse(everywhereFrom) / 864e5, facts = { runwayM: 1500 }, countries = (day) => new Set(parkingFor(w, facts, day).map((a) => a.country));
+  assert.ok([...countries(first - 1)].every((c) => parkedIn.includes(c))); assert.ok([...countries(first)].some((c) => !parkedIn.includes(c)));
+});

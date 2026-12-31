@@ -43,14 +43,15 @@ export const enginesAdd = (world, type, years, setYears) => (setYears === null ?
 export const rentOf = (world, type, value, years, times = 1) => hundreds((value * curve(world.orders.rentByAge, years) * marketOf(world, type).rentTimes * times * world.orders.monthsAYear * weekMs(world)) / yearMs(world));
 
 // Where a used aircraft can be parked. Which one is picked goes by its place in this list, so adding to the list would move aircraft that are for sale now.
-export const parkingFor = (world, { runwayM }) => world.airports.filter((a) => world.orders.used.parkedIn.includes(a.country) && world.orders.used.airportSizes.includes(a.size) && a.runways.some((r) => r.lengthM >= runwayM));
+// From one day on it is everywhere, for every aircraft that comes up for sale after it.
+export const parkingFor = (world, { runwayM }, day) => world.airports.filter((a) => (day >= Date.parse(world.orders.used.everywhereFrom) / DAY || world.orders.used.parkedIn.includes(a.country)) && world.orders.used.airportSizes.includes(a.size) && a.runways.some((r) => r.lengthM >= runwayM));
 // The used aircraft offered on one day. Nothing about them is saved: each place on the market fills again by itself, so the same airline always sees the same aircraft on the same day.
 let kept = null;
 function listed(world, seed, day) {
   if (kept?.world === world && kept.seed === seed && kept.day === day) return kept.list;
   const { used, lessors, heavyCheck } = world.orders, changed = world.maintenance.engines.used, between = ([from, to], share) => from + (to - from) * share, years = yearMs(world), list = [];
   for (const { id: type, listings, engines } of world.aircraftMarket.types) {
-    const facts = find(world.aircraftTypes.types, type), { body } = facts, cabins = world.cabin.starts.filter((s) => s.aircraft === type), places = parkingFor(world, facts);
+    const facts = find(world.aircraftTypes.types, type), { body } = facts, cabins = world.cabin.starts.filter((s) => s.aircraft === type), places = parkingFor(world, facts, day);
     if (!facts.inService || facts.left || !cabins.length) continue;
     for (let place = 0; place < listings; place++) {
       const luck = (what) => chance(`${seed}:used:${type}:${place}:${what}`, world.chance), days = Math.round(between(used.listedDays, luck('days'))), early = Math.floor(days * luck('start')), turn = Math.floor((day + early) / days), from = turn * days - early, since = from * DAY;
