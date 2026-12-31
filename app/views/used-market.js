@@ -6,7 +6,7 @@ import { marketOf, rentOver, stillMade, usedOn, usedTerms, yearMs } from '../../
 import { checkCost } from '../../sim/maintenance.js';
 import { longEnough } from '../../sim/live.js';
 import { goodFirst, neverFlown, readyFrom } from '../../sim/first-aircraft.js';
-import { fuelStops, soonAt } from '../week.js';
+import { fliesFar, fuelStops, soonAt } from '../week.js';
 import { pictureOfType } from '../aircraft-picture.js';
 import { showAuctions } from './auctions.js';
 import { typeFacts } from '../../sim/fleet.js';
@@ -15,12 +15,12 @@ import { showMarket } from './market.js';
 import { cabinsFor, cabinStep, layoutName, openBuilder, pickedFor, seatsIn, showChosen } from '../cabin-choice.js';
 import { sameCabin } from '../../sim/fitting.js';
 import { wearName, wearOf } from '../../sim/cabin-care.js';
-import { checkRegistration, nextLetters, planeFrom, refitUsed, takeSeveral, takeUsed } from '../../sim/systems/orders.js';
+import { checkRegistration, nextLetters, planeFrom, rangesOf, refitUsed, takeSeveral, takeUsed } from '../../sim/systems/orders.js';
 
 export const styles = ['aircraft-market.tokens', 'aircraft-market', 'plane.tokens', 'plane', 'aircraft-picture', 'used-market.tokens', 'used-market'];
 export const needs = ['planes'];
 const nothing = () => ({ words: '', body: '', age: '', condition: '', maker: '', away: '' }), asked = { ...nothing(), finance: 'lease', years: null, sort: 'type', more: false }, taking = new Map(), SEVERAL = 'several-', unfolded = new Set();
-const SORTS = { type: ['Type', (a, b) => a.facts.name.localeCompare(b.facts.name)], price: ['Lowest Price', null], age: ['Newest', (a, b) => a.years - b.years], condition: ['Best Condition', (a, b) => b.condition - a.condition], close: ['Closest', (a, b) => a.awayKm - b.awayKm] };
+const SORTS = { type: ['Type', (a, b) => a.facts.name.localeCompare(b.facts.name)], price: ['Lowest Price', null], age: ['Newest', (a, b) => a.years - b.years], condition: ['Best Condition', (a, b) => b.condition - a.condition], close: ['Closest', (a, b) => a.awayKm - b.awayKm], least: ['Range, Most Seats', (a, b) => b.ranges.least - a.ranges.least], flies: ['Range, As It Is', (a, b) => b.ranges.now - a.ranges.now] };
 
 export function show(root, ctx, id, ...rest) {
   if (isLiving(ctx.save)) return showMarket(root, ctx, id);
@@ -28,7 +28,7 @@ export function show(root, ctx, id, ...rest) {
   const { world, save, fmt, home } = ctx, rules = world.orders; asked.years ??= rules.leaseUsed.usual;
   const at = (iata) => world.airports.find((a) => a.iata === iata), stations = [...new Set([home.iata, ...save.routes.flatMap((r) => r.ends)])].map(at);
   // Each listing with the closest airport the airline already flies to, and whether its big check is close.
-  const all = usedOn(world, save, ctx.now()).map((x) => { const spot = at(x.at), [near, awayKm] = stations.map((a) => [a, distanceKm(spot, a, world.astronomy)]).sort((a, b) => a[1] - b[1])[0]; return { ...x, near, awayKm, soon: x.checkDue - ctx.now() < rules.used.checkSoonYears * yearMs(world) }; }), open = all.find((x) => x.id === id);
+  const all = usedOn(world, save, ctx.now()).map((x) => { const spot = at(x.at), [near, awayKm] = stations.map((a) => [a, distanceKm(spot, a, world.astronomy)]).sort((a, b) => a[1] - b[1])[0]; let far; return { ...x, near, awayKm, get ranges() { return (far ??= rangesOf(world, x)); }, soon: x.checkDue - ctx.now() < rules.used.checkSoonYears * yearMs(world) }; }), open = all.find((x) => x.id === id);
   const priceOf = (x) => (asked.finance === 'buy' ? x.value : usedTerms(world, x).find((t) => t.years === asked.years).weekly), years = (n) => (n < 1 ? 'Under 1 year' : fmt.count(Math.floor(n), 'year', 'years')), look = (x) => { const [good, fair] = rules.used.conditionLooks; return x.condition >= good ? 'is-good' : x.condition >= fair ? 'is-warn' : 'is-bad'; };
   const condition = (x) => `<span class="am-condition"><span class="meter ${look(x)}"><i style="--v:${x.condition}"></i></span><b>${fmt.percent(x.condition)}</b></span>`;
   const awayOf = (x) => (x.awayKm < 1 ? (x.near === home ? 'Your home airport' : 'You fly here') : `${fmt.km(x.awayKm)} from ${esc(placeName(x.near))}`), checkOf = (x) => `<b class="${x.soon ? 'bad' : ''}">${fmt.date(x.checkDue, 'UTC').split(' ').slice(-2).join(' ')}</b>`, rents = save.fleet.reduce((n, a) => n + a.weekly, 0);
@@ -66,7 +66,7 @@ export function show(root, ctx, id, ...rest) {
         <div class="am-more" id="am-more">${pick('maker', 'Maker', 'Any Maker', makers.map((m) => [m, m]))}${pick('age', 'Age', 'Any Age', rules.used.ages.map((n) => [n, `Up to ${fmt.count(n, 'Year', 'Years')}`]))}${pick('condition', 'Condition', 'Any Condition', rules.used.conditions.map((n) => [n, `${fmt.percent(n)} or Better`]))}${pick('away', 'Near an Airport You Use', 'Any Distance', rules.used.distancesKm.map((n) => [n, `Within ${fmt.km(n)}`]))}</div></section>
       <p class="dim" data-found aria-live="polite"></p><section class="card am-used is-timed" data-list></section><p class="hint">These listings are invented for the game. Prices are estimates made from published valuations.</p></div>`;
     const $ = (s) => root.querySelector(s);
-    const row = (x) => `<li><a href="#used-market/${esc(x.id)}"><span class="am-name"><b>${asked.sort === 'type' ? years(x.years) : esc(x.facts.name)}</b><small>${asked.sort === 'type' ? `${x.engineBuilt ? `Engines ${years(x.engineYears)}` : `Built ${fmt.date(x.built, 'UTC').split(' ').at(-1)}`}` : years(x.years)}</small></span>${condition(x)}<span class="am-at"><b>${esc(placeName(at(x.at)))}</b><small>${awayOf(x)}</small></span>${readyCell(x)}<span class="am-check">${checkOf(x)}<small class="${x.soon ? '' : 'am-unit'}">${x.soon ? 'Big check soon' : 'Next big check'}</small></span><span class="am-money"><b>${fmt.money(priceOf(x))}</b><small class="am-unit">${asked.finance === 'buy' ? 'to buy' : 'a week'}</small></span></a></li>`;
+    const row = (x) => `<li><a href="#used-market/${esc(x.id)}"><span class="am-name"><b>${asked.sort === 'type' ? years(x.years) : esc(x.facts.name)}</b><small>${asked.sort === 'type' ? `${x.engineBuilt ? `Engines ${years(x.engineYears)}` : `Built ${fmt.date(x.built, 'UTC').split(' ').at(-1)}`}` : years(x.years)}</small>${asked.sort === 'type' ? '' : `<small>${fliesFar(fmt, x.ranges)}</small>`}</span>${condition(x)}<span class="am-at"><b>${esc(placeName(at(x.at)))}</b><small>${awayOf(x)}</small></span>${readyCell(x)}<span class="am-check">${checkOf(x)}<small class="${x.soon ? '' : 'am-unit'}">${x.soon ? 'Big check soon' : 'Next big check'}</small></span><span class="am-money"><b>${fmt.money(priceOf(x))}</b><small class="am-unit">${asked.finance === 'buy' ? 'to buy' : 'a week'}</small></span></a></li>`;
     function draw() {
       const tests = { words: (x) => asked.words.trim().toLowerCase().split(/\s+/).every((w) => `${x.facts.name} ${placeName(at(x.at))} ${x.at}`.toLowerCase().includes(w)), body: (x) => !asked.body || x.facts.body === asked.body, maker: (x) => !asked.maker || makerOf(x) === asked.maker, age: (x) => !asked.age || x.years <= Number(asked.age), condition: (x) => x.condition >= Number(asked.condition), away: (x) => !asked.away || x.awayKm <= Number(asked.away) };
       const left = (except) => all.filter((x) => Object.entries(tests).every(([key, test]) => key === except || test(x))), list = left().sort(SORTS[asked.sort][1] ?? ((a, b) => priceOf(a) - priceOf(b))), sizes = left('body'), on = ['maker', 'age', 'condition', 'away'].filter((key) => asked[key]).length; $('#am-more').hidden = !asked.more; $('[data-more]').setAttribute('aria-expanded', String(asked.more)); $('[data-on]').textContent = on ? fmt.whole(on) : ''; $('[data-clear]').hidden = !Object.keys(nothing()).some((key) => asked[key]);

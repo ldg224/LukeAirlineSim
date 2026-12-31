@@ -79,3 +79,6 @@ export function isChanged(save, { aircraft, legs, fares }, usual = {}) {
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), now = (id) => { const r = save.routes.find((x) => x.id === id); return r ? { ends: r.ends, fares: r.fares, ...(r.byDay && { byDay: r.byDay }) } : usual[id]; };
   return !same(legs, ((save.queued ?? []).find((q) => q.aircraft === aircraft) ?? save.timetables.find((t) => t.aircraft === aircraft))?.legs ?? []) || Object.entries(fares).some(([id, f]) => now(id) && !same(f, now(id)));
 }
+
+// How far a used aircraft goes with the seats it has, and with the most it can have. ranges is from rangesOf in sim/systems/orders.js.
+export const fliesFar = (fmt, { now, least, mostSeats }) => `Flies ${fmt.km(now)}${least < now ? `, or ${fmt.km(least)} with ${fmt.whole(mostSeats)} seats` : ''}`;
