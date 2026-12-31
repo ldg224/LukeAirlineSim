@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en-AU" data-theme="light" data-layout="desktop">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Every airport in LukeAirlineSim, by country.">
+<title>All Airports - LukeAirlineSim</title>
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../styles/tokens.css">
+<link rel="stylesheet" href="airports.css">
+<script type="module" src="airports.js"></script>
+</head>
+<body>
+<header>
+  <a class="logo" href="../" aria-label="LukeAirlineSim"><svg aria-hidden="true"><use href="../assets/logo.svg#full"/></svg></a>
+  <h1>All Airports</h1>
+  <p id="count" role="status">Loading the airports.</p>
+  <label for="find">Search</label>
+  <input id="find" type="search" autocomplete="off" placeholder="City, Airport, Code or Country">
+</header>
+<main id="list"></main>
+<noscript>This page needs JavaScript to show the list.</noscript>
+</body>
+</html>
