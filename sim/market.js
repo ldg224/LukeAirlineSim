@@ -8,7 +8,7 @@
 //   free           true once a round has passed without an offer, so that anyone may take it as listed
 //   came, cabin    the cabin it was made with (data/cabin.json), and the last one it had if somebody designed another
 //   livery         whose colours it wears: an airline, 'you' with design, the number of the player's livery, or null for plain white. past is [{ airline, until }], oldest first
-import { ageOf, conditionOf, enginesAdd, marketOf, pricesNow, rentOf, rentOver, valueOf, yearMs } from './aircraft-market.js';
+import { ageOf, conditionOf, enginesAdd, marketOf, pricesNow, rentOf, rentOver, valueOf, yearMs, parkingFor } from './aircraft-market.js';
 import { chance } from './chance.js';
 import { momentOf, WEEK, weekday } from './clock.js';
 import { airportOf } from './demand.js';
@@ -112,7 +112,7 @@ export function comeBack(world, save, day) {
   const { aWeek, stopAt } = world.market.back, mine = save.market; if (isFirstWeek(world, save, day)) return;
   for (let n = countOn(world, save, aWeek, day, 'back'); n > 0; n--) {
     if (mine.short) { mine.short -= 1; continue; } if (mine.list.filter((x) => x.by !== YOU).length >= stopAt) return;
-    const name = `back:${mine.next}`, { id: type, facts } = pick(mixOf(world), luck(world, save, `${name}:type`)), places = world.airports.filter((a) => world.orders.used.airportSizes.includes(a.size) && a.runways.some((r) => r.lengthM >= facts.runwayM));
+    const name = `back:${mine.next}`, { id: type, facts } = pick(mixOf(world), luck(world, save, `${name}:type`)), places = parkingFor(world, facts);
     comesBack(world, save, { type, at: places[Math.floor(luck(world, save, `${name}:at`) * places.length)].iata, day, name, because: { id: 'back' } });
   }
 }

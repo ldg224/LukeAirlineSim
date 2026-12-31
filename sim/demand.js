@@ -31,6 +31,8 @@ function hasRoad({ roadCountries, noRoadToRestOfCountry }, a, b) {
   return roadCountries.includes(a.country) && (!island || (island.joinedToEachOther.includes(a.iata) && island.joinedToEachOther.includes(b.iata)));
 }
 
+// Two airports that serve the same place, so nobody flies between them.
+const isOnePlace = (world, a, b) => a.country === b.country && ((Boolean(a.city) && a.city === b.city) || distanceKm(a, b, world.astronomy) < world.demand.abroadInside.tooCloseKm);
 // Whether the overseas routes of this airport's country were looked up. For the rest of the world they are assumed.
 const wasRead = (world, a) => world.overseasFlownToday.readFor.includes(a.country);
 // Overseas passengers a year at one airport, in thousands. Where only the total is known, an airport outside Australia is taken to have no flights at home if it is alone in its country.
@@ -67,7 +69,7 @@ function routesAbroad(world) {
   const { abroadInside: rules, assumedFlownAbove } = world.demand, countries = new Map(), total = new Map(), pairs = [];
   for (const a of world.airports) if (a.country !== world.airportTraffic.country) { countries.set(a.country, [...(countries.get(a.country) ?? []), a]); total.set(a.iata, 1000 * traffic(world, a, true)); }
   for (const list of countries.values()) {
-    const best = new Map(), all = list.flatMap((a, i) => list.slice(i + 1).filter((b) => distanceKm(a, b, world.astronomy) >= rules.tooCloseKm).map((b) => ({ ends: [a.iata, b.iata], people: guessFor(world, a, b) })));
+    const best = new Map(), all = list.flatMap((a, i) => list.slice(i + 1).filter((b) => !isOnePlace(world, a, b)).map((b) => ({ ends: [a.iata, b.iata], people: guessFor(world, a, b) })));
     for (const p of all) for (const iata of p.ends) if (!(best.get(iata)?.people >= p.people)) best.set(iata, p);
     pairs.push(...all.filter((p) => p.people > assumedFlownAbove || p.ends.some((x) => best.get(x) === p)));
   }
@@ -89,7 +91,7 @@ export function yearlyPassengers(world, a, b) {
   const domestic = !isAbroad(world, a, b), quiet = domestic ? unlistedRoutes(world).get(routeId(a.iata, b.iata)) : 0, away = domestic && [a, b].every((x) => x.country !== world.airportTraffic.country), km = distanceKm(a, b, world.astronomy);
   if (quiet) return { people: quiet, source: 'estimate', flown: true, aircraftSeats: away ? seatsAbroad(world, a, b, km, quiet) : rules.unlisted.seatsAFlight.find((x) => km <= x.upToKm).seats };
   // Two airports for the same city.
-  if (away && km < rules.abroadInside.tooCloseKm) return { people: 0, source: 'estimate', flown: false };
+  if (away && isOnePlace(world, a, b)) return { people: 0, source: 'estimate', flown: false };
   // What is left inside a country is flights to its islands that have a country code of their own. They go by the formula alone.
   const people = guessFor(world, a, b), flown = domestic ? a.country !== b.country && people > rules.assumedFlownAbove : Boolean(pairOf(world.overseasFlownToday, world.overseasFlownToday.pairs, a, b)) || ([a, b].some((x) => !wasRead(world, x)) && people > world.overseasFlownToday.assumedAbove);
   return { people: people * (flown ? 1 : rules.notFlownTodayTimes), source: domestic ? 'estimate' : 'overseas', flown };
@@ -157,4 +159,12 @@ export function shareOut(world, market, usualFare, day, mine) {
   // asked is how many would have come if there had been a seat for everyone. A flight that is too dear to fill never has people waiting for a seat.
   const want = by.map((x) => add(Object.values(x), (w) => w));
   return { want, by, asked: asked.map((n, i) => (top(rows[i].at(-1).feels ?? feels(mine[i])) < 1 ? Math.min(n, want[i]) : n)), all, us, them };
+}
+
+// Pairs of airports in two countries that are taken to be flown today, because the routes of one of them were never looked up. Every two such airports are looked at, so it is done once.
+const assumed = new WeakMap();
+export function assumedFlown(world) {
+  if (assumed.has(world.demand)) return assumed.get(world.demand); const pairs = [], busy = world.airports.filter((a) => overseasTraffic(world, a));
+  busy.forEach((a, i) => { for (const b of busy.slice(i + 1)) if (isAbroad(world, a, b) && !(wasRead(world, a) && wasRead(world, b)) && guessFor(world, a, b) > world.overseasFlownToday.assumedAbove) pairs.push([a.iata, b.iata]); });
+  assumed.set(world.demand, pairs); return pairs;
 }

@@ -1,6 +1,6 @@
 // Every route in the region, to look into before choosing an aircraft: who travels, who flies it already and whether this airline may.
 import { DAY, WEEK, localAt } from './clock.js';
-import { airportOf, rivalFlights, routeId, yearlyPassengers } from './demand.js';
+import { airportOf, assumedFlown, rivalFlights, routeId, yearlyPassengers } from './demand.js';
 import { airlinesOn, airlineOf, typeOf } from './airlines.js';
 import { limitFor } from './rights.js';
 import { limitNow } from './living-limits.js';
@@ -15,7 +15,7 @@ const nameOf = (a) => a.city || a.name;
 
 // Pairs of airports that some airline flies today.
 const flownPairs = (world) => once(world, 'flown', () => {
-  const listed = [...world.routes.routes, ...world.routesOverseas.routes].map((r) => r.between), pairs = new Map([...listed, ...world.flownToday.pairs, ...world.overseasFlownToday.pairs].map((p) => [routeId(...p), p]));
+  const listed = [...world.routes.routes, ...world.routesOverseas.routes].map((r) => r.between), pairs = new Map([...listed, ...world.flownToday.pairs, ...world.overseasFlownToday.pairs, ...assumedFlown(world)].map((p) => [routeId(...p), p]));
   // Flights inside the other countries aren't listed anywhere, so the busy ones are taken as flown.
   for (const country of new Set(world.airports.map((a) => a.country))) world.airports.filter((a) => a.country === country).forEach((a, i, list) => { for (const b of list.slice(i + 1)) if (!pairs.has(routeId(a.iata, b.iata)) && yearlyPassengers(world, a, b).flown) pairs.set(routeId(a.iata, b.iata), [a.iata, b.iata]); });
   return [...pairs.values()];

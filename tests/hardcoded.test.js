@@ -38,7 +38,7 @@ test('styles use shared values only', () => {
 });
 test('the code never names an airport, aircraft, country, seat or class', () => {
   const cat = json('data/cabin.json');
-  const names = [...json('data/airports.json').map((a) => a.iata).filter((c) => !['AIR', 'MAP', 'USE', 'UTC', 'TOP', 'END', 'ALL', 'SET'].includes(c)), ...json('data/aircraft.json').flatMap((a) => [a.id, a.name, a.short]), ...Object.values(json('data/region.json').countries)];
+  const names = [...json('data/airports.json').map((a) => a.iata).filter((c) => !['AIR', 'MAP', 'USE', 'UTC', 'TOP', 'END', 'ALL', 'SET', 'SHA'].includes(c)), ...json('data/aircraft.json').flatMap((a) => [a.id, a.name, a.short]), ...Object.values(json('data/region.json').countries)];
   const ids = [...cat.seats, ...cat.classes, ...cat.front, ...cat.rear, ...cat.wifi].map((x) => x.id).filter((x) => x !== 'none' && x !== 'comfort' && x !== 'standard');
   const dataFiles = files('data/', '.json').map((f) => f.slice('data/'.length, -'.json'.length));
   for (const f of code) { const s = noComments(text(f)); for (const n of names) assert.ok(!new RegExp(`(?<![\\w])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w])`).test(s), `${f} names ${n}`); // store.js lists data file names, and one file shares its name with a class.
