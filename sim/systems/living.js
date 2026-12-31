@@ -3,7 +3,7 @@ import { rivals } from './rivals.js';
 import { firstDay, isLiving, lend, liveDay, marketNow } from '../living.js';
 
 export const living = {
-  data: ['living', 'living-routes', 'players'],
+  data: ['living', 'living-routes', 'players', 'computer-airlines'],
   fill: (world, save, mine) => (mine ? firstDay(world, { ...save, living: mine }) : undefined),
   copy: (mine) => lend(mine),
   usable: (world, mine) => Number.isInteger(mine.day) && Number.isInteger(mine.began) && [mine.gone, mine.moves, mine.table].every(Array.isArray) && [mine.airlines, mine.awake].every((x) => x && typeof x === 'object'),

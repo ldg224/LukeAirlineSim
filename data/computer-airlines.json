@@ -1,0 +1,15 @@
+{
+  "about": "Computer airlines among real players. They are the same for everybody: a job online runs them and puts each on a card of its own, under account, which nobody can sign in as. id is the airline in data/airlines.json, whose name, colours and livery it has. They compete for passengers, and take no part in the season, alliances, contracts or aircraft deals.",
+  "label": "Computer Airline",
+  "airlines": [
+    { "id": "bluegum", "account": "computerbluegum" },
+    { "id": "swift-coast", "account": "computerswiftcoast" },
+    { "id": "longreach", "account": "computerlongreach" },
+    { "id": "lantern", "account": "computerlantern" },
+    { "id": "swell", "account": "computerswell" },
+    { "id": "straits", "account": "computerstraits" },
+    { "id": "melintas", "account": "computermelintas" },
+    { "id": "andaman", "account": "computerandaman" },
+    { "id": "selaras", "account": "computerselaras" }
+  ]
+}
