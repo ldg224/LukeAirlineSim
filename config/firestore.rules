@@ -52,7 +52,7 @@ service cloud.firestore {
       }
       function isOffer() {
         let d = request.resource.data;
-        return id.matches(request.auth.uid + '-([0-9]|1[01])') && d.keys().hasOnly(['from', 'to', 'people', 'state', 'terms', 'made', 'until', 'over', 'at']) && d.keys().hasAll(['from', 'to', 'people', 'state', 'terms', 'made', 'until', 'over', 'at'])
+        return id.matches(request.auth.uid + '-([0-9]|[12][0-9])') && d.keys().hasOnly(['from', 'to', 'people', 'state', 'terms', 'made', 'until', 'over', 'at']) && d.keys().hasAll(['from', 'to', 'people', 'state', 'terms', 'made', 'until', 'over', 'at'])
           && d.state == 'offered' && isMine(d.from) && d.people is list && d.people.size() == 2 && d.people[0] == request.auth.uid && d.people[1] is string && d.people[1].matches('[A-Za-z0-9]{1,128}') && d.people[1] != request.auth.uid
           && d.to is string && d.to.size() <= 150 && d.to.matches(d.people[1] + '-[0-9]+') && d.from.size() <= 150 && d.terms is string && d.terms.size() <= 2000
           && d.made == request.time && d.at == request.time && d.until is timestamp && d.until > request.time && d.until <= request.time + duration.value(8, 'd') && d.over is timestamp && d.over > d.until;
@@ -61,7 +61,7 @@ service cloud.firestore {
       function isTakenBack() { return isMine(resource.data.from) && resource.data.state == 'offered' && request.resource.data.state == 'withdrawn' && only(['state', 'at']); }
       function isNotice() { return resource.data.state == 'signed' && !('notice' in resource.data) && request.resource.data.notice == request.time && request.resource.data.by in [resource.data.from, resource.data.to] && isMine(request.resource.data.by) && only(['notice', 'by', 'at']); }
       allow get: if signedIn() && isParty();
-      allow list: if signedIn() && isParty() && request.query.limit <= 100;
+      allow list: if signedIn() && isParty() && request.query.limit <= 300;
       allow create: if signedIn() && isOffer();
       allow update: if signedIn() && ((isDone() && isOffer()) || isAnswer() || isTakenBack() || isNotice());
       allow delete: if signedIn() && isParty() && isDone();

@@ -3,7 +3,7 @@
 import { MINUTE, HOUR, DAY, WEEK, weekday, localAt, momentOf } from './clock.js';
 import { chance } from './chance.js';
 import { canChange, joinUp } from './connections.js';
-import { partnersAt, partnersOn, sharedOn } from './codeshares.js';
+import { dealsFor, partnersAt, partnersOn, sharedOn } from './codeshares.js';
 import { airportOf, marketFor, routeId, shareOut } from './demand.js';
 import { flightMoney, airportWeekly, total } from './costs.js';
 import { craftOf, craftKey, typeOf } from './fleet.js';
@@ -140,8 +140,8 @@ function dayBook(world, save) {
   const want = (from, to, day) => once(wants, `${from}-${to}-${day}`, () => { const { mine, market, usual } = on(from, to, day); if (!mine.length) return new Map(); const { want: all, by } = shareOut(world, market, usual, weekday(day), mine); return new Map(mine.map((x, i) => [x.n, { want: all[i], by: by[i] }])); });
   return { on, want };
 }
-// Each partner with its own flights, for sim/connections.js. The commission is the one agreed, whichever day it is.
-export function partnersFor(world, save, shared, near) { const me = save.living?.me, ids = [...new Set(shared.map((f) => f.shared))]; return ids.map((id) => { const flights = shared.filter((f) => f.shared === id), { home, commission } = partnersAt(world, save, flights[0].day * DAY + DAY / 2).find((p) => p.id === id); return { id, home, commission, flights, firsts: near(flights) }; }).filter((p) => p.id !== me); }
+// Each partner with its own flights, for sim/connections.js. Which codeshare a flight belongs to goes by the day it leaves.
+export function partnersFor(world, save, shared, near) { const me = save.living?.me, ids = [...new Set(shared.map((f) => f.shared))]; return ids.map((id) => { const flights = shared.filter((f) => f.shared === id), { home } = partnersAt(world, save, flights[0].day * DAY + DAY / 2).find((p) => p.id === id); return { id, home, flights, firsts: near(flights), deal: dealsFor(world, save, id) }; }).filter((p) => p.id !== me); }
 // Who changes on to these flights from the airline's others, or the other way round: { trips, on }, or null when no two flights meet. It goes by the weeks, not by what is on sale, so a flight sells the same whichever day the next one opens.
 // Flights others make for this airline are its own to sell, so people change to and from those too. The ones it makes for others aren't: they have no seats here.
 function joinsOn(world, save, flights, book) {

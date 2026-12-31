@@ -8,7 +8,7 @@ import { cabinOf } from './rival-planes.js';
 import { usualTimes } from './service.js';
 import { distanceKm } from './geo.js';
 import { fareInTrip, mixedWays, tripsFrom } from './connections.js';
-import { partnersOn, sharedOn } from './codeshares.js';
+import { dealsFor, partnersOn, sharedOn } from './codeshares.js';
 import { typeOf as typeFlown } from './fleet.js';
 import { idOf } from './systems/sisters.js';
 import { hiredWays } from './contract-flights.js';
@@ -75,7 +75,7 @@ function mineWithChanges(world, save, from, to, day, now, airline = null) {
   const flights = save.flights.filter((f) => f.seats && !f.left).map((f) => ({ ...f, leavesAt: f.plannedLeavesAt, landsAt: f.plannedLandsAt }));
   for (const way of hiredWays(world, save, day - 1, day + WEEK.length)) for (let d = day - 1; d <= day + 2; d++) flights.push(...hiredOn(world, save, ...way.split('-'), d).filter((f) => f.leavesAt > now)); if (!flights.length) return [];
   const here = airportOf(world, save.airline.home).country, firsts = (list) => list.filter((f) => f.from === from && dayOf(f) === day), shared = []; if (!airline && save.codeshares?.list.length) for (let d = day - 1; d <= day + 2; d++) shared.push(...sharedOn(world, save, partnersOn(world, save, d), d).filter((f) => f.leavesAt > now));
-  const joint = [...new Set(shared.map((f) => f.shared))].flatMap((id) => { const its = shared.filter((f) => f.shared === id); return mixedWays(world, [here, airportOf(world, airlineOf(world, id).home).country], flights, its, firsts(flights), firsts(its)); });
+  const joint = [...new Set(shared.map((f) => f.shared))].flatMap((id) => { const its = shared.filter((f) => f.shared === id); return mixedWays(world, [here, airportOf(world, airlineOf(world, id).home).country], flights.map((f) => ({ ...f, day: dayOf(f) })), its, firsts(flights).map((f) => ({ ...f, day: dayOf(f) })), firsts(its), dealsFor(world, save, id)); });
   const legOf = (f) => { const key = `${f.from} ${f.to} ${dayOf(f)}`; if (!rows.has(key)) rows.set(key, straightThere(world, save, f.from, f.to, dayOf(f), now)); return rows.get(key).find((x) => (f.shared ? x.airline === f.shared && (x.flier ?? x.airline) === f.flier && x.n === f.flown && x.leavesAt === f.leavesAt : f.hired ? x.ref === f.hired && x.leavesAt === f.leavesAt : x.id === f.id)); };
   return [...tripsFrom(world, here, flights, firsts(flights)), ...joint].filter((way) => way.length > 1 && way.at(-1).to === to).map((way) => [way, way.map(legOf)]).filter(([, legs]) => legs.every(Boolean)).map(([way, legs]) => {
     const kinds = way.map((f) => f.cabins?.at(-1).id ?? economy), kind = kinds.includes(economy) ? economy : kinds[0];

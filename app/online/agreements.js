@@ -75,7 +75,7 @@ export function makeAgreements({ world, cloud, now }) {
       const at = now(), kind = shareProblem(world, shares, me, to, terms, at, bound); if (kind) return { problem: { kind } }; const place = freeSlot(world, raw, playerOf(me), at); if (!place) return { problem: { kind: 'most' } };
       const until = untilFor(world, at); await cloud.offerAgreement(place, { from: me, to, text: JSON.stringify(terms), until, over: shareOver(world, until) });
     }),
-    takeShare: (me, ref, bound = () => true) => withShare(ref, (c) => (c.to !== me || shareStanding(world, c, now()) !== 'offered' ? 'late' : shareProblem(world, shares, me, c.from, c.terms, now(), bound) === 'sharing' ? 'sharing' : null), (c) => cloud.changeAgreement(c, { state: 'signed' }, ['answered'])),
+    takeShare: (me, ref, bound = () => true) => withShare(ref, (c) => (c.to !== me || shareStanding(world, c, now()) !== 'offered' ? 'late' : !c.terms.route ? 'oldShare' : ((kind) => (['sharing', 'sharingAll'].includes(kind) ? kind : null))(shareProblem(world, shares, me, c.from, c.terms, now(), bound))), (c) => cloud.changeAgreement(c, { state: 'signed' }, ['answered'])),
     declineShare: (me, ref) => withShare(ref, (c) => (c.to === me && shareStanding(world, c, now()) === 'offered' ? null : 'late'), (c) => cloud.changeAgreement(c, { state: 'declined' }, ['answered'])),
     takeBackShare: (me, ref) => withShare(ref, (c) => (c.from === me && c.state === 'offered' ? null : 'late'), (c) => cloud.changeAgreement(c, { state: 'withdrawn' })),
     endShare: (me, ref) => withShare(ref, (c) => ([c.from, c.to].includes(me) && c.state === 'signed' && c.notice === undefined ? null : 'late'), (c) => cloud.changeAgreement(c, { by: me }, ['notice'])),

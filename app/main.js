@@ -35,6 +35,7 @@ import { makeAlliances } from './online/alliances.js';
 import { learn } from '../sim/systems/agreements.js';
 import { askProblem, learnDeals } from '../sim/systems/deals.js';
 import { learnShares } from '../sim/systems/codeshares.js';
+import { codesToFree, freeCodes } from '../sim/codeshare-numbers.js';
 import { isBound } from '../sim/codeshares.js';
 import { playerAlliance } from '../sim/alliances.js';
 import { learn as learnAllies } from '../sim/systems/alliance.js';
@@ -86,8 +87,10 @@ function meetPlayers(when) {
   if (!players) return; const at = when ?? now(); hearAgreements(when); const cards = players.everyone(); world.met = facesIn(world, cards); world.paints.clear(); for (const c of cards) if (c.paint) world.paints.set(c.id, c.paint); if (!save || !inShared(save)) { if (!save) world.airlines = airlinesFor(world, null); return; }
   if (following) return; const { others, me } = players.forSave(save); if (save.living.stamp === me.stamp && save.living.me === me.id) return;
   const before = world.airlines; world.airlines = airlinesFor(world, metBy(world, save, others, me)); const done = act(save, at, world, 'living', (_, copy, out) => meet(world, copy, out, others, me));
-  if (done.problem) { world.airlines = before; console.error(done.problem); return; } Object.assign(save, done.save); keep(true); showCount(); hearAgreements(when);
+  if (done.problem) { world.airlines = before; console.error(done.problem); return; } Object.assign(save, done.save); keep(true); showCount(); hearAgreements(when); freeNumbers(at);
 }
+// A partner's flight that is gone gives back the number it had from this airline.
+function freeNumbers(at) { if (!codesToFree(world, save, at).length) return; const done = act(save, at, world, 'codeshares', (_, copy, out) => freeCodes(world, copy, out)); if (done.problem) { console.error(done.problem); return; } Object.assign(save, done.save); keep(true, true); showCount(); screen?.heard?.(); }
 // Tells the open airline what has happened to its contracts with other players. It hears before it meets them, so that it knows whose flights are its own, and again the first time, when it didn't yet know which airline it is.
 function hearAgreements(at) {
   const live = at === undefined; at ??= now(); const me = save?.living?.me; if (!agreements || following || !me || !inShared(save)) return; hearAlliances(at, me); hearDeals(at, me, live); hearShares(at, me); const found = agreements.of(me); if (JSON.stringify(found) === JSON.stringify(save.agreements.list)) return;

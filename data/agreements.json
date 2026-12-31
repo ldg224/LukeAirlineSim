@@ -3,7 +3,7 @@
  "estimate": ["everything"],
  "on": true,
  "zone": "Australia/Melbourne",
- "slots": 12, "answerDays": 7, "noticeDays": 7, "keptDays": 60, "read": 100, "mostLetters": 2000,
+ "slots": 30, "answerDays": 7, "noticeDays": 7, "keptDays": 60, "read": 300, "mostLetters": 2000,
  "fare": { "about": "What the airline that sells the seats can ask on a route it doesn't fly itself, in percent of the usual fare", "least": 50, "most": 200, "step": 5 },
  "worth": { "about": "What the estimate of a contract goes by: an aircraft this many years old, and the most hours one flies in a week", "years": 10, "hoursAWeek": 60 },
  "terms": {

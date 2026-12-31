@@ -3,7 +3,7 @@ import { esc, icon, placeName } from './dom.js';
 import { airportOf } from '../sim/demand.js';
 import { holderOf, numberProblem, renumber } from '../sim/network.js';
 
-const SOLD = 'That number is on a flight another airline makes for you.';
+const SOLD = 'That number is on another airline’s flight that you sell.';
 export function numberWrong({ world, save }, { why, n, leg }) {
   const city = (iata) => placeName(airportOf(world, iata)), { lowest, highest } = world.flying.numbers;
   if (why === 'used') return `${save.airline.iata} ${n} is taken. It flies from ${city(leg.from)} to ${city(leg.to)}.`;

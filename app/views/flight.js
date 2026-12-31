@@ -1,5 +1,6 @@
 // One flight: how full it is, what it makes, how it sold, and what its aircraft does before and after.
 import { flownFor } from '../contract.js';
+import { alsoText, codesOn } from '../codes.js';
 import { tripRows } from '../meets.js';
 import { backTo, esc, pill, placeName } from '../dom.js';
 import { STATES, FLAGS } from './operating-flights.js';
@@ -33,7 +34,7 @@ export function showFlight(root, ctx, { id }) {
         <div class="net-trip"><div><b>${time(leaves, f.from)}</b><span>${city(f.from)}</span><small>${f.from}</small>${leaves === f.plannedLeavesAt ? '' : `<small>Planned ${time(f.plannedLeavesAt, f.from)}</small>`}</div>
           <div class="net-track"><i class="${state === 'landed' ? 'is-done' : ''}">${state === 'air' ? `<u style="--v:${(now - leaves) / (lands - leaves)}"></u>` : ''}</i><small>${fmt.lasts(lands - leaves)}</small><small>${fmt.km(planKm(save, f))}</small></div>
           <div><b>${time(lands, f.to)}</b><span>${city(f.to)}</span><small>${f.to}</small>${lands === f.plannedLandsAt ? '' : `<small>Planned ${time(f.plannedLandsAt, f.to)}</small>`}</div></div>
-        <p class="net-note">${fmt.day(leaves, airport(f.from).zone)}. ${timing}${because && ` ${because}`}</p>
+        <p class="net-note">${fmt.day(leaves, airport(f.from).zone)}. ${timing}${because && ` ${because}`}</p>${f.seats && !gone ? ((text) => text && `<p class="net-note">${text}.</p>`)(alsoText(ctx, codesOn(ctx, { n: f.number, from: f.from, to: f.to }, f.plannedLeavesAt))) : ''}
         <dl class="net-facts"><div><dt>Aircraft</dt><dd>${plane ? `<a href="#aircraft/${plane.id}">${esc(plane.registration)}</a>` : 'Returned'}</dd></div>${carries(f) ? `<div><dt>Route</dt><dd><a href="#routes/${f.route}">Flights and Fares</a></dd></div><div><dt>Flight Number</dt><dd><a href="#flight-numbers/${f.number}">Every ${code} ${f.number}</a></dd></div>` : ''}${f.contract ? `<div><dt>Flown</dt><dd><a href="#contracts/${esc(f.contract)}">${flownFor(world, save, f)}</a></dd></div>` : ''}${f.seats ? `<div><dt>Service</dt><dd>${esc(profileOn(world, save, f.from, f.to).name)}</dd></div>` : ''}</dl></section>
       ${gone ? '' : f.seats ? `<dl class="card strip route-strip">
         <div><dt>Seats ${f.left ? 'Filled' : 'Booked'}</dt><dd>${fig(fmt.percent(booked / f.seats))}</dd><p class="net-even"><i class="meter"><i style="--v:${booked / f.seats}"></i></i>${even === null ? '' : `<u style="left:${even * 100}%"></u>`}</p></div>

@@ -1,9 +1,10 @@
 {
-  "about": "Codeshares between two players in the same alliance: one ticket for a trip on both airlines' flights. The commission they can agree on is in partnerships.json. The airline of the first flight sold the ticket and keeps that percent of what the other's flights bring. noticeDays is how long it goes on after somebody ends it, and mostWeeks the longest it can last. usualFull is how full a partner's flights are taken to be before its card says, in percent. citiesShown and tripsShown are how many a page lists",
+  "about": "Codeshares between two players in the same alliance: one ticket for a trip on both airlines' flights. The commission they can agree on is in partnerships.json. The airline of the first flight sold the ticket and keeps that percent of what the other's flights bring. noticeDays is how long it goes on after somebody ends it, and mostWeeks the longest it can last. usualFull is how full a partner's flights are taken to be before its card says, in percent. citiesShown and tripsShown are how many trips a page lists, and routesShown how many routes to choose from at first",
   "estimate": ["everything"],
   "noticeDays": 7,
   "mostWeeks": 520,
   "usualFull": 75,
-  "citiesShown": 12,
+  "citiesShown": 6,
+  "routesShown": 8,
   "tripsShown": 12
 }

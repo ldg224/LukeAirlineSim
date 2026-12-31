@@ -145,8 +145,8 @@ export function check(plan, legs, now) {
   return [];
 }
 
-// The numbers this airline sells others' flights under, by contract (sim/contract-flights.js).
-export const numbersSold = (save) => Object.values(save.agreements?.numbers ?? {}).flatMap(Object.values);
+// The numbers this airline sells others' flights under: by contract (sim/contract-flights.js), and on a codeshare partner's flights (sim/codeshare-numbers.js).
+export const numbersSold = (save) => [...Object.values(save.agreements?.numbers ?? {}).flatMap(Object.values), ...(save.codeshares?.numbers ?? []).map((x) => x.code)];
 // Every flight number in use, planned or waiting for its date.
 export const numbersTaken = (save, ...more) => new Set([...[...save.timetables, ...save.drafts, ...(save.queued ?? []), ...more].flatMap((t) => t.legs.map((x) => x.n)), ...numbersSold(save)]);
 // The next flight number nobody has used. It looks from one number up, and starts again from the first after the highest.

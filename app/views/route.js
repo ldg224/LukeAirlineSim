@@ -6,6 +6,7 @@ import { named } from '../tail.js';
 import { createLiveMap } from '../livemap.js';
 import { refused } from '../week.js';
 import { numberEditor } from '../numbers.js';
+import { alsoText, codesOn } from '../codes.js';
 import { placeBox } from '../planner.js';
 import { newFlight } from '../new-flight.js';
 import { unsaved } from '../unsaved.js';
@@ -82,7 +83,7 @@ export function showRoute(root, ctx, id) {
     const rows = list.map((line) => {
       const by = [line.out, line.back].filter(Boolean).map((x) => f?.flightsBy[x.n]).filter(Boolean), sum = (k) => by.reduce((a, x) => a + x[k], 0), profit = sum('profit');
       const plane = ctx.save.fleet.find((a) => a.id === line.aircraft), times = hours(line), waiting = ctx.save.queued.some((q) => q.aircraft === line.aircraft);
-      return `<li><div><div class="flight-names">${number(line.out.n)}${line.back ? number(line.back.n) : ''}</div><span>${times.map((t, i) => `${esc(i ? city(line.back.from) : city(line.out.from))} ${t}`).join(', ')}</span><small>${days(line.out.days)}, ${esc(plane.registration)}${waiting ? ', Changes Waiting to Start' : ''}</small></div>
+      return `<li><div><div class="flight-names">${number(line.out.n)}${line.back ? number(line.back.n) : ''}</div><span>${times.map((t, i) => `${esc(i ? city(line.back.from) : city(line.out.from))} ${t}`).join(', ')}</span><small>${days(line.out.days)}, ${esc(plane.registration)}${waiting ? ', Changes Waiting to Start' : ''}</small>${[line.out, line.back].filter(Boolean).map((x) => alsoText(ctx, codesOn(ctx, x, ctx.now()))).map((text, i) => text && `<small>${esc(ctx.save.airline.iata)} ${[line.out, line.back].filter(Boolean)[i].n}: ${text}</small>`).join('')}</div>
         <div class="flight-money">${by.length ? `<b class="${profit < 0 ? 'bad' : ''}">${money(Math.abs(profit))} ${profit < 0 ? 'Loss' : 'Profit'}</b><small>${!sum('seats') ? 'For Another Airline' : `${fmt.whole(Math.round(sum('sold')))} Passengers a Week`}${sum('seats') ? `, ${fmt.percent(sum('sold') / sum('seats'))} Full` : ''}</small>` : '<small>Not Flying Yet</small>'}</div>
         ${line.back ? `<button type="button" class="button" data-change="${line.out.n}">Change</button>` : `<a class="button" href="#schedules">Change in Schedules</a>`}</li>`;
     }).join('');

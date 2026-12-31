@@ -8,7 +8,7 @@
 .find-price { text-align: right; } .find-price b { font-size: var(--find-price); color: var(--heading); }
 
 [data-layout="phone"] :is(.find-place, .find-day) { grid-column: 1 / -1; } [data-layout="phone"] .find-swap { grid-column: 1 / -1; justify-self: end; min-height: var(--touch); margin: calc(-1 * var(--s2)) 0; } [data-layout="phone"] .find-tools .segment { width: 100%; } [data-layout="phone"] .find-tools .segment button { flex: 1; justify-content: center; padding: 0 var(--s1); min-height: calc(var(--touch) - 2 * var(--s1)); } [data-layout="phone"] .find-tools p { margin: 0; } [data-layout="phone"] .find-tools .tick { min-height: var(--touch); }
-[data-layout="phone"] .find-list li { grid-template-areas: "times price" "who stop" "open open"; gap: var(--s3) var(--s4); } [data-layout="phone"] .find-times { grid-area: times; } [data-layout="phone"] .find-price { grid-area: price; } [data-layout="phone"] .find-who { grid-area: who; } [data-layout="phone"] .find-stop { grid-area: stop; text-align: right; }
+[data-layout="phone"] .find-list li { grid-template-areas: "times price" "who stop" "open open"; gap: var(--s3) var(--s4); } [data-layout="phone"] .find-times { grid-area: times; grid-template-columns: auto minmax(max-content, 1fr) auto; gap: 0 var(--s2); } [data-layout="phone"] .find-price { grid-area: price; } [data-layout="phone"] .find-who { grid-area: who; } [data-layout="phone"] .find-stop { grid-area: stop; text-align: right; }
 
 /* A trip opened up: its flights, then its cabins */
 .find-open svg { transition: transform var(--quick); } .find-open[aria-expanded="true"] svg { transform: rotate(var(--find-turn)); }

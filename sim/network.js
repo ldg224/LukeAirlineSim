@@ -124,7 +124,8 @@ export function resultsOf(world, flights) {
 
 // Every flight has a number of its own. The one the other way that belongs with it, or undefined. Flights that have landed keep the number they flew with.
 export const otherWay = (legs, n) => { const leg = legs.find((x) => x.n === n); return leg && partnerOf(legs, leg)?.n; };
-const emptyNumbers = (world, save) => save.fleet.map((a) => world.flying.emptyNumber + a.id - 1), inRange = (world, n) => Number.isInteger(n) && n >= world.flying.numbers.lowest && n <= world.flying.numbers.highest;
+export const emptyNumbers = (world, save) => save.fleet.map((a) => world.flying.emptyNumber + a.id - 1);
+export const inRange = (world, n) => Number.isInteger(n) && n >= world.flying.numbers.lowest && n <= world.flying.numbers.highest;
 // A date can hold a number only once, so one that has already flown or been cancelled on a day can't go to another flight still to leave that day.
 const idWith = (f, names) => f.id.replace(String(f.number), String(names.get(f.number) ?? f.number));
 const hasFlown = (save, names) => { const done = new Set([...save.flights.filter((f) => f.landed), ...(save.cancelled ?? [])].map((f) => f.id)); return save.flights.some((f) => !f.landed && names.get(f.number) !== undefined && names.get(f.number) !== f.number && done.has(idWith(f, names))); };

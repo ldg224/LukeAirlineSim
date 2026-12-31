@@ -21,9 +21,10 @@ export const allies = (world, save) => (world.agreements?.on ? save?.alliance?.f
 const kept = new WeakMap();
 const once = (world, key, make) => { if (!kept.has(world)) kept.set(world, new Map()); const all = kept.get(world); if (!all.has(key)) all.set(key, make()); return all.get(key); };
 // How many flights a week another airline has out of an airport, leaving out one route.
-export function flightsAt(world, save, airline, iata, day, not) {
+// less is more routes to leave out.
+export function flightsAt(world, save, airline, iata, day, not, less) {
   const all = once(world, `${save.seed} ${weekNumber(day)} ${airline}`, () => { const at = new Map(); for (const r of networkOf(world, save, airline, day)) for (const x of r.route.split('-')) at.set(x, [...(at.get(x) ?? []), r]); return at; });
-  return add((all.get(iata) ?? []).filter((r) => r.route !== not), (r) => r.flights);
+  return add((all.get(iata) ?? []).filter((r) => r.route !== not && !less?.has(r.route)), (r) => r.flights);
 }
 // What a codeshare keeps of each ticket, in percent. One signed before airlines chose their terms keeps the standard share, and nothing on our own seats.
 export const rateOf = (world, d) => d.commission ?? world.partnerships.commission.standard;
@@ -31,9 +32,9 @@ const codeshareReach = (world, d) => { const { codeshareTimes, nonstop } = world
 // The members of its alliance, who go by a curve of their own.
 const members = (world, save, times) => allies(world, save).map((airline) => ({ airline, times, feed: world.allianceRules.feed }));
 // Everyone who sells our flights as part of theirs: { airline, times }, with feed for one that has its own curve.
-// One it shares codes with that day brings its people as whole trips instead (sim/codeshares.js), so it isn't counted here too.
+// On a route with a codeshare that day, people come as whole trips instead (sim/codeshares.js), so they aren't counted here too: ours is our routes the airline sells that way, and its own ones aren't counted among the flights that bring us people.
 export function sellers(world, save, day) {
-  const found = new Map(); for (const d of dealsOf(save)) if (world.partnerships.kinds[d.kind]) found.set(d.airline, d.kind === 'codeshare' ? codeshareReach(world, d) : 1); return [...[...found].map(([airline, times]) => ({ airline, times })), ...members(world, save, 1).filter((x) => day === undefined || !partnersOn(world, save, day).some((p) => p.id === x.airline))];
+  const found = new Map(); for (const d of dealsOf(save)) if (world.partnerships.kinds[d.kind]) found.set(d.airline, d.kind === 'codeshare' ? codeshareReach(world, d) : 1); return [...[...found].map(([airline, times]) => ({ airline, times })), ...members(world, save, 1).flatMap((x) => { const shares = day === undefined ? [] : partnersOn(world, save, day).find((p) => p.id === x.airline)?.shares ?? []; if (!shares.length) return [x]; if (shares.some((s) => s.route === null)) return []; const routes = (theirs) => new Set(shares.filter((s) => s.theirs === theirs).map((s) => s.route)); return [{ ...x, ours: routes(false), its: routes(true) }]; })];
 }
 // How many times likelier a route is to be chosen because of people connecting at either end.
 export const feedTimes = (world, save, from, to, day) => timesFrom(world, save, sellers(world, save, day), from, to, day);
@@ -41,7 +42,7 @@ export const feedTimes = (world, save, from, to, day) => timesFrom(world, save, 
 export const freightTimes = (world, save, from, to, day) => timesFrom(world, save, members(world, save, world.allianceRules.freightTimes), from, to, day);
 function timesFrom(world, save, list, from, to, day) {
   if (!list.length) return 1; const { feed: usual, feedMost } = world.partnerships, id = routeId(from, to);
-  return 1 + Math.min(feedMost, add(list, ({ airline, times, feed = usual }) => times * curve(feed, flightsAt(world, save, airline, from, day, id) + flightsAt(world, save, airline, to, day, id))));
+  return 1 + Math.min(feedMost, add(list.filter((x) => !x.ours?.has(id)), ({ airline, times, feed = usual, its }) => times * curve(feed, flightsAt(world, save, airline, from, day, id, its) + flightsAt(world, save, airline, to, day, id, its))));
 }
 // Seats a week the airline has out of each airport.
 function seatsFrom(world, save) { const all = new Map(); for (const t of save.timetables) { const plane = save.fleet.find((a) => a.id === t.aircraft); if (plane) for (const x of t.legs) all.set(x.from, (all.get(x.from) ?? 0) + x.days.length * craftOf(world, plane).seats); } return all; }

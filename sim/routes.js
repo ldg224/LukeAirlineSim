@@ -11,7 +11,7 @@ import { cabinOf } from './rival-planes.js';
 import { wayThere } from './stops.js';
 import { check, flightsBetween, refMonday } from './timetable.js';
 import { canChange, changeMs, joinUp } from './connections.js';
-import { partnersAt, sharedOn } from './codeshares.js';
+import { asIfShared, AS_IF, dealBy, partnerIn, partnersAt, shareFor, sharedOn, theyFly, wholeTerms } from './codeshares.js';
 import { limitFor, usedBy } from './rights.js';
 import { limitNow } from './living-limits.js';
 import { swayOf, problemsWith } from './systems.js';
@@ -96,7 +96,7 @@ export function weekJoins(world, save, all, fares, now, real = false) {
   const monday = refMonday(now), away = new Set(hiredWays(world, save, monday, monday + WEEK.length)), pairs = [...new Set([...all.filter((x) => !x.plan.craft.freight).flatMap(({ flights }) => flights.map((f) => `${f.from}-${f.to}`)), ...away])].map((x) => x.split('-')), none = { trips: [], on: new Map(), hired: [], shared: [] }, sharing = partnersAt(world, save, now), shared = WEEK.flatMap((_, i) => sharedOn(world, save, sharing, monday + i, !real)); if (!canChange([...pairs, ...shared.map((f) => [f.from, f.to])])) return none;
   const days = new Map(), of = (from, to, i) => { const key = `${from}-${to}-${i}`; if (!days.has(key)) { const id = routeId(from, to), route = fares[id] ?? save.routes.find((r) => r.id === id); days.set(key, route || away.has(`${from}-${to}`) ? oneDay(world, save, all, route, [from, to], i, now, real) : null); } return days.get(key); };
   const base = [], left = new Map(); for (const [a, b] of pairs) for (const i of WEEK.keys()) { const d = of(a, b, i); d?.list.forEach((f, k) => { const last = d.rows[k].at(-1), key = `${f.n}-${weekday(f.day)}`; left.set(key, last ? last.seats - likelySold(world, last.seats, d.share.by[k][last.id]) : 0); base.push({ ...d.mine[k], id: key, from: f.from, to: f.to, km: f.km, abroad: f.abroad, day: f.day, leavesAt: f.leavesAt, landsAt: f.landsAt }); }); d?.beside.forEach((f, k) => { const last = f.cabins.at(-1), id = `${f.n}-${weekday(f.day)}`; left.set(id, last ? last.seats - Math.min(last.seats, d.share.by[d.mine.length + k][last.id]) : 0); base.push({ ...f, id }); }); }
-  const later = (list) => list.map((f) => ({ ...f, day: f.day + WEEK.length, leavesAt: f.leavesAt + WEEK.length * DAY, landsAt: f.landsAt + WEEK.length * DAY })), next = later(base), partners = sharing.map((p) => { const firsts = shared.filter((f) => f.shared === p.id); return { ...p, flights: [...firsts, ...later(firsts)], firsts }; }).filter((p) => p.firsts.length);
+  const later = (list) => list.map((f) => ({ ...f, day: f.day + WEEK.length, leavesAt: f.leavesAt + WEEK.length * DAY, landsAt: f.landsAt + WEEK.length * DAY })), next = later(base), partners = sharing.map((p) => { const firsts = shared.filter((f) => f.shared === p.id); return { ...p, flights: [...firsts, ...later(firsts)], firsts, deal: dealBy(() => p.shares) }; }).filter((p) => p.firsts.length);
   return { hired: base.filter((f) => f.hired), shared, ...joinUp(world, airportOf(world, save.airline.home).country, { flights: [...base, ...next], firsts: base, partners, room: (f) => left.get(f.id), straight: (a, b, first) => { const i = weekday(first.day), d = of(a, b, WEEK.indexOf(i)); if (d) return { ...d, mine: [...d.mine, ...d.beside] }; const market = marketAt(world, save, a, b, first.leavesAt, first.day, !real); return { mine: [], market, usual: market.fare(airportOf(world, a), first.leavesAt) }; } }) };
 }
 const joined = new WeakMap(), joinsIn = (world, save, all, fares, now, real) => { if (!joined.has(all)) joined.set(all, weekJoins(world, save, all, fares, now, real)); return joined.get(all); };
@@ -116,11 +116,28 @@ export function meetings(world, save, n, now, { planned = null, day = null } = {
   // A flight that is too close on some days and fine on others is only listed once, for the days that work.
   const list = (rows) => [...rows.values()].filter((r) => !r.short || !rows.has(String(r.n))).sort((a, b) => b.people - a.people || a.short - b.short || a.n - b.n || 0); return { before: list(out.before), after: list(out.after) };
 }
-// What a codeshare does in a normal week: { trips, people, ours, earned, paid }, with trips by the two ends, busiest first. ours is this airline's part of the fares, earned the commission it keeps on the partner's part and paid what the partner keeps on ours.
-export function shareWeek(world, save, id, now) {
-  const all = layOut(world, save, save.timetables.map((t) => ({ plane: placed(save, t.aircraft), legs: t.legs })), now), mine = weekJoins(world, save, all, {}, now).trips.filter((t) => t.partner === id && t.people > 0), by = new Map();
-  for (const t of mine) { const from = t.way[0].from, to = t.way.at(-1).to, key = `${from} ${to}`, x = by.get(key) ?? by.set(key, { from, to, via: [...new Set(t.way.slice(1).map((f) => f.from))], sold: !t.way[0].shared, people: 0 }).get(key); x.people += t.people; }
-  return { trips: [...by.values()].sort((a, b) => b.people - a.people), ...Object.fromEntries(['people', 'ours', 'earned', 'paid'].map((key) => [key, add(mine, (t) => t[key])])) };
+// What each codeshare does in a normal week, by its ref: { trips, people, ours, earned, paid }, with trips by the two ends, busiest first. ours is this airline's part of the fares, earned the commission it keeps on the partner's part and paid what the partner keeps on ours.
+const usualWeek = (world, save, now) => layOut(world, save, save.timetables.map((t) => ({ plane: placed(save, t.aircraft), legs: t.legs })), now), togetherIn = (world, save, now) => weekJoins(world, save, usualWeek(world, save, now), {}, now).trips.filter((t) => t.partner && t.people > 0);
+export function shareWeeks(world, save, now) {
+  const out = new Map(); for (const t of togetherIn(world, save, now)) {
+    const x = out.get(t.ref) ?? out.set(t.ref, { by: new Map(), people: 0, ours: 0, earned: 0, paid: 0 }).get(t.ref); for (const key of ['people', 'ours', 'earned', 'paid']) x[key] += t[key];
+    const from = t.way[0].from, to = t.way.at(-1).to, key = `${from} ${to}`, y = x.by.get(key) ?? x.by.set(key, { from, to, via: [...new Set(t.way.slice(1).map((f) => f.from))], sold: !t.way[0].shared, people: 0 }).get(key); y.people += t.people;
+  }
+  return new Map([...out].map(([ref, { by, ...x }]) => [ref, { ...x, trips: [...by.values()].sort((a, b) => b.people - a.people) }]));
+}
+export const shareWeek = (world, save, ref, now) => shareWeeks(world, save, now).get(ref) ?? { trips: [], people: 0, ours: 0, earned: 0, paid: 0 };
+// The routes a codeshare with one airline could be for, best first: [{ route, theirs }]. They are the ones on trips the two could sell together if they shared everything, by what those bring this airline.
+export function routesToShare(world, save, to, now) {
+  const { me } = save.living, worth = new Map(), credit = (theirs, routes, money) => { if (routes.size === 1) { const [route] = routes, key = `${route} ${theirs}`, x = worth.get(key) ?? { route, theirs, money: 0 }; x.money += money; worth.set(key, x); } };
+  for (const t of togetherIn(world, asIfShared(save, me, to, wholeTerms(world.partnerships.commission.standard)), now)) if (t.ref === AS_IF) for (const theirs of [true, false]) credit(theirs, new Set(t.way.filter((f) => Boolean(f.shared) === theirs).map((f) => routeId(f.from, f.to))), t.ours + t.earned - t.paid);
+  return [...worth.values()].sort((a, b) => b.money - a.money || (a.route < b.route ? -1 : 1)).map(({ route, theirs }) => ({ route, theirs }));
+}
+// The partner's own flights in one running codeshare, in a normal week: [{ n, from, to, days, leaves, lands, meets }]. meets is whether anybody could change between it and a flight of ours.
+export function sharedFlights(world, save, c, now) {
+  const me = save.living.me, id = partnerIn(c, me), p = partnersAt(world, save, now).find((x) => x.id === id), share = p?.shares.find((x) => x.ref === c.ref); if (!share || (share.route !== null && !theyFly(c, me))) return [];
+  const monday = refMonday(now), week = WEEK.length * DAY, own = usualWeek(world, save, now).filter((x) => !x.plan.craft.freight).flatMap((x) => x.flights).filter((f) => !f.contract), rows = new Map(), fits = (one, two) => { if (one.to !== two.from || one.from === two.to) return false; const need = changeMs(world, one, two), gap = two.leavesAt - one.landsAt; return gap - Math.floor((gap - need) / week) * week <= world.connections.longestHours * HOUR; };
+  for (const f of WEEK.flatMap((_, i) => sharedOn(world, save, [p], monday + i, true))) if (f.flier === id && shareFor(p.shares, true, routeId(f.from, f.to)) === share) { const x = rows.get(f.flown) ?? rows.set(f.flown, { n: f.flown, from: f.from, to: f.to, days: [], leaves: f.leaves, lands: f.lands, meets: false }).get(f.flown); x.days.push(weekday(f.day)); x.meets ||= own.some((o) => fits(o, f) || fits(f, o)); }
+  return [...rows.values()].sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : a.leaves - b.leaves));
 }
 // real is for the dates themselves, with their holidays, their time of year and any special fares, instead of a normal week.
 function forecastOn(world, save, all, route, id, now, real = false, planned = {}) {
