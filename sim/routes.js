@@ -1,7 +1,7 @@
 // May this aircraft fly this route, what is wrong with a planned week, and what the week is likely to earn.
 import { settledWith } from './cabin-care.js';
 import { MINUTE, HOUR, DAY, WEEK, weekday, localAt, momentOf } from './clock.js';
-import { airportOf, routeId, shareOut, leavingAppeal, likelySold } from './demand.js';
+import { rivalFlights, airportOf, routeId, shareOut, leavingAppeal, likelySold } from './demand.js';
 import { flightMoney, airportWeekly, total } from './costs.js';
 import { effectOn, usualTimes } from './service.js';
 import { planned, pullOf } from './systems/sisters.js';
@@ -217,16 +217,21 @@ export function placesFrom(world, save, craft, from, most, find = marketToday) {
   return world.airports.filter((a) => a !== here && longEnough(a, craft) && hasRoom(limitNow(world, save, limitFor(world, home, here, a)))).map((a) => ({ a, market: find(world, save, from, a.iata) })).filter((x) => x.market.km <= craft.rangeKm).sort((x, y) => y.market.peopleAWeek - x.market.peopleAWeek).slice(0, most).map((x) => ({ ...x, quiet: x.market.peopleAWeek < dailySeats(craft) * world.flying.quiet.seatsTimes }));
 }
 // Where a new route could go from an airport, with no aircraft chosen: every place at least one of them could fly to, with the most passengers first.
-// able is how many of the aircraft could: runways long enough at both ends, close enough, and room left under the flying rights.
+// can is which of the aircraft could: runways long enough at both ends, close enough, and room left under the flying rights.
 export function destinationsFrom(world, save, crafts, from) {
   const here = airportOf(world, from), home = airportOf(world, save.airline.home).country, list = [];
   for (const a of world.airports) {
     if (a === here) continue;
     const limit = limitNow(world, save, limitFor(world, home, here, a)); if (!limit.allowed) continue;
-    const { km } = marketOf(world, from, a.iata), able = crafts.filter((craft) => km <= craft.rangeKm && longEnough(here, craft) && longEnough(a, craft) && (limit.unlimited || limit.left + limit.over >= usedBy(limit, craft, 1))).length;
-    if (able) list.push({ a, able, market: marketToday(world, save, from, a.iata) });
+    const { km } = marketOf(world, from, a.iata), can = crafts.filter((craft) => km <= craft.rangeKm && longEnough(here, craft) && longEnough(a, craft) && (limit.unlimited || limit.left + limit.over >= usedBy(limit, craft, 1)));
+    if (can.length) list.push({ a, can, able: can.length, market: marketToday(world, save, from, a.iata) });
   }
   return list.sort((x, y) => y.market.peopleAWeek - x.market.peopleAWeek);
+}
+// Which of those places to show. suits is 'all' for places every aircraft could fly to, or the name of one kind; the rest are a country, the most km, and yes or no for rivals, a night ban and slots.
+export function choosePlaces(world, list, crafts, { suits, country, upTo, rivals, ban, slots }) {
+  const is = (want, has) => !want || has === (want === 'yes'), bans = new Set(world.curfews.curfews.map((c) => c.iata)), full = new Set(world.slots.airports.map((x) => x.iata));
+  return list.filter(({ a, can, market }) => (!suits || (suits === 'all' ? can.length === crafts.length : can.some((c) => c.name === suits))) && (!country || a.country === country) && (!upTo || market.km <= Number(upTo)) && is(rivals, rivalFlights(market) > 0) && is(ban, bans.has(a.iata)) && is(slots, full.has(a.iata)));
 }
 // The aircraft a player can try a route with: their own, or a few they could start with while they have none. plan is how each one flies.
 export function aircraftToTry(world, save) {

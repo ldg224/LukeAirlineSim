@@ -17,6 +17,8 @@
 .or-hubs [aria-pressed="true"] { border-color: var(--main); background: var(--main); }
 .or-hubs [aria-pressed="true"] :is(b, span) { color: var(--main-ink); }
 .or-map { min-height: var(--or-map-h); margin: var(--s3) var(--s3) var(--s3) 0; }
+/* Names of aircraft are long, so that choice gets more room than the others */
+[data-filters] .sc-panel > [data-of="suits"] { flex: 2; } [data-layout="phone"] [data-filters] .sc-panel > [data-of="suits"] { grid-column: 1 / -1; }
 .or-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--or-card-min)), 1fr)); gap: var(--s3); padding: var(--s2) var(--card-x) var(--card-y); }
 .or-cards li { display: grid; min-width: 0; }
 .or-cards li.is-top { grid-column: span 2; }
