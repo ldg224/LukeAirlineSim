@@ -25,7 +25,8 @@
   "scale": 0.23,
   "airportPower": 0.695,
   "distancePower": -1.03,
-  "elsewhere": { "about": "Used in place of the figures above when either end is outside the countries in overseas-flown-today.json readFor, with A and B the overseas passengers a year in thousands. Fitted on 31 December 2026 so that nine in ten of the big airports keep within their own overseas total. Low for the best-known routes, which should have published figures of their own. Estimate", "scale": 0.00000747, "airportPower": 1, "distancePower": -0.4 }, "outsideAsiaTimes": 6,
+  "elsewhere": {"about": "Used in place of the figures above for a pair nobody flies today, when either end is outside the countries in overseas-flown-today.json readFor, with A and B the overseas passengers a year in thousands. Estimate", "scale": 7.47e-06, "airportPower": 1, "distancePower": -0.4},
+    "shared": {"about": "How tools/overseas-shared.mjs shares each airport's overseas passengers out: by both airports' passengers x (km + nearKm)^distancePower, moved up and down rounds times until every airport's routes come to its own total. Routes under overseas-flown-today.json assumedAbove are then dropped, in turns, but each airport keeps its best few, keep. The figures are kept in lots of inHundreds people. Estimate", "distancePower": -1.3, "nearKm": 1000, "rounds": 40, "turns": 4, "keep": 3, "inHundreds": 100}, "outsideAsiaTimes": 6,
   "asia": ["BN", "ID", "KH", "LA", "MM", "MY", "PH", "SG", "TH", "TL", "VN"]
  },
  "daysAYear": 365,

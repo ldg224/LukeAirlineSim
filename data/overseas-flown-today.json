@@ -2,7 +2,7 @@
  "readOn": "2026-12-26",
  "about": "Airport pairs with scheduled overseas flights now, both ends on our map. From Wikipedia route tables, the Australian bureau (June 2026) and Airports of Thailand (2025). A pair not here gets notFlownTodayTimes in demand.json",
  "readFor": ["AU", "NZ", "PG", "SB", "VU", "NC", "FJ", "TO", "WS", "AS", "KI", "TV", "NR", "CK", "NU", "PF", "WF", "FM", "MH", "PW", "GU", "MP", "NF", "CX", "CC", "ID", "TL", "SG", "MY", "BN", "PH", "TH", "VN", "KH", "LA", "MM"],
- "assumedAbout": "Only the routes between the countries in readFor were looked up. To or from anywhere else, a pair the formula gives more than assumedAbove people a year is taken to be flown today. About a flight every other day each way. Our estimate",
+ "assumedAbout": "Only the routes between the countries in readFor were looked up. To or from anywhere else, the routes flown today are worked out in overseas-shared.json, and one under assumedAbove people a year is left out unless it is among the best few of its airport. About a flight every other day each way. Our estimate",
  "assumedAbove": 60000,
  "pairs": [
   ["ADL", "AKL"],

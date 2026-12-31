@@ -14,7 +14,7 @@ function lookUp(world) {
   const country = (code) => world.rights.countryFor[code] ?? code;
   const airports = new Map(world.airports.map((a) => [a.iata, a])), flown = new Map();
   const open = world.internationalAirports.airports.filter((a) => airports.has(a.iata)).map((a) => airports.get(a.iata));
-  for (const codes of world.overseasFlownToday.pairs) {
+  for (const codes of [...world.overseasFlownToday.pairs, ...Object.entries(world.overseasShared.pairs).flatMap(([a, to]) => Object.keys(to).map((b) => [a, b]))]) {
     const pair = codes.map((c) => airports.get(c)); if (pair.includes(undefined)) continue;
     const key = pair.map((a) => country(a.country)).sort().join('-');
     flown.set(key, [...(flown.get(key) ?? []), pair]);
@@ -59,7 +59,7 @@ function allowance(world, home, to) {
     const mains = (code) => Object.entries(world.internationalAirports.mainAirport).filter(([c]) => country(c) === code).map(([, iata]) => airports.get(iata));
     const people = ([a, b]) => yearlyPassengers(world, a, b).people, couldBe = (pair) => { const y = yearlyPassengers(world, ...pair); return y.flown ? y.people : (y.people / world.demand.notFlownTodayTimes) * rule.notFlownTimes; };
     const seats = seatsAWeek(pairs ? add(pairs, people) : Math.max(...mains(home).flatMap((a) => mains(to).map((b) => couldBe([a, b])))));
-    allowances.set(key, { left: seats < rule.thinBelowSeatsAWeek ? rule.thinFlights : Math.max(rule.usualFlights, Math.round((rule.shareOfSeatsFlown * seats) / rule.seatsAFlight)), evidence: pairs ? 'real-flights' : 'similar-pairs' });
+    allowances.set(key, { left: seats < rule.thinBelowSeatsAWeek ? rule.thinFlights : Math.max(rule.usualFlights, Math.round((rule.shareOfSeatsFlown * seats) / rule.seatsAFlight)), evidence: pairs?.some((p) => p.every((x) => world.overseasFlownToday.readFor.includes(x.country))) ? 'real-flights' : 'similar-pairs' });
   }
   return { allowed: true, unlimited: false, unit: 'flights', group: `${home}-${to}-estimate`, from: [], abroad: [], source: 'estimate', asAt: rule.readOn, over: 0, ...allowances.get(key) };
 }

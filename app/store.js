@@ -9,7 +9,7 @@ export const camel = (name) => name.replace(/-(.)/g, (_, letter) => letter.toUpp
 
 export async function loadWorld() {
   const names = [...new Set(['menu', 'airports', 'region', 'aircraft', 'cabin', 'economy', 'founding', 'flying', 'astronomy', 'photos', 'credits', 'leases', 'registrations', 'checklist', 'bills', 'story', 'intro',
-    'routes', 'routes-overseas', 'overseas-flown-today', 'flown-today', 'airport-traffic', 'airport-traffic-world', 'demand', 'appeal', 'bookings', 'fares', 'service', 'travellers', 'flight-costs', 'charges', 'curfews', 'lateness', 'aircraft-running', 'range-rules', 'turnaround', 'chance', 'rights', 'connections', 'rights-estimates', 'international-airports', ...dataNames()])];
+    'routes', 'routes-overseas', 'overseas-flown-today', 'overseas-shared', 'flown-today', 'airport-traffic', 'airport-traffic-world', 'demand', 'appeal', 'bookings', 'fares', 'service', 'travellers', 'flight-costs', 'charges', 'curfews', 'lateness', 'aircraft-running', 'range-rules', 'turnaround', 'chance', 'rights', 'connections', 'rights-estimates', 'international-airports', ...dataNames()])];
   const [settings, ...parts] = await Promise.all([read('config/settings.json'), ...names.map((n) => read(`data/${n}.json`))]);
   const data = Object.fromEntries(names.map((n, i) => [camel(n), parts[i]]));
   // A folder marked hidden in data/menu.json isn't in the game yet, so its pages can't be opened either.
