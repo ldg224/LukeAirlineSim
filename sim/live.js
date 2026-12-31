@@ -107,9 +107,9 @@ function dayOn(world, save, from, to, day, onDay, { weeks, off, flown }) {
 }
 // Seats on flights another player's airline makes for this one are sold beside its own, so they share the same passengers. Fares are the route's own, or a percent of the usual one where this airline doesn't fly itself.
 export const hiredPercent = (save, id) => save.agreements?.fares?.[id] ?? 100;
-export function hiredOn(world, save, from, to, day, at = (minutes) => momentOf(day, minutes, airportOf(world, from).zone)) {
+export function hiredOn(world, save, from, to, day, at = (minutes) => momentOf(day, minutes, airportOf(world, from).zone), usual = false) {
   const id = routeId(from, to), there = airportOf(world, to), here = airportOf(world, from);
-  return hiredFlights(world, save, from, to, day).map(({ c, plane, leg }) => {
+  return hiredFlights(world, save, from, to, day, usual).map(({ c, plane, leg }) => {
     const { craft } = kindOf(world, plane), leavesAt = at(leg.at), market = marketOf(world, from, to), minutes = leg.mins ?? Math.round(flightHours(market.km, craft, world.flying) * 60), landsAt = leavesAt + minutes * MINUTE, route = save.routes.find((r) => r.id === id && !r.closed && save.timetables.some((t) => t.legs.some((x) => x.days.length && routeId(x.from, x.to) === id)));
     const fare = route ? fareFor(world, save, route, from, day) : Math.round((market.fare(here, leavesAt) * hiredPercent(save, id)) / 100), sway = swayOf(world, save, { from, to, day, at: leavesAt, craft });
     return { n: `${c.ref} ${leg.n}`, number: leg.n, id: `${c.ref} ${leg.n} ${day}`, hired: c.ref, from, to, day, pay: effectOn(world, save, craft, from, to).fare + sway.pay, times: sway.times, cabins: cabinsOn(world, save, craft, id, fare, sway.pay), seats: craft.seats, leaves: leg.at, lands: localAt(landsAt, there.zone).minutes, fare, hours: minutes / 60, km: market.km, abroad: market.abroad, leavesAt, landsAt };

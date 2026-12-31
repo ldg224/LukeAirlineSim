@@ -108,7 +108,7 @@ export function yourFlights(world, save, day) {
 // The flights others make for this airline in the week from a Monday, by contract and route: [{ ref, r, flights, seats, pull, percent }], in the same terms, with percent added up.
 export function hiredWeek(world, save, monday) {
   const out = new Map(), { appeal, demand } = world;
-  for (const c of contractsOf(world, save)) if (!c.flies) for (let day = monday; day < monday + WEEK.length; day++) for (const [from, to] of waysOf(c)) for (const x of hiredOn(world, save, from, to, day)) {
+  for (const c of contractsOf(world, save)) if (!c.flies) for (let day = monday; day < monday + WEEK.length; day++) for (const [from, to] of waysOf(c)) for (const x of hiredOn(world, save, from, to, day, undefined, true)) {
     if (x.hired !== c.ref) continue; const r = routeCalled(world, routeId(from, to)); if (!r) continue; const usual = r.market.fare(airportOf(world, from), momentOn(day)), feels = Math.max(x.fare - x.pay, x.fare * demand.leastFeltShare), one = x.times * appeal.baselineTimes * leavingAppeal(world, x.leaves) * landingAppeal(world, x.lands) * (usual / feels) ** appeal.farePower;
     const key = `${c.ref} ${r.id}`, all = out.get(key) ?? out.set(key, { ref: c.ref, r, flights: 0, seats: 0, pull: 0, percent: 0 }).get(key); all.flights += 1; all.seats += x.seats; all.pull += one; all.percent += (x.fare * 100) / usual;
   }

@@ -3,7 +3,7 @@ import { isAirline, isAnyRoute, otherOf, readTerms, routesOf, standingOf, STATES
 import { airlineOf } from '../airlines.js';
 import { airportOf, headCharges, isAbroad } from '../demand.js';
 import { DAY, WEEK, localAt } from '../clock.js';
-import { contractsOf, countFlown, covers, feeFor, feesFor, isMade, plannedFor, saidFlown, weeksDone } from '../contract-flights.js';
+import { contractsOf, countFlown, covers, feeFor, feesFor, isMade, plansFor, saidFlown, shortOf, weeksDone } from '../contract-flights.js';
 import { typeOf } from '../fleet.js';
 import { hiredSales } from '../live.js';
 
@@ -46,7 +46,7 @@ export const agreements = {
   },
   // A contract that is on, or begins within a week, and has too few flights.
   notices(world, save, now) {
-    const day = localAt(now, airportOf(world, save.airline.home).zone).day; return contractsOf(world, save).filter((c) => c.flies && day >= c.first - WEEK.length && day < c.last).flatMap((c) => { const { ways, need, kind } = plannedFor(world, save, c); if (!kind) return []; if (c.open) return [{ title: `Too Few Flights for ${airlineOf(world, c.other)?.name ?? 'Another Airline'}`, text: `You agreed ${need} return trips a week from ${placesIn(world, c.terms.airports)}, and have ${ways[0]} out and ${ways[1]} back.`, page: `contracts/${c.ref}` }]; const [from, to] = c.routes[0].route.map((x) => { const p = airportOf(world, x); return p.city || p.name; }), many = c.routes.length; return [{ title: `Too Few Flights for ${airlineOf(world, c.other)?.name ?? 'Another Airline'}`, text: many > 1 ? `You agreed ${need} return trips a week over ${many} routes${c.terms.least ? `, with at least ${c.terms.least} on each` : ''}. ${kind === 'least' ? 'Some routes have too few.' : `You have ${ways[0]} out and ${ways[1]} back.`}` : `You agreed ${need} a week each way between ${from} and ${to}, and have ${ways[0]} out and ${ways[1]} back.`, page: `contracts/${c.ref}` }]; });
+    const day = localAt(now, airportOf(world, save.airline.home).zone).day; return contractsOf(world, save).filter((c) => c.flies && day >= c.first - WEEK.length && day < c.last).flatMap((c) => { const plans = plansFor(world, save, c), short = shortOf(world, plans, c); if (!short) return []; const { ways, need, kind, at } = short, have = `${at ? 'will have' : 'have'} ${ways[0]} out and ${ways[1]} back${at ? ' once a new week starts' : plans.length > 1 ? ' until a new week starts' : ''}`; if (c.open) return [{ title: `Too Few Flights for ${airlineOf(world, c.other)?.name ?? 'Another Airline'}`, text: `You agreed ${need} return trips a week from ${placesIn(world, c.terms.airports)}, and ${have}.`, page: `contracts/${c.ref}` }]; const [from, to] = c.routes[0].route.map((x) => { const p = airportOf(world, x); return p.city || p.name; }), many = c.routes.length; return [{ title: `Too Few Flights for ${airlineOf(world, c.other)?.name ?? 'Another Airline'}`, text: many > 1 ? `You agreed ${need} return trips a week over ${many} routes${c.terms.least ? `, with at least ${c.terms.least} on each` : ''}. ${kind === 'least' ? 'Some routes have too few.' : `You ${have}.`}` : `You agreed ${need} a week each way between ${from} and ${to}, and ${have}.`, page: `contracts/${c.ref}` }]; });
   },
   tells: Object.fromEntries(Object.entries({
     offer: [(name) => `${name} Offers You a Contract`, (name, route) => `${name} has sent you an offer for ${route}. Read it and say yes or no.`],

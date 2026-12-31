@@ -22,7 +22,7 @@ export function busyness(world, save, day, others = []) {
   for (const [id, list] of weekOf(world, save, day).routes) { const [a, b] = id.split('-'); for (const x of list) { count(a, b, x.airline, x.flights, x.flights * x.seats); count(b, a, x.airline, x.flights, x.flights * x.seats); } }
   for (const [s, airline] of everyOne(save, others)) { const away = normalWeek(world, s, weeksOf(s), { on: day }); for (const t of s.timetables) { const plane = planeOf(s, t.aircraft); if (plane) for (const x of t.legs) { const n = x.days.filter((d) => !away.has(keyOf(t.aircraft, x.n, d))).length; if (n) count(x.from, x.to, airline, n, n * planFor(world, plane, s).craft.seats); } } }
   // Flights others make for this airline are its own here.
-  for (const c of contractsOf(world, save)) if (!c.flies) for (const [from, to] of waysOf(c)) { const list = WEEK.flatMap((_, i) => (covers(c, mondayOf(day) + i) ? hiredLegs(save, c, from, to, mondayOf(day) + i) : [])); if (list.length) count(from, to, null, list.length, list.reduce((sum, { plane }) => sum + kindOf(world, plane).seats, 0)); }
+  for (const c of contractsOf(world, save)) if (!c.flies) for (const [from, to] of waysOf(c)) { const list = WEEK.flatMap((_, i) => (covers(c, mondayOf(day) + i) ? hiredLegs(save, c, from, to, mondayOf(day) + i, true) : [])); if (list.length) count(from, to, null, list.length, list.reduce((sum, { plane }) => sum + kindOf(world, plane).seats, 0)); }
   return all;
 }
 
