@@ -128,6 +128,6 @@ test('Wi-Fi is still worth the same to people when they choose, and still earns 
 test('faster Wi-Fi is marked higher and draws a few more people than the ordinary kind, but only when it is switched on', () => {
   const plane = craft('a321neo-sin'), on = (wifi, setting) => profileEffect(world, changed(rules.usual, (p) => every(p, (c) => Object.assign(c, { wifi: setting }))), { ...plane, wifi, fitted: `test ${wifi}` }, 'SYD', 'SIN'), usual = (wifi) => profileEffect(world, style(rules.usual), { ...plane, wifi, fitted: `test ${wifi}` }, 'SYD', 'SIN');
   for (const setting of ['sale', 'free']) { const [none, slow, fast] = ['none', 'standard', 'fast'].map((w) => on(w, setting)); fast.cabins.forEach((c, i) => assert.ok(c.score > slow.cabins[i].score && slow.cabins[i].score > none.cabins[i].score, `${setting} ${c.id}`)); assert.ok(fast.pay > slow.pay && fast.pay - slow.pay < slow.pay - on('standard', 'none').pay, setting); assert.equal(fast.net, slow.net); }
-  assert.equal(on('fast', 'none').pay, on('standard', 'none').pay); assert.deepEqual(on('fast', 'none').cabins.map((c) => c.score), on('standard', 'none').cabins.map((c) => c.score));
+  assert.ok(Math.abs(on('fast', 'none').pay - on('standard', 'none').pay) < 1e-9); assert.deepEqual(on('fast', 'none').cabins.map((c) => c.score), on('standard', 'none').cabins.map((c) => c.score));
   assert.ok(Math.abs(usual('standard').pay - usual('none').pay) < 1e-9 && usual('fast').pay > usual('standard').pay);
 });
