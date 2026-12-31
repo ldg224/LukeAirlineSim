@@ -100,16 +100,16 @@ export function courseFor(world, mine, rating) {
   return { cost: Math.round(t.course * (1 - off)), days: Math.max(1, Math.round(t.days * (own ? 1 - simulator.faster : 1))) };
 }
 export const inTraining = (mine, rating) => count(mine.courses.filter((c) => c.rating === rating).map((c) => c.count));
-// Pilots with a licence who are looking for a job. The list is new every week, and the fewer are left, the more they ask for.
-export function marketFor(world, save, rating, day) {
+// Pilots with a licence who are looking for a job. They never run out: someone new takes the place of everyone hired, and the list is new every week. want is for when more are needed than are usually shown.
+export function marketFor(world, save, rating, day, want = 0) {
   const mine = save.personnel, week = Math.floor(day / WEEK.length), { market, pay } = world.personnel, roll = (key) => chance(`${save.seed}:pilots:${rating}:${week}${key}`, world.chance), between = ([from, to], share) => from + (to - from) * share;
-  const all = Math.round(between([market.least, market.most], roll(''))), taken = new Set(mine.hired.week === week ? mine.hired.by[rating] ?? [] : []), left = all - taken.size, extra = market.scarceAdds * Math.max(0, 1 - left / market.most / market.scarceBelow), usual = tierOf(world, rating);
-  const list = Array.from({ length: all }, (_, n) => n).filter((n) => !taken.has(n)).map((n) => {
-    const lost = roll(`:${n}:from`) < market.outOfWork, asks = Math.round((between(market.asks, roll(`:${n}:asks`)) * (1 + extra)) / pay.step) * pay.step, times = Math.max(asks, mine.pay.pilots), fee = lost ? 0 : Math.round(usual.joining * between(market.fees, roll(`:${n}:fee`)) * (1 + extra));
+  const taken = new Set(mine.hired.week === week ? mine.hired.by[rating] ?? [] : []), usual = tierOf(world, rating);
+  const list = Array.from({ length: taken.size + Math.max(market.looking, want) }, (_, n) => n).filter((n) => !taken.has(n)).map((n) => {
+    const lost = roll(`:${n}:from`) < market.outOfWork, asks = Math.round(between(market.asks, roll(`:${n}:asks`)) / pay.step) * pay.step, times = Math.max(asks, mine.pay.pilots), fee = lost ? 0 : Math.round(usual.joining * between(market.fees, roll(`:${n}:fee`)));
     return { n, name: nameFor(world, save, `${rating}:${week}:${n}`), rating, lost, times, fee, weekly: usualWeekly(world, 'pilots', rating) * times };
   });
   // The best value first. While pilots still join for nothing, only their pay counts.
-  const worth = (x) => yearOf(world, mine.free ? 0 : x.fee, x.weekly); return { all, left, extra, week, list: list.sort((a, b) => worth(a) - worth(b) || a.n - b.n) };
+  const worth = (x) => yearOf(world, mine.free ? 0 : x.fee, x.weekly); return { week, list: list.sort((a, b) => worth(a) - worth(b) || a.n - b.n) };
 }
 // What someone costs in their first year: the fee or course, then their pay from the day they can fly.
 export const yearOf = (world, first, weekly, days = 0) => first + (weekly * (world.orders.yearDays - days)) / WEEK.length;
