@@ -10,7 +10,7 @@ import { craftOf } from '../sim/fleet.js';
 import { advance, startWeek, changeService, planFor, marketOf, bookedBy, fareOn, hoursLeftAt } from '../sim/live.js';
 import { settledWith } from '../sim/cabin-care.js';
 import { forecast, weekProfit, matchedFares, tryService } from '../sim/routes.js';
-import { newProfile, firstService, serviceOf, profileOn, profileEffect, cabinEffect, cabinOn, isUsableService, completeService, shownIn, leaveOut, withoutProfile, workShare, routeHours, bandAt } from '../sim/service.js';
+import { scoreOf, newProfile, firstService, serviceOf, profileOn, profileEffect, cabinEffect, cabinOn, isUsableService, completeService, shownIn, leaveOut, withoutProfile, workShare, routeHours, bandAt } from '../sim/service.js';
 
 const rules = world.service, now = Date.UTC(2027, 1, 1, 5), clone = (x) => JSON.parse(JSON.stringify(x)), craft = (id) => craftOf(world, { offer: id }), style = (id) => newProfile(world, 1, 'One', id), effect = (p, a, b, id = 'a321neo-sin') => profileEffect(world, p, craft(id), a, b), total = (e) => e.pay + e.net, add = (list) => list.reduce((n, x) => n + x, 0);
 const changed = (from, change) => { const p = clone(style(from)); change(p); return p; }, every = (p, change) => Object.values(p.cabins).forEach(change), withStyle = (id) => ({ ...firstService(world), profiles: [style(id)] });
@@ -113,4 +113,15 @@ test('any profile but the last can be deleted, and a cabin can be left out and a
   const p = first.profiles[0], kinds = world.cabin.classes.map((c) => c.id), out = leaveOut(world, p, kinds[0], true), kept = { ...first, profiles: [out] };
   assert.deepEqual(shownIn(world, out).map((c) => c.id), kinds.slice(1)); assert.deepEqual(out.cabins, p.cabins); assert.ok(isUsableService(world, kept)); assert.deepEqual(completeService(world, kept), kept); assert.deepEqual(leaveOut(world, out, kinds[0], false), p);
   const one = kinds.reduce((x, kind) => leaveOut(world, x, kind, true), p); assert.equal(shownIn(world, one).length, 1); for (const without of [kinds, ['none'], 'first']) assert.equal(isUsableService(world, { ...first, profiles: [{ ...p, without }] }), false);
+});
+test('Wi-Fi never costs a mark, free scores best, and it matters more on longer flights', () => {
+  for (const s of rules.styles) for (const { id } of world.cabin.classes) {
+    const score = (hours, wifi, fitted = true, price = rules.wifi.price) => scoreOf(rules, id, cabinEffect(world, changed(s.id, (p) => every(p, (c) => Object.assign(c, { wifi, wifiPrice: price }))), id, { hours, work: 0.4, screens: 'none', wifi: fitted })), gains = [];
+    for (const hours of [1.5, 4.5, 9]) { const none = score(hours, 'none', false), sold = score(hours, 'sale'), free = score(hours, 'free'), dear = score(hours, 'sale', true, rules.wifi.priceTo), what = `${s.id} ${id} ${hours}`; assert.equal(score(hours, 'none'), none, what); assert.ok(none <= dear && dear <= sold && sold <= free, what); if (none > 0 && free < rules.marks) { assert.ok(none < dear && dear < sold && sold < free, what); gains.push([none, free]); } }
+    if (s.id === rules.usual && gains.length === 3) assert.ok(gains[2][1] - gains[2][0] > gains[1][1] - gains[1][0] && gains[1][1] - gains[1][0] > gains[0][1] - gains[0][0], id);
+  }
+});
+test('Wi-Fi is still worth the same to people when they choose, and still earns the same', () => {
+  const at = { hours: 6, work: 0.4, screens: 'none', wifi: true }, look = (wifi) => cabinEffect(world, changed(rules.usual, (p) => every(p, (c) => Object.assign(c, { wifi }))), 'economy', at), none = look('none'), sold = look('sale'), free = look('free');
+  assert.ok(sold.worth > none.worth && free.worth > sold.worth && sold.sold > none.sold && free.sold === none.sold); assert.ok(Math.abs((sold.worth - none.worth) / (free.worth - none.worth) - rules.sale.worthTimes) < 1e-9);
 });

@@ -69,10 +69,12 @@ export function wearAfter(store, quote, wear) { const all = add(quote.seats.map(
 export const resaleOf = (world, seat, n, wear = world.cabinCare.start.stored) => Math.round(find(world.cabin.seats, seat).price * world.refits.resaleShare * curve(world.cabinCare.resaleByWear, wear) * n);
 export function sellStored(store, seat, n) { const had = store.find((s) => s.seat === seat)?.count ?? 0; if (!Number.isInteger(n) || n < 1 || n > had) return null; return store.map((s) => (s.seat === seat ? { ...s, count: had - n } : s)).filter((s) => s.count > 0); }
 
+// How far one seat goes to a flat bed, 0 to 1. A cabin has the average of its seats.
+const liesOf = (cat, id) => { const seat = find(cat.seats, id); return seat.lies ?? cat.seatComfort.kinds[seat.kind]?.lies ?? 0; };
 // What the rest of the game needs to know about a fitted cabin, in place of the layout the aircraft came with. extraComfort is how much better a class is than
 // a normal one, in comfort points, and is missing on an aircraft that still has the seats it came with. fitted tells one cabin from another.
 export function cabinFacts(world, design) {
-  const plan = planFor(world, design), { cabin: cat } = world, byClass = new Map(), felt = new Map(), feel = feelOf(design, plan, cat), most = (list, key) => list.reduce((best, x) => (design.cabins.some((c, i) => plan.cabins[i].seats && c[key] === x.id) ? x.id : best), list[0].id);
-  design.cabins.forEach((c, i) => { const { seats } = plan.cabins[i]; if (seats) { count(byClass, c.class, seats); count(felt, c.class, seats * feel[i]); } });
-  return { seats: plan.seats, cabins: cat.classes.filter((c) => byClass.has(c.id)).map((c) => ({ class: c.id, seats: byClass.get(c.id), extraComfort: felt.get(c.id) / byClass.get(c.id) })), meals: plan.meals, screens: most(cat.screens, 'screens'), wifi: design.wifi, crewNeeded: plan.crew, fitted: cabinKey(design) };
+  const plan = planFor(world, design), { cabin: cat } = world, byClass = new Map(), felt = new Map(), beds = new Map(), feel = feelOf(design, plan, cat), most = (list, key) => list.reduce((best, x) => (design.cabins.some((c, i) => plan.cabins[i].seats && c[key] === x.id) ? x.id : best), list[0].id);
+  design.cabins.forEach((c, i) => { const { seats } = plan.cabins[i]; if (seats) { count(byClass, c.class, seats); count(felt, c.class, seats * feel[i]); count(beds, c.class, seats * liesOf(cat, c.seat)); } });
+  return { seats: plan.seats, cabins: cat.classes.filter((c) => byClass.has(c.id)).map((c) => ({ class: c.id, seats: byClass.get(c.id), extraComfort: felt.get(c.id) / byClass.get(c.id), lies: beds.get(c.id) / byClass.get(c.id) })), meals: plan.meals, screens: most(cat.screens, 'screens'), wifi: design.wifi, crewNeeded: plan.crew, fitted: cabinKey(design) };
 }
