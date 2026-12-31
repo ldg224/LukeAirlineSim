@@ -11,7 +11,7 @@ import { appealOf, besideOf, breakEven, crewAndGates, flagsOf, flightById, isCan
 import { profileOn, workShare } from '../../sim/service.js';
 
 // What can make people choose a flight, by the part of the airline it comes from.
-const WHY = { leaves: 'Leaving Time', lands: 'Landing Time', fare: 'Fare', service: 'Service', speed: 'Time in the Air', personnel: 'Mood of Your Staff', company: 'Travel Agents', gates: 'Your Own Gates', marketing: 'Your Name and Rewards', partnerships: 'Partner Airlines', rivals: "Other Airlines' Sales" };
+const WHY = { leaves: 'Leaving Time', lands: 'Landing Time', fare: 'Fare', service: 'Service', speed: 'Time in the Air', personnel: 'Mood of Your Staff', company: 'Travel Agents', gates: 'Your Own Gates', marketing: 'Your Name', rewards: 'Rewards Program', partnerships: 'Partner Airlines', rivals: "Other Airlines' Sales" };
 
 export function showFlight(root, ctx, { id }) {
   let asking = false;

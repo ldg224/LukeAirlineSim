@@ -45,7 +45,8 @@
     { "page": "cargo", "name": "Cargo" },
     { "page": "service", "name": "Service Profiles" },
     { "page": "brand", "name": "Liveries" },
-    { "page": "marketing", "name": "Marketing" }
+    { "page": "marketing", "name": "Marketing" },
+    { "page": "rewards", "name": "Rewards Program" }
   ] },
   { "folder": "finance", "name": "Finance", "icon": "wallet", "holds": [
     { "page": "finance", "showsCash": true, "name": "Overview", "title": "Finance Overview" },

@@ -3,7 +3,7 @@
  "groups": [
   {"id": "revenue", "name": "Revenue", "flight": ["tickets", "extras", "freight", "partners"], "other": ["contract-sales", "leased-out"]},
   {"id": "flights", "name": "Flight Costs", "about": "Paid for Each Flight", "flight": ["fuel", "airports", "crew", "upkeep", "service", "selling", "ground", "other"], "other": ["cancelled", "contract-flying", "contract-missed"]},
-  {"id": "fixed", "name": "Fixed Costs", "about": "Owed Whether You Fly or Not", "flight": [], "other": ["leases", "airports", "wages", "hiring", "training", "maintenance", "hangars", "gates", "slots", "route-opening", "ground", "lounges", "marketing", "partners", "alliance"]},
+  {"id": "fixed", "name": "Fixed Costs", "about": "Owed Whether You Fly or Not", "flight": [], "other": ["leases", "airports", "wages", "hiring", "training", "maintenance", "hangars", "gates", "slots", "route-opening", "ground", "lounges", "marketing", "rewards", "partners", "alliance"]},
   {"id": "assets", "name": "Loans and Aircraft", "about": "Moves Cash, Not Profit", "flight": [], "other": ["deposits", "deposits-back", "aircraft-bought", "aircraft-sold", "refits", "cabin-refund", "seats", "support", "loans", "loan-payments", "interest", "sister-in", "sister-out"]}
  ],
  "names": {"flight:airports": "Landing and Passenger Charges", "other:airports": "Airport Bills", "other:ground": "Ground Staff"},
@@ -13,7 +13,7 @@
   {"id": "people", "name": "People", "bills": ["wages", "hiring", "training"]},
   {"id": "airports", "name": "Airports", "bills": ["airports", "gates", "slots", "route-opening", "ground"]},
   {"id": "lounges", "name": "Lounges", "bills": ["lounges"]},
-  {"id": "marketing", "name": "Marketing", "bills": ["marketing", "partners", "alliance"]},
+  {"id": "marketing", "name": "Marketing", "bills": ["marketing", "rewards", "partners", "alliance"]},
   {"id": "loans", "name": "Loans", "bills": ["loans", "loan-payments", "interest", "sister-in", "sister-out"]},
   {"id": "other", "name": "Other", "bills": ["support"]}
  ],
