@@ -29,6 +29,7 @@
   {"id": "slots", "name": "Slots"},
   {"id": "lounges", "name": "Lounges"},
   {"id": "marketing", "name": "Marketing"},
+  {"id": "rewards", "name": "Rewards Program"},
   {"id": "partners", "name": "Partners"},
   {"id": "contract-sales", "name": "Contract Ticket Sales"},
   {"id": "contract-flying", "name": "Contract Flying"},
