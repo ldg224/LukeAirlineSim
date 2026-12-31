@@ -7,5 +7,12 @@
       { "name": "Australia", "countries": ["AU", "NF", "CX", "CC"] },
       { "name": "New Zealand", "countries": ["NZ"] },
       { "name": "Pacific", "countries": ["PG", "SB", "VU", "NC", "FJ", "TO", "WS", "AS", "KI", "TV", "NR", "CK", "NU", "PF", "WF", "FM", "MH", "PW", "GU", "MP"] },
-      { "name": "South-East Asia", "countries": null }
+      { "name": "South-East Asia", "countries": ["ID", "TL", "SG", "MY", "BN", "PH", "TH", "VN", "KH", "LA", "MM"] },
+      { "name": "North America", "countries": ["US", "PR", "CA", "MX"] },
+      { "name": "Latin America and the Caribbean", "countries": ["CR", "PA", "CU", "DO", "JM", "BS", "CO", "EC", "PE", "BO", "BR", "AR", "CL", "UY"] },
+      { "name": "Europe", "countries": ["GB", "IE", "FR", "DE", "ES", "PT", "IT", "NL", "BE", "CH", "AT", "SE", "NO", "DK", "FI", "IS", "PL", "CZ", "HU", "RO", "BG", "RS", "GR", "LV", "TR", "RU"] },
+      { "name": "Middle East", "countries": ["AE", "QA", "SA", "KW", "BH", "OM", "IL", "JO", "LB", "IQ", "IR"] },
+      { "name": "Africa", "countries": ["EG", "MA", "DZ", "TN", "ZA", "KE", "ET", "NG", "GH", "SN", "CI", "TZ", "UG", "RW", "AO", "MU"] },
+      { "name": "South and Central Asia", "countries": ["IN", "LK", "PK", "BD", "NP", "MV", "KZ", "UZ", "KG", "AZ", "GE"] },
+      { "name": "East Asia", "countries": ["CN", "HK", "MO", "TW", "JP", "KR", "MN"] }
     ] } }
