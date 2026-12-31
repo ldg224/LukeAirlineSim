@@ -159,6 +159,7 @@
 | cargo.json, holds of the 787-8, A330-800, E175 and C909 | E175: Embraer's spec sheet (most weight, AR) and planning manual (volume). C909: ICAO paper on the ARJ21, 2021 (most weight) and COMAC, 2010 (volume). 787-8: ultimatespecs.com, the lower of two figures found. A330-800: aircraftinvestigation.info (weight) and an Airbus comparison sheet (volume). Read through search results, 26 Dec 2026 | E175 published. The C909's most weight is given as 8,900 to 10,000 kg. The 787-8 and A330-800 weights aren't from their makers |
 | partnerships.json | What deals with other airlines cost, bring and need. No airline publishes these | Estimate and game design |
 | alliance-rules.json | What joining or starting an alliance costs, and what one looks for | Estimate and game design |
+| codeshares.json | Notice, how long a codeshare can last, and how full a partner's flights are taken to be until its card says. Real terms are private | Estimate and game design |
 | pricing.json | When a cabin counts as mostly empty or sells out early, and the steps offered | Game design |
 | fares.json lowestPercent, highestPercent; chance.json | The fare slider's ends, and the fixed numbers that make luck repeatable | Game design |
 
@@ -173,6 +174,3 @@ All of it is our own estimate, set for play: the length of a season, the points,
 - Melbourne's routes add up to 9,400 more passengers (0.04%) than its airport total. Avalon is the likely reason, not confirmed.
 - Whether "Sydney" includes Western Sydney in older register entries. The data follows the wording: Western Sydney counts only where it is named (Fiji, Indonesia, Vietnam).
 - These sites refused automated reading: New Zealand's Ministry of Transport, ASEAN, the US State Department, Singapore's aviation authority and Transport Ministry, the Pacific Islands treaty library.
-
-## codeshares.json
-Our own rules, all estimates: 7 days' notice, how long one can last, and how full a partner's flights are taken to be (75%) until its card says. The commission of 5% to 15% is in partnerships.json. Real codeshare terms are private.

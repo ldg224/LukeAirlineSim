@@ -1,8 +1,8 @@
 // The parts the Alliance pages share.
-import { esc, icon, pageHead } from './dom.js';
+import { esc, icon, pageHead, pill } from './dom.js';
 import { smallPicture, widePicture } from './pictures.js';
 import { DAY } from '../sim/clock.js';
-import { playerAlliance } from '../sim/alliances.js';
+import { needsFor, playerAlliance } from '../sim/alliances.js';
 
 // How an alliance is shown wherever it is named: its own logo and banner, or its code and colour until it has them. art is for pictures that aren't in the store yet.
 export function allyLooks(ctx) {
@@ -11,11 +11,16 @@ export function allyLooks(ctx) {
   const strip = (a, art = artOf(a)) => `<div class="ally-banner" style="--c:${esc(a.colour)}">${art.banner ? `<img src="${esc(art.banner)}" alt="">` : ''}</div>`;
   // Its banner, with its logo and name under it. after goes below, inside the same card.
   const cover = (a, { text = '', name = esc(a.name), tag = 'h1', back = '', side = '', after = '', art = artOf(a) } = {}) => `<section class="card ally-cover">${strip(a, art)}<header>${badge(a, art)}<div>${back}<${tag}>${name} <small>${esc(a.code)}</small></${tag}>${text ? `<p>${text}</p>` : ''}</div>${side}</header>${after}</section>`;
-  return { artOf, badge, strip, cover };
+  // A requirement in words, and how one airline is doing with it.
+  const { world, fmt } = ctx, checkOf = (x) => world.allianceRules.needs.checks.find((c) => c.id === x.check), needWords = (x) => (x.own ? esc(x.own) : checkOf(x).say[x.least === 1 ? 0 : 1].replace('{n}', fmt.whole(x.least)));
+  const needPill = (x) => (x.met === null ? pill('Not Known Yet') : pill(x.met ? 'Met' : 'Not Met', x.met ? 'is-good' : 'is-bad', x.met ? 'check' : 'x')), needHas = (x) => (x.check && x.has !== null ? checkOf(x).has.replace('{n}', fmt.whole(x.has)) : '');
+  // The list for somebody who isn't a member. Its leader judges the ones in their own words, so those say nothing yet.
+  const needList = (a, id) => `<ul class="ally-asks">${needsFor(world, ctx.save, a, id, ctx.now()).map((x) => `<li><span>${needWords(x)}${needHas(x) ? `<small>${needHas(x)}</small>` : ''}</span>${x.own ? '' : needPill(x)}</li>`).join('')}</ul>`;
+  return { artOf, badge, strip, cover, needWords, needPill, needHas, needList };
 }
 export function allyParts(ctx) {
   const looks = allyLooks(ctx), { world, fmt } = ctx, { allianceRules: rules } = world, days = (n) => fmt.count(Math.max(1, Math.ceil(n)), 'day', 'days');
-  const WRONG = { have: 'You are already in an alliance.', theyHave: 'They are already in an alliance.', waiting: 'You have already asked to join one. Take that back first.', invited: 'You have already invited them.', asked: 'They have already asked to join. Say yes or no to them.', refused: 'They said no a short while ago. Ask again later.', shut: 'It isn’t taking requests now. Its leader can still invite you.', self: 'Another of your own airlines is in it. A player can have one airline in an alliance.', full: `An alliance can have ${fmt.whole(rules.mostMembers)} members at most, and everyone invited has a place kept.`, cash: 'There isn’t enough cash.', name: 'Give the alliance a name.', nameTaken: 'Another alliance has that name. Choose another one.', code: `The code needs at least ${fmt.whole(rules.codeLength[0])} letters or numbers.`, codeTaken: 'Another alliance has that code. Choose another one.', sharing: 'You already have a codeshare with them.', shareWaiting: 'There is already an offer between you. Answer it or take it back first.', notAlly: 'They aren’t in your alliance.', terms: 'Choose a commission from the list.', most: 'You have too many offers and contracts open. End one first.', late: 'Something changed first. This is how it is now.' };
+  const WRONG = { have: 'You are already in an alliance.', theyHave: 'They are already in an alliance.', waiting: 'You have already asked to join one. Take that back first.', invited: 'You have already invited them.', asked: 'They have already asked to join. Say yes or no to them.', refused: 'They said no a short while ago. Ask again later.', shut: 'It isn’t taking requests now. Its leader can still invite you.', self: 'Another of your own airlines is in it. A player can have one airline in an alliance.', full: `An alliance can have ${fmt.whole(rules.mostMembers)} members at most, and everyone invited has a place kept.`, cash: 'There isn’t enough cash.', name: 'Give the alliance a name.', nameTaken: 'Another alliance has that name. Choose another one.', code: `The code needs at least ${fmt.whole(rules.codeLength[0])} letters or numbers.`, long: 'That is too much to keep. Shorten the description or a requirement.', codeTaken: 'Another alliance has that code. Choose another one.', sharing: 'You already have a codeshare with them.', shareWaiting: 'There is already an offer between you. Answer it or take it back first.', notAlly: 'They aren’t in your alliance.', terms: 'Choose a commission from the list.', most: 'You have too many offers and contracts open. End one first.', late: 'Something changed first. This is how it is now.' };
   // Sends one thing to the store. Nothing else on the page can be pressed until there is an answer, and said is what to say when it worked.
   let busy = false;
   async function send(root, said, what, ...given) {

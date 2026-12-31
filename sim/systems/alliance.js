@@ -9,7 +9,7 @@ const real = Number.isFinite, listOf = (test) => (list) => Array.isArray(list) &
 // How a save looked when computer airlines decided who could join. An older copy of the game, still open on another device, looks for these before it opens an airline.
 const BEFORE = { joined: null, own: null, since: 0, asks: [], refused: [] };
 const TESTS = {
-  me: (x) => x === null || isAirline(x), groups: listOf((g) => isAirline(g.id) && isAirline(g.leader) && [g.name, g.code, g.motto, g.about, g.colour, g.state].every(text) && real(g.made)), members: listOf((m) => isAirline(m.airline) && isAirline(m.group) && MEMBER.includes(m.state) && real(m.at) && [m.since, m.left].every((x) => maybe(x, real))),
+  me: (x) => x === null || isAirline(x), groups: listOf((g) => isAirline(g.id) && isAirline(g.leader) && [g.name, g.code, g.motto, g.about, g.colour, g.state].every(text) && real(g.made) && maybe(g.needs, Array.isArray)), members: listOf((m) => isAirline(m.airline) && isAirline(m.group) && MEMBER.includes(m.state) && real(m.at) && [m.since, m.left].every((x) => maybe(x, real))),
   invites: listOf((i) => isAirline(i.group) && isAirline(i.to) && INVITE.includes(i.state) && real(i.until)), friends: listOf(text), paid: listOf(text), began: (x) => x === null || (text(x.group) && Number.isInteger(x.day)), log: listOf((x) => real(x.at) && text(x.kind) && text(x.ally) && (x.airline === null || text(x.airline))),
 };
 export const alliance = {
@@ -29,6 +29,7 @@ export const alliance = {
     joined: [({ ally }) => `Welcome to ${ally}`, () => 'From midnight its members sell your flights with theirs, and you share lounges.', 'alliance'],
     refused: [({ ally }) => `${ally} Said No`, () => 'You can ask again later, or ask another alliance.', 'alliance'],
     removed: [({ ally }) => `You Are Out of ${ally}`, () => 'Its leader has taken you out. You are free to join another.', 'alliance'],
+    needs: [({ ally }) => `${ally} Changed Its Requirements`, () => 'See what is asked of members, and what you meet, in Alliance Members.', 'alliance-members'],
     leader: [({ ally }) => `You Now Lead ${ally}`, () => 'You decide who joins, and how it looks.', 'alliance-members'],
     request: [({ name }) => `${name} Wants to Join`, ({ ally }) => `It has asked to join ${ally}. Say yes or no in Alliance Members.`, 'alliance-members'],
     declined: [({ name }) => `${name} Said No`, ({ ally }) => `It doesn’t want to join ${ally} now.`, 'alliance-members'],
@@ -51,6 +52,7 @@ export function learn(world, mine, out, found, me) {
   if (same && group) {
     for (const m of found.members) { if (m.airline === me || m.group !== group.id) continue; const then = was.members.find((x) => x.airline === m.airline && x.group === m.group); if (isIn(m) && !isIn(then)) { say('member', group.id, m.airline); write('allyMember', group.id, m.since, m.airline); } }
     for (const m of was.members) if (m.airline !== me && m.group === group.id && isIn(m)) { const next = of(found, m.airline); if (!isIn(next) || next.group !== group.id) say('gone', group.id, m.airline); }
+    const asked = (g) => JSON.stringify((g?.needs ?? []).map(({ met: _, ...x }) => x)); if (group.leader !== me && asked(group) !== asked(was.groups.find((g) => g.id === group.id))) say('needs', group.id);
     if (group.leader === me && was.groups.find((g) => g.id === group.id)?.leader !== me) say('leader', group.id);
   }
   if (group?.leader === me) {
