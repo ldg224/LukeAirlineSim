@@ -1,5 +1,5 @@
 // Gets the pieces of the detailed map and draws them, in the background (app/map-worker.js) so a map never stops moving while it waits. Without the pieces it draws the coastline that comes with the game.
-import { createPainter } from './map-paint.js?v=406c3582';
+import { createPainter } from './map-paint.js?v=c6868859';
 
 // send(message, handOver) tells the page about a square that is ready.
 export function createHelper(send) {

@@ -1,15 +1,16 @@
 // What lies under every map: squares of land, streets and water, or satellite pictures. All the maps share one store of them, so a place seen before is there at once.
 // The squares are drawn in the background by app/map-worker.js.
 import { flatX, flatY } from './gatemap.js';
+import { roundOf } from './map-round.js';
 
 let one = null;
 export const sharedGround = (settings) => (one ??= createGround(settings));
 
 // How a point on the game's own flat map (projection in app/map.js) is a point on the usual world map, from 0 to 1 across: left + x * across.
-export const frameOf = (map) => ({ left: flatX(map.west), across: (flatX(map.east) - flatX(map.west)) / map.widthPx, top: flatY(map.north), down: (flatY(map.south) - flatY(map.north)) / map.heightPx });
+export const frameOf = (map) => ({ left: flatX(map.west), wide: flatX(map.east) - flatX(map.west), across: (flatX(map.east) - flatX(map.west)) / map.widthPx, top: flatY(map.north), down: (flatY(map.south) - flatY(map.north)) / map.heightPx });
 
 function createGround(settings) {
-  const rules = settings.map.ground, { satellite } = settings, frame = frameOf(settings.map), dots = Math.min(rules.sharpest, Math.max(1, Math.ceil(devicePixelRatio))), squares = new Map(), photos = new Map(), maps = new Map(), base = new Image();
+  const rules = settings.map.ground, { satellite } = settings, frame = frameOf(settings.map), round = roundOf(settings.map), dots = Math.min(rules.sharpest, Math.max(1, Math.ceil(devicePixelRatio))), squares = new Map(), photos = new Map(), maps = new Map(), base = new Image();
   let send = null, colours = {}, painted = '', paint = 0, turn = 0, asked = '', spentUntil = 0, wrong = 0;
   const again = () => { for (const map of maps.values()) map.again(); };
 
@@ -37,13 +38,16 @@ function createGround(settings) {
   function draw(ctx, view, { photo: wantsPhoto, close }) {
     turn += 1; const world = view.k / frame.across, zoom = Math.log2(world / rules.tilePx), closest = wantsPhoto ? satellite.closest : rules.closest, z = Math.max(rules.furthest, Math.min(closest, Math.round(zoom))), store = wantsPhoto ? photos : squares, { ratio } = view;
     const left = (frame.left + view.x * frame.across) * world - view.width / 2, top = (frame.top + view.y * frame.down) * world - view.height / 2, side = (n) => world / 2 ** n, edge = (n) => Math.round(n * ratio);
-    const lay = ({ z: own, i, j, picture }) => { const s = side(own), x = edge(i * s - left), y = edge(j * s - top); ctx.drawImage(picture, x, y, edge((i + 1) * s - left) - x, edge((j + 1) * s - top) - y); };
+    // A square is drawn wherever it is in view: round the world, that can be at both sides.
+    const across = (s) => { const { i0, i1 } = range(s.z), many = 2 ** s.z, out = []; if (!round.whole) return s.i >= i0 && s.i <= i1 ? [s.i] : []; for (let i = i0 + ((((s.i - i0) % many) + many) % many); i <= i1; i += many) out.push(i); return out; };
+    const lay = (one) => { const s = side(one.z), y = edge(one.j * s - top); for (const i of across(one)) { const x = edge(i * s - left); ctx.drawImage(one.picture, x, y, edge((i + 1) * s - left) - x, edge((one.j + 1) * s - top) - y); } };
     const range = (n) => ({ i0: Math.floor(left / side(n)), i1: Math.floor((left + view.width) / side(n)), j0: Math.max(0, Math.floor(top / side(n))), j1: Math.min(2 ** n - 1, Math.floor((top + view.height) / side(n))) });
-    const inside = (s) => { const r = range(s.z); return s.i >= r.i0 && s.i <= r.i1 && s.j >= r.j0 && s.j <= r.j1; }, good = (s) => s && (s.real || !wantsPhoto);
+    const inside = (s) => { const r = range(s.z); return s.j >= r.j0 && s.j <= r.j1 && across(s).length > 0; }, good = (s) => s && (s.real || !wantsPhoto);
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = colours.sea ?? ''; ctx.fillRect(0, 0, view.width * ratio, view.height * ratio);
-    if (wantsPhoto) { if (!base.src) { base.onload = again; base.src = settings.map.image; } if (base.complete && base.naturalWidth) ctx.drawImage(base, edge(view.width / 2 - view.x * view.k), edge(view.height / 2 - view.y * view.k), edge(settings.map.widthPx * view.k), edge(settings.map.heightPx * view.k)); }
+    if (wantsPhoto) { if (!base.src) { base.onload = again; base.src = settings.map.image; } if (base.complete && base.naturalWidth) { const { widthPx, heightPx } = settings.map, half = view.width / 2 / view.k, y = edge(view.height / 2 - view.y * view.k); for (const by of round.copies(0, widthPx, view.x - half, view.x + half)) { const x = edge(view.width / 2 + (by - view.x) * view.k); ctx.drawImage(base, x, y, edge(view.width / 2 + (by + widthPx - view.x) * view.k) - x, edge(heightPx * view.k)); } } }
     const r = range(z), shown = [], missing = [], size = wantsPhoto ? 0 : Math.round(side(z) * dots);
-    for (let j = r.j0; j <= r.j1; j++) for (let i = r.i0; i <= r.i1; i++) { const key = `${z}/${i}/${j}`, had = store.get(key); if (good(had)) shown.push(had); else missing.push({ key, z, i, j, bare: true }); if (had) had.turn = turn; }
+    const many = 2 ** z, last = round.whole ? Math.min(r.i1, r.i0 + many - 1) : r.i1;
+    for (let j = r.j0; j <= r.j1; j++) for (let at = r.i0; at <= last; at++) { const i = round.whole ? ((at % many) + many) % many : at, key = `${z}/${i}/${j}`, had = store.get(key); if (good(had)) shown.push(had); else missing.push({ key, z, i, j, bare: true }); if (had) had.turn = turn; }
     // Until a square has come, what is there of it from further out is shown bigger, with anything from closer in on top.
     if (missing.length) {
       const others = [...store.values()].filter((s) => s.z !== z && good(s) && inside(s)).sort((a, b) => a.z - b.z); for (const s of others) { s.turn = turn; if (s.real && s.z < z) for (const m of missing) if (m.i >> (z - s.z) === s.i && m.j >> (z - s.z) === s.j) m.bare = false; }
@@ -51,7 +55,7 @@ function createGround(settings) {
       for (const s of others) if (s.z > z && missing.some((m) => s.i >> (s.z - z) === m.i && s.j >> (s.z - z) === m.j)) lay(s);
     } else for (const s of shown) lay(s);
     const names = []; for (const s of shown) if (s.names) names.push(...s.names);
-    const middle = [(left + view.width / 2) / side(z) - 1 / 2, (top + view.height / 2) / side(z) - 1 / 2], far = (s) => Math.hypot(s.i - middle[0], s.j - middle[1]);
+    const middle = [(left + view.width / 2) / side(z) - 1 / 2, (top + view.height / 2) / side(z) - 1 / 2], far = (s) => { const aside = s.i - middle[0]; return Math.hypot(round.whole ? aside - Math.round(aside / many) * many : aside, s.j - middle[1]); };
     tidy(store, Math.max(rules.kept, 2 * (shown.length + missing.length)));
     return { z, names, detailed: shown.some((s) => s.real && s.names), photo: shown.length > 0 && wantsPhoto,
       // Every square this map shows, the middle first. Worked out only when it is asked for.
