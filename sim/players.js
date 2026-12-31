@@ -17,7 +17,7 @@ import { isLogo } from './systems/company.js';
 import { isColour, isDrawing, isPainting, wearsToTell } from './systems/brand.js';
 import { brandsToTell } from './regional-brands.js';
 import { loungeFacts, tiersOf } from './lounges.js';
-import { checkFounding } from './airline.js';
+import { checkFounding, startOf } from './airline.js';
 import { carries, marketOf, planFor } from './live.js';
 import { farthestOf, hasStopped } from './range.js';
 import { freighterOf } from './freighters.js';
@@ -28,7 +28,7 @@ import { isGivenId, refresh } from './shared-market.js';
 import { gateKey, gatesAt, isForRent, mostGates, turnsFor } from './gates.js';
 
 const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0), whole = Number.isInteger, real = Number.isFinite, two = (n) => Math.round(n * 100) / 100;
-export const idFor = (player, save) => `${player}-${save.foundedAt}`;
+export const idFor = (player, save) => `${player}-${startOf(save)}`;
 export { inShared };
 // How full the player's flights on a route were in the last seven days, in percent, or null before any have landed.
 function filledOn(save, id, now) { const flown = save.flights.filter((f) => f.route === id && f.landed && f.seats && f.landsAt > now - WEEK.length * DAY), seats = add(flown, (f) => f.seats); return seats ? Math.round((100 * add(flown, (f) => f.sold)) / seats) : null; }
@@ -104,7 +104,7 @@ export function cardOf(world, save, now) {
   const lounges = loungesToTell(world, save), turns = [...new Set(planes.flatMap((p) => p.legs.flatMap((x) => [x.from, x.to])))].flatMap((iata) => turnsFor(world, save, iata, now));
   const all = add(Object.values(routes), (x) => x.flights), percent = all ? Math.round(add(Object.values(routes), (x) => x.fare * x.flights) / all) : 100, most = Math.max(1, ...Object.values(bases));
   return {
-    v: 1, founded: save.foundedAt, name, iata, icao, home, colour, ...(logo ? { logo } : {}), ...(save.company?.about ? { why: save.company.about } : {}), kind: kindFor(world, planes, percent), percent, quality: Math.round(week.liked ?? fresh.quality), onTime: Math.round(week.onTime === null ? fresh.onTime : week.onTime * 100),
+    v: 1, founded: startOf(save), name, iata, icao, home, colour, ...(logo ? { logo } : {}), ...(save.company?.about ? { why: save.company.about } : {}), kind: kindFor(world, planes, percent), percent, quality: Math.round(week.liked ?? fresh.quality), onTime: Math.round(week.onTime === null ? fresh.onTime : week.onTime * 100),
     bases: Object.fromEntries(Object.entries(bases).map(([iata, n]) => [iata, two(n / most)])), planes, ...(freight.length ? { freight } : {}), ...(hires.length ? { hires } : {}), ...(contracts.length ? { contracts } : {}), ...brandsToTell(world, save, day), week: Object.fromEntries(WEEKLY.map((key) => [key, week[key]])), ...(gave.length ? { gave } : {}), ...(returned.length ? { returned } : {}), ...(handed.length ? { handed } : {}), ...(gates.length ? { gates } : {}), ...(lounges.length ? { lounges } : {}), turns, routes, awake: Object.fromEntries(Object.keys(routes).filter((id) => save.living.awake[id] !== undefined).map((id) => [id, save.living.awake[id]])),
     weeks: save.living.table.flatMap((t) => t.places.filter((x) => x.airline === YOU).map(({ aircraft, people }) => ({ week: t.week, aircraft, people }))).slice(-card.weeks),
     rounds: resultsToSend(save),

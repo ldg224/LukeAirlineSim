@@ -5,7 +5,7 @@ import { segment } from '../money.js';
 import { keepLogo as saveLogo, logoFrom, uploadLogo } from '../your-logo.js';
 import { tail } from '../tail.js';
 import { bindPicker, searchAirports } from '../picker.js';
-import { checkFounding, checkTaken } from '../../sim/airline.js';
+import { checkFounding, checkTaken, startOf } from '../../sim/airline.js';
 import { airportOf } from '../../sim/demand.js';
 import { hotelsWeekly, needOf } from '../../sim/personnel.js';
 import { moveHome, nextNumber } from '../../sim/systems/company.js';
@@ -37,7 +37,7 @@ export function show(root, ctx) {
     const [first] = Object.entries({ ...checkFounding(next, rules, world.airports), ...checkTaken(world, next, a) });
     if (first) { $('.problem').textContent = `${root.querySelector(`label[for="${first[0]}"]`).textContent}: ${first[1]}`; $(`#${first[0]}`).focus(); return; }
     if (ctx.takeNames) {
-      let gone; try { gone = await ctx.takeNames(next, save.foundedAt); } catch (error) { $('.problem').textContent = error.message; return; }
+      let gone; try { gone = await ctx.takeNames(next, startOf(save)); } catch (error) { $('.problem').textContent = error.message; return; }
       if (gone.length) { $('.problem').textContent = `${root.querySelector(`label[for="${gone[0]}"]`).textContent}: Another player has just taken this. Choose another.`; $(`#${gone[0]}`).focus(); return; }
       if (!root.contains(e.target)) return;
     }

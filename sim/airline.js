@@ -54,6 +54,8 @@ export function foundAirline(input, now, { economy, version, living, players, ai
   };
 }
 
+// When an airline really started, which is also what it is known by online. foundedAt moves with the clocks when its home does (moveHome in sim/systems/company.js), and this never does.
+export const startOf = (save) => save.startedAt ?? save.foundedAt;
 // What flying needs in a save. The seed decides the airline's luck, and comes from when it was founded, so a backup always plays out the same way.
 const freshPlans = (at, iata) => ({ seed: `${iata}${at}`, advancedTo: at, stations: [], routes: [], timetables: [], drafts: [], queued: [], days: [], milestones: {}, notes: [], cancelled: [], books: {} });
 
@@ -128,7 +130,7 @@ export function isUsableSave(save, version, world) {
   // Every flight with passengers needs its route, or the rules could not work out its fares.
   const joined = () => all(save.timetables ?? [], (t) => t.legs.every((x) => (save.routes ?? []).some((r) => r.ends.includes(x.from) && r.ends.includes(x.to)))) && all((save.flights ?? []).filter((f) => f.route), (f) => (f.landed || ofMine(f.aircraft)) && save.routes.some((r) => r.id === f.route));
   const isPayment = (x) => words(x.kind) && real(x.at) && real(x.amount) && (!['bill', 'spend', 'income'].includes(x.kind) || known(bills, x.bill));
-  return Boolean(save && save.version === version && save.airline && !Object.keys(checkFounding(save.airline, founding, airports)).length && real(save.cash) && real(save.foundedAt) && whole(save.nextCabinId)
+  return Boolean(save && save.version === version && save.airline && !Object.keys(checkFounding(save.airline, founding, airports)).length && real(save.cash) && real(save.foundedAt) && (save.startedAt === undefined || real(save.startedAt)) && whole(save.nextCabinId)
     && all(save.cabins, isDesign) && optional(save.fleet, (a) => isUsableAircraft(world, a)) && optional(save.flights, isFlight) && optional(save.ledger, isPayment)
     && optional(save.routes, isRoute) && optional(save.stations, isStation) && optional(save.opened, words) && optional(save.timetables, (t) => isWeek(t) && real(t.since)) && optional(save.drafts, isDraft) && optional(save.queued, (q) => isWeek(q) && real(q.since) && real(q.cut)) && all(Object.values(save.weekNotes ?? {}), (x) => typeof x.name === 'string' && Array.isArray(x.labels) && x.labels.every(words)) && optional(save.weekViews, (x) => words(x.name) && typeof x.set === 'object') && joined() && (save.service === undefined || isUsableService(world, save.service))
     && optional(save.months, (x) => words(x.route) && [x.at, x.flights, x.seats, x.sold, x.late, x.sales, x.profit].every(real)) && optional(save.dayTotals, (x) => [x.at, x.flights, x.passengers, x.profit].every(real))

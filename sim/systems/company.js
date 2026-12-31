@@ -29,7 +29,7 @@ export function moveHome(world, save, to, now) {
   const { airline: mine } = save, old = airportOf(world, mine.home), next = airportOf(world, to); if (!next || next.iata === old.iata || next.country !== old.country) return { problem: { kind: 'place' } };
   // The airline's days begin at midnight at home. Moving while the two places have different dates would run one day twice, or miss one.
   if (localAt(now, old.zone).day !== localAt(now, next.zone).day) return { problem: { kind: 'day' } };
-  const began = localAt(save.foundedAt, old.zone); save.foundedAt = Math.min(now, momentOf(began.day, began.minutes, next.zone));
+  const began = localAt(save.foundedAt, old.zone); save.startedAt ??= save.foundedAt; save.foundedAt = Math.min(now, momentOf(began.day, began.minutes, next.zone));
   if (!save.stations.some((s) => s.iata === old.iata)) save.stations.push({ iata: old.iata, openedAt: now });
   if (save.personnel) save.personnel.bases = save.personnel.bases.filter((iata) => iata !== next.iata);
   save.airline = { ...mine, home: next.iata, began: mine.began ?? old.iata }; return {};

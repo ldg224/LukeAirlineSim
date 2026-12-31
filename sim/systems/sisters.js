@@ -10,10 +10,10 @@ import { craftOf } from '../fleet.js';
 import { limitFor } from '../rights.js';
 import { cabinFare } from '../seating.js';
 import { sameWorld } from '../living.js';
-import { foundAirline } from '../airline.js';
+import { foundAirline, startOf } from '../airline.js';
 import { nextLetters } from './orders.js';
 
-export const idOf = (save) => String(save.foundedAt);
+export const idOf = (save) => String(startOf(save));
 const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0), clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 // What an airline flies in a week, by route: { flights, seats, front, fares, cabins }. flights and seats are both ways together, front is the share of seats in front of Economy, fares has the usual one from each end, and cabins what each cabin it has costs.
 function routesOf(world, save) {
