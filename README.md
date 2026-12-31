@@ -1,5 +1,5 @@
 # LukeAirlineSim
-Run your own airline in Australia, New Zealand, the Pacific, Bali and South-East Asia, in real time.
+Run your own airline anywhere in the world, in real time.
 
 **Play:** https://ldg224.github.io/LukeAirlineSim/
 
