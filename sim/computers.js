@@ -6,7 +6,7 @@ import { airportOf } from './demand.js';
 import { worldFor } from './faces.js';
 import { act, advance } from './live.js';
 import { arrive, close, isNamed, own } from './living.js';
-import { routeCalled } from './living-costs.js';
+import { routeCalled, routesOf } from './living-costs.js';
 import { aboutAirline, luck, pullOf, skiesOf } from './living-skies.js';
 import { flightsNow } from './living-views.js';
 import { freshLetters } from './market.js';
@@ -16,9 +16,9 @@ const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0), two = (
 export const isComputer = (card) => card.face.computer === true;
 
 // ---- Their world ----
-// The computer airlines as they are now, with the homes they have here once those airports are in the game.
+// The computer airlines as they are now, with the homes they have here once there are routes to fly from them (data/living-routes.json).
 function facesOf(world) {
-  const plain = { ...world, players: { ...world.players, on: false } }, all = { ...plain, airlines: { ...world.airlines, airlines: world.airlines.everyone ?? world.airlines.airlines } }, { airlines } = worldFor(all, null), there = (iata) => Boolean(airportOf(world, iata));
+  const plain = { ...world, players: { ...world.players, on: false } }, all = { ...plain, airlines: { ...world.airlines, airlines: world.airlines.everyone ?? world.airlines.airlines } }, { airlines } = worldFor(all, null), there = (iata) => routesOf(world).from.has(iata);
   return { plain, airlines, faces: world.computerAirlines.airlines.map(({ id, home, nations, bases, why }) => { const face = airlines.airlines.find((x) => x.id === id), known = home && there(home) && bases.filter(there); return known ? { ...face, home, nations, why, bases: Object.fromEntries(known.map((iata, i) => [iata, 1 - i / known.length])) } : face; }) };
 }
 // The world they run in: theirs alone, with the real players' airlines beside them as guests.

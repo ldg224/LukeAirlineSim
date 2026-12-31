@@ -160,11 +160,3 @@ export function shareOut(world, market, usualFare, day, mine) {
   const want = by.map((x) => add(Object.values(x), (w) => w));
   return { want, by, asked: asked.map((n, i) => (top(rows[i].at(-1).feels ?? feels(mine[i])) < 1 ? Math.min(n, want[i]) : n)), all, us, them };
 }
-
-// Pairs of airports in two countries that are taken to be flown today, because the routes of one of them were never looked up. Every two such airports are looked at, so it is done once.
-const assumed = new WeakMap();
-export function assumedFlown(world) {
-  if (assumed.has(world.demand)) return assumed.get(world.demand); const pairs = [], busy = world.airports.filter((a) => overseasTraffic(world, a));
-  busy.forEach((a, i) => { for (const b of busy.slice(i + 1)) if (isAbroad(world, a, b) && !(wasRead(world, a) && wasRead(world, b)) && guessFor(world, a, b) > world.overseasFlownToday.assumedAbove) pairs.push([a.iata, b.iata]); });
-  assumed.set(world.demand, pairs); return pairs;
-}

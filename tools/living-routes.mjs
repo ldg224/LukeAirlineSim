@@ -1,10 +1,10 @@
-// Writes data/living-routes.json: every pair of airports some airline flies today, which is where the airlines that run themselves can fly. Finding them means looking at every two airports in each country, so it is done here and not each time the game opens.
+// Writes data/living-routes.json: every pair of airports some airline flies today, which is where the airlines that run themselves can fly. Finding them means looking at every two airports, so it is done here and not each time the game opens.
 // Run it after changing airports, routes or how passengers are worked out:   node tools/living-routes.mjs
 // tests/living-costs.test.js says when it needs running again.
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export async function flownNow(world) { const { marketsFrom } = await import('../sim/markets.js'), [home] = world.airports; return marketsFrom(world, null, home.iata, null).filter((x) => x.market.peopleAWeek > 0).map((x) => x.id).sort(); }
+export async function flownNow(world) { const { findFlown } = await import('../sim/markets.js'), { airportOf, marketFor, routeId } = await import('../sim/demand.js'); return findFlown(world).filter((ends) => marketFor(world, ...ends.map((x) => airportOf(world, x))).peopleAWeek > 0).map((ends) => routeId(...ends)).sort(); }
 // How much of each limit between countries today's airlines use in a week, in the limit's own unit. With what data/rights.json says is left, that is all of it.
 export async function limitsFlown(world, routes) {
   const { airlinesOn } = await import('../sim/airlines.js'), { limitFor, usedBy } = await import('../sim/rights.js'), { airportOf, isAbroad } = await import('../sim/demand.js'), { craftOf } = await import('../sim/fleet.js'), day = Date.parse(world.rights.readOn) / (24 * 60 * 60 * 1000), flown = {}, nation = (c) => world.rights.countryFor[c] ?? c;
