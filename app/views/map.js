@@ -3,7 +3,7 @@ import { esc, icon, pill, placeName } from '../dom.js';
 import { createMap, placeKeeper, readPlace } from '../map.js';
 import { bindPicker, searchAirports } from '../picker.js';
 import { distanceKm, flightHours, isDaylight, sunAt } from '../../sim/geo.js';
-import { listingOf, firstPlanes, typeFacts } from '../../sim/fleet.js';
+import { craftOf, firstPlanes, typeFacts } from '../../sim/fleet.js';
 import { busyness } from '../../sim/boards.js';
 import { localAt } from '../../sim/clock.js';
 import { allGatesAt } from '../../sim/gates.js';
@@ -20,7 +20,7 @@ let satellite = false, chosenType = null;
 
 // The aircraft to choose from, each kind once: the player's own, or a few to start with until there are any. Two that share a name but not a range say how far each can fly.
 export function rangesOf(world, save, km) {
-  const kinds = new Map(); for (const t of (save.fleet.length ? save.fleet.map((a) => listingOf(world, a)) : firstPlanes(world).map(({ type }) => typeFacts(world, type)))) { const id = `${t.name}, ${km(t.rangeKm)}`; if (!kinds.has(id)) kinds.set(id, { ...t, id }); }
+  const kinds = new Map(); for (const t of (save.fleet.length ? save.fleet.map((a) => craftOf(world, a)) : firstPlanes(world).map(({ type }) => typeFacts(world, type)))) { const id = `${t.name}, ${km(t.rangeKm)}`; if (!kinds.has(id)) kinds.set(id, { ...t, id }); }
   const list = [...kinds.values()]; return list.map((t) => ({ ...t, label: list.some((x) => x !== t && x.name === t.name) ? t.id : t.name }));
 }
 

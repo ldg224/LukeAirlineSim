@@ -1,6 +1,7 @@
 import { find, layoutCalled } from './cabin.js';
 import { cabinFacts, cabinKey, isUsableCabin } from './fitting.js';
 import { isUsableEquipment, withEquipment } from './equipment.js';
+import { rangeOf, typeRange } from './range.js';
 
 // The first four aircraft the game had can't be leased any more, but an older airline may still have one: plane.offer says which.
 
@@ -31,7 +32,7 @@ export function typeFacts(world, id) {
   if (!known.has(world)) known.set(world, new Map());
   const all = known.get(world); if (all.has(id)) return all.get(id);
   const t = find(world.aircraftTypes.types, id), { name: _, many, ...body } = world.orders.bodies[t.body], [, fireCategory] = world.orders.fireCategories.filter(([from]) => t.lengthM >= from).at(-1) ?? world.orders.fireCategories[0];
-  const facts = { type: id, name: t.name, body: t.body, engines: t.engines, seats: t.typicalSeats, rangeKm: t.rangeKm, cruiseKmh: t.cruiseKmh, runwayM: t.runwayM, fuelKgPerKm: t.fuelKgPerKm, maxTakeOffTonnes: t.maxTakeOffKg / 1000, fireCategory, aisles: t.aisles, ...body };
+  const facts = { type: id, name: t.name, body: t.body, engines: t.engines, seats: t.typicalSeats, rangeKm: typeRange(world, t), cruiseKmh: t.cruiseKmh, runwayM: t.runwayM, fuelKgPerKm: t.fuelKgPerKm, maxTakeOffTonnes: t.maxTakeOffKg / 1000, fireCategory, aisles: t.aisles, ...body };
   all.set(id, facts); return facts;
 }
 // What an airline with no aircraft yet can try routes, meals and the map with: kinds that are nearly always on the market, as they come.
@@ -41,6 +42,9 @@ export const listingOf = (world, plane) => world.leases.offers.find((o) => o.id 
 // The cabin a leased aircraft came with. It belongs to the company it is leased from.
 export const cameOf = (world, plane) => (plane.came ? layoutCalled(world.cabin, plane.came) : null);
 
+// The facts of a type, with the range the cabin in this one gives it.
+export function factsWith(world, x) { const facts = typeFacts(world, x.type), cabin = x.cabin ?? cameOf(world, x); return cabin && !x.freighter ? { ...facts, rangeKm: rangeOf(world, { ...facts, seats: cabinFacts(world, cabin).seats }) } : facts; }
+
 // Everything known about one aircraft: the listing it came from, what it costs to run, the cabin fitted to it and which one it is.
 export function craftOf(world, plane) {
   const cabin = plane.cabin ?? cameOf(world, plane);
@@ -48,7 +52,8 @@ export function craftOf(world, plane) {
   const craft = { ...world.aircraftRunning.aircraft.find((a) => a.id === plane.offer), ...facts, ...(plane.engines ? { engines: plane.engines } : {}), fuelKgPerKm: (world.aircraftRunning.aircraft.find((a) => a.id === plane.offer)?.fuelKgPerKm ?? facts.fuelKgPerKm) * times('fuel'), engineUpkeep: times('upkeep'), ...(cabin && !plane.freighter ? cabinFacts(world, cabin) : {}), plane: plane.id, registration: plane.registration };
   // A freighter has no seats, whatever cabin it had. Its upkeep still goes by how many its type usually has.
   if (plane.freighter) Object.assign(craft, { freight: true, name: `${craft.name} Freighter`, m3: world.freighters.types[typeOf(world, plane)].m3, seats: 0, cabins: [], typicalSeats: world.aircraftTypes.types.find((t) => t.id === typeOf(world, plane)).typicalSeats });
-  return withEquipment(world, craft, typeOf(world, plane), plane);
+  // How many people it is built for changes how much fuel it can lift.
+  craft.rangeKm = rangeOf(world, { ...craft, type: typeOf(world, plane) }); return withEquipment(world, craft, typeOf(world, plane), plane);
 }
 // Two aircraft with the same key are flown, filled and turned round in the same way, so what is worked out for one is kept for the other. Put in anything craftOf reads.
 export const craftKey = (plane) => [plane.id, plane.offer ?? plane.type, plane.engines, plane.came, plane.cabin ? cabinKey(plane.cabin) : '', plane.winglets, plane.tanks || '', plane.freighter ? 'freight' : ''].join();

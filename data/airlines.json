@@ -75,7 +75,7 @@
    "until": 1.25
   },
   "sharePower": 1.5,
-  "rangeSpareTimes": 1.1,
+  "rangeSpareTimes": 1,
   "suits": {
    "full": [
     {

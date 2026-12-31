@@ -5,6 +5,7 @@ import { distanceKm, flightHours } from './geo.js';
 import { DAY, MINUTE, WEEK, minutesOf, mondayOf, offsetAt, weekday } from './clock.js';
 import { airportOf, isAbroad, leavingAppeal, marketFor, rivalFlights, routeId, yearlyPassengers } from './demand.js';
 import { chance } from './chance.js';
+import { typeRange } from './range.js';
 
 const add = (list, value) => list.reduce((total, x) => total + value(x), 0);
 const once = (build) => { const made = new WeakMap(); return (world) => { if (!made.has(world.airlines)) made.set(world.airlines, build(world)); return made.get(world.airlines); }; };
@@ -33,7 +34,7 @@ const flownToday = once((world) => {
 
 // The aircraft an airline would use: of those that reach and can land at both ends, the one closest to the size the route needs.
 function bestType(world, airline, km, runwayM, seats) {
-  const { rangeSpareTimes, longRoute } = world.airlines.rules, able = airline.types.map((id) => typeOf(world, id)).filter((t) => t.rangeKm >= km * rangeSpareTimes), big = able.filter((t) => t.body === longRoute.body);
+  const { rangeSpareTimes, longRoute } = world.airlines.rules, able = airline.types.map((id) => typeOf(world, id)).filter((t) => typeRange(world, t, seatsIn(world, airline, t)) >= km * rangeSpareTimes), big = able.filter((t) => t.body === longRoute.body);
   const reach = km > longRoute.aboveKm && big.length ? big : able, land = reach.filter((t) => t.runwayM <= runwayM);
   const off = (t) => Math.abs(Math.log(seatsIn(world, airline, t) / seats));
   return land.length ? { type: land.reduce((best, t) => (off(t) < off(best) ? t : best)), lands: true } : reach.length ? { type: reach.reduce((best, t) => (t.runwayM < best.runwayM ? t : best)), lands: false } : null;

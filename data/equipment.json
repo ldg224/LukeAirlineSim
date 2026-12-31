@@ -1,7 +1,7 @@
 {
-  "about": "Winglets and extra fuel tanks an airline can add. Fuel savings and tank sizes are near published figures. Prices, days and the range each tank adds are estimates. Prices are in Australian dollars.",
+  "about": "Winglets and extra fuel tanks an airline can add. Fuel savings and tank sizes are near published figures. Prices and days are estimates. Prices are in Australian dollars.",
   "winglets": {
-    "about": "saves is the share of fuel saved, and range grows to match",
+    "about": "saves is the share of fuel saved, and range grows with it (sim/range.js)",
     "hours": 1,
     "types": {
       "b737-300": { "name": "Blended Winglets", "saves": 0.03, "price": 1150000 },
@@ -18,15 +18,15 @@
     }
   },
   "tanks": {
-    "about": "Extra tanks in the hold. Each makes the aircraft heavier, so it burns a little more on every flight",
+    "about": "Extra tanks in the hold. Each makes the aircraft heavier, so it burns a little more on every flight. How much further it goes depends on the cabin: one already at its heaviest gains nothing (sim/range.js)",
     "hours": 1, "price": 650000, "burns": 0.003, "emptyKg": 400,
     "types": {
-      "a319-100": { "most": 2, "litres": 2992, "rangeKm": 420 },
-      "a320-200": { "most": 2, "litres": 2992, "rangeKm": 380 },
-      "a321-200": { "most": 2, "litres": 2992, "rangeKm": 330 },
-      "a321neo": { "most": 3, "litres": 3121, "rangeKm": 300 }
+      "a319-100": { "most": 2, "litres": 2992 },
+      "a320-200": { "most": 2, "litres": 2992 },
+      "a321-200": { "most": 2, "litres": 2992 },
+      "a321neo": { "most": 3, "litres": 3121 }
     }
   },
   "why": "Being Refitted",
-  "estimate": ["price", "hours", "rangeKm", "burns"]
+  "estimate": ["price", "hours", "burns"]
 }

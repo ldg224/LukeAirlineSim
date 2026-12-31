@@ -4,7 +4,7 @@
 // and at is kept up to date for days when that leg doesn't fly. times holds the days that leave at another time than at: { Tue: 615 }. shift is how many days later its local date is, and extra is spare minutes after the leg lands.
 import { distanceKm } from './geo.js';
 import { MINUTE, DAY, WEEK, weekday, mondayOf, localAt, momentOf, minutesOf, isWithin } from './clock.js';
-import { airportOf, isAbroad } from './demand.js';
+import { airportOf, isAbroad, routeId } from './demand.js';
 import { groundTime } from './ground.js';
 
 const wrap = (value, size) => ((value % size) + size) % size;
@@ -194,3 +194,14 @@ export function fillWeek(plan, from, to, used, now, first, spare = plan.world.fl
     legs = next;
   }
 }
+
+// A flight that goes with its route takes the ones after it too, until the aircraft is back where it left from.
+const onRoute = (x, id) => routeId(x.from, x.to) === id;
+// The flight numbers of a week that go when this route does. It looks two weeks on, so a trip that runs over the end of a week is seen whole.
+export function goneWith(plan, legs, id, now) {
+  const from = refMonday(now) * DAY, all = flightsBetween(plan, legs, from, from + 2 * WEEK.length * DAY), gone = new Set(legs.filter((x) => onRoute(x, id)).map((x) => x.n));
+  all.forEach((f, i) => { if (!onRoute(f, id)) return; const back = all.findIndex((x, j) => j >= i && x.to === f.from); if (back >= 0) for (const x of all.slice(i, back + 1)) gone.add(x.n); });
+  return gone;
+}
+// What is left of a week without those flights.
+export const without = (legs, gone) => legs.filter((x) => !gone.has(x.n)).map((x) => (gone.has(x.follows) ? { ...x, follows: null, shift: 0 } : x));

@@ -177,9 +177,9 @@ test('a route opened from its other end keeps each fare with its own direction',
 });
 test('an aircraft too far from its week flies there empty, landing for fuel on the way', () => {
   const now = seasons[0][1], save = airline('SYD', ['a321neo-sin'], now), plan = plannerFor(world, craftOf(world, save.fleet[0])), { at } = save.fleet[0];
-  assert.ok(plan.trip(at, 'HBA').km > plan.craft.rangeKm && plan.trip(at, 'SYD').km <= plan.craft.rangeKm);
-  const { problem, start: first } = startWeek(save, week(save, 1, 'HBA', 'SYD', now), now, world);
-  assert.equal(problem, undefined); assert.ok(['HBA', 'SYD'].includes(first.empty.to));
+  assert.ok(plan.trip(at, 'HBA').km > plan.craft.rangeKm && plan.trip(at, 'ADL').km <= plan.craft.rangeKm);
+  const { problem, start: first } = startWeek(save, week(save, 1, 'HBA', 'ADL', now), now, world);
+  assert.equal(problem, undefined); assert.ok(['HBA', 'ADL'].includes(first.empty.to));
   const plane = save.fleet[0], way = emptyWay(world, save, plane, 'HBA'), codes = [at, ...way.stops, 'HBA']; assert.ok(way.stops.length); assert.deepEqual(way.legs.map((x) => [x.from, x.to]), codes.slice(1).map((iata, i) => [codes[i], iata]));
   way.legs.forEach((x, i) => { assert.ok(x.km <= plan.craft.rangeKm); assert.ok(!i || x.leavesAt > way.legs[i - 1].landsAt); }); assert.equal(way.cost, Math.round(add(way.legs, (x) => x.cost)));
   assert.equal(emptyWay(world, save, plane, at), null); assert.equal(emptyWay({ ...world, airports: world.airports.filter((a) => [at, 'HBA'].includes(a.iata)) }, save, plane, 'HBA'), null);

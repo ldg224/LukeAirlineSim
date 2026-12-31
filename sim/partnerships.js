@@ -1,6 +1,7 @@
 // Deals with other airlines, and what an alliance adds: who agrees, how many people connect, and what each deal costs and earns.
 import { curve } from './cabin.js';
 import { chance } from './chance.js';
+import { typeRange } from './range.js';
 import { DAY, WEEK } from './clock.js';
 import { airportOf, headCharges, isAbroad, marketFor, routeId } from './demand.js';
 import { distanceKm, flightHours } from './geo.js';
@@ -91,9 +92,9 @@ export function answerFor(world, save, name, percent, [soonest, latest]) { const
 // A route flown for us by a small airline. We sell the seats and pay it for flying them. One normal week, both ways.
 // After The Great Reset it takes an aircraft of theirs that stands still. Save and day are only needed there.
 export function operatorsFor(world, a, b, save, day) {
-  const ends = [a, b].map((x) => airportOf(world, x)), km = distanceKm(...ends, world.astronomy); if (km < world.partnerships.regional.leastKm) return []; const can = (t) => t.rangeKm >= km && ends.every((e) => e.runways.some((r) => r.lengthM >= t.runwayM));
-  if (isLiving(save)) return Object.keys(save.living.airlines).map((id) => airlineOf(world, id)).filter((x) => ends.every((e) => x.nations.includes(e.country))).flatMap((x) => { const plane = idleOf(world, save, x.id, day).find((p) => can(typeOf(world, p.type))); return plane ? [{ airline: x.id, type: plane.type, registration: plane.registration, seats: seatsIn(world, x, typeOf(world, plane.type)) }] : []; });
-  return world.airlines.airlines.filter((x) => x.kind === 'regional' && ends.every((e) => x.nations.includes(e.country))).flatMap((x) => { const type = x.types.map((t) => typeOf(world, t)).filter((t) => t.rangeKm >= km && ends.every((e) => e.runways.some((r) => r.lengthM >= t.runwayM))).sort((p, q) => q.typicalSeats - p.typicalSeats)[0]; return type ? [{ airline: x.id, type: type.id, seats: seatsIn(world, x, type) }] : []; });
+  const ends = [a, b].map((x) => airportOf(world, x)), km = distanceKm(...ends, world.astronomy); if (km < world.partnerships.regional.leastKm) return []; const can = (x, t) => typeRange(world, t, seatsIn(world, x, t)) >= km && ends.every((e) => e.runways.some((r) => r.lengthM >= t.runwayM));
+  if (isLiving(save)) return Object.keys(save.living.airlines).map((id) => airlineOf(world, id)).filter((x) => ends.every((e) => x.nations.includes(e.country))).flatMap((x) => { const plane = idleOf(world, save, x.id, day).find((p) => can(x, typeOf(world, p.type))); return plane ? [{ airline: x.id, type: plane.type, registration: plane.registration, seats: seatsIn(world, x, typeOf(world, plane.type)) }] : []; });
+  return world.airlines.airlines.filter((x) => x.kind === 'regional' && ends.every((e) => x.nations.includes(e.country))).flatMap((x) => { const type = x.types.map((t) => typeOf(world, t)).filter((t) => can(x, t)).sort((p, q) => q.typicalSeats - p.typicalSeats)[0]; return type ? [{ airline: x.id, type: type.id, seats: seatsIn(world, x, type) }] : []; });
 }
 export function regionalWeek(world, save, { airline, type: typeId, from, to, flights, pay }, day) {
   const { regional: rules } = world.partnerships, a = airlineOf(world, airline), type = typeOf(world, typeId), ends = [from, to].map((x) => airportOf(world, x)), usual = marketFor(world, ...ends), market = isLiving(save) ? marketNow(world, save, usual, { from, to }, day) : usual, seats = seatsIn(world, a, type), hours = flightHours(market.km, type, world.flying), feeds = feedTimes(world, save, from, to, day), times = isLiving(save) ? 1 : feeds, people = market.peopleAWeek * (isLiving(save) ? feeds : 1), theirs = market.rivalFlightsAWeek / 2;

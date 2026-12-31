@@ -89,3 +89,10 @@ Article names are English Wikipedia. "Missing" means null in the data (noLongerM
 | ssj100 | Sukhoi Superjet 100; Fuel economy in aircraft; aerocorner.com | noLongerMade | seatsLimit | The 95LR. noLongerMade is when its French and Russian engine stopped being supplied; a version with Russian engines is being tested. |
 | tu204 | Tupolev Tu-204 | noLongerMade, cruiseKmh, fuelKgPerKm | seatsLimit | Range with a full load. Flown by two pilots and a flight engineer. Burn set beside the 757-200. Related Tu-214s are still built in small numbers. |
 | tu154m | Tupolev Tu-154 | typicalSeats, runwayM, fuelKg, fuelKgPerKm | seatsLimit | Range with a full load. Flown by two pilots and a flight engineer. Production ended in 1997 apart from a few put together later, the last in 2013. Runway is what its designers were asked for. Burn set from its size and three older engines. |
+
+## Empty weight (emptyKg), read 31 December 2026
+The operating empty weight in each type's English Wikipedia table, turned into kilograms: ready to fly, with no fuel, people or freight. Where the page gives a heaviest weight without fuel and a heaviest load instead, it is the first less the second.
+
+- **Estimates:** 208B Grand Caravan EX (only the short 208's 2,145 kg is published there), Twin Otter Series 400 (the Series 300's), A321XLR (the A321neo's), the four 737 MAX types and the Tu-204 (not on their pages, so set close to their older or nearest relations).
+- **As published, but a plainer figure:** the BN-2B's is without avionics, and the Metro, EMB 120 and Dornier 328 pages don't say if seats and crew are counted.
+- Published ranges are flown under differing rules, so a type whose maker counted fewer people comes out a little too good.

@@ -4,7 +4,7 @@ import { curve, find } from './cabin.js';
 import { chance } from './chance.js';
 import { missingWorth } from './cabin-care.js';
 import { quoteFitting, storeAfter, wearAfter } from './fitting.js';
-import { typeFacts, typeOf } from './fleet.js';
+import { factsWith, typeFacts, typeOf } from './fleet.js';
 import { isLiving } from './living.js';
 import { gapOf, levelOf, newAt } from './market.js';
 import { localAt } from './clock.js';
@@ -67,7 +67,7 @@ export function usedOn(world, save, at) {
   return listed(world, save.seed, day).filter((x) => !taken.has(x.id)).map((x) => priced(world, x, at));
 }
 function priced(world, x, at) {
-  const facts = typeFacts(world, x.type), years = ageOf(world, x.built, at), cycle = world.orders.heavyCheck[facts.body], checkedAt = x.checkedAt ?? at - (years % cycle) * yearMs(world), condition = conditionOf(world, facts.body, years, ageOf(world, checkedAt, at)), plain = valueOf(world, x.type, years, condition), engineYears = ageOf(world, x.engineBuilt ?? x.built, at), engineAdds = enginesAdd(world, x.type, years, engineYears);
+  const facts = factsWith(world, x), years = ageOf(world, x.built, at), cycle = world.orders.heavyCheck[facts.body], checkedAt = x.checkedAt ?? at - (years % cycle) * yearMs(world), condition = conditionOf(world, facts.body, years, ageOf(world, checkedAt, at)), plain = valueOf(world, x.type, years, condition), engineYears = ageOf(world, x.engineBuilt ?? x.built, at), engineAdds = enginesAdd(world, x.type, years, engineYears);
   // Younger engines come with an aircraft you buy. On a lease they belong to its owner, so the rent is the same.
   return { ...x, checkedAt, facts, years, condition, engineYears, engineAdds, value: plain + engineAdds, weekly: rentOf(world, x.type, plain, years), checkDue: checkedAt + cycle * yearMs(world) };
 }
