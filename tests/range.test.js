@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { world } from './load.js';
 import { craftOf, typeFacts } from '../sim/fleet.js';
-import { emptyKm, kmWith, loadFor, peopleLoad, rangeOf, typeRange } from '../sim/range.js';
+import { emptyKm, kmWith, fullestRange, loadFor, peopleLoad, rangeOf, typeRange } from '../sim/range.js';
 import { act, advance, farFlights, startWeek } from '../sim/live.js';
 import { wordsFor } from '../sim/systems.js';
 import { weekProblems } from '../sim/routes.js';
@@ -61,4 +61,8 @@ test('help with the new ranges is money and a message, and isn’t counted as pr
   const save = airline('SIN', ['a220-asp'], stops - DAY), amount = 1000 * world.leases.depositWeeks, done = act(save, save.advancedTo, world, 'inbox', (_, copy, out) => { out.receive('support', amount); out.tell('range-help', { aircraft: 2, amount }); }); assert.equal(done.problem, undefined);
   assert.equal(done.save.cash - save.cash, amount); assert.ok(isUsableSave(JSON.parse(JSON.stringify(done.save)), 1, world)); assert.ok(world.accounts.groups.find((x) => x.id === 'assets').other.includes('support'));
   const words = wordsFor(world, done.save, done.save.notes.at(-1), { money: String, count: (n, x) => `${n} ${x}` }); assert.match(words.text, new RegExp(String(amount))); assert.doesNotMatch(words.text, /undefined|NaN/);
+});
+
+test('the range with the most seats is the least an aircraft could go, whatever cabin it gets', () => {
+  for (const t of types) { const usual = one(t.id), least = fullestRange(world, usual); assert.equal(least, Math.min(typeRange(world, t), typeRange(world, t, t.mostSeats)), t.id); for (const seats of [t.typicalSeats, t.mostSeats]) assert.ok(rangeOf(world, { ...usual, seats }) >= least, t.id); }
 });

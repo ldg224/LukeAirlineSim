@@ -3,7 +3,7 @@ import { inShared } from '../../sim/living-skies.js';
 import { backTo, esc, icon, listMore, pageHead, pill, placeName } from '../dom.js';
 import { pictureOfListing } from '../aircraft-picture.js';
 import { cabinsFor, cabinStep, layoutName, openBuilder, pickedFor, seatsIn, showChosen } from '../cabin-choice.js';
-import { fuelStops, soonAt } from '../week.js';
+import { fliesFar, fuelStops, soonAt } from '../week.js';
 import { marketOf, usedOn, yearMs } from '../../sim/aircraft-market.js';
 import { find } from '../../sim/cabin.js';
 import { airportOf } from '../../sim/demand.js';
@@ -14,15 +14,16 @@ import { checkCost } from '../../sim/maintenance.js';
 import { YOU, cantTake, closeOf, depositOf, goesFor, isFirstWeek, levelOf, levelOfOffer, nameOf, newAt, priceLike, reasonOf, startOfDay, waitsUntil } from '../../sim/market.js';
 import { emptyKm } from '../../sim/payload.js';
 import { dropOffer, dueNow, keepIt, makeOffer, offerOn, takeNow, today } from '../../sim/systems/market.js';
-import { planeFrom, refitUsed } from '../../sim/systems/orders.js';
+import { planeFrom, rangesOf, refitUsed } from '../../sim/systems/orders.js';
 
 const asked = { body: '', sort: 'new' }, wants = new Map(); let showing = null;
-const SORTS = { new: ['New Here', (a, b) => b.day - a.day || a.weekly - b.weekly], rent: ['Lowest Rent', (a, b) => a.weekly - b.weekly], soon: ['Soonest to Fly', null], young: ['Youngest', (a, b) => a.years - b.years], type: ['Type', (a, b) => a.facts.name.localeCompare(b.facts.name) || a.weekly - b.weekly] };
+const SORTS = { new: ['New Here', (a, b) => b.day - a.day || a.weekly - b.weekly], rent: ['Lowest Rent', (a, b) => a.weekly - b.weekly], soon: ['Soonest to Fly', null], young: ['Youngest', (a, b) => a.years - b.years], type: ['Type', (a, b) => a.facts.name.localeCompare(b.facts.name) || a.weekly - b.weekly], least: ['Range, Most Seats', null, 'least'], flies: ['Range, As It Is', null, 'now'] };
 
 export function showMarket(root, ctx, id) {
   const { world, save, fmt, home } = ctx, rules = world.market, now = ctx.now(), day = today(world, save, now), first = isFirstWeek(world, save, day), alone = inShared(save), at = (iata) => airportOf(world, iata), from = esc(placeName(home));
   const all = usedOn(world, save, now), open = all.find((x) => x.id === id), years = (n) => (n < 1 ? 'Under 1 year' : fmt.count(Math.floor(n), 'year', 'years'));
   const known = new Map(), ready = (x) => { if (!known.has(x.id)) known.set(x.id, readyFrom(world, save, x, home.iata, now)); return known.get(x.id); };
+  const reached = new Map(), ranges = (x) => { if (!reached.has(x.id)) reached.set(x.id, rangesOf(world, x)); return reached.get(x.id); };
   // A round closes as a day begins, so it is the night before that a player waits for.
   const night = (x) => { const closes = startOfDay(world, save, closeOf(world, save, x, day)); return { at: closes, day: fmt.day(closes - 1, home.zone), name: fmt.weekday(closes - 1, home.zone) }; };
   const amount = (o) => `${fmt.money(o.amount)}${o.kind === 'buy' ? '' : ' a week'}`, others = (x) => x.held && x.held.airline !== YOU;
@@ -51,7 +52,7 @@ export function showMarket(root, ctx, id) {
       ${last.length ? `<section class="card um-card"><header class="card-head"><div><h2>Last Offers</h2><p>What aircraft went for on ${fmt.day(startOfDay(world, save, last[0].day) - 1, home.zone)}.</p></div></header><div data-last></div></section>` : ''}</div>`;
     const $ = (s) => root.querySelector(s);
     function draw() {
-      const plain = first && !took, mineFirst = (x) => (x.by === YOU || offerOn(save, x.id) ? 1 : 0), list = few(rest), order = SORTS[asked.sort][1] ?? ((a, b) => (ready(a)?.at ?? Infinity) - (ready(b)?.at ?? Infinity)), sorted = [...list].sort((a, b) => mineFirst(b) - mineFirst(a) || order(a, b)), rows = sorted.slice(0, shown);
+      const plain = first && !took, mineFirst = (x) => (x.by === YOU || offerOn(save, x.id) ? 1 : 0), list = few(rest), [, by, far] = SORTS[asked.sort], order = by ?? (far ? (a, b) => ranges(b)[far] - ranges(a)[far] || a.weekly - b.weekly : (a, b) => (ready(a)?.at ?? Infinity) - (ready(b)?.at ?? Infinity)), sorted = [...list].sort((a, b) => mineFirst(b) - mineFirst(a) || order(a, b)), rows = sorted.slice(0, shown);
       $('[data-rows]').innerHTML = rows.length ? `<ul class="um-list ${plain ? 'is-plain' : ''}">${rows.map((x, i) => together(rows, i) + row(x, plain)).join('')}</ul>${listMore(fmt, rows.length, sorted.length)}` : `<p class="empty">${rest.length ? 'Nothing of this size is for sale now.' : `Nothing is for sale now. About ${fmt.whole(alone ? rules.shared.aWeek : rules.back.aWeek)} aircraft a week come back from overseas.`}</p>`;
       root.querySelectorAll('[data-body]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.body === asked.body))); if (last.length) $('[data-last]').innerHTML = `<ul class="um-last">${last.slice(0, results).map(result).join('')}</ul>${listMore(fmt, results, last.length, 'offers')}`;
     }
@@ -66,7 +67,7 @@ export function showMarket(root, ctx, id) {
   }
   // plain leaves out where it stands with the offers, when that is the same for every row.
   function row(x, plain) {
-    const s = state(x), r = ready(x), spot = at(x.at), inside = `${pictureOfListing(world, save, x, 'um-pic')}<span class="um-name"><b>${esc(x.registration)}</b><span>${esc(x.facts.name)}</span><small>${years(x.years)} old, ${fmt.whole(ctx.planOf(x.cabin ?? find(world.cabin.starts, x.came)).seats)} seats</small></span>
+    const s = state(x), r = ready(x), spot = at(x.at), inside = `${pictureOfListing(world, save, x, 'um-pic')}<span class="um-name"><b>${esc(x.registration)}</b><span>${esc(x.facts.name)}</span><small>${years(x.years)} old, ${fmt.whole(ctx.planOf(x.cabin ?? find(world.cabin.starts, x.came)).seats)} seats</small><small>${fliesFar(fmt, ranges(x))}</small></span>
       <span class="um-at"><b>${esc(placeName(spot))}</b><small>${r ? `Could fly ${soonAt(ctx, r.at, now, home.zone).replace(/^To/, 'to')}` : `<span class="bad">${longEnough(home, x.facts) ? `It can’t get to ${from}` : `${from}’s runway is too short`}</span>`}</small></span>
       <span class="um-money"><span><b>${fmt.money(x.weekly)}</b> a week</span><small>${fmt.short(x.value)} to buy</small></span>${plain ? '' : `<span class="um-state">${pill(s.text, s.look)}<small>${s.note}</small></span>`}<small class="um-why">${esc(reasonOf(world, save, x))}</small>`;
     return `<li><a href="#${x.by === YOU ? `aircraft/${x.aircraft}` : `used-market/${esc(x.id)}`}">${inside}</a></li>`;
@@ -84,7 +85,7 @@ export function showMarket(root, ctx, id) {
     root.innerHTML = `<div class="page am um"><header class="page-head"><div>${backTo('#used-market', 'Used Market')}<h1>${esc(x.registration)}</h1><p>${esc(facts.name)}, ${years(x.years).toLowerCase()} old. ${esc(reasonOf(world, save, x))}.</p></div></header>
       <div class="um-one"><div class="um-top"><section class="card um-show">${pictureOfListing(world, save, x, 'um-big', { small: false })}</section>
         ${soon ? `<p class="problem-box">${icon('circle-alert')}<span><b>Big Check Due ${x.checkDue <= now ? 'Now' : 'Soon'}.</b> It will cost about ${fmt.short(check)} and keep it on the ground for about ${fmt.count(takesHours, 'hour', 'hours')}.</span></p>` : ''}</div>
-        <section class="card um-like"><header class="card-head"><h2>What It Is Like</h2></header><table class="facts um-facts"><tbody>${fact('Seats', `${fmt.whole(ctx.planOf(cabin).seats)}<small>${esc(layoutName(world, cabin))}</small>`)}${fact('Condition', fmt.percent(x.condition))}${fact('Flown', `${fmt.whole(x.hours)} hours<small>${fmt.whole(x.cycles)} landings</small>`)}${fact('Engines', `${esc(x.engines)}<small>${x.engineBuilt ? `${years(x.engineYears)} old, newer than the aircraft` : 'Its first ones'}</small>`)}${fact('Next Big Check', fmt.date(x.checkDue, home.zone))}${fact('Range', `${fmt.km(facts.rangeKm)}<small>With a full cabin${empty > facts.rangeKm ? `. About ${fmt.km(empty)} empty` : ''}</small>`)}${fact('Runway Needed', fmt.m(facts.runwayM))}${facts.noLongerMade ? '' : fact('Price of a New One', `${fmt.short(newAt(world, x.type, make.newPrice, levelOf(world, save)).price)}<small>From its maker today</small>`)}</tbody></table><p class="um-foot"><a href="#manufacturers/${esc(x.type)}">Everything About This Type</a></p></section>
+        <section class="card um-like"><header class="card-head"><h2>What It Is Like</h2></header><table class="facts um-facts"><tbody>${fact('Seats', `${fmt.whole(ctx.planOf(cabin).seats)}<small>${esc(layoutName(world, cabin))}</small>`)}${fact('Condition', fmt.percent(x.condition))}${fact('Flown', `${fmt.whole(x.hours)} hours<small>${fmt.whole(x.cycles)} landings</small>`)}${fact('Engines', `${esc(x.engines)}<small>${x.engineBuilt ? `${years(x.engineYears)} old, newer than the aircraft` : 'Its first ones'}</small>`)}${fact('Next Big Check', fmt.date(x.checkDue, home.zone))}${fact('Range', `${fmt.km(ranges(x).now)}<small>With a full cabin${ranges(x).least < ranges(x).now ? `. ${fmt.km(ranges(x).least)} with the most seats it can have, ${fmt.whole(ranges(x).mostSeats)}` : ''}${empty > ranges(x).now ? `. About ${fmt.km(empty)} empty` : ''}</small>`)}${fact('Runway Needed', fmt.m(facts.runwayM))}${facts.noLongerMade ? '' : fact('Price of a New One', `${fmt.short(newAt(world, x.type, make.newPrice, levelOf(world, save)).price)}<small>From its maker today</small>`)}</tbody></table><p class="um-foot"><a href="#manufacturers/${esc(x.type)}">Everything About This Type</a></p></section>
         <aside class="card am-sum um-deal"></aside>
         <div class="um-side"><section class="card"><header class="card-head"><h2>Its Past</h2></header><ol class="um-past"><li><b>Built</b><span>${fmt.date(x.built, 'UTC').split(' ').at(-1)}</span></li>${x.past.length ? x.past.map(left).join('') : '<li><b>Overseas</b><span>Until it came back here</span></li>'}</ol></section>
           <section class="card"><header class="card-head"><h2>Getting It Flying</h2></header><table class="facts um-facts"><tbody>${fact('Stands In', `${esc(placeName(spot))}`)}${spot === home ? '' : fact(`To ${from}`, way ? `About ${fmt.money(way.cost)}<small>${fmt.lastsFull(way.landsAt - way.leavesAt)}${esc(fuelStops(world, way))}</small>` : '<span class="bad">It can’t get there</span>')}${ready(x) ? fact('Could First Fly', '<span data-could></span>') : ''}${best ? fact('Best Route Now', `${from} to ${esc(placeName(at(best.to)))}<small class="${best.profit < 0 ? 'bad' : ''}">${best.profit < 0 ? `It would lose about ${fmt.money(-best.profit)} a week, before rent` : `About ${fmt.money(best.profit)} a week, before rent`}</small>`) : ''}</tbody></table></section></div>

@@ -38,6 +38,8 @@ export function emptyKm(world, craft) {
 }
 // Its range: every seat taken, and all the fuel it can lift with them.
 export const rangeOf = (world, craft) => Math.round(Math.min(kmWith(world, craft, peopleLoad(world, craft)), emptyKm(world, craft)));
+// The least it could ever go: with as many seats as its type can have, and somebody in every one. Never more than it goes now.
+export const fullestRange = (world, craft) => Math.min(craft.rangeKm, rangeOf(world, { ...craft, seats: typeOf(world, craft).mostSeats }));
 // The range of a type as it comes, with this many seats: its usual number when none is given. Worked out once for each.
 const known = new WeakMap();
 export function typeRange(world, type, seats = type.typicalSeats) {

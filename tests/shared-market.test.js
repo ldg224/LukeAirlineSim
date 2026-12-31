@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { world as raw } from './load.js';
 import { bringForward, foundAirline, isUsableSave } from '../sim/airline.js'; import { act, advance } from '../sim/live.js'; import { DAY, HOUR } from '../sim/clock.js';
 import { onlyThoseIn, sameWorld } from '../sim/living.js'; import { worldFor } from '../sim/faces.js'; import { cardOf, idFor, meet, metBy, readCard } from '../sim/players.js';
-import { takeNow } from '../sim/systems/market.js'; import { claimName, claimedId, onSale } from '../sim/shared-market.js'; import { makeClaims } from '../app/online/claims.js'; import { CloudError } from '../app/online/cloud.js';
+import { usedOn } from '../sim/aircraft-market.js'; import { rangesOf } from '../sim/systems/orders.js'; import { craftOf } from '../sim/fleet.js'; import { takeNow } from '../sim/systems/market.js'; import { claimName, claimedId, onSale } from '../sim/shared-market.js'; import { makeClaims } from '../app/online/claims.js'; import { CloudError } from '../app/online/cloud.js';
 
 const base = onlyThoseIn({ ...raw, version: 1, living: { ...raw.living, on: true }, players: { ...raw.players, on: true } }), { shared } = base.market, FROM = Date.parse(shared.from), T = FROM + 5 * DAY;
 const begin = (iata, home, at = T) => { const w = worldFor(base, null); return bringForward(foundAirline({ name: `Air ${iata}`, iata, icao: `X${iata[0]}R`, home, colour: '#07402f' }, at, w), w); };
@@ -72,4 +72,8 @@ test('without a connection nothing is taken', async () => { const store = makeSt
 test('new airports are parking places only for aircraft that come up for sale from the day the world opens', async () => {
   const { parkingFor } = await import('../sim/aircraft-market.js'), { json, world: w } = await import('./load.js'), { parkedIn, everywhereFrom } = json('data/orders.json').used, first = Date.parse(everywhereFrom) / 864e5, facts = { runwayM: 1500 }, countries = (day) => new Set(parkingFor(w, facts, day).map((a) => a.country));
   assert.ok([...countries(first - 1)].every((c) => parkedIn.includes(c))); assert.ok([...countries(first)].some((c) => !parkedIn.includes(c)));
+});
+test('an aircraft goes as far once it is yours as the list says, and never less far than with the most seats', () => {
+  const s = begin('A1', 'BNE'), w = worldFor(base, s), list = usedOn(w, s, T); for (const x of list) { const { now, least, mostSeats } = rangesOf(w, x); assert.ok(least > 0 && least <= now, x.id); assert.ok(mostSeats >= 1, x.id); }
+  const x = list.find((y) => !y.held && y.weekly * 60 < s.cash), done = buy(s, x.id); assert.equal(done.problem, undefined); const mine = done.save.fleet.at(-1); assert.equal(craftOf(w, mine).rangeKm, rangesOf(w, x).now);
 });

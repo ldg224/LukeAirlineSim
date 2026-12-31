@@ -3,7 +3,8 @@ import { isUsableEquipment } from '../equipment.js';
 import { airportOf } from '../demand.js';
 import { find } from '../cabin.js';
 import { deliveriesOf, leaseEnd, leavingOf, levelNow, newQuote, stillMade, usedOn, usedTerms, yearMs } from '../aircraft-market.js';
-import { checkLetters, suggestLetters, typeFacts } from '../fleet.js';
+import { checkLetters, craftOf, suggestLetters, typeFacts } from '../fleet.js';
+import { fullestRange } from '../range.js';
 import { isLiving } from '../living.js';
 import { isPromised, rentedUnder } from '../aircraft-deals.js';
 import { letGo } from './market.js';
@@ -67,6 +68,8 @@ export function orderNew(world, save, out, ask, now) {
 }
 // A listing as the aircraft it would become.
 export const planeFrom = (x) => ({ type: x.type, came: x.came, built: x.built, checkedAt: x.checkedAt, hours: x.hours, cycles: x.cycles, engines: x.engines, ...(x.engineBuilt ? { engineBuilt: x.engineBuilt } : {}) });
+// How far a used aircraft goes, in kilometres: { now, least, mostSeats }. now is with the cabin it has, and least with the most seats its type can have, so it goes at least that far whatever cabin it gets.
+export function rangesOf(world, x) { const craft = { ...craftOf(world, { ...planeFrom(x), id: x.id, ...(x.cabin ? { cabin: x.cabin } : {}) }), type: x.type }; return { now: craft.rangeKm, least: fullestRange(world, craft), mostSeats: find(world.aircraftTypes.types, x.type).mostSeats }; }
 // The same listing once it is taken. A bought one brings its seats with it, and a leased one's belong to its owner.
 function ownUsed(world, x, finance) { const own = planeFrom(x); if (finance === 'buy') { const { id: _, ...cabin } = structuredClone(find(world.cabin.starts, x.came)); own.cabin = cabin; } return own; }
 // What another cabin would take, fitted as soon as a listing is taken: the price and time of any refit.
