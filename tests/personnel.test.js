@@ -9,7 +9,7 @@ import { fillAll, problemsWith } from '../sim/systems.js';
 import { act, advance, startWeek, planFor, marketOf } from '../sim/live.js';
 import { fillWeek } from '../sim/timetable.js';
 import { airportOf } from '../sim/demand.js';
-import { courseFor, joiningCost, marketFor, moodOf, needOf, pilotsFor, placesFree, ratingOf, tallyOf, wagesWeekly } from '../sim/personnel.js';
+import { courseFor, joiningCost, marketFor, moodOf, needOf, pilotsFor, placesFree, ratingOf, ratingOfType, tallyOf, wagesWeekly } from '../sim/personnel.js';
 import { personnel, buildCampus, closeCampus, growCampus, hirePilots, hireStaff, letGo, letPilotsGo, setBase, setHandling, setPay, setPilotPay, setStanding, trainPilots } from '../sim/systems/personnel.js';
 const DAY = 24 * 60 * 60 * 1000, now = Date.UTC(2026, 11, 28, 2), rules = world.personnel, add = (list) => list.reduce((n, x) => n + x, 0);
 const blank = () => fillAll(world, bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, now, { economy: { ...world.economy, startingCash: 5e8 }, version: 1 }), world));
@@ -43,10 +43,10 @@ test('hiring for yourself: a week needs its people, and too few cancels flights'
   save = advance(fly(save), now + 5 * DAY, world); assert.equal(save.cancelled.filter((c) => c.why === rules.why.pilots).length, 0);
   save = advance(ok(go(save, (s, out) => letPilotsGo(world, s, out, s.personnel.people.slice(0, 2).map((p) => p.id)))), save.advancedTo + 7 * DAY, world); const lost = save.cancelled.filter((c) => c.why === rules.why.pilots).length; assert.ok(lost > 0 && lost < 56, `${lost}`);
 });
-test('the first pilots are free, then ready ones cost more than a course', () => {
+test('the first pilots are free, then ready ones cost less than a course', () => {
   let save = lease(blank()); const rating = ratingOf(world, save.fleet[0]), cash = save.cash, hire = (from, n) => go(from, (s, out) => hirePilots(world, s, out, rating, picks(s, rating, n), now), now); save.personnel.free = 2;
   save = ok(hire(save, 2)); assert.equal(save.cash, cash); assert.equal(save.personnel.free, 0); const some = marketFor(world, save, rating, 0).list.filter((x) => !x.lost).slice(0, 3); save = ok(go(save, (s, out) => hirePilots(world, s, out, rating, some.map((x) => x.n), now), now)); const fee = (cash - save.cash) / 3; assert.equal(cash - save.cash, joiningCost(save.personnel, some)); assert.equal(pilotsFor(save.personnel, rating), 5);
-  const taught = ok(go(save, (s, out) => trainPilots(world, s, out, rating, 1, now), now)); assert.ok(save.cash - taught.cash < fee); assert.equal(pilotsFor(taught.personnel, rating), 5); assert.equal(pilotsFor(advance(taught, now + 20 * DAY, world).personnel, rating), 6);
+  const taught = ok(go(save, (s, out) => trainPilots(world, s, out, rating, 1, now), now)); assert.ok(save.cash - taught.cash > fee); assert.equal(pilotsFor(taught.personnel, rating), 5); assert.equal(pilotsFor(advance(taught, now + 20 * DAY, world).personnel, rating), 6);
   assert.equal(go(save, (s, out) => hirePilots(world, s, out, rating, [some[0].n], now), now).problem.kind, 'none', 'already hired'); assert.equal(go(save, (s, out) => hirePilots(world, s, out, rating, [9999], now), now).problem.kind, 'none');
 });
 test('pilots never run out: someone new takes the place of everyone hired, for the same money, and next week the list is new', () => {
@@ -90,4 +90,8 @@ test('the message about new staff stays one short line, however many joined and 
   const crowd = [...others.map((family) => ({ rating: family, count: 4 })), { group: 'crew', count: 357 }, ...world.airports.slice(0, 20).map((a) => ({ group: 'ground', count: 3, iata: a.iata }))], { text } = hired(world, save, { who: crowd, cost: 9 }, fmt);
   assert.ok(text.length < 160, text); assert.ok(text.startsWith(`${4 * others.length} pilots for ${others.length} kinds of aircraft, 357 `) && text.includes('60 ground staff at 20 airports joined, costing $9.'), text);
   assert.match(hired(world, save, { who: [{ rating, count: 1 }, { group: 'ground', count: 3, iata: 'MEL' }], cost: 0 }, fmt).text, /^1 pilot for the .+ and 3 ground staff in Melbourne joined\.$/);
+});
+test('no pilot asks for more than $2,000 to join, whatever they fly', () => {
+  const seen = [...new Set(world.aircraftTypes.types.map((t) => ratingOfType(world, t.id)))].flatMap((r) => [0, 7, 14].flatMap((day) => marketFor(world, blank(), r, day).list.map((x) => x.fee)));
+  assert.ok(seen.some((fee) => fee > 0)); assert.ok(Math.max(...seen) <= 2000, String(Math.max(...seen)));
 });
