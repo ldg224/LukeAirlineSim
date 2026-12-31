@@ -1,0 +1,22 @@
+/* The page that lists every airport. Colours, sizes and spacing come from styles/tokens.css. */
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--base); color: var(--ink); font: var(--regular) var(--text-m)/var(--leading) var(--font); padding: var(--s6) var(--page-x) var(--s8); max-width: var(--page-max); margin: 0 auto; }
+h1, h2, h3 { font-family: var(--font-head); color: var(--heading); line-height: var(--leading-tight); letter-spacing: var(--snug); }
+h1 { font-size: var(--text-xxl); font-weight: var(--head); margin-top: var(--s6); }
+h2 { font-size: var(--text-xl); font-weight: var(--head); }
+h3 { font-size: var(--text-l); font-weight: var(--bold); break-after: avoid; }
+h3 span { color: var(--ink-dim); font: var(--regular) var(--text-s) var(--font); letter-spacing: normal; margin-left: var(--s1); }
+.logo { display: block; width: var(--logo-w); color: var(--logo); } .logo svg { display: block; width: 100%; aspect-ratio: var(--logo-ratio); }
+#count, section > p { color: var(--ink-dim); margin-top: var(--s1); }
+label { display: block; font-weight: var(--medium); margin: var(--s5) 0 var(--s1); }
+input { width: 100%; max-width: var(--card-min); height: var(--touch); padding: 0 var(--s4); font: inherit; font-size: var(--text-code); color: var(--ink); background: var(--panel); border: var(--line-w) solid var(--edge); border-radius: var(--round); }
+input::placeholder { color: var(--ink-dim); opacity: 1; }
+:focus-visible { outline: var(--focus-w) solid var(--accent-text); outline-offset: var(--focus-w); }
+section { margin-top: var(--s7); }
+.countries { columns: var(--side-w); column-gap: var(--s7); margin-top: var(--s5); }
+.countries > div { margin-bottom: var(--s6); }
+ul { list-style: none; padding: 0; margin-top: var(--s2); }
+li { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s4); padding: var(--s1) 0; border-bottom: var(--line-w) solid var(--line); break-inside: avoid; }
+li span { min-width: 0; overflow-wrap: anywhere; }
+li b { font-weight: var(--bold); font-variant-numeric: tabular-nums; }
+li small { display: block; color: var(--ink-dim); font-size: var(--text-s); }
