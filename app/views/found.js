@@ -3,6 +3,8 @@ import { esc, photo, icon, logo, placeName } from '../dom.js';
 import { bindPicker, searchAirports } from '../picker.js';
 import { tail } from '../tail.js';
 import { LATER, logoFrom, uploadLogo } from '../your-logo.js';
+import { colourFor } from '../../sim/airline-colour.js';
+import { airlinesIn } from '../../sim/airlines.js';
 import { openBackup, wrongBackup } from '../sisters.js';
 import { mayLiveIn } from '../../sim/systems/sisters.js';
 import { checkFounding, checkTaken, foundAirline } from '../../sim/airline.js';
@@ -15,7 +17,7 @@ export function showFounding(root, { world, now, takeNames, replaceSave, startAi
   const { leastMove } = world.sisters, mayLive = (a) => !parent || mayLiveIn(world, parent.airline.home, a.iata), family = parent ? [parent.airline, ...parent.sisters.others] : [], same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
   const ours = (input) => Object.fromEntries(['name', 'iata', 'icao'].flatMap((key) => (input[key] && family.some((x) => same(x[key], input[key])) ? [[key, 'One of your airlines has this already.']] : [])));
   const amountNow = () => Math.round(Number(root.querySelector('#amount')?.value)), amountWrong = () => { if (!parent) return ''; const n = amountNow(); return !(n >= leastMove) ? `Move ${fmt.money(leastMove)} or more.` : n > parent.cash ? `${parent.airline.name} has ${fmt.money(parent.cash)}.` : ''; };
-  const rules = world.founding, input = { name: '', iata: '', icao: '', home: '', colour: rules.colour }, ids = ['name', 'iata', 'icao', 'logo', 'home']; let later = false;
+  const rules = world.founding, input = { name: '', iata: '', icao: '', home: '', colour: colourFor(world, [], airlinesIn(world).map((x) => x.colour)) }, ids = ['name', 'iata', 'icao', 'logo', 'home']; let later = false;
   const field = (id, label, hint, extra) => `<div class="field"><label for="${id}">${label}</label>${extra}<p class="hint" id="${id}-hint">${hint}</p><p class="problem" id="${id}-problem"></p></div>`;
   const free = (id) => `<span class="found-codes" data-free="${id}"></span>`, areas = rules.homes.areas.filter((x) => homesFor(world, x.name).some((y) => mayLive(y.airport))), first = typeFacts(world, rules.firstTypes[0]); let area = areas[0].name;
   root.innerHTML = `<main class="found">${photo(world.photos[rules.photo], 'found-photo')}
@@ -41,7 +43,7 @@ export function showFounding(root, { world, now, takeNames, replaceSave, startAi
   // A logo is needed, unless the player asks to be reminded the next time the game is opened (app/your-logo.js).
   const logoRow = $('[data-logo-now]'), drawLogo = (at) => { logoRow.innerHTML = `${input.logo ? tail(input) : ''}<p class="actions">${uploadLogo(input.logo)}${input.logo ? '' : `<button type="button" class="button" data-later aria-pressed="${later}">${icon('check')}${LATER}</button>`}</p>`; logoRow.querySelector('input').id = 'logo'; logoRow.querySelector('input').setAttribute('aria-describedby', 'logo-problem'); if (at) logoRow.querySelector(at).focus({ preventScroll: true }); };
   logoRow.onclick = (e) => { if (e.target.closest('[data-later]')) { later = !later; drawLogo('[data-later]'); check(); } };
-  logoRow.onchange = async (e) => { const picture = await logoFrom({ world, notice }, e.target); if (picture && root.contains(logoRow)) { input.logo = picture; drawLogo('input'); check(); } }; drawLogo();
+  logoRow.onchange = async (e) => { const made = await logoFrom({ world, notice }, e.target); if (made && root.contains(logoRow)) { Object.assign(input, made); drawLogo('input'); check(); } }; drawLogo();
   // Codes follow the name until the player writes their own. More shows the next few.
   const own = { iata: false, icao: false }, from = { iata: 0, icao: 0 };
   const offer = (id) => {

@@ -56,6 +56,6 @@ export function wear(mine, id, aircraft = null) {
   if (aircraft !== null && id === mine.fleet) { delete mine.own[aircraft]; return {}; } if (!has(mine.liveries, id)) return { problem: { kind: 'gone' } };
   if (aircraft === null) { mine.fleet = id; mine.own = {}; } else mine.own[aircraft] = id; return {};
 }
-// The colour that stands for the airline in lists: the first strong one on the fleet's paintings, looking at the tail before the body. Without one it stays as it was.
+// The colour that stands for the airline on maps and in lists. A logo has already given one (sim/airline-colour.js). Without a logo it is the first strong one on the fleet's paintings, looking at the tail before the body. Without one it stays as it was.
 const strength = (hex) => { const parts = hex.match(/[0-9a-f]{2}/gi).map((x) => Number(`0x${x}`)); return Math.max(...parts) - Math.min(...parts); };
-export function colourFrom({ liveries: rules }, { airline, brand: mine }) { const worn = mine.liveries.find((l) => l.id === mine.fleet); return Object.values(worn?.painted ?? {}).flatMap((p) => p.tones).find((c) => strength(c) >= rules.colourLeast) ?? airline.colour; }
+export function colourFrom({ liveries: rules, founding }, { airline, brand: mine }) { if (airline.logo && airline.colour !== founding.colour) return airline.colour; const worn = mine.liveries.find((l) => l.id === mine.fleet); return Object.values(worn?.painted ?? {}).flatMap((p) => p.tones).find((c) => strength(c) >= rules.colourLeast) ?? airline.colour; }

@@ -6,6 +6,8 @@
   "logoPx": 128,
   "logoMost": 80000,
   "logoQuality": 0.9,
+  "colour": { "about": "The colour that stands for an airline on maps and in lists, taken from its logo. least is how far apart a dot's strongest and weakest of red, green and blue must be to count as a colour, and solid how solid it must be, both out of 255. Colours are gathered in slices of the colour wheel, and two within near degrees are too alike. share is the least part of the logo's colour that counts. strong and light are how strong it is made and how dark or light it may be, out of 1. spare are for logos without a colour",
+    "least": 40, "solid": 128, "slice": 10, "near": 25, "share": 0.08, "strong": 0.65, "light": [0.42, 0.6], "spare": ["#ec4899", "#f97316", "#8b5cf6", "#0ea5e9", "#dc2626", "#ca8a04", "#4d9f1c"] },
   "agents": { "saves": 0.4, "homeTimes": 0.94, "overseasTimes": 0.82 },
   "numbers": [
     { "id": "off", "name": "Off" },

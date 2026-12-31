@@ -14,3 +14,5 @@ export async function widePicture(file, { w, h, most, qualities }, colour) {
   for (const quality of qualities) { const data = canvas.toDataURL(kind, quality); if (data.length <= most) return data; }
   return null;
 }
+// Every dot of a picture the game made: red, green, blue and how solid, one after another.
+export async function pixelsOf(data) { const img = new Image(); img.src = data; await img.decode(); const { naturalWidth: width, naturalHeight: height } = img, c = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d'); c.drawImage(img, 0, 0); return c.getImageData(0, 0, width, height).data; }

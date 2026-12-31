@@ -45,9 +45,9 @@ export function show(root, ctx) {
   };
   // The logo is saved as it is chosen. Only its own row is drawn again, so a name that is typed but not saved stays there.
   const logoRow = $('[data-logo-now]'), drawLogo = () => { const { logo } = save.airline; logoRow.innerHTML = `${tail(save.airline)}<p class="actions">${uploadLogo(logo)}${logo ? '<button type="button" class="button" data-no-logo>Remove Logo</button>' : ''}</p>`; };
-  const keepLogo = (picture) => { if (!saveLogo(ctx, picture)) return; a = save.airline; mineNow = save.company; drawLogo(); logoRow.querySelector('[data-logo]').focus({ preventScroll: true }); };
+  const keepLogo = (made) => { if (!saveLogo(ctx, made)) return; a = save.airline; mineNow = save.company; drawLogo(); logoRow.querySelector('[data-logo]').focus({ preventScroll: true }); };
   logoRow.onclick = (e) => { if (e.target.closest('[data-no-logo]')) keepLogo(null); };
-  logoRow.onchange = async (e) => { const picture = await logoFrom(ctx, e.target); if (picture && root.contains(logoRow)) keepLogo(picture); }; drawLogo();
+  logoRow.onchange = async (e) => { const made = await logoFrom(ctx, e.target); if (made && root.contains(logoRow)) keepLogo(made); }; drawLogo();
   const set = (change, said) => { const { problem } = ctx.act('company', change); if (problem) return problem; const { scrollY: top } = window, { id } = document.activeElement; redraw(); scrollTo(0, top); if (id) document.getElementById(id)?.focus({ preventScroll: true }); if (said) notice(said); return null; };
   root.querySelectorAll('[data-agents]').forEach((b) => { b.onclick = () => set((mine) => { mine.noAgents = b.dataset.agents === 'no'; }, b.dataset.agents === 'no' ? 'You sell your own tickets now.' : 'Travel agents sell your tickets now.'); });
 
