@@ -18,8 +18,7 @@ export const orders = {
   fill: (world, save, mine) => ({ waiting: [], line: {}, taken: [], nextId: 1, ...mine }),
   usable: (world, mine, save) => ['waiting', 'taken'].every((key) => mine[key] === undefined || Array.isArray(mine[key])) && (mine.waiting ?? []).every((w) => world.aircraftTypes.types.some((t) => t.id === w.type) && [w.dueAt, w.weekly, w.deposit].every(Number.isFinite) && typeof w.registration === 'string' && w.cabin?.aircraft === w.type && isUsableEquipment(world, w.type, w)),
   daily(world, save, at, out) {
-    const mine = (save.orders ??= orders.fill(world, save)), due = mine.waiting.filter((w) => w.dueAt <= at); mine.waiting = mine.waiting.filter((w) => w.dueAt > at);
-    for (const w of due) { const plane = handOver(world, save, w, at); out.tell('delivered', { aircraft: plane.id, registration: plane.registration, type: plane.type }); }
+    const mine = (save.orders ??= orders.fill(world, save));
     for (const plane of save.fleet) {
       if (plane.bought || plane.lease?.yearly || rentedUnder(plane)) continue;
       const until = leaseEnd(world, plane), days = (until - at) / DAY, { endingDays } = world.orders, about = { aircraft: plane.id, registration: plane.registration, until };
@@ -40,9 +39,14 @@ export const orders = {
 };
 
 const join = (save, plane) => { const joined = { id: save.nextAircraftId++, ...plane }; save.fleet = [...save.fleet, joined]; return joined; };
-// A new aircraft arrives at home on its day.
+// A new aircraft arrives at home at its time.
 function handOver(world, save, { id: _, dueAt: __, orderedAt: ___, years, yearly, ...w }, at) {
   return join(save, { ...w, leasedAt: at, built: at, checkedAt: at, hours: 0, cycles: 0, at: save.airline.home, ...(w.bought ? {} : { lease: { until: Math.round(at + years * yearMs(world)), years, ...(yearly ? { yearly } : {}), lessor: w.lessor } }) });
+}
+// One that was on order comes, whatever time of day it is, and the player is told. Gives the aircraft it is now.
+export function arrive(world, save, w, out) {
+  save.orders.waiting = save.orders.waiting.filter((x) => x !== w); const plane = handOver(world, save, w, out.at);
+  out.tell('delivered', { aircraft: plane.id, registration: plane.registration, type: plane.type }); return plane;
 }
 
 const prefixOf = (world, save) => world.registrations.prefixes[airportOf(world, save.airline.home).country];

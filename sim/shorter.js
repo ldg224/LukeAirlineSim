@@ -1,6 +1,6 @@
-// Work on aircraft used to take days. In a save from then, whatever is still running or booked gets today's times.
+// Work on aircraft and deliveries used to take days. In a save from then, whatever is still running, booked or on order gets today's times.
 import { DAY, HOUR, MINUTE } from './clock.js';
-import { YOU, gapOf } from './market.js';
+import { YOU, gapOf, hoursApart } from './market.js';
 import { craftOf } from './fleet.js';
 import { isLiving } from './living.js';
 import { distanceKm } from './geo.js';
@@ -17,6 +17,11 @@ function checkNow(world, save, plane, { kind, place, iata, startsAt, until }) {
   if (kind === REPAIR) { const long = most(rules.faults.kinds.flatMap((k) => k.minutes)) * MINUTE; return until - startsAt > long ? long : null; }
   if (!checkNamed(world, kind)) return null; const work = hoursFor(world, save, plane, kind) * HOUR; if (until - startsAt <= work * most([...Object.values(takes), ...shopsOf(world).map((w) => w.takes)]) + wayBack(world, plane, rules.ferry.farthestKm)) return null;
   const km = distanceKm(airportOf(world, plane.at), airportOf(world, iata), world.astronomy); return Math.round(work * (shopsOf(world).find((w) => w.id === place)?.takes ?? takes[kind] ?? 1) + wayBack(world, plane, km));
+}
+// The new aircraft on order come as if the maker started on them now, in the order they were promised and never later. An order made since the makers got quicker is already as soon as that, so it stays as it is.
+function sooner(world, save, now) {
+  if (!save.orders) return; const { readyAtOnce } = world.orders, waits = new Map(); for (const w of [...save.orders.waiting].sort((a, b) => a.dueAt - b.dueAt || a.id - b.id)) { const n = (waits.get(w.type) ?? 0) + 1; waits.set(w.type, n); w.dueAt = Math.min(w.dueAt, now + n * hoursApart(world, w.type) * HOUR); }
+  save.orders.line = Object.fromEntries(Object.entries(save.orders.line).map(([type, line]) => [type, Math.min(line, now + ((waits.get(type) ?? 0) + readyAtOnce) * hoursApart(world, type) * HOUR)]));
 }
 // Changes save, and gives back whether anything was too long. A check that hasn't started is taken off, and is booked again at the next midnight.
 export function cutShort(world, save) {
@@ -40,5 +45,5 @@ export function cutShort(world, save) {
     const { [YOU]: yours = {}, ...theirs } = lines, ends = (all, from, unit) => Object.fromEntries(Object.entries(all).map(([type, n]) => [type, from + n * gapOf(world, type) * unit]));
     if (save.orders) save.orders.line = { ...save.orders.line, ...ends(yours, now, DAY) }; save.market.lines = Object.fromEntries(Object.entries(theirs).map(([who, all]) => [who, ends(all, day, 1)]));
   }
-  return any;
+  sooner(world, save, now); return any;
 }

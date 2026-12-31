@@ -10,7 +10,7 @@
 //   livery         whose colours it wears: an airline, 'you' with design, the number of the player's livery, or null for plain white. past is [{ airline, until }], oldest first
 import { ageOf, conditionOf, enginesAdd, marketOf, pricesNow, rentOf, rentOver, valueOf, yearMs, parkingFor } from './aircraft-market.js';
 import { chance } from './chance.js';
-import { momentOf, WEEK, weekday } from './clock.js';
+import { DAY, HOUR, momentOf, WEEK, weekday } from './clock.js';
 import { airportOf } from './demand.js';
 import { find } from './cabin.js';
 import { goodFirst } from './first-aircraft.js';
@@ -196,8 +196,9 @@ export function settle(world, save, day, can = () => true, ask = offersFrom) {
 }
 
 // --- New aircraft ---
-// Every airline has a line of its own with the maker of each type, by the same figures as the player (world.orders): a few are ready at once, then one comes every so many days.
-export const gapOf = ({ orders, aircraftTypes }, type) => orders.thenEveryDays[type] ?? orders.thenEveryDays[aircraftTypes.types.find((t) => t.id === type).body];
+// Every airline has a line of its own with the maker of each type, by the same figures as the player (world.orders): a few are ready at once, then one comes every so many hours. The other airlines only count whole days, so theirs is in days.
+export const hoursApart = ({ orders, aircraftTypes }, type) => orders.thenEveryHours[type] ?? orders.thenEveryHours[aircraftTypes.types.find((t) => t.id === type).body];
+export const gapOf = (world, type) => (hoursApart(world, type) * HOUR) / DAY;
 function nextFrom(world, save, airline, type, day) { const gap = gapOf(world, type), line = Math.max(day, save.market.lines?.[airline]?.[type] ?? 0); return { dueDay: Math.max(day, Math.ceil(line - (world.orders.readyAtOnce - 1) * gap)), line: line + gap }; }
 // Days until the maker could hand over the next one of a type.
 export const waitFor = (world, save, airline, type, day) => nextFrom(world, save, airline, type, day).dueDay - day;

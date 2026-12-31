@@ -6,11 +6,11 @@ import { missingWorth } from './cabin-care.js';
 import { quoteFitting, storeAfter, wearAfter } from './fitting.js';
 import { factsWith, typeFacts, typeOf } from './fleet.js';
 import { isLiving } from './living.js';
-import { gapOf, levelOf, newAt } from './market.js';
+import { hoursApart, levelOf, newAt } from './market.js';
 import { localAt } from './clock.js';
 import { airportOf } from './demand.js';
 import { isPromised } from './aircraft-deals.js';
-const DAY = 24 * 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000, DAY = 24 * HOUR;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n)), hundreds = (n) => Math.round(n / 100) * 100;
 export const yearMs = (world) => world.orders.yearDays * DAY;
 const weekMs = (world) => world.leases.rentEveryDays * DAY;
@@ -94,11 +94,11 @@ export function newQuote(world, { type, count, finance, years, design, winglets 
   const add = (value) => cabins.reduce((n, job) => n + value(job), 0), fitting = add((job) => job.total), equipment = equipmentPrice(world, type, equipmentOf({}), { winglets, tanks }).cost;
   return { price, off, each, weekly, deposit, cabins, leaves, fitting, equipment, saved: add((job) => job.saved), stored: add((job) => job.seats.reduce((n, s) => n + s.stored, 0)), dueNow: ((weekly ? deposit : each) + equipment) * count + fitting, whole: weekly ? rentOver(world, weekly, years) : 0 };
 }
-// When the next aircraft of a type would be handed over. A few are ready at once, then the maker sends one every so many days. line is when the maker catches up with what was ordered.
+// When the next aircraft of a type would be handed over. A few are ready at once, then the maker sends one every so many hours. line is when the maker catches up with what was ordered.
 export function deliveriesOf(world, save, type, count, at) {
-  const { readyAtOnce } = world.orders, gap = gapOf(world, type) * DAY; let line = Math.max(at, save.orders.line[type] ?? 0);
+  const { readyAtOnce } = world.orders, gap = hoursApart(world, type) * HOUR; let line = Math.max(at, save.orders.line[type] ?? 0);
   const days = Array.from({ length: count }, () => { const due = Math.max(at, line - (readyAtOnce - 1) * gap); line += gap; return due; });
-  return { days, line, gapDays: gap / DAY };
+  return { days, line, gapHours: gap / HOUR };
 }
 // How many could be handed over straight away.
 export const readyNow = (world, save, type, at) => deliveriesOf(world, save, type, world.orders.readyAtOnce, at).days.filter((due) => due <= at).length;

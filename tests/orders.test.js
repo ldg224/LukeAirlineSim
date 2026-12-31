@@ -12,7 +12,7 @@ import { distanceKm } from '../sim/geo.js';
 import { leaseAircraft } from './first-four.js';
 import { orderNew, refitUsed, takeUsed, takeSeveral, giveUp, nextLetters } from '../sim/systems/orders.js';
 import { fitCabin } from '../sim/systems/seats.js';
-const DAY = 24 * 60 * 60 * 1000, now = Date.UTC(2026, 11, 28, 2), types = world.aircraftTypes.types;
+const HOUR = 60 * 60 * 1000, DAY = 24 * HOUR, now = Date.UTC(2026, 11, 28, 2), types = world.aircraftTypes.types;
 const start = (cash = 5e8) => fillAll(world, bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, now, { economy: { ...world.economy, startingCash: cash }, version: 1 }), world));
 const design = (type) => world.cabin.starts.find((s) => s.aircraft === type), made = [...new Set(world.cabin.starts.map((s) => s.aircraft))].filter((id) => stillMade(types.find((t) => t.id === id)));
 const order = (save, more = {}) => { const type = more.type ?? made[0], ask = { type, count: 1, finance: 'lease', years: 8, design: design(type), engines: 'Test', letters: nextLetters(world, save), ...more }; return act(save, now, world, 'orders', (_, copy, out) => orderNew(world, copy, out, ask, now)); };
@@ -129,4 +129,15 @@ test('the first four aircraft are off the market, and an older airline that has 
 test('a new airline finds cheap aircraft near home on the ordinary market', () => {
   const at = (iata) => world.airports.find((a) => a.iata === iata), all = usedOn(world, start(), now), cheap = all.filter((x) => distanceKm(at('MEL'), at(x.at), world.astronomy) <= 2000 && x.weekly * world.leases.depositWeeks < world.economy.startingCash / 10);
   assert.ok(cheap.length >= 5, `${cheap.length}`); for (const type of world.founding.firstTypes) assert.ok(all.some((x) => x.type === type), type);
+});
+test('small aircraft are an hour apart, one-aisle jets two, big ones three and the biggest four, and each is handed over at its own time', () => {
+  const { thenEveryHours: every, readyAtOnce } = world.orders, start_ = start(), apart = (type) => deliveriesOf(world, start_, type, 1, now).gapHours; assert.deepEqual(['atr72-600', 'e195-e2', 'a320neo', 'b787-9', 'a350-900', 'b777-300er', 'b747-400', 'a380-800'].map(apart), [1, 1, 2, 3, 3, 4, 4, 4]);
+  const { days } = deliveriesOf(world, start_, 'a320neo', 6, now); assert.deepEqual(days.map((d) => (d - now) / HOUR), [0, 0, 0, 2, 4, 6]);
+  const { save } = order(start_, { count: 5 }), gap = apart(made[0]) * HOUR; assert.equal(advance(save, now + gap - 1, world).fleet.length, readyAtOnce); const one = advance(save, now + gap, world); assert.equal(one.fleet.length, readyAtOnce + 1); assert.equal(one.fleet.at(-1).leasedAt, now + gap); assert.equal(one.notes.at(-1).at, now + gap); assert.ok(one.seats.planes[one.fleet.at(-1).id], 'every part of the airline hears that it joined');
+  assert.equal(advance(one, now + 2 * gap, world).orders.waiting.length, 0); assert.ok(Object.values(every).every((h) => h >= 1));
+});
+test('aircraft ordered under the old times come as if the maker started now, and an order made since keeps its times', () => {
+  const { save } = order(start(), { count: 6 }), type = made[0], gap = deliveriesOf(world, save, type, 1, now).gapHours * HOUR, old = structuredClone(save); old.orders.waiting.forEach((w, i) => { w.dueAt = now + (i + 1) * 3 * DAY; }); old.orders.line[type] = now + 18 * DAY;
+  const before = old.orders.waiting.map((w) => w.registration), next = advance(old, now + 1, world); assert.deepEqual(next.orders.waiting.map((w) => w.dueAt - now), [gap, 2 * gap, 3 * gap]); assert.deepEqual(next.orders.waiting.map((w) => w.registration), before); assert.equal(next.orders.line[type], save.orders.line[type]);
+  const late = advance(next, now + gap + 5, world); assert.deepEqual(late.orders.waiting.map((w) => w.dueAt), next.orders.waiting.slice(1).map((w) => w.dueAt)); assert.deepEqual(advance(save, now + 1, world).orders, save.orders);
 });

@@ -14,6 +14,7 @@ import { cabinsOn, seatBooked } from './seating.js';
 import { foldDays } from './days.js';
 import { reopened } from './open-routes.js';
 import { cutShort } from './shorter.js';
+import { arrive } from './systems/orders.js';
 import { contractFor, feeFor, hiredFlights, hiredWays } from './contract-flights.js';
 import { kindOf } from './living-costs.js';
 import { flightHours } from './geo.js';
@@ -356,8 +357,8 @@ function tellChanges(world, save, at, was) {
     ...missing(is.routes, was.routes).map((route) => ({ kind: 'route-opened', route })), ...missing(was.routes, is.routes).map((route) => ({ kind: 'route-closed', route }))]);
 }
 
-// Everything that happens until a moment, strictly in time order: each flight learns its delay, leaves and lands, and bills fall due.
-const STEPS = Object.fromEntries(['learn', 'leave', 'land', 'bill'].map((name, i) => [name, i])), soonest = (a, b) => a.at - b.at || a.step - b.step || (a.x.plannedLeavesAt ?? 0) - (b.x.plannedLeavesAt ?? 0) || (a.x.number ?? a.x.id ?? 0) - (b.x.number ?? b.x.id ?? 0) || ((a.x.iata ?? '') < (b.x.iata ?? '') ? -1 : 1);
+// Everything that happens until a moment, strictly in time order: each flight learns its delay, leaves and lands, bills fall due, and new aircraft arrive.
+const STEPS = Object.fromEntries(['learn', 'leave', 'land', 'bill', 'arrive'].map((name, i) => [name, i])), soonest = (a, b) => a.at - b.at || a.step - b.step || (a.x.plannedLeavesAt ?? 0) - (b.x.plannedLeavesAt ?? 0) || (a.x.number ?? a.x.id ?? 0) - (b.x.number ?? b.x.id ?? 0) || ((a.x.iata ?? '') < (b.x.iata ?? '') ? -1 : 1);
 function runUntil(world, save, until) {
   for (;;) if (!runEvents(world, save, until)) break;
   if (Math.floor(until / DAY) !== Math.floor(save.advancedTo / DAY)) { tidy(world, save, until); foldDays(world, save, until); }
@@ -368,6 +369,7 @@ function runEvents(world, save, until) {
   const queue = [], next = (f) => (!f.known ? { at: knownAt(world, f), step: STEPS.learn, x: f } : !f.left ? { at: f.leavesAt, step: STEPS.leave, x: f } : { at: f.landsAt, step: STEPS.land, x: f }), due = (e) => e.at <= until;
   for (const f of save.flights) if (!f.landed) { const e = next(f); if (due(e)) queue.push(e); }
   for (const x of [...save.fleet, ...save.stations]) if (x.billAt <= until) queue.push({ at: x.billAt, step: STEPS.bill, x });
+  for (const x of save.orders?.waiting ?? []) if (x.dueAt <= until) queue.push({ at: Math.max(x.dueAt, save.advancedTo), step: STEPS.arrive, x });
   if (!queue.length) return false;
   queue.sort(soonest); const flown = new Map(), long = save.advancedTo - world.flying.catchUpDays * DAY; for (const f of save.flights) if (!f.landed || f.landsAt > long) flown.set(f.aircraft, [...(flown.get(f.aircraft) ?? []), f]);
   for (const list of flown.values()) list.sort(inOrder);
@@ -377,6 +379,7 @@ function runEvents(world, save, until) {
     if (step === STEPS.learn) { const list = flown.get(x.aircraft), i = list.indexOf(x), why = learn(world, save, x, list[i - 1]); if (why) { const spare = spareFor(world, save, x, why, at); if (spare) { Object.assign(x, { instead: x.aircraft, aircraft: spare }); return true; } list.splice(i, 1); flew = cancel(world, save, x, why, at); } else again(next(x)); }
     else if (step === STEPS.leave) { leave(world, save, x); flew = eachTurn('left', world, save, at, x); again(next(x)); }
     else if (step === STEPS.land) { land(world, save, x); flew = eachTurn('landed', world, save, at, x); }
+    else if (step === STEPS.arrive) { const aircraft = arrive(world, save, x, handFor(world, save, at, 'orders')); eachTurn('changed', world, save, at, { kind: 'aircraft-joined', aircraft }); return true; }
     else { payBill(world, save, x); if (x.billAt <= until) again({ at: x.billAt, step, x }); }
     if (flew) return true;
   }
