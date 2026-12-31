@@ -49,10 +49,15 @@ test('the first pilots are free, then ready ones cost more than a course', () =>
   const taught = ok(go(save, (s, out) => trainPilots(world, s, out, rating, 1, now), now)); assert.ok(save.cash - taught.cash < fee); assert.equal(pilotsFor(taught.personnel, rating), 5); assert.equal(pilotsFor(advance(taught, now + 20 * DAY, world).personnel, rating), 6);
   assert.equal(go(save, (s, out) => hirePilots(world, s, out, rating, [some[0].n], now), now).problem.kind, 'none', 'already hired'); assert.equal(go(save, (s, out) => hirePilots(world, s, out, rating, [9999], now), now).problem.kind, 'none');
 });
-test('the fewer pilots are left, the more they ask for, and next week the list is new', () => {
-  let save = lease(blank()); const rating = ratingOf(world, save.fleet[0]), first = marketFor(world, save, rating, 0); save = ok(go(save, (s, out) => hirePilots(world, s, out, rating, picks(s, rating, first.left - 3), now), now));
-  const last = marketFor(world, save, rating, 0); assert.equal(last.left, 3); assert.ok(last.extra > first.extra); for (const x of last.list) { const was = first.list.find((y) => y.n === x.n); assert.equal(was.name, x.name); assert.ok(x.times > was.times && x.fee >= was.fee); }
-  assert.equal(marketFor(world, save, rating, 7).left, marketFor(world, save, rating, 7).all);
+test('pilots never run out: someone new takes the place of everyone hired, for the same money, and next week the list is new', () => {
+  let save = lease(blank()); const rating = ratingOf(world, save.fleet[0]), { looking } = rules.market, first = marketFor(world, save, rating, 0); assert.equal(first.list.length, looking);
+  for (let i = 1; i <= 4; i++) { save = ok(go(save, (s, out) => hirePilots(world, s, out, rating, picks(s, rating, 40), now), now)); assert.equal(pilotsFor(save.personnel, rating), i * 40); assert.equal(marketFor(world, save, rating, 0).list.length, looking); }
+  const then = marketFor(world, save, rating, 0).list; for (const x of then) { const was = first.list.find((y) => y.n === x.n); if (was) assert.deepEqual([x.name, x.times], [was.name, was.times]); assert.ok(x.times <= rules.market.asks[1] + rules.pay.step && x.fee <= world.personnel.tiers.wide.joining * rules.market.fees[1]); }
+  assert.notDeepEqual(marketFor(world, save, rating, 7).list.map((x) => x.name), then.map((x) => x.name));
+});
+test('a big airline gets every pilot it needs in one night, with nobody sent on a course', () => {
+  const save = fly(lease(blank())), rating = ratingOf(world, save.fleet[0]), huge = { ...world, personnel: { ...world.personnel, hoursAWeek: 0.2 } }, later = advance(save, now + 2 * DAY, huge), need = needOf(huge, later).pilots[rating];
+  assert.ok(need > 5 * rules.market.looking, String(need)); assert.equal(pilotsFor(later.personnel, rating), need); assert.deepEqual(later.personnel.courses, []);
 });
 test('each pilot has their own pay and mood, and keeps their name on a new licence', () => {
   let save = advance(fly(lease(blank())), now + 2 * DAY, world); const [one, two] = save.personnel.people, other = Object.values(world.aircraftTypes.types).map((t) => t.family).find((f) => f === 'E-Jet') ?? 'A330';

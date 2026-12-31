@@ -90,8 +90,7 @@ function hireMissing(world, save, at, out) {
   const mine = save.personnel, who = [];
   for (const [rating, need] of Object.entries(mine.need.pilots)) {
     const lack = need - pilotsFor(mine, rating) - inTraining(mine, rating); if (lack <= 0) continue;
-    const some = marketFor(world, save, rating, out.day).list.slice(0, lack); if (some.length) { owe(mine, at, 'hiring', joiningCost(mine, some)); join(world, mine, rating, some, out.day); who.push({ rating, count: some.length }); }
-    const learn = Math.min(lack - some.length, placesFree(world, mine)); if (learn > 0) owe(mine, at, 'training', startCourse(world, mine, at, rating, learn));
+    const some = marketFor(world, save, rating, out.day, lack).list.slice(0, lack); owe(mine, at, 'hiring', joiningCost(mine, some)); join(world, mine, rating, some, out.day); who.push({ rating, count: some.length });
   }
   for (const [group, key, need] of [['crew', null, mine.need.crew], ['office', null, mine.need.office], ...Object.entries(mine.need.ground).map(([iata, n]) => ['ground', iata, n])]) {
     const lack = need - (key ? mine.ground[key] : mine[group]); if (lack <= 0) continue; if (key) mine.ground[key] += lack; else mine[group] += lack; owe(mine, at, 'hiring', lack * world.personnel.groups[group].joining); who.push({ group, count: lack, ...(key ? { iata: key } : {}) });
