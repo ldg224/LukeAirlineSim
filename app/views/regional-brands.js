@@ -1,7 +1,7 @@
 // Regional Brands: a name and a livery for some of the airline's flights, ones other players make for it, ones it makes for them, or its own. #regional-brands/ and a number shows one of them.
 import { esc, icon, pageHead } from '../dom.js';
 import { routeText } from '../contract.js';
-import { drawPlane, hasPaint, planeOf } from '../plane.js';
+import { drawPlane, drawnAs, hasPaint, isPainted, planeOf } from '../plane.js';
 import { pictureOfTheirs } from '../aircraft-picture.js';
 import { smallPicture } from '../pictures.js';
 import { tail } from '../tail.js';
@@ -9,11 +9,22 @@ import { airlineOf } from '../../sim/airlines.js';
 import { exampleOf, mondayAt } from '../../sim/agreements.js';
 import { contractsOf, typesUnder } from '../../sim/contract-flights.js';
 import { typeFacts, typeOf } from '../../sim/fleet.js';
-import { brandOf, brandOffered, brandUnder } from '../../sim/regional-brands.js';
+import { brandOf, brandOffered, brandUnder, wornFor } from '../../sim/regional-brands.js';
 import { addBrand, dropBrand, nameBrand, putAircraft, putFlights, setBrandLivery, setBrandLogo, takeBrand } from '../../sim/systems/regional-brands.js';
 
 export const styles = ['plane.tokens', 'plane', 'aircraft-picture.tokens', 'aircraft-picture', 'brand.tokens', 'brand', 'regional-brands.tokens', 'regional-brands'], needs = ['planes'];
 const WRONG = { name: 'Give the brand a longer name.', taken: 'An airline or a brand already has that name. Choose another.', most: 'You have as many brands as you can. Delete one first.', gone: 'That has just changed. Look again.', picture: 'That picture could not be used. Try a PNG or JPG.' };
+
+// The type of aircraft a brand is shown on: one the player has in it, or that flies its contracts, now or in a week that waits to start, as long as its livery has a painting of that. Then any other type with a painting. With none it is one under a contract, one in the brand, or the first in the fleet, in white.
+export function shownOn(world, save, b, contracts) {
+  const { flights: sold, aircraft } = save.regionalBrands, brand = brandOf(save, null, b.id), own = save.fleet.filter((a) => !a.freighter), inIt = own.filter((a) => aircraft[a.id] === b.id), all = contracts.filter((x) => sold[x.ref] === b.id), painted = (type) => hasPaint(world, brand, type);
+  const found = [...inIt.map((a) => typeOf(world, a)), ...all.flatMap((c) => typesUnder(world, save, c))].find(painted) ?? Object.keys(brand.livery?.painted ?? {}).find((id) => world.aircraftTypes.types.some((t) => t.id === id)); if (found) return found;
+  const [c] = all, plane = inIt[0] ?? own[0]; return c ? typesUnder(world, save, c)[0] ?? (c.open ? exampleOf(world, c.terms)?.type : c.terms.type) ?? null : plane ? typeOf(world, plane) : null;
+}
+// The aircraft in a brand without a livery, which go on in their own paint: { all, white }, with white the ones that have none.
+export function unpaintedIn(world, save, b) {
+  if (save.brand.liveries.some((l) => l.id === b.livery)) return { all: [], white: [] }; const all = save.fleet.filter((a) => save.regionalBrands.aircraft[a.id] === b.id); return { all, white: all.filter((a) => !a.wears && !isPainted(world, save, a) && !hasPaint(world, wornFor(world, save, a), drawnAs(world, a))) };
+}
 
 export function show(root, ctx, open) {
   const { world, fmt, notice, airlineRules = world.airlineRules } = ctx, { max } = world.founding.name, mine = () => ctx.save.regionalBrands, current = () => mine().list.find((b) => String(b.id) === String(open)) ?? mine().list[0] ?? null; let asking = false, adding = false;
@@ -21,12 +32,11 @@ export function show(root, ctx, open) {
   const flights = () => contractsOf(world, ctx.save).filter((c) => mondayAt(world, c.last) > ctx.now()), nameOf = (c) => esc(airlineOf(world, c.other)?.name ?? 'An airline that has closed');
   const form = (key, label, value, button, more = '') => `<form class="rb-form" data-${key} novalidate><label for="rb-${key}">${label}</label><div><input id="rb-${key}" maxlength="${max}" value="${esc(value)}" autocomplete="off"><button type="submit" class="button ${key === 'add' ? 'is-main' : ''}">${button}</button>${more}</div><p class="problem" role="alert"></p></form>`;
 
-  // The aircraft the brand is shown on: one under a contract, then one of its own, then the first in the fleet.
-  function sample(b) { const { flights: sold, aircraft } = mine(), c = flights().find((x) => sold[x.ref] === b.id), plane = ctx.save.fleet.find((a) => aircraft[a.id] === b.id && !a.freighter) ?? ctx.save.fleet.find((a) => !a.freighter); return c ? typesUnder(world, ctx.save, c)[0] ?? (c.open ? exampleOf(world, c.terms)?.type : c.terms.type) ?? null : plane ? typeOf(world, plane) : null; }
   function look(b) {
-    const { liveries } = ctx.save.brand, shown = brandOf(ctx.save, null, b.id), type = sample(b), painted = type && hasPaint(world, shown, type), name = type && esc(typeFacts(world, type).name), livery = liveries.find((l) => l.id === b.livery);
+    const { liveries } = ctx.save.brand, shown = brandOf(ctx.save, null, b.id), type = shownOn(world, ctx.save, b, flights()), painted = type && hasPaint(world, shown, type), name = type && esc(typeFacts(world, type).name), livery = liveries.find((l) => l.id === b.livery);
     const says = !livery ? 'White, with the brand’s name.' : painted ? `Shown on the ${name}.` : `${esc(livery.name)} has no painting for the ${name} yet, so it is white with the brand’s name.`;
-    return `<section class="card br-stage"><header><div><h2>${esc(b.name)}</h2><p>${says}</p></div></header>${type ? `<div class="rb-plane"><div class="br-view">${painted ? drawPlane(world, planeOf(world, type).id, shown.livery, shown.art, { label: `${name} in ${esc(livery.name)}` }) : pictureOfTheirs(world, { ...ctx.save.airline, player: true }, { type, brand: { ...shown, livery: null } }, '', { small: false })}</div></div>` : ''}
+    const { all, white } = unpaintedIn(world, ctx.save, b), names = white.length > 2 ? `${fmt.whole(white.length)} of them` : white.map((a) => esc(a.registration)).join(' and '), one = white.length === 1, keep = !all.length ? '' : `<p>Without a livery, aircraft in this brand keep their own paint.${white.length ? ` ${names} ${one ? 'has' : 'have'} none, so ${one ? 'it is' : 'they are'} plain white.` : ''}</p>`;
+    return `<section class="card br-stage"><header><div><h2>${esc(b.name)}</h2><p>${says}</p>${keep}</div></header>${type ? `<div class="rb-plane"><div class="br-view">${painted ? drawPlane(world, planeOf(world, type).id, shown.livery, shown.art, { label: `${name} in ${esc(livery.name)}` }) : pictureOfTheirs(world, { ...ctx.save.airline, player: true }, { type, brand: { ...shown, livery: null } }, '', { small: false })}</div></div>` : ''}
       <footer><div class="field"><label for="rb-livery">Livery</label><span class="choose"><select id="rb-livery"><option value="">None</option>${liveries.map((l) => `<option value="${l.id}" ${l.id === b.livery ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select>${icon('chevron-right')}</span></div>${liveries.length ? '' : '<p class="dim">Paint a livery on the Liveries page to use it here.</p>'}</footer></section>`;
   }
   const chooser = (b, id, at) => at !== undefined && at !== b.id ? `<small>In ${esc(mine().list.find((x) => x.id === at).name)}</small>` : '';
