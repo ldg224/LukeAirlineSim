@@ -15,5 +15,13 @@
  "mottoLength": 60,
  "banner": {"w": 1200, "h": 240, "most": 160000, "qualities": [0.88, 0.75, 0.6, 0.45]},
  "colours": ["#1f5fa8", "#b07a12", "#12808a", "#6f4aa0", "#a3345b", "#2f6b3c"],
+ "lookMost": 2000,
+ "needs": {"about": "What a leader can ask of members. own is how many they can write in their own words, and how long each may be. checks are the ones the game works out by itself, from what every airline shows the others: of is where the figure is, times what it is multiplied by, usual the number it starts at, and least and most what may be asked. lookMost is the most letters the words, colour and requirements of an alliance may take up in the store, which config/firestore.rules has too", "own": 4, "length": 80,
+  "checks": [
+   {"id": "aircraft", "of": "aircraft", "times": 1, "name": "Aircraft", "say": ["At least {n} aircraft", "At least {n} aircraft"], "has": "{n} now", "usual": 5, "least": 1, "most": 999},
+   {"id": "flights", "of": "flights", "times": 1, "name": "Flights a Week", "say": ["At least {n} flight a week", "At least {n} flights a week"], "has": "{n} now", "usual": 50, "least": 1, "most": 9999},
+   {"id": "onTime", "of": "onTime", "times": 100, "name": "Percent of Flights on Time", "say": ["At least {n}% of flights on time", "At least {n}% of flights on time"], "has": "{n}% now", "usual": 80, "least": 1, "most": 100},
+   {"id": "livery", "of": "livery", "times": 1, "name": "Aircraft in the Alliance Livery", "say": ["At least {n} aircraft in the alliance livery", "At least {n} aircraft in the alliance livery"], "has": "{n} now", "usual": 1, "least": 1, "most": 999}
+  ]},
  "estimate": "Everything here is an estimate or game design"
 }

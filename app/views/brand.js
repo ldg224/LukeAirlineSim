@@ -3,6 +3,7 @@ import { esc, icon, pageHead } from '../dom.js';
 import { segment } from '../money.js';
 import { drawnAs, drawPlane, planeOf } from '../plane.js';
 import { makeTemplate, readPainted, templateSize } from '../template.js';
+import { playerAlliance } from '../../sim/alliances.js';
 import { addLivery, cleanPlane, colourFrom, dropLivery, freighterDrawing, liveryOf, nameLivery, paintPlane, wear, wearing } from '../../sim/systems/brand.js';
 
 export const styles = ['plane.tokens', 'plane', 'brand.tokens', 'brand'], needs = ['planes'];
@@ -36,9 +37,10 @@ export function show(root, ctx, ...asked) {
   }
   const tiles = () => `<header class="card-head"><h2>Aircraft</h2>${own.size ? segment('every', [['', 'Your Fleet'], ['1', 'Every Type']], desk.every ? '1' : '', 'Which aircraft') : ''}</header><div class="br-tiles">${list().map((d) => { const done = painting(d); return `<button type="button" data-drawing="${d}" aria-pressed="${d === desk.drawing}"><span class="plane-box">${plane(d, { small: true })}</span><b>${esc(called(d))}</b><small class="${done ? 'good' : ''}">${done ? 'Painted' : 'Not Painted'}</small></button>`; }).join('')}</div>`;
   function about() {
-    const l = livery(); if (!l) return ''; const { fleet, own: special } = mine(), all = l.id === fleet, on = wearing(save, l.id), others = save.fleet.length - on.length;
+    const l = livery(), ally = playerAlliance(world, ctx.save); if (!l) return ''; const { fleet, own: special } = mine(), all = l.id === fleet, on = wearing(save, l.id), others = save.fleet.length - on.length;
     return `<section class="card side-card br-about"><h2>This Livery</h2><form class="field" data-name novalidate><label for="livery">Name</label><input id="livery" maxlength="${rules.most.name}" value="${esc(l.name)}" autocomplete="off"><p class="problem" role="alert"></p></form>
       <div><h3>Who Wears It</h3><p class="dim">${all ? `Your whole fleet${others ? `, except ${fmt.count(others, 'aircraft', 'aircraft')}` : ''}. New aircraft arrive in it.` : on.length ? `${fmt.whole(on.length)} aircraft. Press one to put it on or take it off.` : 'No aircraft yet. Press one to put it on.'}</p>${all ? '' : `<div class="br-who">${save.fleet.map((a) => `<button type="button" data-wear="${a.id}" aria-pressed="${special[a.id] === l.id}">${esc(a.registration)}</button>`).join('')}</div>`}</div>
+      ${ally ? `<label class="tick"><input type="checkbox" data-ally="${esc(ally.id)}" ${l.ally === ally.id ? 'checked' : ''}>This Is Our ${esc(ally.name)} Livery</label>` : ''}
       <div class="actions">${sure('drop', `Delete ${esc(l.name)} and its paintings?`, 'Delete') ?? `${all ? '' : '<button type="button" class="button" data-fleet>Use for Whole Fleet</button>'}<button type="button" class="button" data-copy>Copy Livery</button><button type="button" class="button" data-ask="drop">Delete Livery</button>`}</div></section>`;
   }
 
@@ -86,6 +88,7 @@ export function show(root, ctx, ...asked) {
     if ('painted' in d) { target.value = ''; upload(picture); }
     else if ('reg' in d) set((l) => { l.registration = { colour: l.registration?.colour ?? null, show: target.checked }; });
     else if ('regColour' in d) set((l) => { l.registration = { show: true, colour: target.value }; });
+    else if (d.ally) set((l) => { if (target.checked) l.ally = d.ally; else delete l.ally; });
     else if (target.id === 'livery') rename(target);
   };
   const rename = (input) => { if (input.value.trim() === livery().name) return; const { problem } = change((part) => nameLivery(world, part, desk.livery, input.value)); if (problem) { input.form.querySelector('.problem').textContent = failed[problem.kind]; return; } draw(); notice('Name saved.'); };

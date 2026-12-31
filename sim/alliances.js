@@ -1,5 +1,5 @@
 // Alliances between real players. Every game reads the same records from the online store (app/online/alliances.js) and works everything else out from them here, so everybody has the same list of members.
-// A group is { id, name, code, leader, motto, colour, about, open, state, made }. A member is { airline, group, state, at, since, left }: one for each airline, so none can be in two. state is asked, member, refused, none (it took its question back) or left, and removed says that its leader took it out.
+// A group is { id, name, code, leader, motto, colour, about, needs, open, state, made }. A member is { airline, group, state, at, since, left }: one for each airline, so none can be in two. state is asked, member, refused, none (it took its question back) or left, and removed says that its leader took it out.
 // An invite is { group, to, state, until }: open, accepted, declined or withdrawn. Airlines are called what they are on their cards (idFor in sim/players.js).
 import { DAY, localAt } from './clock.js';
 import { isAirline, playerOf } from './agreements.js';
@@ -7,7 +7,7 @@ import { bare } from './airline.js';
 import { airlineOf, networkOf } from './airlines.js';
 import { airportOf, routeId } from './demand.js';
 import { plain } from './players.js';
-import { isColour } from './systems/brand.js';
+import { alliedOn, isColour } from './systems/brand.js';
 import { airlineWeek, playerWeek } from './world.js';
 
 const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0), real = Number.isFinite, order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -21,12 +21,24 @@ export function codeFor({ allianceRules: { codeLength: [least, most] } }, name, 
 // What is written down so that no other alliance has the same name or code.
 export const nameKey = (name) => `name-${bare(name)}`, codeKey = (code) => `code-${code}`;
 // Words and colours as this game may use them, whoever wrote them.
-export function looksOf(world, { name, code = '', motto = '', about = '', colour }) {
-  const r = world.allianceRules, called = plain(name ?? '', r.nameLength); return { name: called, code: codeFor(world, called, String(code)), motto: plain(motto, r.mottoLength), about: plain(about, r.aboutLength), colour: isColour(colour) ? colour : r.colours[0] };
+export function looksOf(world, { name, code = '', motto = '', about = '', colour, needs }) {
+  const r = world.allianceRules, called = plain(name ?? '', r.nameLength); return { name: called, code: codeFor(world, called, String(code)), motto: plain(motto, r.mottoLength), about: plain(about, r.aboutLength), colour: isColour(colour) ? colour : r.colours[0], needs: needsOf(world, needs) };
+}
+// What its leader asks of members. { own, met } is in the leader's own words, and met are the members the leader has said meet it. { check, least } is one the game works out, by its id in data/alliance-rules.json, each at most once.
+export function needsOf({ allianceRules: { needs: rules } }, list) {
+  const all = Array.isArray(list) ? list : [], own = all.filter((x) => typeof x?.own === 'string').map((x) => ({ own: plain(x.own, rules.length), met: [...new Set(Array.isArray(x.met) ? x.met.filter(isAirline) : [])] })).filter((x, i, a) => x.own && a.findIndex((y) => y.own === x.own) === i).slice(0, rules.own);
+  return [...own, ...rules.checks.flatMap(({ id, least, most }) => { const x = all.find((y) => y?.check === id && Number.isInteger(y.least) && y.least >= least && y.least <= most); return x ? [{ check: id, least: x.least }] : []; })];
+}
+// How the words, colour and requirements are kept in the store.
+export const lookText = ({ motto, about, colour, needs = [] }) => JSON.stringify({ motto, about, colour, ...(needs.length && { needs }) });
+// Every requirement of an alliance for one airline: { ...need, has, met }. has is its figure now, or null where nobody can tell yet, and met is null then too.
+export function needsFor(world, save, group, airline, now) {
+  const me = airline === save.alliance.me, week = me ? playerWeek(world, save, now) : airlineWeek(world, save, airline, localAt(now, airportOf(world, save.airline.home).zone).day), worn = me ? alliedOn(save) : airlineOf(world, airline)?.allied, figures = { ...week, livery: worn?.group === group.id ? worn.aircraft : 0 };
+  return (group.needs ?? []).map((x) => { if (x.own) return { ...x, met: x.met.includes(airline) }; const { of, times } = world.allianceRules.needs.checks.find((c) => c.id === x.check), n = figures[of] ?? null, has = n === null ? null : Math.floor(n * times + 1 / 1000); return { ...x, has, met: has === null ? null : has >= x.least }; });
 }
 // What is wrong with a name and code, or null. groups are the ones there are, and id the alliance that is being changed.
 export function lookProblem(world, look, groups, id = null) {
-  const x = looksOf(world, look), others = groups.filter((g) => g.state === 'open' && g.id !== id); if (!bare(x.name)) return 'name'; if (x.code.length < world.allianceRules.codeLength[0]) return 'code';
+  const x = looksOf(world, look), others = groups.filter((g) => g.state === 'open' && g.id !== id); if (!bare(x.name)) return 'name'; if (x.code.length < world.allianceRules.codeLength[0]) return 'code'; if (lookText(x).length > world.allianceRules.lookMost) return 'long';
   return others.some((g) => bare(g.name) === bare(x.name)) ? 'nameTaken' : others.some((g) => g.code === x.code) ? 'codeTaken' : null;
 }
 export function readGroup(world, raw) {
