@@ -25,7 +25,7 @@
   "scale": 0.23,
   "airportPower": 0.695,
   "distancePower": -1.03,
-  "outsideAsiaTimes": 6,
+  "elsewhere": { "about": "Used in place of the figures above when either end is outside the countries in overseas-flown-today.json readFor, with A and B the overseas passengers a year in thousands. Fitted on 31 December 2026 so that nine in ten of the big airports keep within their own overseas total. Low for the best-known routes, which should have published figures of their own. Estimate", "scale": 0.00000747, "airportPower": 1, "distancePower": -0.4 }, "outsideAsiaTimes": 6,
   "asia": ["BN", "ID", "KH", "LA", "MM", "MY", "PH", "SG", "TH", "TL", "VN"]
  },
  "daysAYear": 365,
