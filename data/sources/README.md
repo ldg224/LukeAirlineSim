@@ -173,3 +173,6 @@ All of it is our own estimate, set for play: the length of a season, the points,
 - Melbourne's routes add up to 9,400 more passengers (0.04%) than its airport total. Avalon is the likely reason, not confirmed.
 - Whether "Sydney" includes Western Sydney in older register entries. The data follows the wording: Western Sydney counts only where it is named (Fiji, Indonesia, Vietnam).
 - These sites refused automated reading: New Zealand's Ministry of Transport, ASEAN, the US State Department, Singapore's aviation authority and Transport Ministry, the Pacific Islands treaty library.
+
+## codeshares.json
+Our own rules, all estimates: 7 days' notice, how long one can last, and how full a partner's flights are taken to be (75%) until its card says. The commission of 5% to 15% is in partnerships.json. Real codeshare terms are private.

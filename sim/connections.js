@@ -14,10 +14,11 @@ export const changeMs = ({ connections: { leastMinutes: m } }, one, two) => (one
 export function canChange(pairs) { return pairs.some(([a, via]) => pairs.some(([from, b]) => from === via && b !== a)); }
 
 const ends = new WeakMap();
+// home is the airline's country, or a list of them for airlines that sell a trip together: one of them having the right is enough.
 // Whether tickets between two airports may be sold with a change on the way, and the furthest such a trip may go. Between two countries it is as open as the flights themselves, but inside one the airline needs the right to fly there.
 function endsOf(world, home, a, b) {
   if (!ends.has(world)) ends.set(world, new Map()); const known = ends.get(world), key = `${home} ${a} ${b}`;
-  if (!known.has(key)) { const [x, y] = [a, b].map((c) => airportOf(world, c)); known.set(key, isAbroad(world, x, y) || limitFor(world, home, x, y).allowed ? longestKm(world, distanceKm(x, y, world.astronomy)) : 0); }
+  if (!known.has(key)) { const [x, y] = [a, b].map((c) => airportOf(world, c)); known.set(key, isAbroad(world, x, y) || [home].flat().some((h) => limitFor(world, h, x, y).allowed) ? longestKm(world, distanceKm(x, y, world.astronomy)) : 0); }
   return known.get(key);
 }
 
@@ -58,11 +59,31 @@ const partOf = (world, f) => fareInTrip(world, f, f.cabins.at(-1)?.fare ?? f.far
 // Who changes on to which flight: { trips, on }. on is { want, each } by flight id, and trips is every trip with how many people take it.
 // straight(from, to, first) gives { market, usual, mine } for the trip's two ends that day, with the airline's own flights straight there. room(flight) is how many seats are left once the people who only want that flight have one.
 // only is the ids of the flights being asked about, when not every flight is. The others may then be missing from the answer, or have too few people.
-export function joinUp(world, home, { flights, firsts, straight, room, only }) {
-  const groups = new Map(), on = new Map(), rooms = new Map(), roomOn = (f) => { if (!rooms.has(f.id)) rooms.set(f.id, Math.max(0, room(f))); return rooms.get(f.id); };
-  for (const way of tripsFrom(world, home, flights, firsts)) { const key = `${way[0].from} ${way.at(-1).to} ${way[0].day}`; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(way); }
-  // The flights asked about share their trips with others, and how full those are counts too. Trips that touch none of them can't change the answer.
-  const near = only && new Set([...groups.values()].flat().filter((way) => way.some((f) => only.has(f.id))).flatMap((way) => way.map((f) => f.id)));
+// partners are the airlines it shares codes with, each { id, home, commission, flights, firsts }. Their trips come after the airline's own, so they only fill seats that are still empty.
+export function joinUp(world, home, { flights, firsts, straight, room, only, partners = [] }) {
+  const own = joinOwn(world, home, { flights, firsts, straight, room, only: partners.length ? undefined : only }); if (!partners.length) return own;
+  const sums = new Map([...own.on].map(([id, x]) => [id, { want: x.want, sales: x.want * x.each }])), trips = [...own.trips], put = (id, want, sales) => { const x = sums.get(id) ?? { want: 0, sales: 0 }; sums.set(id, { want: x.want + want, sales: x.sales + sales }); };
+  for (const p of partners) {
+    const groups = groupUp(mixedWays(world, [home, p.home], flights, p.flights, firsts, p.firsts)), left = (f) => (f.shared ? f.room : room(f) - (sums.get(f.id)?.want ?? 0)), found = fillUp(wantedOn(world, groups, straight), left), rate = p.commission / 100;
+    // The airline of the first flight sold the ticket, and keeps its commission on what the other's flights bring. Everything on this airline's side goes into the sales of its own flights.
+    for (const t of found) {
+      const sold = !t.way[0].shared, theirs = add(t.way.keys(), (i) => (t.way[i].shared ? t.pays[i] : 0)), ours = add(t.way.keys(), (i) => (t.way[i].shared ? 0 : t.pays[i])); let bonus = sold ? theirs * rate : 0;
+      Object.assign(t, { partner: p.id, ours: t.people * ours, earned: t.people * bonus, paid: sold ? 0 : t.people * ours * rate }); t.way.forEach((f, i) => { if (f.shared) return; put(f.id, t.people, t.people * (t.pays[i] * (sold ? 1 : 1 - rate) + bonus)); bonus = 0; });
+    }
+    trips.push(...found);
+  }
+  return { trips, on: eachOn(sums) };
+}
+// Trips on both airlines' flights, between places neither of them flies the whole way between that day. So a codeshare never takes people from flights either of them has.
+export function mixedWays(world, homes, own, theirs, firsts, theirFirsts) {
+  if (!own.length || !theirs.length) return []; const out = new Set(own.map((f) => f.from)), into = new Set(own.map((f) => f.to)); if (!theirs.some((f) => into.has(f.from) || out.has(f.to))) return [];
+  const key = (way) => `${way[0].from} ${way.at(-1).to} ${way[0].day}`, alone = new Set([...own, ...theirs].map((f) => key([f]))); for (const way of [...tripsFrom(world, homes[0], own, firsts), ...tripsFrom(world, homes[1], theirs, theirFirsts)]) alone.add(key(way));
+  return tripsFrom(world, homes, [...own, ...theirs], [...firsts, ...theirFirsts]).filter((way) => way.some((f) => f.shared) && way.some((f) => !f.shared) && !alone.has(key(way)));
+}
+const groupUp = (ways) => { const groups = new Map(); for (const way of ways) { const key = `${way[0].from} ${way.at(-1).to} ${way[0].day}`; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(way); } return groups; };
+const eachOn = (sums) => new Map([...sums].filter(([, x]) => x.want > 0).map(([id, x]) => [id, { want: x.want, each: x.sales / x.want }]));
+// How many people want each trip: [{ way, pays, want }], with pays for each flight of it. near is the flights that matter, when not all do.
+function wantedOn(world, groups, straight, near) {
   const trips = [];
   for (const ways of groups.values()) {
     if (near && !ways.some((way) => way.some((f) => near.has(f.id)))) continue;
@@ -71,11 +92,18 @@ export function joinUp(world, home, { flights, firsts, straight, room, only }) {
     const { want } = shareOut(world, market, usual, weekday(first.day), [...mine, ...rows]); if (!want.length) continue;
     list.forEach((x, i) => { const people = want[mine.length + i] * world.connections.peopleShare; if (people > 0) trips.push({ ...x, want: people }); });
   }
-  // A flight without room for everyone takes the same share of each trip, and a trip is as full as its fullest flight allows.
-  const asked = new Map(); for (const { way, want } of trips) for (const f of way) asked.set(f.id, (asked.get(f.id) ?? 0) + want);
-  for (const t of trips) {
-    t.people = t.want * Math.min(1, ...t.way.map((f) => roomOn(f) / asked.get(f.id)));
-    t.way.forEach((f, i) => { const x = on.get(f.id) ?? { want: 0, sales: 0 }; on.set(f.id, { want: x.want + t.people, sales: x.sales + t.people * t.pays[i] }); });
-  }
-  return { trips, on: new Map([...on].filter(([, x]) => x.want > 0).map(([id, x]) => [id, { want: x.want, each: x.sales / x.want }])) };
+  return trips;
+}
+// A flight without room for everyone takes the same share of each trip, and a trip is as full as its fullest flight allows.
+function fillUp(trips, room) {
+  const rooms = new Map(), roomOn = (f) => { if (!rooms.has(f.id)) rooms.set(f.id, Math.max(0, room(f))); return rooms.get(f.id); }, asked = new Map(); for (const { way, want } of trips) for (const f of way) asked.set(f.id, (asked.get(f.id) ?? 0) + want);
+  for (const t of trips) t.people = t.want * Math.min(1, ...t.way.map((f) => roomOn(f) / asked.get(f.id))); return trips;
+}
+function joinOwn(world, home, { flights, firsts, straight, room, only }) {
+  const on = new Map(), groups = groupUp(tripsFrom(world, home, flights, firsts));
+  // The flights asked about share their trips with others, and how full those are counts too. Trips that touch none of them can't change the answer.
+  const near = only && new Set([...groups.values()].flat().filter((way) => way.some((f) => only.has(f.id))).flatMap((way) => way.map((f) => f.id)));
+  const trips = fillUp(wantedOn(world, groups, straight, near), room);
+  for (const t of trips) t.way.forEach((f, i) => { const x = on.get(f.id) ?? { want: 0, sales: 0 }; on.set(f.id, { want: x.want + t.people, sales: x.sales + t.people * t.pays[i] }); });
+  return { trips, on: eachOn(on) };
 }

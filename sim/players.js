@@ -24,6 +24,7 @@ import { freighterOf } from './freighters.js';
 import { flightsOn, refMonday } from './timetable.js';
 import { resultsToSend } from './ladder.js';
 import { openRoutes } from './open-routes.js';
+import { sharedLook } from './codeshares.js';
 import { isGivenId, refresh } from './shared-market.js';
 import { gateKey, gatesAt, isForRent, mostGates, turnsFor } from './gates.js';
 
@@ -263,7 +264,7 @@ export function meet(world, save, out, raw, { id: me, sent = {}, told = {}, kin 
   const cards = joinHired(world, lastHolders(save, hasStopped(world, save.living.day) ? inReach(world, raw) : raw), me, signed, hired);
   const living = save.living = structuredClone(save.living), { day } = living, here = new Map(cards.map((c) => [c.id, c])), yours = new Set(openRoutes(save).map((r) => r.id)), touched = new Set(), first = !living.met, tell = (kind, airline, more = {}) => living.moves.push({ day, airline, kind, ...more });
   const next = { ...living.airlines }, gone = { ...living.past }; living.met = true;
-  const looked = hiredLook(world, save), flying = (a, id) => a?.routes[id], differs = (a, b) => ['fare', 'flights', 'seats', 'pull'].some((key) => a?.[key] !== b?.[key]);
+  const looked = hiredLook(world, save), sharedWas = sharedLook(world, save), flying = (a, id) => a?.routes[id], differs = (a, b) => ['fare', 'flights', 'seats', 'pull'].some((key) => a?.[key] !== b?.[key]);
   for (const id of Object.keys(next)) if (!here.has(id)) { for (const r of Object.keys(next[id].routes)) if (yours.has(r)) touched.add(r); gone[id] = faceOnly(next[id].face); tell('closed', id, { because: { id: 'player', facts: {} } }); delete next[id]; }
   for (const { id, face, planes, freight, week, turns, routes, awake, weeks, rounds, contracts, byYou, brands, sells, flown, returned, handed } of cards) {
     const was = next[id]; if (!was && !first) tell('started', id, { because: { id: 'player', facts: {} } });
@@ -284,6 +285,8 @@ export function meet(world, save, out, raw, { id: me, sent = {}, told = {}, kin 
   }
   if (save.agreements) save.agreements = { ...save.agreements, numbers: numberHired(world, save) };
   const look = hiredLook(world, save); for (const id of new Set([...looked.keys(), ...look.keys()])) if (looked.get(id) !== look.get(id)) touched.add(id);
+  // A partner's flights that changed at one of our airports: people change to and from those.
+  const sharedNow = sharedLook(world, save), moved = new Set([...sharedWas.keys(), ...sharedNow.keys()].filter((x) => sharedWas.get(x) !== sharedNow.get(x))); if (moved.size) for (const r of openRoutes(save)) if (r.ends.some((x) => moved.has(x))) touched.add(r.id);
   refresh(world, save, save.advancedTo, taken); tableAgain(save); if (touched.size) out.resell(...touched); return {};
 }
 // What is still said of an airline that is gone, so that old news and old ladders can name it.

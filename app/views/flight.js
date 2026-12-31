@@ -68,7 +68,7 @@ export function showFlight(root, ctx, { id }) {
   // Who changes planes on the way. Once it has left, only how many is kept.
   function changing(save, f) {
     const trips = f.left ? [] : tripsWith(world, save, f), people = f.left ? f.joined ?? 0 : trips.reduce((sum, t) => sum + t.people, 0); if (!people) return '';
-    return `<section class="card"><header class="card-head"><h2>Changing Planes</h2><span>${f.left ? '' : 'Likely, Estimate'}</span></header>${f.left ? `<p class="net-small">${fmt.count(people, 'passenger', 'passengers')} changed to or from another of your flights.</p>` : tripRows(ctx, trips, world.settings.network.tripsShown)}</section>`;
+    return `<section class="card"><header class="card-head"><h2>Changing Planes</h2><span>${f.left ? '' : 'Likely, Estimate'}</span></header>${f.left ? `<p class="net-small">${fmt.count(people, 'passenger', 'passengers')} changed to or from another flight.</p>` : tripRows(ctx, trips, world.settings.network.tripsShown)}</section>`;
   }
   function hands(save, f) {
     const { pilots, crew, from, to } = crewAndGates(world, save, f), gate = (g) => (g ? `${esc(g.name)}<small>${esc(g.terminal)}</small>` : 'Not Known'), clock = (ms) => fmt.time(ms, airport(f.from).zone);

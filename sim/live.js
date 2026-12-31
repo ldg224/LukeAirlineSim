@@ -3,6 +3,7 @@
 import { MINUTE, HOUR, DAY, WEEK, weekday, localAt, momentOf } from './clock.js';
 import { chance } from './chance.js';
 import { canChange, joinUp } from './connections.js';
+import { partnersAt, partnersOn, sharedOn } from './codeshares.js';
 import { airportOf, marketFor, routeId, shareOut } from './demand.js';
 import { flightMoney, airportWeekly, total } from './costs.js';
 import { craftOf, craftKey, typeOf } from './fleet.js';
@@ -139,20 +140,25 @@ function dayBook(world, save) {
   const want = (from, to, day) => once(wants, `${from}-${to}-${day}`, () => { const { mine, market, usual } = on(from, to, day); if (!mine.length) return new Map(); const { want: all, by } = shareOut(world, market, usual, weekday(day), mine); return new Map(mine.map((x, i) => [x.n, { want: all[i], by: by[i] }])); });
   return { on, want };
 }
+// Each partner with its own flights, for sim/connections.js. The commission is the one agreed, whichever day it is.
+export function partnersFor(world, save, shared, near) { const me = save.living?.me, ids = [...new Set(shared.map((f) => f.shared))]; return ids.map((id) => { const flights = shared.filter((f) => f.shared === id), { home, commission } = partnersAt(world, save, flights[0].day * DAY + DAY / 2).find((p) => p.id === id); return { id, home, commission, flights, firsts: near(flights) }; }).filter((p) => p.id !== me); }
 // Who changes on to these flights from the airline's others, or the other way round: { trips, on }, or null when no two flights meet. It goes by the weeks, not by what is on sale, so a flight sells the same whichever day the next one opens.
 // Flights others make for this airline are its own to sell, so people change to and from those too. The ones it makes for others aren't: they have no seats here.
 function joinsOn(world, save, flights, book) {
-  if (!flights.length) return null; const span = world.connections.longestHours * HOUR, times = flights.map((f) => f.plannedLeavesAt ?? f.leavesAt), [from, until] = [Math.min(...times) - 2 * span, Math.max(...times) + span], [first, last] = [Math.floor(from / DAY) - 1, Math.floor((until + span) / DAY) + 1];
+  // A trip with a partner fills the seats its flights have left, so everything those meet counts as well.
+  if (!flights.length) return null; const more = save.codeshares?.list.some((c) => c.state === 'signed') ? 2 : 1, span = more * world.connections.longestHours * HOUR, times = flights.map((f) => f.plannedLeavesAt ?? f.leavesAt), [from, until] = [Math.min(...times) - 2 * span, Math.max(...times) + span], [first, last] = [Math.floor(from / DAY) - 1, Math.floor((until + span) / DAY) + 1];
   // What a hired flight sold is worked out the day after, when the flights it met may have left already.
   const past = flights.some((f) => f.hired), pairs = [...new Set([...save.timetables, ...save.queued].filter((t) => !onlyFreight(save, t)).flatMap((t) => t.legs.filter((x) => x.days.length).map((x) => `${x.from}-${x.to}`)).concat(save.flights.filter((f) => f.seats && (waiting(f) || (past && f.plannedLeavesAt >= from))).map((f) => `${f.from}-${f.to}`), hiredWays(world, save, first, last + 1)))].map((x) => x.split('-'));
-  if (!canChange(pairs)) return null; const all = [];
+  // Partners' flights count on the days they share codes, and only for people who also fly with this airline.
+  const shared = []; if (save.codeshares?.list.length) for (let day = first; day <= last; day++) shared.push(...sharedOn(world, save, partnersOn(world, save, day), day));
+  if (!canChange([...pairs, ...shared.map((f) => [f.from, f.to])])) return null; const all = [], near = (list) => list.filter((f) => f.leavesAt >= from && f.leavesAt <= until);
   for (let day = first; day <= last; day++) for (const [a, b] of pairs) all.push(...book.on(a, b, day).mine);
-  return joinUp(world, airportOf(world, save.airline.home).country, { flights: all, firsts: all.filter((f) => f.leavesAt >= from && f.leavesAt <= until), only: new Set(flights.map((f) => f.id)),
+  return joinUp(world, airportOf(world, save.airline.home).country, { flights: all, firsts: near(all), only: new Set(flights.map((f) => f.id)), partners: partnersFor(world, save, shared, near),
     straight: (a, b, first) => { const { mine, market, usual } = book.on(a, b, first.day); return market ? { mine, market, usual } : { mine, ...straightOn(world, save, a, b, first.leavesAt, first.day) }; },
     room: (f) => { const last = f.cabins.at(-1), want = book.want(f.from, f.to, f.day).get(f.n); return last ? last.seats - Math.min(last.seats, (want?.by?.[last.id] ?? 0) * (f.hired ? 1 : luckOf(world, save, f))) : 0; } });
 }
 // The trips people make with one flight on the way, busiest first: [{ way, people }].
-export const tripsWith = (world, save, f) => { const joins = joinsOn(world, save, [f], dayBook(world, save)); return (joins?.trips ?? []).filter((t) => t.way.some((x) => x.id === f.id) && t.people > 0).map(({ way, people }) => ({ way, people })).sort((a, b) => b.people - a.people); };
+export const tripsWith = (world, save, f) => { const joins = joinsOn(world, save, [f], dayBook(world, save)); return (joins?.trips ?? []).filter((t) => t.way.some((x) => x.id === f.id) && t.people > 0).map(({ way, people, partner }) => ({ way, people, ...(partner && { partner }) })).sort((a, b) => b.people - a.people); };
 
 // Luck moves every cabin of a flight up or down together, but no cabin can hold more people than it has seats.
 function luckOf(world, save, f) { const by = world.demand.flightVariationPercent / 100; return 1 + by * (2 * chance(`${save.seed}:${f.id}:demand`, world.chance) - 1); }

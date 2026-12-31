@@ -50,6 +50,7 @@ import { pricing } from './systems/pricing.js';
 import { partnerships } from './systems/partnerships.js';
 import { agreements } from './systems/agreements.js';
 import { deals } from './systems/deals.js';
+import { codeshares } from './systems/codeshares.js';
 import { alliance } from './systems/alliance.js';
 import { ratings } from './systems/ratings.js';
 import { rivals } from './systems/rivals.js';
@@ -64,7 +65,7 @@ import { history } from './systems/history.js';
 
 // In the order they are asked. The ones that only report what happened come last.
 let list; const asked = new Map();
-export const systems = () => (list ??= Object.entries({ company, brand, orders, auctions, subFleets, seats, maintenance, personnel, gates, slots, loans, lounges, marketing, cargo, pricing, partnerships, agreements, deals, regionalBrands, alliance, ratings, rivals, living, sisters, market, greatReset, ladder, news, inbox, history }));
+export const systems = () => (list ??= Object.entries({ company, brand, orders, auctions, subFleets, seats, maintenance, personnel, gates, slots, loans, lounges, marketing, cargo, pricing, partnerships, agreements, deals, regionalBrands, alliance, codeshares, ratings, rivals, living, sisters, market, greatReset, ladder, news, inbox, history }));
 export function having(hook) { if (!asked.has(hook)) asked.set(hook, systems().filter(([, s]) => s[hook])); return asked.get(hook); }
 
 export const dataNames = () => having('data').flatMap(([, s]) => s.data);

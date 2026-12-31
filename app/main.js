@@ -34,6 +34,9 @@ import { makeAgreements } from './online/agreements.js';
 import { makeAlliances } from './online/alliances.js';
 import { learn } from '../sim/systems/agreements.js';
 import { askProblem, learnDeals } from '../sim/systems/deals.js';
+import { learnShares } from '../sim/systems/codeshares.js';
+import { isBound } from '../sim/codeshares.js';
+import { playerAlliance } from '../sim/alliances.js';
 import { learn as learnAllies } from '../sim/systems/alliance.js';
 import { facesIn, idFor, inShared, meet, metBy } from '../sim/players.js';
 import { tapNotes } from './tap-notes.js';
@@ -87,13 +90,18 @@ function meetPlayers(when) {
 }
 // Tells the open airline what has happened to its contracts with other players. It hears before it meets them, so that it knows whose flights are its own, and again the first time, when it didn't yet know which airline it is.
 function hearAgreements(at) {
-  const live = at === undefined; at ??= now(); const me = save?.living?.me; if (!agreements || following || !me || !inShared(save)) return; hearAlliances(at, me); hearDeals(at, me, live); const found = agreements.of(me); if (JSON.stringify(found) === JSON.stringify(save.agreements.list)) return;
+  const live = at === undefined; at ??= now(); const me = save?.living?.me; if (!agreements || following || !me || !inShared(save)) return; hearAlliances(at, me); hearDeals(at, me, live); hearShares(at, me); const found = agreements.of(me); if (JSON.stringify(found) === JSON.stringify(save.agreements.list)) return;
   const done = act(save, at, world, 'agreements', (mine, copy, out) => learn(world, mine, out, found, me)); if (done.problem) { console.error(done.problem); return; } Object.assign(save, done.save); keep(true, true); showCount(); screen?.heard?.();
 }
 // The same for aircraft that go from one player to another. live is true when this is now, and not the moment an airline that was shut was last flown.
 function hearDeals(at, me, live) {
   const found = agreements.dealsOf(me); if (!found) return; const { list, moved } = save.deals, same = JSON.stringify(found) === JSON.stringify(list.slice(0, found.length)) && list.length === found.length; if (same && !(live && list.some((d) => d.state === 'signed' && !moved[d.ref]))) return;
   const done = act(save, at, world, 'deals', (_, copy, out) => learnDeals(world, copy, out, found, me, live)); if (done.problem) { console.error(done.problem); return; } const news = !same || JSON.stringify(done.save.deals.moved) !== JSON.stringify(moved); Object.assign(save, done.save); keep(true, news); showCount(); screen?.heard?.();
+}
+// The same for codeshares.
+function hearShares(at, me) {
+  const found = agreements.sharesOf(me); if (!found || JSON.stringify(found) === JSON.stringify(save.codeshares.list)) return;
+  const done = act(save, at, world, 'codeshares', (_, copy, out) => learnShares(world, copy, out, found, me)); if (done.problem) { console.error(done.problem); return; } Object.assign(save, done.save); keep(true, true); showCount(); screen?.heard?.();
 }
 // Fetches both from the store. The airline goes on with what it knew when that can't be done.
 const lookAgreements = () => Promise.all((agreements ? [agreements.look(), alliances.look(save ? [idFor(online.cloud.account().uid, save)] : [])] : []).map((x) => x.catch((error) => { if (!error.kind) console.error(error); })));
@@ -103,9 +111,12 @@ function hearAlliances(at, me) {
   const found = alliances.of(me), { groups, members, invites } = save.alliance; if (save.alliance.me === me && JSON.stringify(found) === JSON.stringify({ groups, members, invites })) { if (artSeen !== alliances.artNow()) { artSeen = alliances.artNow(); screen?.heard?.(); } return; } artSeen = alliances.artNow();
   const done = act(save, at, world, 'alliance', (mine, copy, out) => learnAllies(world, mine, out, found, me)); if (done.problem) { console.error(done.problem); return; } Object.assign(save, done.save); keep(true); showCount(); screen?.heard?.();
 }
-const withAlliances = Object.fromEntries(['found', 'rename', 'setArt', 'setOpen', 'ask', 'takeBack', 'invite', 'uninvite', 'accept', 'decline', 'admit', 'refuse', 'remove', 'pass', 'leave', 'look', 'artOf'].map((what) => [what, what === 'artOf' ? (id) => alliances.artOf(id) : async (...given) => { const done = await alliances[what](...(what === 'look' ? [] : [save.living.me]), ...given); hearAgreements(); return done; }]));
+const withAlliances = Object.fromEntries(['found', 'rename', 'setArt', 'setOpen', 'ask', 'takeBack', 'invite', 'uninvite', 'accept', 'decline', 'admit', 'refuse', 'remove', 'pass', 'leave', 'look', 'artOf'].map((what) => [what, what === 'artOf' ? (id) => alliances.artOf(id) : async (...given) => { const done = await alliances[what](...(what === 'look' ? [] : [save.living.me]), ...given); if (what === 'leave' && !done.problem) await endShares(); hearAgreements(); return done; }]));
+// An airline that leaves its alliance gives notice on its codeshares, so their places in the store come free.
+async function endShares() { for (const c of save.codeshares.list) if (c.state === 'signed' && c.notice === undefined) await agreements.endShare(save.living.me, c.ref).catch((error) => console.error(error)); }
 // What the open airline can do about them. Each gives { problem } if it couldn't be done.
-const withAgreements = Object.fromEntries(['offer', 'sign', 'decline', 'takeBack', 'giveNotice', 'offerDeal', 'askDeal', 'takeDeal', 'declineDeal', 'takeBackDeal', 'endDeal', 'look'].map((what) => [what, async (...given) => { const kind = what === 'askDeal' && askProblem(world, save, ...given, now()); if (kind) return { problem: { kind } }; const done = await agreements[what](...(what === 'look' ? [] : [save.living.me]), ...given); hearAgreements(); return done; }]));
+const withAgreements = Object.fromEntries(['offer', 'sign', 'decline', 'takeBack', 'giveNotice', 'offerDeal', 'askDeal', 'takeDeal', 'declineDeal', 'takeBackDeal', 'endDeal', 'offerShare', 'takeShare', 'declineShare', 'takeBackShare', 'endShare', 'look'].map((what) => [what, async (...given) => { const kind = what === 'askDeal' && askProblem(world, save, ...given, now()); if (kind) return { problem: { kind } }; const sharing = ['offerShare', 'takeShare'].includes(what); if (sharing) { const other = what === 'offerShare' ? given[0] : save.codeshares.list.find((c) => c.ref === given[0])?.from; if (!playerAlliance(world, save)?.members.includes(other)) return { problem: { kind: 'notAlly' } }; given.push((c) => isBound(save, c)); }
+  const done = await agreements[what](...(what === 'look' ? [] : [save.living.me]), ...given); hearAgreements(); return done; }]));
 // Airlines of the player's that have closed: whoever has a contract with one gets notice.
 const leaveAgreements = (saves) => { const uid = online?.cloud.account()?.uid; if (!agreements || !uid || !saves.length) return; const ids = saves.map((x) => idFor(uid, x)); for (const kept of [agreements.leave(ids), alliances.gone(ids)]) kept.catch((error) => console.error(error)); };
 // The open airline. One that can't be read is kept beside it (app/sisters.js), and past is the name of one from before The Great Reset.

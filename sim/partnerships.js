@@ -5,6 +5,7 @@ import { typeRange } from './range.js';
 import { DAY, WEEK } from './clock.js';
 import { airportOf, headCharges, isAbroad, marketFor, routeId } from './demand.js';
 import { distanceKm, flightHours } from './geo.js';
+import { partnersOn } from './codeshares.js';
 import { airlineOf, networkOf, typeOf, seatsIn, weekNumber, fleetOf } from './airlines.js';
 import { craftOf } from './fleet.js';
 import { wholeImage } from './marketing.js';
@@ -30,11 +31,12 @@ const codeshareReach = (world, d) => { const { codeshareTimes, nonstop } = world
 // The members of its alliance, who go by a curve of their own.
 const members = (world, save, times) => allies(world, save).map((airline) => ({ airline, times, feed: world.allianceRules.feed }));
 // Everyone who sells our flights as part of theirs: { airline, times }, with feed for one that has its own curve.
-export function sellers(world, save) {
-  const found = new Map(); for (const d of dealsOf(save)) if (world.partnerships.kinds[d.kind]) found.set(d.airline, d.kind === 'codeshare' ? codeshareReach(world, d) : 1); return [...[...found].map(([airline, times]) => ({ airline, times })), ...members(world, save, 1)];
+// One it shares codes with that day brings its people as whole trips instead (sim/codeshares.js), so it isn't counted here too.
+export function sellers(world, save, day) {
+  const found = new Map(); for (const d of dealsOf(save)) if (world.partnerships.kinds[d.kind]) found.set(d.airline, d.kind === 'codeshare' ? codeshareReach(world, d) : 1); return [...[...found].map(([airline, times]) => ({ airline, times })), ...members(world, save, 1).filter((x) => day === undefined || !partnersOn(world, save, day).some((p) => p.id === x.airline))];
 }
 // How many times likelier a route is to be chosen because of people connecting at either end.
-export const feedTimes = (world, save, from, to, day) => timesFrom(world, save, sellers(world, save), from, to, day);
+export const feedTimes = (world, save, from, to, day) => timesFrom(world, save, sellers(world, save, day), from, to, day);
 // The same for freight, which only members of the player's alliance pass on.
 export const freightTimes = (world, save, from, to, day) => timesFrom(world, save, members(world, save, world.allianceRules.freightTimes), from, to, day);
 function timesFrom(world, save, list, from, to, day) {

@@ -58,6 +58,7 @@
   { "folder": "alliance", "name": "Alliance", "icon": "handshake", "onlyWith": "agreements", "holds": [
     { "page": "alliance", "name": "Overview", "title": "Alliance Overview" },
     { "page": "alliance-members", "name": "Members", "title": "Alliance Members" },
+    { "page": "alliance-codeshares", "name": "Codeshares", "title": "Alliance Codeshares" },
     { "page": "alliance-lounges", "name": "Shared Lounges" },
     { "page": "alliances", "name": "All Alliances", "title": "Alliances" },
     { "page": "alliance-settings", "name": "Settings", "title": "Alliance Settings" }

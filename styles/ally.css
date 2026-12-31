@@ -18,3 +18,5 @@
 /* The members, as their leader sees them: two buttons side by side */
 .ally-leads li { grid-template-columns: var(--al-leads); } .ally-leads .pa-end { display: flex; flex-wrap: wrap; justify-content: end; gap: var(--s2); }
 [data-size="tablet"] .ally-leads li { grid-template-columns: minmax(0, 1fr) auto; } [data-size="tablet"] .ally-leads .pa-end { grid-column: 1 / -1; justify-content: start; }
+/* A codeshare: the commission, and what its trips bring */
+.ally-share { padding: var(--s4) var(--card-x); } .ally-share .fare { padding: 0; } .ally-gains { padding: var(--s3) var(--card-x); }

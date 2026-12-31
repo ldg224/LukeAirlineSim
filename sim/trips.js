@@ -7,7 +7,8 @@ import { outlook } from './network.js';
 import { cabinOf } from './rival-planes.js';
 import { usualTimes } from './service.js';
 import { distanceKm } from './geo.js';
-import { fareInTrip, tripsFrom } from './connections.js';
+import { fareInTrip, mixedWays, tripsFrom } from './connections.js';
+import { partnersOn, sharedOn } from './codeshares.js';
 import { typeOf as typeFlown } from './fleet.js';
 import { idOf } from './systems/sisters.js';
 import { hiredWays } from './contract-flights.js';
@@ -68,14 +69,17 @@ export function straightThere(world, save, from, to, day, now, others = []) {
 }
 
 // The player's own trips with changes, by the same rules the game sells them (sim/connections.js), also on flights others make for this airline. Only the last cabin of each flight is sold on them, at one price.
+// Trips with a partner on the same ticket come too, with airline as the one that sells it.
 function mineWithChanges(world, save, from, to, day, now, airline = null) {
   const dayOf = (f) => localAt(f.leavesAt, airportOf(world, f.from).zone).day, economy = world.cabin.classes.at(-1).id, rows = new Map();
   const flights = save.flights.filter((f) => f.seats && !f.left).map((f) => ({ ...f, leavesAt: f.plannedLeavesAt, landsAt: f.plannedLandsAt }));
   for (const way of hiredWays(world, save, day - 1, day + WEEK.length)) for (let d = day - 1; d <= day + 2; d++) flights.push(...hiredOn(world, save, ...way.split('-'), d).filter((f) => f.leavesAt > now)); if (!flights.length) return [];
-  const legOf = (f) => { const key = `${f.from} ${f.to} ${dayOf(f)}`; if (!rows.has(key)) rows.set(key, straightThere(world, save, f.from, f.to, dayOf(f), now)); return rows.get(key).find((x) => (f.hired ? x.ref === f.hired && x.leavesAt === f.leavesAt : x.id === f.id)); };
-  return tripsFrom(world, airportOf(world, save.airline.home).country, flights, flights.filter((f) => f.from === from && dayOf(f) === day)).filter((way) => way.length > 1 && way.at(-1).to === to).map((way) => [way, way.map(legOf)]).filter(([, legs]) => legs.every(Boolean)).map(([way, legs]) => {
+  const here = airportOf(world, save.airline.home).country, firsts = (list) => list.filter((f) => f.from === from && dayOf(f) === day), shared = []; if (!airline && save.codeshares?.list.length) for (let d = day - 1; d <= day + 2; d++) shared.push(...sharedOn(world, save, partnersOn(world, save, d), d).filter((f) => f.leavesAt > now));
+  const joint = [...new Set(shared.map((f) => f.shared))].flatMap((id) => { const its = shared.filter((f) => f.shared === id); return mixedWays(world, [here, airportOf(world, airlineOf(world, id).home).country], flights, its, firsts(flights), firsts(its)); });
+  const legOf = (f) => { const key = `${f.from} ${f.to} ${dayOf(f)}`; if (!rows.has(key)) rows.set(key, straightThere(world, save, f.from, f.to, dayOf(f), now)); return rows.get(key).find((x) => (f.shared ? x.airline === f.shared && (x.flier ?? x.airline) === f.flier && x.n === f.flown && x.leavesAt === f.leavesAt : f.hired ? x.ref === f.hired && x.leavesAt === f.leavesAt : x.id === f.id)); };
+  return [...tripsFrom(world, here, flights, firsts(flights)), ...joint].filter((way) => way.length > 1 && way.at(-1).to === to).map((way) => [way, way.map(legOf)]).filter(([, legs]) => legs.every(Boolean)).map(([way, legs]) => {
     const kinds = way.map((f) => f.cabins?.at(-1).id ?? economy), kind = kinds.includes(economy) ? economy : kinds[0];
-    return { airline, legs, number: legs[0].number, from, to, leavesAt: way[0].leavesAt, landsAt: way.at(-1).landsAt, waits: way.slice(1).map((f, i) => f.leavesAt - way[i].landsAt), left: { [kind]: Math.min(...legs.map((x, i) => x.left[kinds[i]] ?? Object.values(x.left).at(-1))) }, share: null, fares: { [kind]: Math.round(add(way, (f) => fareInTrip(world, f, f.cabins?.at(-1).fare ?? f.each ?? f.fare))) } };
+    return { airline: way[0].shared ?? airline, ...(way.some((f) => f.shared) && { joint: true }), legs, number: legs[0].number, from, to, leavesAt: way[0].leavesAt, landsAt: way.at(-1).landsAt, waits: way.slice(1).map((f, i) => f.leavesAt - way[i].landsAt), left: { [kind]: Math.min(...legs.map((x, i) => x.left[kinds[i]] ?? Object.values(x.left).at(-1))) }, share: null, fares: { [kind]: Math.round(add(way, (f) => fareInTrip(world, f, f.cabins?.at(-1).fare ?? f.each ?? f.fare))) } };
   });
 }
 // One change of plane, on one of the other airlines all the way. People don't change onto another airline's ticket, or go far out of their way.
