@@ -15,6 +15,7 @@ import { hiringFor, personnel } from '../sim/systems/personnel.js';
 import { typeFacts } from '../sim/fleet.js';
 import { nextLetters, refitUsed, takeUsed } from '../sim/systems/orders.js';
 import { wagesWeekly } from '../sim/personnel.js';
+import { newStaffWeekly, staffLine } from '../app/week.js';
 
 const now = Date.UTC(2026, 11, 27, 3), start = (home, at = now) => fillAll(world, bringForward(foundAirline({ name: 'First Air', iata: 'BZ', icao: 'BZZ', home, colour: world.founding.colour }, at, { economy: world.economy, version: 1 }), world));
 const take = (save, x, design = null) => act(save, now, world, 'orders', (_, mine, out) => takeUsed(world, mine, out, { id: x.id, finance: 'lease', years: world.orders.leaseUsed.usual, letters: nextLetters(world, mine), design }, now)).save;
@@ -66,6 +67,17 @@ test('hiring and wages are said before starting exactly as midnight then charges
     // The message names the aircraft the player has, not the licence.
     const { name } = typeFacts(world, mine.fleet[0].type), note = later.notes.find((n) => n.kind === 'hired'), fmt = { count: (n, one, many) => `${n} ${n === 1 ? one : many}`, whole: String, money: String }; assert.ok(personnel.tells.hired(world, later, note, fmt).text.includes(`for the ${name}`));
   }
+});
+test('the week planner can take the new staff wages off the likely profit, and says which way', () => {
+  const mine = take(start('MEL'), goodFirst(world, start('MEL'), now)[0].x), { week } = planned(mine, 'HBA');
+  const said = hiringFor(world, mine, week, now); assert.ok(said.weekly > 0 && said.who.length);
+  const ctx = { world, save: mine, now: () => now }, fmt = { money: (v) => `$${Math.round(v)}`, whole: String, count: (n, one, many) => `${n} ${n === 1 ? one : many}` };
+  assert.ok(Math.abs(newStaffWeekly(ctx, week) - said.weekly) < 1, 'the weekly wages match hiringFor');
+  const line = (inProfit) => staffLine({ ...ctx, fmt, isPhone: () => false }, week, inProfit);
+  assert.match(line(false), /leaves out/); assert.match(line(true), /taken off the likely profit/); assert.doesNotMatch(line(true), /leaves out/);
+  // A week that hires nobody adds nothing to take off, and says nothing.
+  const empty = { aircraft: week.aircraft, legs: [], fares: {} };
+  assert.equal(newStaffWeekly(ctx, empty), 0); assert.equal(staffLine({ ...ctx, fmt, isPhone: () => false }, empty), '');
 });
 test('an aircraft that flew home further than it can with passengers is ready no later than the Used Market says', () => {
   const home = 'MEL', to = 'SYD', save = start(home), zone = airportOf(world, home).zone, long = usedOn(world, save, now).map((x) => ({ x, ready: readyFrom(world, save, x, home, now) })).filter((y) => y.ready && beyond(y.x, y.ready)).slice(0, 6); assert.ok(long.length > 3);

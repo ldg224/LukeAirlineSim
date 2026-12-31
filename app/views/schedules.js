@@ -5,7 +5,8 @@ import { farWarning } from '../far-flights.js';
 import { tabbedHead } from '../page-tabs.js';
 import { chooseButton, pickAllRow, pickRow } from '../choosing.js';
 import { bindPicker, searchAirports } from '../picker.js';
-import { droppedLine, allDay, axis, beginWeek, busyTimes, emptyFirst, isChanged, layOutWeek, pieces, place, problemText, refused, share, staffLine, tightNote } from '../week.js';
+import { droppedLine, allDay, axis, beginWeek, busyTimes, emptyFirst, isChanged, layOutWeek, newStaffWeekly, pieces, place, problemText, refused, share, staffLine, tightNote } from '../week.js';
+import { browser } from '../browser.js';
 import { slotLine } from '../ground.js';
 import { weekNote } from '../sister-note.js';
 import { numberWrong } from '../numbers.js';
@@ -107,6 +108,7 @@ function showList(root, ctx) {
 function showWeek(root, ctx, id) {
   const { world, save, fmt, fig, home } = ctx, { ui } = world.settings, { moves, mostStops } = world.flying.wholeWeek, zone = homeZone(world, save), code = esc(save.airline.iata), airport = (iata) => airportOf(world, iata), city = (iata) => placeName(airport(iata)), fullDay = (d) => fmt.weekday((refMonday(ctx.now()) + WEEK.indexOf(d)) * DAY, 'UTC'), clock = (m) => fmt.time(m * MINUTE, 'UTC');
   const planeNow = () => save.fleet.find((a) => a.id === id), plan = () => planFor(world, planeNow(), save), running = () => runningOf(save, id), take = () => { const kept = draftOf(save, id); return { aircraft: id, legs: (kept ?? weekOf(save, id))?.legs ?? [], fares: kept?.fares ?? {} }; };
+  const STAFF_KEY = 'las.schedules.staffInProfit'; let withStaff = browser.read(STAFF_KEY) === 'on';
   let draft = take(), week = [], problems = [], open = null, shut = () => { open = null; }, today = weekday(localAt(ctx.now(), zone).day), stops = [], days = [...WEEK], source = WEEK[0], copies = [], trip = null, ideas = null, asked = [], part = { kind: 'swap', to: null, numbers: null, from: 0 }, every = false;
   // The flight numbers of the trip being added, one for each of its flights: the next free ones, unless the player picks others. asked is what they want, by flight.
   const tripList = () => [base(), ...stops, base()], takenOn = (list, i) => numbersFor(world, save, draft, routeId(list[i], list[i + 1])).taken;
@@ -244,11 +246,11 @@ function showWeek(root, ctx, id) {
   }
 
   function drawBar() {
-    const now = ctx.now(), runs = running(), dirty = isChanged(save, draft), empty = !draft.legs.some((x) => x.days.length), ready = !problems.length && dirty && (!empty || runs), begins = ready && !empty ? startOf(world, save, planeNow(), draft.legs, now, starts.from) : null, { is, was } = weekResult(world, save, draft, now), by = Math.round((is - was) / 1000) * 1000, money = (v) => fmt.money(Math.round(v / 1000) * 1000), next = runs && save.flights.filter((x) => x.aircraft === id && !x.left).sort((a, b) => a.leavesAt - b.leavesAt)[0], date = (ms, at) => `${fmt.weekday(ms, at)} at ${fmt.time(ms, at)}`;
+    const now = ctx.now(), runs = running(), dirty = isChanged(save, draft), empty = !draft.legs.some((x) => x.days.length), ready = !problems.length && dirty && (!empty || runs), begins = ready && !empty ? startOf(world, save, planeNow(), draft.legs, now, starts.from) : null, { is, was } = weekResult(world, save, draft, now), money = (v) => fmt.money(Math.round(v / 1000) * 1000), staff = ready && !empty ? newStaffWeekly(ctx, draft) : 0, off = withStaff && staff > 0, net = off ? is - staff : is, by = Math.round((net - was) / 1000) * 1000, next = runs && save.flights.filter((x) => x.aircraft === id && !x.left).sort((a, b) => a.leavesAt - b.leavesAt)[0], date = (ms, at) => `${fmt.weekday(ms, at)} at ${fmt.time(ms, at)}`;
     const hint = problems.length ? 'Fix the problem in the week first.' : begins ? `First ${runs ? 'changed ' : ''}flight ${date(begins.at, begins.first.zones[0])}.${begins.empty ? emptyFirst(ctx, begins.empty) : runs ? " Today's flights stay as they are." : ''}` : empty && runs ? "It stops after today's flights." : next ? `Next flight ${date(next.leavesAt, airport(next.from).zone)}.` : 'Its week needs at least one trip.';
-    $('.forecast').hidden = empty && !runs && !dirty; $('.likely').innerHTML = `<small>Likely Profit on Its Routes in a Normal Week</small><div class="range ${is < 0 ? 'is-loss' : ''}">${fig(money(is))}</div>`;
+    $('.forecast').hidden = empty && !runs && !dirty; $('.likely').innerHTML = `<small>Likely Profit on Its Routes in a Normal Week</small><div class="range ${net < 0 ? 'is-loss' : ''}">${fig(money(net))}</div>${off ? `<small class="sc-less">Less ${money(staff)} a week for the new staff</small>` : ''}`;
     $('.sc-change').innerHTML = dirty && runs ? `<small>Against the Week It Flies Now</small><b class="${by < 0 ? 'bad' : by > 0 ? 'good' : ''}">${by ? fmt.change(by) : 'No Change'}</b>` : '';
-    $('.begin').innerHTML = `<div class="actions">${runs && dirty ? '<button type="button" class="button" data-undo>Undo</button>' : ''}${runs && !dirty ? pill('Flying', 'is-good', 'check') : `<button type="button" class="button is-main" data-start ${ready ? '' : 'disabled'}>${!runs ? 'Start Flying' : empty ? 'Stop Flying' : 'Save Changes'}</button>`}</div><p class="hint">${esc(hint)}${ready && !empty ? ` ${slotLine(ctx, draft)} ${staffLine(ctx, draft)}` : ''}${dirty && !empty ? weekNote(ctx, draft) : ''}</p><p class="answer"><small>Likely Profit a Week</small><b class="${is < 0 ? 'bad' : ''}">${money(is)}</b></p>`;
+    $('.begin').innerHTML = `<div class="actions">${runs && dirty ? '<button type="button" class="button" data-undo>Undo</button>' : ''}${runs && !dirty ? pill('Flying', 'is-good', 'check') : `<button type="button" class="button is-main" data-start ${ready ? '' : 'disabled'}>${!runs ? 'Start Flying' : empty ? 'Stop Flying' : 'Save Changes'}</button>`}</div><p class="hint">${esc(hint)}${ready && !empty ? ` ${slotLine(ctx, draft)} ${staffLine(ctx, draft, off)}` : ''}${ready && !empty && staff > 0 ? `<label class="tick sc-staff"><input type="checkbox" data-staff ${withStaff ? 'checked' : ''}>Take New Staff Wages Off the Profit</label>` : ''}${dirty && !empty ? weekNote(ctx, draft) : ''}</p><p class="answer"><small>Likely Profit a Week</small><b class="${net < 0 ? 'bad' : ''}">${money(net)}</b></p>`;
     starts.askIn($('.begin'));
   }
 
@@ -274,7 +276,7 @@ function showWeek(root, ctx, id) {
   };
   // Typing a number holds the others where they are, so only the one typed changes.
   root.oninput = (e) => { if (!e.target.matches('[data-trip-number]')) return; const text = e.target.value.trim(); asked = numbersNow(tripList()); asked[e.target.dataset.tripNumber] = /^\d+$/.test(text) ? Number(text) : NaN; drawNumbers(); };
-  root.onchange = (e) => { if (e.target.matches('[data-trip-number]')) return; if (changeNote(e.target) || starts.changed(e.target) || (open && box.changed(e.target, open))) return; if (e.target.matches('[data-source]')) { source = e.target.value; copies = copies.filter((x) => x !== source); drawAll(); } else if (e.target.matches('[data-give-on]')) { part.from = Number(e.target.value); drawPart(); $('[data-give-on]').focus({ preventScroll: true }); } };
+  root.onchange = (e) => { if (e.target.matches('[data-trip-number]')) return; if (e.target.matches('[data-staff]')) { withStaff = e.target.checked; browser.write(STAFF_KEY, withStaff ? 'on' : ''); drawBar(); return; } if (changeNote(e.target) || starts.changed(e.target) || (open && box.changed(e.target, open))) return; if (e.target.matches('[data-source]')) { source = e.target.value; copies = copies.filter((x) => x !== source); drawAll(); } else if (e.target.matches('[data-give-on]')) { part.from = Number(e.target.value); drawPart(); $('[data-give-on]').focus({ preventScroll: true }); } };
   ctx.relayout = draw; draw(); drawNote();
   // Only what moves with the clock is drawn again, so nothing the player is filling in is touched.
   const timer = setInterval(() => { if (open) return; drawBoard(); drawBar(); }, ui.daylightRefreshMs), onSize = () => drawBoard(); addEventListener('resize', onSize);

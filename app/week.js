@@ -33,13 +33,17 @@ export const refused = { 'between-foreign-countries': 'Your airline may only sel
 const onDays = (fullDay, days) => (days.length === WEEK.length ? 'every day' : days.length > 2 ? `${days.length} days a week` : days.map((d) => `on ${fullDay(d)}`).join(' and '));
 // A day and time in words, for something soon: "Today, 17:35", "Tomorrow, 06:10" or "Tue 29 Dec, 06:10".
 export const soonAt = ({ fmt }, ms, now, zone) => { const ahead = localAt(ms, zone).day - localAt(now, zone).day; return `${['Today', 'Tomorrow'][ahead] ?? fmt.day(ms, zone)}, ${fmt.time(ms, zone)}`; };
+// The weekly wages of the new staff a planned week would have to hire, or 0 when it needs nobody new.
+export const newStaffWeekly = ({ world, save, now }, draft) => hiringFor(world, save, draft, now())?.weekly ?? 0;
 // Who a planned week would have to hire, and what they cost, in a sentence. Empty when it needs nobody new.
-export function staffLine({ world, save, fmt, now, isPhone }, draft) {
+// With inProfit, the wages are being taken off the likely profit, so the wording says so instead of that it leaves them out.
+export function staffLine({ world, save, fmt, now, isPhone }, draft, inProfit = false) {
   const h = hiringFor(world, save, draft, now()); if (!h) return '';
+  const hire = h.cost ? `${fmt.money(h.cost)} to hire and ` : '', tail = inProfit ? 'now taken off the likely profit' : 'which the likely profit leaves out';
   // The start bar stays on screen on a phone, so there it gives only what they cost.
-  if (isPhone()) return `<b>New staff:</b> ${h.cost ? `${fmt.money(h.cost)} to hire and ` : ''}${fmt.money(h.weekly)} a week, not in the profit.`;
+  if (isPhone()) return `<b>New staff:</b> ${hire}${fmt.money(h.weekly)} a week, ${tail}.`;
   const groups = h.who.map((x) => (x.rating ? fmt.count(x.count, 'pilot', 'pilots') : `${fmt.whole(x.count)} ${staffName(world, x.group)}`));
-  return `<b>New staff:</b> ${new Intl.ListFormat('en-AU').format(groups)}. They cost ${h.cost ? `${fmt.money(h.cost)} to hire and ` : ''}${fmt.money(h.weekly)} a week in wages, which the likely profit leaves out.`;
+  return `<b>New staff:</b> ${new Intl.ListFormat('en-AU').format(groups)}. They cost ${hire}${fmt.money(h.weekly)} a week in wages, ${tail}.`;
 }
 // Where an aircraft lands for fuel on a way from emptyWay: ", landing for fuel in Darwin and Adelaide", or nothing when it gets there in one go.
 export const fuelStops = (world, way) => (way.stops.length ? `, landing for fuel in ${new Intl.ListFormat('en-AU').format(way.stops.map((iata) => placeName(airportOf(world, iata))))}` : '');
