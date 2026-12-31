@@ -30,7 +30,7 @@ const kindsIn = (world, airport, year) => remember(world, `${airport.country} ${
 });
 // One whole year of a route, day by day.
 function yearOf(world, a, b, year) {
-  const { seasons: rules } = world, work = workShare(world, a, b), ends = [a, b].map((x) => airportOf(world, x)), climates = ends.flatMap((e) => rules.climates.find((c) => (c.airports ? c.airports.includes(e.iata) : e.lat >= c.fromLat && e.lat <= c.toLat)) ?? []), share = rules.monthsWorkShare;
+  const { seasons: rules } = world, work = workShare(world, a, b), ends = [a, b].map((x) => airportOf(world, x)), climates = ends.flatMap((e) => rules.climates.find((c) => (c.airports ? c.airports.includes(e.iata) : c.countries ? c.countries.includes(e.country) : e.lat >= c.fromLat && e.lat <= c.toLat)) ?? []), share = rules.monthsWorkShare;
   const calendars = ends.map((e) => kindsIn(world, e, year)), first = Date.UTC(year, 0, 1) / DAY, days = Array.from({ length: Date.UTC(year + 1, 0, 1) / DAY - first }, (_, i) => {
     const day = first + i, times = (kind) => add(calendars, (kinds) => (kinds[i] ? rules.kinds[kinds[i]][kind] : 1)) / ends.length;
     return { month: read(day).getUTCMonth(), work: times('work'), rest: times('rest') };
