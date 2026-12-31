@@ -1,7 +1,7 @@
 // The job that runs the computer airlines: the engine among real players' cards, their size, and what happens when a run stops.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { json, world as raw } from './load.js';
 import { bringForward, foundAirline, isUsableSave } from '../sim/airline.js'; import { act } from '../sim/live.js'; import { DAY, HOUR } from '../sim/clock.js'; import { onlyThoseIn } from '../sim/living.js'; import { worldFor } from '../sim/faces.js';
-import { cardOf, idFor, meet, metBy, readCard } from '../sim/players.js'; import { runComputers, sizesFor } from '../sim/computers.js'; import { squash, unsquash } from '../app/squash.js'; import { run } from '../tools/computers/job.mjs';
+import { cardOf, idFor, meet, metBy, readCard } from '../sim/players.js'; import { routesOf } from '../sim/living-costs.js'; import { limitFor } from '../sim/rights.js'; import { airportOf } from '../sim/demand.js'; import { runComputers, sizesFor } from '../sim/computers.js'; import { squash, unsquash } from '../app/squash.js'; import { run } from '../tools/computers/job.mjs';
 import { takeListing, startWeek } from './players-help.js';
 const START = Date.UTC(2027, 0, 1, 3), rules = json('data/computer-airlines.json'), base = onlyThoseIn({ ...raw, version: 1, computerAirlines: rules, living: { ...raw.living, on: true }, players: { ...raw.players, on: true } });
 const sent = (x) => JSON.parse(JSON.stringify(x)), begin = (name, iata, icao, home) => { const w = worldFor(base, null); return bringForward(foundAirline({ name, iata, icao, home, colour: '#07402f' }, START - 2 * DAY, w), w); }, flying = (name, iata, icao, home, to, percent = 100) => startWeek(base, takeListing(base, begin(name, iata, icao, home), START - 2 * DAY + HOUR), to, percent);
@@ -40,9 +40,13 @@ test('a player who has its name or a code keeps it: that one stays away until it
   const first = alone(2), { card } = first.cards[0], cards = [cardFrom('p1', flying('First Air', card.iata, 'FST', 'MEL', 'SYD'))], away = runComputers(base, first.state, cards, START + 8 * DAY); assert.equal(away.cards[0].card, null); assert.ok(away.cards.slice(1).every((x) => x.card));
   assert.ok(weeks(8, [], sent(away.state), START + 9 * DAY).cards[0].card);
 });
+test('each has routes it may fly from its home, inside its country or near it, and further away', () => {
+  const { cards } = alone(4), all = routesOf(base); for (const [i, { home, nations, bases }] of rules.airlines.entries()) { const { card } = cards[i]; assert.equal(card.home, home ?? card.home); for (const x of bases ?? []) assert.ok(all.from.has(x), x);
+    const abroad = all.from.get(card.home).filter((r) => r.abroad && (nations ?? []).some((n) => limitFor(base, n, ...r.ends.map((x) => airportOf(base, x))).allowed)); if (home) assert.ok(abroad.some((r) => r.km < 3000) && abroad.some((r) => r.km > 5000), home); }
+});
 test('one whose home moves starts again there, and stays put while there are no routes from it', () => {
-  const [a, b] = rules.airlines, there = { ...base, computerAirlines: { ...rules, airlines: rules.airlines.map((x) => (x === a ? { ...x, home: 'PER', nations: ['AU'], bases: ['PER', 'ADL', 'XXX'], why: 'Moved.' } : x === b ? { ...x, home: 'XXX', nations: ['AU'], bases: ['XXX'], why: 'Never.' } : x)) } };
-  const was = alone(2), now = runComputers(there, was.state, [], START + 8 * DAY), [moved, stays] = now.cards; assert.equal(moved.card.home, 'PER'); assert.equal(moved.card.why, 'Moved.'); assert.notEqual(moved.id, was.cards[0].id); assert.equal(stays.id, was.cards[1].id); assert.equal(stays.card.home, was.cards[1].card.home);
+  const old = { ...base, computerAirlines: { ...rules, airlines: rules.airlines.map(({ id, account }) => ({ id, account })) } }, [a, b] = rules.airlines, there = { ...base, computerAirlines: { ...rules, airlines: rules.airlines.map((x) => (x === a ? { ...x, home: 'PER', nations: ['AU'], bases: ['PER', 'ADL', 'XXX'], why: 'Moved.' } : x === b ? { ...x, home: 'XXX', nations: ['AU'], bases: ['XXX'], why: 'Never.' } : x)) } };
+  const early = runComputers(old, null, [], START), was = runComputers(old, sent(early.state), [], START + 7 * DAY), now = runComputers(there, sent(was.state), [], START + 8 * DAY), [moved, stays] = now.cards; assert.equal(moved.card.home, 'PER'); assert.equal(moved.card.why, 'Moved.'); assert.notEqual(moved.id, was.cards[0].id); assert.equal(stays.id, was.cards[1].id); assert.equal(stays.card.home, was.cards[1].card.home);
   const later = runComputers(there, sent(now.state), [], START + 22 * DAY).cards[0].card; assert.ok(Object.keys(later.routes).some((x) => x.includes('PER'))); assert.ok(flights(later.planes));
 });
 test('a player’s game meets them, finds them on a route, and the save still opens', () => {
