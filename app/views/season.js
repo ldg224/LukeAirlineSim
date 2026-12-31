@@ -8,6 +8,7 @@ import { startOfDay } from '../../sim/market.js';
 import { DAY, WEEK } from '../../sim/clock.js';
 import { inShared } from '../../sim/living-skies.js';
 import { closesAt, isOpen, yourEntry, goalsIn, progressOf, roundsOf, seasonNow, standings } from '../../sim/ladder.js';
+import { yourNote, yourZone } from '../your-time.js';
 
 export const styles = ['season.tokens', 'season', 'world-overview.tokens', 'world-overview'];
 
@@ -33,7 +34,7 @@ export function show(root, ctx) {
 
   // ---- The ladder ----
   // Among real players a round stays open for a while, so everybody’s results have time to come in.
-  const real = inShared(save), shuts = (n) => { const ms = closesAt(world, season.number, n); return `${fmt.weekday(ms, home.zone)} at ${fmt.time(ms, home.zone)}`; }, late = real && !before && [...Array(season.rounds).keys()].map((i) => i + 1).findLast((n) => now >= at(scoredOn(n - 1)) + WEEK.length * DAY && isOpen(world, season.number, n, now));
+  const real = inShared(save), shuts = (n) => { const ms = closesAt(world, season.number, n); return `${fmt.weekday(ms, yourZone())} at ${fmt.time(ms, yourZone())}${yourNote(fmt, ms, home.zone)}`; }, late = real && !before && [...Array(season.rounds).keys()].map((i) => i + 1).findLast((n) => now >= at(scoredOn(n - 1)) + WEEK.length * DAY && isOpen(world, season.number, n, now));
   const table = standings(rounds), was = new Map(standings(rounds.slice(0, -1)).map((x) => [x.airline, x.place])), moved = (x) => (rounds.length > 1 ? (was.has(x.airline) ? was.get(x.airline) - x.place : 'new') : null);
   const row = (x) => `<li class="${x.own ? 'is-own' : ''}"><span class="wo-place">${fmt.whole(x.place)}</span><span class="wo-moved" data-way="${wayOf(moved(x))}">${movedBy(fmt, moved(x))}</span><div>${who(x.airline)}</div><b>${fmt.whole(x.points)}<small> ${x.points === 1 ? 'Point' : 'Points'}</small></b></li>`;
   const waiting = before ? empty('The Season Hasn’t Begun', `The first round starts on ${date(season.begins)}.`) : on ? empty('No Points Yet', `The first ones come out on ${date(scoredOn(season.round))}. Your airline needs a full week of flights to join in.`) : empty('You Joined After the Last Round', `You are in from the start of the next season, on ${date(season.next)}.`);

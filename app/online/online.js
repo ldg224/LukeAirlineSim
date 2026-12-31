@@ -13,6 +13,7 @@ import { makeScreens } from './screens.js';
 import { drawCard, showSaved } from './card.js';
 import { removeAll } from './agreements.js';
 import { makeAlliances } from './alliances.js';
+import { yourZone } from '../your-time.js';
 
 const style = (name) => new Promise((done) => document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: globalThis.fileNow?.(`styles/${name}.css`) ?? `styles/${name}.css`, onload: done, onerror: done })));
 const SLOW = ['offline', 'busy', 'limit'];
@@ -65,7 +66,7 @@ export async function openOnline(root, { world, fmt, now, notice, newer }) {
     newer(text) { writeText(game.seenKey, text && String(Math.max(Number(readText(game.seenKey)), openAll(text)[airlines.playedIn(text)].lastOpenedAt))); played = airlines.played(); if (playing) newer(); },
     lost(there) { late = true; if (playing) notice(there ? 'This airline had already been changed on another device, so that is what you see now. Your last change here wasn’t saved.' : 'Your airline was removed on another device.'); } });
 
-  const limitWords = () => `The free service the game saves to has a limit for each day, and it has been reached. It starts again at ${fmt.time(cloud.limitEnds(), Intl.DateTimeFormat().resolvedOptions().timeZone)} your time.`;
+  const limitWords = () => `The free service the game saves to has a limit for each day, and it has been reached. It starts again at ${fmt.time(cloud.limitEnds(), yourZone())} your time.`;
   // The game stops behind a window whenever it can't save, so nothing is done that won't be kept.
   function stop(error) {
     const last = unsaved(), keepOpen = last ? ' Your last change isn’t saved yet, so keep this page open.' : '', again = ['again', 'Try Now', 'is-main'], copy = last ? [['copy', 'Download a Backup']] : [];
@@ -142,7 +143,7 @@ export async function openOnline(root, { world, fmt, now, notice, newer }) {
     // Whoever has a contract with one of the player's airlines gets notice first.
     async deleteAccount(password) { await sync.inTurn(() => cloud.deleteAccount(password, async () => { if (world.agreements.on) { await removeAll({ world, cloud, now, uid: cloud.account().uid }); await makeAlliances({ world, cloud, now }).removeAll(); } })); goodbye(true); },
     // Settings gives it a block to fill. With no airline yet, the starting page gets one line that opens the same thing.
-    card: (box, save) => drawCard(box, { world, online, rules, fmt, notice, zone: () => world.airports.find((a) => a.iata === save?.airline.home)?.zone, download: save && (async () => download(await onScreen())) }),
+    card: (box, save) => drawCard(box, { world, online, rules, fmt, notice, zone: yourZone, download: save && (async () => download(await onScreen())) }),
     foot(box) {
       const line = document.createElement('p'); line.className = 'hint on-foot'; line.innerHTML = 'Signed in as <b></b>. <button type="button" class="text-button">Your Account</button>'; line.querySelector('b').textContent = online.state().email; box.append(line);
       line.querySelector('button').onclick = () => {

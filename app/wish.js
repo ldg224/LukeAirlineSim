@@ -11,6 +11,7 @@ import { planesOf } from '../sim/living.js';
 import { flightsAt, regionalWeek } from '../sim/partnerships.js';
 import { answerOffer, askForMore, incomeFor, weeklyFor } from '../sim/systems/partnerships.js';
 import { askOf, codeshareWorth, feelingOf, feelingWord, leadOf, reasonsOf, wishKind } from '../sim/wishes.js';
+import { yourZone } from './your-time.js';
 
 export const styles = ['wish.tokens', 'wish'];
 export const wishOf = (save, id) => save.partnerships?.offers.find((o) => o.id === id && o.because);
@@ -55,7 +56,7 @@ export function showWish(box, ctx, id, note) {
   }
   function draw() {
     const d = wishOf(ctx.save, id), shown = d ?? first, { total, name, rows } = gets(shown);
-    box.innerHTML = `<div class="wish-page"><article class="card wish" style="--c:${esc(airline.colour)}"><header class="wish-band">${tail(airline)}<a href="#airlines/${esc(airline.id)}">${esc(airline.name)}</a>${note ? `<time>${fmt.shortDay(note.at, home.zone)}, ${fmt.time(note.at, home.zone)}</time>` : ''}</header>
+    box.innerHTML = `<div class="wish-page"><article class="card wish" style="--c:${esc(airline.colour)}"><header class="wish-band">${tail(airline)}<a href="#airlines/${esc(airline.id)}">${esc(airline.name)}</a>${note ? `<time>${fmt.shortDay(note.at, yourZone())}, ${fmt.time(note.at, yourZone())}</time>` : ''}</header>
       <div class="wish-body"><p>${esc(leadOf(world, ctx.save, shown, id, fmt))}</p>${shown.more ? `<p class="wish-more">${BARGAINED[shown.more]}</p>` : ''}<p data-ask tabindex="-1">${esc(askOf(world, ctx.save, shown, fmt))}</p></div>
       <div class="wish-gets"><p><b>${total}</b><span>${name}</span></p>${rows.length ? `<dl>${rows.map(([label, value, about]) => `<div><dt>${esc(label)}</dt><dd>${value}${about ? `<small>${esc(about)}</small>` : ''}</dd></div>`).join('')}</dl>` : ''}</div>
       ${d ? `<footer class="wish-answer"><button type="button" class="button is-main" data-answer="yes">Say Yes</button>${d.more ? '' : '<button type="button" class="button" data-answer="more">Ask for More</button>'}<button type="button" class="button" data-answer="no">Say No</button><small>Answer by ${fmt.shortDay((day() + d.until - daysSince(world, ctx.save, ctx.now()) - 1) * DAY, 'UTC')}</small></footer>` : `<footer class="wish-answer" role="status"><b tabindex="-1">${said}</b>${ctx.save.partnerships.deals.some((x) => x.id === id) ? `<a class="button" href="#partnerships/${id}">See Deal${icon('chevron-right')}</a>` : ''}</footer>`}

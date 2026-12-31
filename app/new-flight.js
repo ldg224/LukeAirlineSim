@@ -16,6 +16,7 @@ import { planFor, startOf, homeZone } from '../sim/live.js';
 import { wayForward } from '../sim/rights.js';
 import { faresFor, savedWeek } from '../sim/new-flight.js';
 import { routeChecks, canReach, isFull, weekProblems, forecast } from '../sim/routes.js';
+import { yourZone } from './your-time.js';
 
 // editing is a line from flightsOnRoute, or null for a new flight. changed is told after every change, with the aircraft and its planned week if they differ from what flies now.
 export function newFlight(root, box, ctx, { ends, usual, editing = null, changed: tell, closed }) {
@@ -93,7 +94,7 @@ export function newFlight(root, box, ctx, { ends, usual, editing = null, changed
   // Green can fly this route any time, orange only at some times, and red can't. One whose whole week is on this route is simply full.
   const rooms = new Map();
   function standing(a) {
-    const now = ctx.now(), no = cannot(a), legs = legsOf(a); if (no) return ['is-out', no]; if (!legs.length) return a.readyAt > now ? ['is-some', `Free From ${fmt.day(a.readyAt, home.zone)}`] : ['is-free', `Available<span> in ${esc(city(a.at))}</span>`];
+    const now = ctx.now(), no = cannot(a), legs = legsOf(a); if (no) return ['is-out', no]; if (!legs.length) return a.readyAt > now ? ['is-some', `Free From ${fmt.day(a.readyAt, yourZone())}`] : ['is-free', `Available<span> in ${esc(city(a.at))}</span>`];
     const k = `${a.id} ${rest} ${JSON.stringify(legs)}`; if (!rooms.has(k)) rooms.set(k, roomFor(world, save, { aircraft: a.id, legs }, ends, usedNumbers(), now, rest)); const room = rooms.get(k);
     if (!room) return flies(legs) ? ['', 'Full on This Route'] : savedWeek(save, a.id) ? ['is-some', 'Week Not Started'] : ['is-out', 'No Room for This Route'];
     return ['is-some', room.by === 'night' ? 'Only Free at Night' : room.days.length < WEEK.length ? `Free ${fmt.count(room.days.length, 'Day', 'Days')} a Week` : `Free From ${clock(room.minutes)}`];

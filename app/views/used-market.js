@@ -16,6 +16,7 @@ import { cabinsFor, cabinStep, layoutName, openBuilder, pickedFor, seatsIn, show
 import { sameCabin } from '../../sim/fitting.js';
 import { wearName, wearOf } from '../../sim/cabin-care.js';
 import { checkRegistration, nextLetters, planeFrom, rangesOf, refitUsed, takeSeveral, takeUsed } from '../../sim/systems/orders.js';
+import { yourWhen } from '../your-time.js';
 
 export const styles = ['aircraft-market.tokens', 'aircraft-market', 'plane.tokens', 'plane', 'aircraft-picture', 'used-market.tokens', 'used-market'];
 export const needs = ['planes'];
@@ -140,7 +141,7 @@ export function show(root, ctx, id, ...rest) {
       const wrong = checkRegistration(world, save, box.value); problem.textContent = wrong; box.setAttribute('aria-invalid', String(Boolean(wrong))); if (wrong) { box.focus(); return; }
       let plane = null; const buying = want.pick === 'buy', done = ctx.act('orders', (_, mine, out) => { const result = takeUsed(world, mine, out, { id: x.id, finance: buying ? 'buy' : 'lease', years: buying ? null : Number(want.pick), letters: box.value, design: designOf() }, ctx.now()); plane = result.plane; return result; });
       if (done.problem) { problem.textContent = done.problem.text ?? (done.problem.kind === 'cash' ? `You are ${fmt.money(done.problem.short)} short.` : done.problem.kind === 'cabin' ? 'That cabin can’t be fitted to it. Choose another one.' : 'Someone else has taken this aircraft. Choose another one.'); return; }
-      taking.delete(x.id); ctx.notice(plane.readyAt > ctx.now() ? `${plane.registration} is yours. Its new cabin is ready ${fmt.day(plane.readyAt, home.zone)}, ${fmt.time(plane.readyAt, home.zone)}.` : `${plane.registration} is yours.`); ctx.go(`#aircraft/${plane.id}`);
+      taking.delete(x.id); ctx.notice(plane.readyAt > ctx.now() ? `${plane.registration} is yours. Its new cabin is ready ${yourWhen(fmt, plane.readyAt, home.zone)}.` : `${plane.registration} is yours.`); ctx.go(`#aircraft/${plane.id}`);
     };
     drawCabins(); draw(); if (back) showChosen(root);
     return () => { root.onchange = null; };

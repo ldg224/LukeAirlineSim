@@ -1,6 +1,7 @@
 // What a player sees before the game opens: signing in, a new password, and moving in an airline from before there were accounts. Also what covers the game when it can't save.
 import { esc, logo, photo, placeName } from '../dom.js';
 import { showPrivacy } from './privacy.js';
+import { yourZone } from '../your-time.js';
 
 const fieldFor = ({ id, label, type, auto, hint = '' }) => `<div class="field"><label for="${id}">${label}</label><input id="${id}" name="${id}" type="${type}" autocomplete="${auto}" aria-describedby="${id}-hint">${hint ? `<p class="hint" id="${id}-hint">${hint}</p>` : ''}</div>`;
 export const FIELDS = {
@@ -90,7 +91,7 @@ export function makeScreens(root, { world, fmt, rules, cloud, factsOf, download 
   }
 
   const card = (f, title, pick, button, look = '') => { const at = world.airports.find((a) => a.iata === f.home); return `<section class="on-copy"><h3>${title}</h3><p class="on-name"><b>${esc(f.name)}</b><span>${esc(f.iata)} · ${esc(placeName(at))} (${esc(at.iata)})</span></p>
-    <dl><div><dt>Last Changed</dt><dd>${fmt.day(f.at, at.zone)}, ${fmt.time(f.at, at.zone)}</dd></div><div><dt>Cash</dt><dd>${fmt.money(f.cash)}</dd></div><div><dt>Aircraft</dt><dd>${fmt.whole(f.fleet)}</dd></div></dl>
+    <dl><div><dt>Last Changed</dt><dd>${fmt.day(f.at, yourZone())}, ${fmt.time(f.at, yourZone())}</dd></div><div><dt>Cash</dt><dd>${fmt.money(f.cash)}</dd></div><div><dt>Aircraft</dt><dd>${fmt.whole(f.fleet)}</dd></div></dl>
     <p class="actions"><button type="button" class="button ${look}" data-pick="${pick}">${button}</button><button type="button" class="text-button" data-copy="${pick}">Download a Backup</button></p></section>`; };
   // Stays until the player has picked.
   const choose = ({ title, lead, cards, copies, extra = '' }) => new Promise((done) => {

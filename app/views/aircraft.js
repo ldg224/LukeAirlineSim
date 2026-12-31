@@ -15,6 +15,7 @@ import { giveUp } from '../../sim/systems/orders.js';
 import { fitCabin } from '../../sim/systems/seats.js';
 import { pictureOfPlane, pictureOfType, pictureToFind } from '../aircraft-picture.js';
 import { showOne } from './aircraft-one.js';
+import { yourNote, yourZone } from '../your-time.js';
 
 export const styles = ['network.tokens', 'network', 'maintenance.tokens', 'maintenance', 'cabins', 'aircraft-cabin.tokens', 'aircraft-cabin', 'aircraft-market.tokens', 'aircraft-market', 'plane.tokens', 'plane', 'aircraft-picture.tokens', 'aircraft-picture', 'aircraft.tokens', 'aircraft', 'tour.tokens', 'tour'];
 export const needs = ['planes', 'tours'];
@@ -30,12 +31,12 @@ export function show(root, ctx, id = '', tab) { const plane = ctx.save.fleet.fin
 function showList(root, ctx) {
   const { world, save, fmt, home, isPhone } = ctx, { soonDays, arrivingDays, numberMax } = world.fleetWork, names = { working: 'On a Schedule', ferry: 'Flying Empty', now: 'Free Now', soon: `Free Within ${soonDays} Days`, later: 'Free Later', saved: 'Week Not Started', bare: 'No Engines', coming: 'On Order' };
   if (!save.fleet.length && !save.orders.waiting.length) { root.innerHTML = `<div class="page">${pageHead('Fleet Overview')}<section class="card"><div class="ap-none">${pictureToFind(world, save, ctx.now())}<h2>No Aircraft Yet</h2><p>Your aircraft will be listed here. In the menu under Fleet, Used Market has aircraft you can fly today, and Order New has them straight from the maker.</p></div></section></div>`; return; }
-  const city = (iata) => placeName(airportOf(world, iata)), date = (ms) => fmt.day(ms, home.zone); let doing = null;
+  const city = (iata) => placeName(airportOf(world, iata)), date = (ms) => fmt.day(ms, yourZone()); let doing = null;
   const about = (plane, now) => {
     const craft = craftOf(world, plane), free = availabilityOf(world, save, plane, now), week = weekOf(world, save, plane, now), trip = save.flights.find((f) => f.aircraft === plane.id && f.left && !f.landed);
     return { plane, id: plane.id, craft, ...free, state: free.state === 'working' && isFerrying(save, plane.id) ? 'ferry' : ['now', 'soon', 'later'].includes(free.state) && savedWeek(save, plane.id) ? 'saved' : free.state, when: free.state === 'soon' || free.state === 'later' ? date(free.freeAt) : '', hours: week.hours / world.leases.rentEveryDays, health: healthOf(world, save, plane, now), cabin: plane.freighter ? 'Freighter' : plane.cabin?.name ?? 'As Leased', group: groupOf(save, plane.id)?.name ?? 'No Sub-Fleet', held: plane.bought ? 'own' : 'lease', flying: Boolean(trip), at: trip?.to ?? plane.at, freeIn: free.at };
   };
-  const coming = (w) => ({ plane: w, id: null, craft: craftOf(world, { ...w, id: 0, built: w.dueAt, at: home.iata }), state: 'coming', at: home.iata, freeAt: w.dueAt, when: `${date(w.dueAt)}, ${fmt.time(w.dueAt, home.zone)}`, hours: 0, health: 1, cabin: w.cabin?.name ?? '', group: 'No Sub-Fleet', held: w.bought ? 'own' : 'lease' });
+  const coming = (w) => ({ plane: w, id: null, craft: craftOf(world, { ...w, id: 0, built: w.dueAt, at: home.iata }), state: 'coming', at: home.iata, freeAt: w.dueAt, when: `${date(w.dueAt)}, ${fmt.time(w.dueAt, yourZone())}${yourNote(fmt, w.dueAt, home.zone)}`, hours: 0, health: 1, cabin: w.cabin?.name ?? '', group: 'No Sub-Fleet', held: w.bought ? 'own' : 'lease' });
   let rows = []; const load = () => { const now = ctx.now(); rows = [...save.fleet.map((a) => about(a, now)), ...save.orders.waiting.map(coming)]; for (const id of ticked) if (!save.fleet.some((a) => a.id === id)) ticked.delete(id); };
   load();
   const picks = { type: ['Type', (x) => x.craft.name], cabin: ['Cabin', (x) => x.cabin], group: ['Sub-Fleet', (x) => x.group], place: ['Airport', (x) => city(x.at)], held: ['Leased or Owned', (x) => HELD[x.held]] };

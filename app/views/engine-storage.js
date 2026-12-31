@@ -5,12 +5,13 @@ import { typeOf } from '../../sim/fleet.js';
 import { engineMake, familyOf, fitsOn, isReady, usedOf } from '../../sim/engines.js';
 import { buySet, cantTouch, hasWeek, sellSet, setPays, setsToBuy, spareSets, visitCost } from '../../sim/engine-visits.js';
 import { familyName, setYears } from './aircraft-engines.js';
+import { yourZone } from '../your-time.js';
 
 export const styles = ['maintenance.tokens', 'maintenance', 'plane.tokens', 'plane', 'aircraft-picture.tokens', 'aircraft-picture'];
 export const needs = ['planes'];
 
 export function show(root, ctx) {
-  const { world, fmt, home } = ctx, rules = world.maintenance.engines, date = (ms) => fmt.shortDay(ms, home.zone); let asking = null, problem = '', most = world.maintenance.rowsShown.engines;
+  const { world, fmt, home } = ctx, rules = world.maintenance.engines, date = (ms) => fmt.shortDay(ms, yourZone()); let asking = null, problem = '', most = world.maintenance.rowsShown.engines;
   const pictureFor = (family) => pictureOfType(world, [...ctx.save.fleet.map((a) => typeOf(world, a)), ...world.aircraftTypes.types.map((t) => t.id)].find((t) => familyOf(world, t) === family), 'mt-engine', { small: true });
   const side = (big, small) => `<div class="mt-side"><b>${big}</b><small>${small}</small></div>`;
   function draw() {

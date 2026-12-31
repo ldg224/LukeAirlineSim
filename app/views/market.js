@@ -15,6 +15,7 @@ import { YOU, cantTake, closeOf, depositOf, goesFor, isFirstWeek, levelOf, level
 import { emptyKm } from '../../sim/payload.js';
 import { dropOffer, dueNow, keepIt, makeOffer, offerOn, takeNow, today } from '../../sim/systems/market.js';
 import { planeFrom, rangesOf, refitUsed } from '../../sim/systems/orders.js';
+import { yourWhen } from '../your-time.js';
 
 const asked = { body: '', sort: 'new' }, wants = new Map(); let showing = null;
 const SORTS = { new: ['New Here', (a, b) => b.day - a.day || a.weekly - b.weekly], rent: ['Lowest Rent', (a, b) => a.weekly - b.weekly], soon: ['Soonest to Fly', null], young: ['Youngest', (a, b) => a.years - b.years], type: ['Type', (a, b) => a.facts.name.localeCompare(b.facts.name) || a.weekly - b.weekly], least: ['Range, Most Seats', null, 'least'], flies: ['Range, As It Is', null, 'now'] };
@@ -120,7 +121,7 @@ export function showMarket(root, ctx, id) {
       const done = ctx.act('market', (_, copy, out) => { if (offers) return makeOffer(world, copy, out, ask, ctx.now()); const taken = takeNow(world, copy, out, ask, ctx.now()); plane = taken.plane; return taken; });
       if (done.problem) { ctx.shared?.giveBack(x); button.disabled = false; const { kind, short, least } = done.problem; says.textContent = kind === 'cash' ? `You are ${fmt.money(short)} short.` : kind === 'low' ? `An offer can’t be under ${fmt.money(least)}.` : kind === 'waits' ? 'You have just had one. Open this page again to see when you can have your next.' : kind === 'cabin' ? 'That cabin can’t be fitted to it. Choose another one.' : 'This aircraft has just gone. Choose another one.'; return; }
       wants.delete(x.id); if (offers) { ctx.notice(`You offered ${amount(ask)} for ${x.registration}. Offers close ${night(x).day} at midnight.`); ctx.go('#used-market'); return; }
-      ctx.notice(plane.readyAt > ctx.now() ? `${plane.registration} is yours. Its new cabin is ready ${fmt.day(plane.readyAt, home.zone)}, ${fmt.time(plane.readyAt, home.zone)}.` : `${plane.registration} is yours.`); if (onPage()) ctx.go(`#aircraft/${plane.id}`);
+      ctx.notice(plane.readyAt > ctx.now() ? `${plane.registration} is yours. Its new cabin is ready ${yourWhen(fmt, plane.readyAt, home.zone)}.` : `${plane.registration} is yours.`); if (onPage()) ctx.go(`#aircraft/${plane.id}`);
     }
     root.onchange = (e) => { const { name, value } = e.target; if (name === 'kind') { want.kind = value; want.amount = null; drawCabins(); drawDeal(); deal.querySelector(`[value="${value}"]`).focus(); } else if (name === 'cabin') { want.cabin = value; draw(); } };
     drawCabins(); drawDeal(); if (others(x) || waits) draw(); if (back) showChosen(root); return () => { root.onchange = null; };
