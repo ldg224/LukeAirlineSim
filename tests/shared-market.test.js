@@ -15,6 +15,10 @@ test('everybody sees the same aircraft with the same numbers, wherever and whene
   for (const days of [10, 24, 45]) { const now = T + days * DAY + 13 * HOUR; a = fly(a, now); b = fly(b, now); assert.deepEqual(plain(forAll(a)), plain(forAll(b))); assert.ok(forAll(a).length > 20, `${days} days`); }
   const all = [0, 20, 40, 60].flatMap((n) => onSale(base, T + n * DAY)), byId = new Map(all.map((x) => [x.id, x.registration])); assert.equal(new Set(byId.values()).size, byId.size);
 });
+test('it opens with aircraft in every part of the world an airline can start in', () => {
+  const { areas } = base.founding.homes, open = onSale(base, FROM), land = (x) => base.airports.find((a) => a.iata === x.at).country, share = Math.floor(shared.first / areas.length); assert.equal(open.length, shared.first); assert.equal(new Set(open.map((x) => x.registration)).size, open.length);
+  for (const { name, countries } of areas) assert.ok(open.filter((x) => countries.includes(land(x))).length >= share, name); assert.ok(open.every((x) => base.market.reasons[x.because.id]));
+});
 test('the list is the same played live or caught up, and however it is asked for', () => {
   const s = begin('A1', 'BNE'); let slow = s; for (let n = 1; n <= 12; n++) slow = fly(slow, T + n * DAY); assert.deepEqual(plain(forAll(slow)), plain(forAll(fly(s, T + 12 * DAY))));
   const other = { ...base, market: { ...base.market } }, late = onSale(other, T + 50 * DAY); assert.deepEqual(late, onSale(base, T + 50 * DAY)); assert.deepEqual(onSale(other, T), onSale(base, T));

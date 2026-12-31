@@ -4,7 +4,8 @@
   "desk": "The Great Reset",
   "at": 6,
   "withPlayers": { "about": "What is said instead where the other airlines are real players: the paragraph that starts with each of these words is swapped for the one beside it", "swap": [
-    ["Governments around", "Governments around the region are giving every new airline $30 million to get people moving again. Each one is run by a real person, and new ones can start at any time. None of them begins with a plane."],
+    ["Fifty are still here", "Fifty are still for sale, scattered all over the world. Some have been flying for well over ten years, and a few are nearly new."],
+      ["Governments around", "Governments around the region are giving every new airline $30 million to get people moving again. Each one is run by a real person, and new ones can start at any time. None of them begins with a plane."],
     ["The other new airlines can", "The other airlines are run by real people. You each get your own list of planes, so nobody can take one from under you. Out on the routes it's different: if somebody flies where you do, you share the passengers."]
   ] },
   "first": {

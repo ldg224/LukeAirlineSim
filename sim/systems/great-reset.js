@@ -14,7 +14,7 @@ import { today } from './market.js';
 
 const joined = (list, more) => [...new Set([...list, ...more])];
 // Where aircraft have been today: both ends of every route somebody flies, and wherever one from outside the fifty stands for sale, as it was flown there.
-const seen = (world, save) => [...[...skiesOf(world, save).on.keys()].flatMap((n) => routesOf(world).routes[n].ends), ...save.market.list.filter((x) => x.because.id !== 'reset').map((x) => x.at)];
+const seen = (world, save) => [...[...skiesOf(world, save).on.keys()].flatMap((n) => routesOf(world).routes[n].ends), ...save.market.list.filter((x) => !['reset', 'stayed'].includes(x.because.id)).map((x) => x.at)];
 
 // The busiest town nobody has flown to, first in the player's own country. One whose people can use an airport nearby that has flights isn't waiting, and a name such as Melbourne (Essendon) reads badly in a sentence.
 function emptyTown(world, save, landed) {

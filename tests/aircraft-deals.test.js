@@ -8,7 +8,8 @@ const base = onlyThoseIn({ ...raw, version: 1, living: { ...raw.living, on: true
 const at = (save) => worldFor(base, save), copy = (x) => JSON.parse(JSON.stringify(x)), fmt = { money: String, date: String, whole: String };
 const founded = (name, iata, home, uid) => { const w = worldFor(base, null), s = bringForward(foundAirline({ name, iata, icao: `${iata[0]}XQ`, home, colour: '#07402f' }, T, w), w); s.living.me = `${uid}-${s.foundedAt}`; s.cash = RICH; return s; };
 const run = (save, now, job, system = 'market') => { const w = at(save), done = act(save, now, w, system, (mine, x, out) => job(w, x, out, mine)); assert.equal(done.problem, undefined, JSON.stringify(done.problem)); return done.save; };
-const withPlane = (save, kind) => { const x = save.market.list.find((y) => !y.held && y.type === 'atr72-600') ?? save.market.list.find((y) => !y.held); return run(save, T + HOUR, (w, s, out) => takeNow(w, s, out, { id: x.id, kind }, T + HOUR)); };
+// The one for sale in its country with the shortest flight to a big city, because they are parked all over the world.
+const withPlane = (save, kind) => { const [x] = save.market.list.filter((y) => !y.held && airportOf(base, y.at).country === airportOf(base, save.airline.home).country).sort((a, b) => far(a.at, near(a)) - far(b.at, near(b))); return run(save, T + HOUR, (w, s, out) => takeNow(w, s, out, { id: x.id, kind }, T + HOUR)); };
 // Somewhere close enough for any of them.
 const near = ({ at: from }) => ['SYD', 'MEL', 'BNE', 'AKL', 'WLG'].filter((x) => x !== from).sort((a, b) => far(from, a) - far(from, b))[0], far = (a, b) => distanceKm(airportOf(base, a), airportOf(base, b), base.astronomy);
 const money = (save, from = 0) => save.ledger.slice(from).reduce((n, x) => n + x.amount, 0), letters = (save) => save.fleet.map((p) => p.registration), kind = (done) => done.problem?.kind;

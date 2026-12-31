@@ -2,7 +2,7 @@
 // Which of them are taken is the one thing a game can't work out, so that is kept online (app/online/claims.js): whoever is written down first for an aircraft has it.
 // save.market has three more things here: shared, which list it is (world.market.shared.list), taken, the ids others have, and took, the ids this airline has had. The aircraft held for a new airline are its own, and nobody else sees them.
 import { DAY } from './clock.js';
-import { YOU, comeBack, firstList, pricesOf, recordOf } from './market.js';
+import { YOU, comeBack, firstWorldwide, pricesOf, recordOf } from './market.js';
 import { chance } from './chance.js';
 
 // The list belongs to no airline, so it has a clock and luck of its own.
@@ -12,7 +12,7 @@ const today = (now) => Math.floor(now / DAY);
 function bookOn(world, day) {
   const from = firstDayOf(world); if (!books.has(world.market)) {
     const { shared, back } = world.market, save = { seed: shared.list, zone: 'UTC', airline: { home: null }, fleet: [], living: { began: from, airlines: {} }, market: { list: [], next: 1, offers: [], results: [], short: 0 } };
-    const rules = { ...world, market: { ...world.market, back: { ...back, aWeek: shared.aWeek, stopAt: Infinity } } }; firstList(rules, save, from); books.set(world.market, { rules, save, day: from });
+    const rules = { ...world, market: { ...world.market, back: { ...back, aWeek: shared.aWeek, stopAt: Infinity } } }; firstWorldwide(rules, save, from, shared.first); books.set(world.market, { rules, save, day: from });
   }
   const book = books.get(world.market); while (book.day < day) { book.day += 1; comeBack(book.rules, book.save, book.day); } return book.save.market.list;
 }

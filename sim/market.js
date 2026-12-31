@@ -97,6 +97,14 @@ function comesBack(world, save, { type, at, day, name, because, held = null }) {
     engines: { make: engines[Math.floor(roll('engines') * engines.length)], built: Math.round(now - newer * yearMs(world)), hours: Math.round(hours * (newer / years)), first: newer === years }, came: cabins[Math.floor(roll('cabin') * cabins.length)].id,
   }, { at, day, because, held });
 }
+// What a list all over the world opens with: so many aircraft, shared out evenly between the parts of the world a new airline can start in.
+export function firstWorldwide(world, save, day, count) {
+  const { areas } = world.founding.homes;
+  for (let n = 0; n < count; n++) {
+    const name = `first:${n}`, area = areas[n % areas.length], { id: type, places } = pick(mixOf(world).map((x) => ({ ...x, places: parkingFor(world, x.facts, day).filter((a) => area.countries.includes(a.country)) })).filter((x) => x.places.length), luck(world, save, `${name}:type`));
+    comesBack(world, save, { type, at: places[Math.floor(luck(world, save, `${name}:at`) * places.length)].iata, day, name, because: { id: 'stayed' } });
+  }
+}
 // The types that can come back, each as likely as it is common. Only ones flying today, with a cabin to come in.
 const mixes = new WeakMap();
 function mixOf(world) {
