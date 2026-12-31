@@ -1,4 +1,4 @@
-// Every airline in the region, and a page for each: where it flies, with what, and how it compares. #airlines/<id> opens one.
+// Every airline in the world, and a page for each: where it flies, with what, and how it compares. #airlines/<id> opens one.
 import { esc, icon, placeName, pageHead } from '../dom.js';
 import { ALSO, withOthers } from '../sister-note.js';
 import { tail } from '../tail.js';
@@ -19,7 +19,7 @@ function showAll(root, ctx) {
   const { world, save, fmt, isPhone } = ctx, whose = (x) => (x.own ? 'You' : ALSO); let all = everyAirline(world, save, ctx.now()); const kinds = world.airlines.kinds, base = (x) => airportOf(world, x.airline.home), whole = (n) => (n === null ? none : fmt.whole(n)), share = (n) => (n === null ? none : fmt.percent(n));
   const columns = [['name', 'Airline'], ['home', 'Home'], ['aircraft', 'Aircraft', whole], ['routes', 'Routes', whole], ['flights', 'Flights a Week', whole, 'Flights'], ['passengers', 'Passengers a Week', whole, 'Passengers'], ['filled', 'Seats Filled', share]], words = { name: (x) => x.airline.name, home: (x) => placeName(base(x)) };
   const lands = [...new Set(airlinesIn(world).map((x) => airportOf(world, x.home).country))].sort((a, b) => world.region.countries[a].localeCompare(world.region.countries[b]));
-  root.innerHTML = `<div class="page">${pageHead('Airlines', `${fmt.count(all.length - 1 + (ctx.sisters?.count() || 1), 'airline flies', 'airlines fly')} in the region, yours included.`)}
+  root.innerHTML = `<div class="page">${pageHead('Airlines', `${fmt.count(all.length - 1 + (ctx.sisters?.count() || 1), 'airline flies', 'airlines fly')} in the world, yours included.`)}
     <section class="card"><header class="al-tools"><div class="picker search">${icon('search')}<input type="search" id="line-find" autocomplete="off" spellcheck="false" placeholder="Name, Code or Home" aria-label="Find an airline" value="${esc(find)}"></div>
       <select id="line-land" aria-label="Country"><option value="">Any Country</option>${lands.map((c) => `<option value="${c}" ${c === land ? 'selected' : ''}>${esc(world.region.countries[c])}</option>`).join('')}</select><span data-order></span></header><div data-list></div></section></div>`;
   const $ = (s) => root.querySelector(s);

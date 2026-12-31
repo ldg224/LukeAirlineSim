@@ -19,7 +19,7 @@ const PARTS = [['', 'Stories'], ['yours', 'Your Announcements'], ['changes', 'Ro
 export function show(root, ctx, part = '', id = '') {
   if (part === 'write') return write(root, ctx, ctx.save.news.posts.find((p) => p.id === Number(id)));
   const view = PARTS.some(([key]) => key === part) ? part : '';
-  root.innerHTML = `<div class="page"><header class="news-head">${pageHead('News', 'What every airline in the region has been doing.')}<a class="button is-main" href="#news/write">Write an Announcement</a></header><nav class="news-tabs" aria-label="News">${PARTS.map(([key, name]) => `<a href="#news${key && `/${key}`}" ${key === view ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</nav><div data-part></div></div>`;
+  root.innerHTML = `<div class="page"><header class="news-head">${pageHead('News', 'What every airline in the world has been doing.')}<a class="button is-main" href="#news/write">Write an Announcement</a></header><nav class="news-tabs" aria-label="News">${PARTS.map(([key, name]) => `<a href="#news${key && `/${key}`}" ${key === view ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</nav><div data-part></div></div>`;
   const box = root.querySelector('[data-part]'); return view === 'changes' ? changes(box, ctx) : feed(box, ctx, view === 'yours');
 }
 

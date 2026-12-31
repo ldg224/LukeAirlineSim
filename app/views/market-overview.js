@@ -1,4 +1,4 @@
-// Every route in the region: how many people fly it, who carries them and whether this airline may. #market-overview/MEL-HBA is one route.
+// Every route in the world: how many people fly it, who carries them and whether this airline may. #market-overview/MEL-HBA is one route.
 import { backTo, esc, icon, listMore, pill, placeName, pageHead } from '../dom.js';
 import { bindPicker, searchAirports } from '../picker.js';
 import { ALSO, withOthers } from '../sister-note.js';
@@ -34,7 +34,7 @@ const refused = { 'between-foreign-countries': 'Your airline may only sell fligh
 function showList(root, ctx) {
   const { world, save, fmt, home, isPhone } = ctx, now = ctx.now(), living = isLiving(save), { rows } = world.markets, shares = myShares(world, save, now, world.settings.ui.lookBackDays);
   if (view?.home !== home.iata) view = { home: home.iata, from: home.iata, show: 'all', allowed: true, sort: 'people', down: true, many: rows };
-  root.innerHTML = `<div class="page">${pageHead('Market Overview', 'Every route people fly in the region, and how well the airlines on it are doing.')}
+  root.innerHTML = `<div class="page">${pageHead('Market Overview', 'Every route people fly in the world, and how well the airlines on it are doing.')}
     <section class="card market-list"><div class="market-tools">
       <div class="field"><label for="market-from">From</label><div class="picker search">${icon('search')}<input id="market-from" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="market-from-list" aria-autocomplete="list"><ul id="market-from-list" role="listbox" aria-label="Airports" hidden></ul></div></div>
       <button type="button" class="button" data-anywhere></button><span class="segment" role="group" aria-label="Routes to show">${SHOW.map(([key, name]) => `<button type="button" data-show="${key}">${name}</button>`).join('')}</span>

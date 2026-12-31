@@ -35,6 +35,6 @@
   "later": {
     "expensive": { "about": "One of the fifty goes to another airline for at least so many times the rent it was listed at", "times": 1.5, "headline": "The Last Fifty Are Getting Expensive", "photo": "old-727", "text": ["{Plane} went for {rent} a week last night. It was listed at {listed}. {winner} says it was worth it. Ask them again in a month."] },
     "waiting": { "about": "A Monday when no aircraft has landed in one of the busier towns, going by the size of its airport, for so many weeks since the player began, nor anywhere within nearKm of it. The last of the old airlines had stopped flying emptyBefore weeks before that", "weeks": 5, "emptyBefore": 3, "nearKm": 100, "sizes": ["medium", "small"], "headline": "{town} Is Still Waiting", "photo": "empty-hall", "text": ["It's been {weeks} weeks since a plane landed in {town}. The council has started ringing airlines one at a time."] },
-    "back": { "about": "The first aircraft from overseas goes up for sale", "headline": "The First Planes Are Coming Back", "photo": "plane-at-dusk", "text": ["Rents in Europe have cooled off, so {plane} is on its way back south. Its owner would sooner have it earning here than parked in a desert."] }
+    "back": { "about": "The first aircraft from overseas goes up for sale", "headline": "The First Planes Are Coming Back", "photo": "plane-at-dusk", "text": ["Rents overseas have cooled off, so {plane} is on its way back. Its owner would sooner have it earning than parked in a desert."] }
   }
 }

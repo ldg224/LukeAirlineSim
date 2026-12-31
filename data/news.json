@@ -58,7 +58,7 @@
   },
   "allyStarted": {
    "headlines": ["{airline} Starts an Alliance: {ally}", "Meet {ally}, a New Alliance", "{ally} Is Looking for Members"],
-   "leads": ["{airline} has started its own alliance. It is called {ally}.", "There is a new alliance in the region. {airline} has set up {ally} and runs it from {home}."],
+   "leads": ["{airline} has started its own alliance. It is called {ally}.", "There is a new alliance in the world. {airline} has set up {ally} and runs it from {home}."],
    "ends": ["It has one member so far.", "Airlines that aren't in an alliance can now be asked to join."]
   },
   "allyJoined": {

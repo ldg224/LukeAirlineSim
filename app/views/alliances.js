@@ -1,4 +1,4 @@
-// Every alliance in the region, and a page for each: who is in it and where they fly between them. #alliances/<id> opens one.
+// Every alliance in the world, and a page for each: who is in it and where they fly between them. #alliances/<id> opens one.
 import { backTo, esc, nothingYet, placeName, pageHead } from '../dom.js';
 import { named, tail } from '../tail.js';
 import { allyLooks } from '../ally.js';
