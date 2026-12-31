@@ -1,6 +1,6 @@
 // Alliances of real players, in the online store. What the records say and what may be done is worked out in sim/alliances.js, and the store's own rules (config/firestore.rules) refuse anything else.
 // Changes that belong together are sent as one, and each says which copy it was made from. If somebody did something first it is refused, and the newest is fetched so the player sees what happened.
-import { acceptProblem, admitProblem, askProblem, askedOf, bookFor, codeKey, groupOf, inviteProblem, isBanner, isOffered, lookProblem, looksOf, nameKey, nextLeader, NOBODY, readGroup, readInvite, readMember } from '../../sim/alliances.js';
+import { acceptProblem, admitProblem, askProblem, askedOf, bookFor, codeKey, groupOf, inviteProblem, isBanner, isOffered, lookProblem, looksOf, lookText, nameKey, nextLeader, NOBODY, readGroup, readInvite, readMember } from '../../sim/alliances.js';
 import { playerOf } from '../../sim/agreements.js';
 import { DAY } from '../../sim/clock.js';
 import { isLogo } from '../../sim/systems/company.js';
@@ -22,7 +22,7 @@ export function makeAlliances({ world, cloud, now }) {
   // One change to a record: what is set, which times are the store's own, and the copy it is made from. None is a new one.
   const put = (kind, id, set, stamps = []) => ({ kind, id, set, stamps, version: raw[kind]?.get(id)?.version ?? null }), member = (id, alliance, state, stamps, more = {}) => ({ ...put('members', id, { alliance, state, ...more }, stamps), whole: true });
   const key = (id, alliance) => ({ kind: 'allynames', id, set: { alliance }, stamps: [], version: null }), noKey = (id) => ({ kind: 'allynames', id, drop: true });
-  const lookText = ({ motto, about, colour }) => JSON.stringify({ motto, about, colour }), left = (id, more = {}) => ({ kind: 'members', id, set: { state: 'left', ...more }, stamps: ['left'], version: raw.members.get(id).version }), led = (me) => { const g = groupOf(world, book, me); return g?.leader === me ? g : null; };
+  const left = (id, more = {}) => ({ kind: 'members', id, set: { state: 'left', ...more }, stamps: ['left'], version: raw.members.get(id).version }), led = (me) => { const g = groupOf(world, book, me); return g?.leader === me ? g : null; };
   // An alliance that closes takes its pictures with it, so nobody has to fetch them again.
   const noArt = (id) => Object.fromEntries(['logo', 'banner'].filter((what) => raw.alliances.get(id)?.[what]).map((what) => [what, '']));
   // Everything one airline has to say when it goes: a leader hands over, or closes the alliance when nobody else is in it.
@@ -42,9 +42,12 @@ export function makeAlliances({ world, cloud, now }) {
     found: (me, look, { logo, banner } = {}) => ruled(me, () => (groupOf(world, book, me) ? 'have' : lookProblem(world, look, book.groups)), async () => {
       const x = looksOf(world, look), id = `${uid()}-${Math.round(now())}`; await cloud.allyChange([put('alliances', id, { name: x.name, code: x.code, leader: me, look: lookText(x), open: true, state: 'open', ...(logo && { logo }), ...(banner && { banner }) }, ['made']), key(nameKey(x.name), id), key(codeKey(x.code), id), member(me, id, 'member', ['since'])]);
     }),
-    rename: (me, look) => ruled(me, () => (led(me) ? lookProblem(world, look, book.groups, led(me).id) : 'late'), async () => {
-      const was = led(me), x = looksOf(world, look), swap = [[nameKey(was.name), nameKey(x.name)], [codeKey(was.code), codeKey(x.code)]].filter(([a, b]) => a !== b); await cloud.allyChange([put('alliances', was.id, { name: x.name, code: x.code, look: lookText(x) }), ...swap.flatMap(([a, b]) => [key(b, was.id), noKey(a)])]);
+    // What isn't given stays as it is.
+    rename: (me, change) => ruled(me, () => (led(me) ? lookProblem(world, { ...led(me), ...change }, book.groups, led(me).id) : 'late'), async () => {
+      const was = led(me), x = looksOf(world, { ...was, ...change }), swap = [[nameKey(was.name), nameKey(x.name)], [codeKey(was.code), codeKey(x.code)]].filter(([a, b]) => a !== b); await cloud.allyChange([put('alliances', was.id, { name: x.name, code: x.code, look: lookText(x) }), ...swap.flatMap(([a, b]) => [key(b, was.id), noKey(a)])]);
     }),
+    // What is asked of members. Only members who are still there stay marked as meeting something.
+    setNeeds: (me, needs) => ruled(me, () => (led(me) ? lookProblem(world, { ...led(me), needs }, book.groups, led(me).id) : 'late'), () => { const g = led(me), there = new Set(book.members.filter((m) => m.group === g.id && m.state === 'member').map((m) => m.airline)), kept = looksOf(world, { ...g, needs: needs.map((x) => (x.own ? { ...x, met: x.met.filter((id) => there.has(id)) } : x)) }); return cloud.allyChange([put('alliances', g.id, { look: lookText(kept) })]); }),
     // Changes only what is given: a logo, a banner or both. Empty takes it away.
     setArt: (me, { logo, banner }) => ruled(me, () => (led(me) ? null : 'late'), () => cloud.allyChange([put('alliances', led(me).id, { ...(logo !== undefined && { logo }), ...(banner !== undefined && { banner }) })])),
     setOpen: (me, open) => ruled(me, () => (led(me) ? null : 'late'), () => cloud.allyChange([put('alliances', led(me).id, { open })])),
