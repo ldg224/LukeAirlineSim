@@ -9,7 +9,8 @@ import { fillAll, problemsWith } from '../sim/systems.js';
 import { act, advance, startWeek, planFor, marketOf } from '../sim/live.js';
 import { fillWeek } from '../sim/timetable.js';
 import { airportOf } from '../sim/demand.js';
-import { courseFor, joiningCost, marketFor, moodOf, needOf, pilotsFor, placesFree, ratingOf, ratingOfType, tallyOf, wagesWeekly } from '../sim/personnel.js';
+import { typeOf } from '../sim/fleet.js';
+import { courseFor, crewToRun, joiningCost, marketFor, moodOf, needOf, pilotsFor, placesFree, ratingOf, ratingOfType, tallyOf, wagesWeekly } from '../sim/personnel.js';
 import { personnel, buildCampus, closeCampus, growCampus, hirePilots, hireStaff, letGo, letPilotsGo, setBase, setHandling, setPay, setPilotPay, setStanding, trainPilots } from '../sim/systems/personnel.js';
 const DAY = 24 * 60 * 60 * 1000, now = Date.UTC(2026, 11, 28, 2), rules = world.personnel, add = (list) => list.reduce((n, x) => n + x, 0);
 const blank = () => fillAll(world, bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, now, { economy: { ...world.economy, startingCash: 5e8 }, version: 1 }), world));
@@ -94,4 +95,17 @@ test('the message about new staff stays one short line, however many joined and 
 test('no pilot asks for more than $2,000 to join, and no course costs more, whatever they fly', () => {
   const seen = [...new Set(world.aircraftTypes.types.map((t) => ratingOfType(world, t.id)))].flatMap((r) => [0, 7, 14].flatMap((day) => marketFor(world, blank(), r, day).list.map((x) => x.fee)));
   assert.ok(seen.some((fee) => fee > 0)); assert.ok(Math.max(...seen) <= 2000, String(Math.max(...seen))); assert.ok(Object.values(rules.tiers).every((t) => t.course > 0 && t.course <= 2000));
+});
+
+test('crewToRun gives a sane, steady crew estimate for a type before it has routes', () => {
+  const save = lease(blank()), plane = save.fleet[0], { craft } = planFor(world, plane, save), type = world.aircraftTypes.types.find((t) => t.id === typeOf(world, plane));
+  const r = crewToRun(world, save, type, craft);
+  assert.equal(r.rating, ratingOfType(world, type.id)); assert.equal(r.have, 0, 'a new airline has no pilots on this rating');
+  assert.ok(r.training.days > 0 && r.training.cost > 0, 'training takes days and costs money');
+  assert.ok(r.pilotsPerFlight >= world.personnel.pilots.each && r.crewPerFlight >= 1, 'at least a cockpit and one crew a flight');
+  assert.ok(r.pilots >= r.pilotsPerFlight && r.crew >= r.crewPerFlight, 'the pool covers more than one flight');
+  assert.ok(r.addedWeekly > 0 && Number.isFinite(r.addedWeekly), 'a weekly wage estimate');
+  assert.deepEqual(crewToRun(world, save, type, craft), r, 'the same inputs always give the same estimate');
+  const pilotsOnly = crewToRun(world, save, type); assert.equal(pilotsOnly.crew, 0); assert.equal(pilotsOnly.pilots, r.pilots, 'cabin crew does not change the pilots');
+  const flown = advance(fly(save), now + 35 * DAY, world); assert.ok(r.pilots <= needOf(world, flown).pilots[r.rating] * 4, 'the estimate is in the ballpark of really flying it');
 });

@@ -2,6 +2,7 @@
   "currency": "AUD",
   "estimate": "Weekly pay starts from published Australian pay for 2025 and 2026, raised to what airlines pay above the legal minimum. Everything else is set for the game.",
   "hoursAWeek": 35,
+  "preview": { "about": "Only for the rough crew estimate shown when getting an aircraft, before it has any routes. A plane flown well does hoursADay block hours a day; a typical trip is tripShareOfRange of its range, in hours clamped to minHours..maxHours. Game estimates, not a rule flying uses.", "hoursADay": 10, "tripShareOfRange": 0.45, "minHours": 1, "maxHours": 13 },
   "reserve": { "base": 0.1, "perExtraRating": 0.03, "most": 0.3, "perExtraClass": 0.03, "away": 0.15 },
   "seatsPerCrew": 50,
   "service": { "about": "Cabin crew above the legal least of one for each seatsPerCrew. front is how many seats in First, Business or Premium Economy one person can look after, and full how many in the other cabins where a meal, beer and wine are all free. Estimates", "front": 20, "full": 40, "free": ["main", "beer", "wine"] },

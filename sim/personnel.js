@@ -6,7 +6,9 @@ import { craftOf, typeFacts, typeOf } from './fleet.js';
 import { familyOfType } from './maintenance.js';
 import { planFor } from './live.js';
 import { flightsBetween } from './timetable.js';
-import { isServed, profileOn, routeHours } from './service.js';
+import { isServed, profileOn, routeHours, serviceOf, bandAt } from './service.js';
+import { typeRange } from './range.js';
+import { flightHours } from './geo.js';
 
 const HOUR = 60 * 60 * 1000;
 export const GROUPS = ['pilots', 'crew', 'ground', 'office'];
@@ -68,6 +70,19 @@ export function needOf(world, save, timetables = save.timetables) {
 }
 // The part worth keeping in the save: how many of each.
 export const keptNeed = ({ pilots, crew, ground, office, away }) => ({ pilots, crew, ground, office, away });
+
+// A rough look at the crew one aircraft of this type needs, for the order and lease pages, before it has any routes.
+// craft (the fitted cabin) gives the cabin-crew count; leave it out for pilots only. Everything is an estimate: real crew follows the routes you actually fly.
+export function crewToRun(world, save, type, craft) {
+  const rules = world.personnel, { reserve, preview, hoursAWeek } = rules, mine = save.personnel, rating = ratingOfType(world, type.id);
+  const repHours = Math.min(preview.maxHours, Math.max(preview.minHours, flightHours(preview.tripShareOfRange * typeRange(world, type), type, world.flying)));
+  const weekHours = preview.hoursADay * WEEK.length, flightsAWeek = Math.max(1, Math.round(weekHours / repHours));
+  const pilotsPerFlight = pilotsOn(world, repHours), service = serviceOf(world, save), profile = service.profiles.find((p) => p.id === service.bands[bandAt(world.service, repHours)]);
+  const crewPerFlight = craft ? crewWith(world, craft, profile, repHours) : 0, factor = 1 + reserve.base;
+  const pilots = Math.ceil((weekHours * pilotsPerFlight * factor) / hoursAWeek), crew = craft ? Math.ceil((weekHours * crewPerFlight * factor) / hoursAWeek) : 0;
+  const training = courseFor(world, mine, rating);
+  return { rating, have: pilotsFor(mine, rating), training, pilotsPerFlight, crewPerFlight, pilots, crew, flightsAWeek, addedWeekly: Math.round(pilots * usualWeekly(world, 'pilots', rating) + crew * weeklyEach(world, mine, 'crew')) };
+}
 export const hotelFor = (world, save, n) => { const { nights } = world.personnel, home = airportOf(world, save.airline.home); return nights[airportOf(world, n.iata).country === home.country ? 'home' : 'abroad'] * n.people * world.economy.costTimes.crew; };
 export const hotelsWeekly = (world, save, away) => count(away.filter((n) => !isBase(save, n.iata)).map((n) => hotelFor(world, save, n)));
 
