@@ -146,6 +146,7 @@
 | Every other pair of new countries | No agreement was read, so rights-estimates.json answers, as before | Estimate |
 | seasons.json, climates europe and northern | Eurostat avia_paoc, EU passengers each month of 2024 and 2025, read 31 Dec 2026. The swing of `europe` is worked back from it; `northern` is half of that | europe worked out from published figures, northern an estimate |
 | seasons.json, holidays of the added countries | Chuseok 2027 and Orthodox Easter 2027: calendars quoted by a search service. Thanksgiving is the fourth Thursday of November. Who keeps which holiday, and the days around Golden Week, Obon, Nowruz and China's National Day, are from general knowledge | Dates known, lengths estimated. Missing: Diwali, Eid al-Adha, Chuseok 2028 and foreign school holidays |
+| international-airports.json, the 202 airports added 31 Dec 2026 | From general knowledge of which take overseas flights. Osaka Itami, São Paulo Congonhas and Tehran Mehrabad are left out because they only have flights inside their country. Each country’s main airport is its busiest one that takes overseas flights | To be checked |
 | founding.json areas, marketing.json regions | How the world is divided for the lists | Game design |
 | lounges.json | Building prices, rent, staff, food, wear, and what a lounge is worth to a passenger | Estimate and game design |
 | cargo.json | Hold sizes, weights, rates, how much freight there is and when it is booked. Set so freight earns about what the old $8 a passenger did | Estimate and game design |
