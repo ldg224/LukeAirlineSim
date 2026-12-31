@@ -57,11 +57,13 @@ function join(world, save, id, day, why = 'first-day', facts = {}) {
   own(save).airlines[id] = { since: day, cash: world.economy.startingCash, planes: [], routes: {}, last: 0, poor: 0 }; note(save, day, { airline: id, kind: 'started', because: { id: why, facts } });
 }
 // One that starts later finds aircraft that suit its home held for it, and takes the best of them.
-function arrive(world, save, id, day, why, facts) {
+export function arrive(world, save, id, day, why, facts) {
   join(world, save, id, day, why, facts); const held = bringBack(world, save, { airline: id, home: aboutAirline(world, id).home, day }), best = pickFrom(world, save, id, held, day) ?? held[0]; if (best) takeListed(world, save, { id: best.id, airline: id, day });
 }
+// Whether a real player it would share the sky with has its name or one of its codes.
+export const isNamed = (world, id) => { const x = world.airlines.airlines.find((a) => a.id === id); return (world.airlines.guests ?? []).some((g) => g.iata === x.iata || g.icao === x.icao || g.name.toLowerCase() === x.name.toLowerCase()); };
 // One that was let in later stays away when the player took its code.
-const notYet = (world, { airline, living: { airlines, gone } }) => airlinesIn(world).filter((x) => x.iata !== airline.iata && x.icao !== airline.icao).map((x) => x.id).filter((id) => !airlines[id] && !gone.some((x) => x.id === id));
+const notYet = (world, { airline, living: { airlines, gone } }) => airlinesIn(world).filter((x) => x.iata !== airline.iata && x.icao !== airline.icao).map((x) => x.id).filter((id) => !airlines[id] && !isNamed(world, id) && !gone.some((x) => x.id === id));
 // The first day: every airline near the player is there, with money and nothing else.
 // Another airline of the same player starts in the same world, as it is that day, without what is only the first one's. Aircraft that suit its home are held for it, as for everyone who starts.
 export function sameWorld(world, from, save) {
@@ -91,13 +93,15 @@ function reckon(world, save, day) {
   }
 }
 // It is gone: its aircraft are for sale in its colours, and its routes are free for everyone.
-function close(world, save, id, day, because) {
+export function close(world, save, id, day, because) {
   const { planes } = save.living.airlines[id], { returnsShare, returnsFrom, returnsUntil } = world.living.trouble, skies = skiesOf(world, save), roll = (what) => luck(world, save, `${id}:${day}:${what}`);
   for (const plane of planes) { if (plane.trips.length) place(world, skies, id, plane, -1); putUp(world, save, { aircraft: plane, airline: id, day, because: { id: 'closed', facts: { airline: id } } }); }
   delete save.living.airlines[id]; note(save, day, { airline: id, kind: 'closed', because: { ...because, facts: { aircraft: planes.length } } }); save.living.gone.push({ id, day, planes: planes.length, because, back: roll('returns') < returnsShare ? day + returnsFrom + Math.floor((returnsUntil - returnsFrom) * roll('back')) : null });
 }
+// One with more aircraft than it may have gives back the one that earns least, one a week.
+function slimDown(world, save, day) { const { most, airlines } = save.living; for (const [id, n] of Object.entries(most ?? {})) if (airlines[id]?.planes.length > n) letGo(world, save, id, [...airlines[id].planes].sort((a, b) => a.made - b.made)[0], day, { id: 'losing-money', facts: {} }); }
 // New owners start it again, from nothing.
-function comebacks(world, save, day) { const { gone } = save.living; for (const { id, day: since } of gone.filter((x) => x.back && x.back <= day)) { own(save).gone = save.living.gone.filter((x) => x.id !== id); arrive(world, save, id, day, 'new-owners', { since }); } }
+function comebacks(world, save, day) { const { gone } = save.living; for (const { id, day: since } of gone.filter((x) => x.back && x.back <= day && !isNamed(world, x.id))) { own(save).gone = save.living.gone.filter((x) => x.id !== id); arrive(world, save, id, day, 'new-owners', { since }); } }
 // The order of The Race: most aircraft, then most people.
 export const byStanding = (a, b) => b.aircraft - a.aircraft || b.people - a.people || (a.airline < b.airline ? -1 : 1);
 // Monday: last week's money for everyone, how full they flew, who came back to flying and the table.
@@ -139,7 +143,7 @@ function yourWeek(world, save, day) {
 export function liveDay(world, save, at, out) {
   const day = today(world, save, at), living = own(save); if (day <= living.day) return; living.day = day;
   if (inShared(save)) { if (isMonday(day) && day > living.began) sharedWeek(world, save, day); if (isMonday(day)) sellAgainWhere(world, save, day, out); return; }
-  if (isMonday(day) && day - living.began > 0) { newWeek(world, save, day); reckon(world, save, day); }
+  if (isMonday(day) && day - living.began > 0) { newWeek(world, save, day); reckon(world, save, day); slimDown(world, save, day); }
   newcomers(world, save, day); comebacks(world, save, day);
   for (const id of inTurn(world, save, day)) { const { sits, first } = sitsOn(world, save, id, day); if (sits) sitDown(world, save, id, day, first); }
   if (isMonday(day)) sellAgainWhere(world, save, day, out);
