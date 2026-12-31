@@ -31,11 +31,19 @@ function hasRoad({ roadCountries, noRoadToRestOfCountry }, a, b) {
   return roadCountries.includes(a.country) && (!island || (island.joinedToEachOther.includes(a.iata) && island.joinedToEachOther.includes(b.iata)));
 }
 
+// Whether the overseas routes of this airport's country were looked up. For the rest of the world they are assumed.
+const wasRead = (world, a) => world.overseasFlownToday.readFor.includes(a.country);
+// Overseas passengers a year at one airport, in thousands. Where only the total is known, an airport outside Australia is taken to have no flights at home if it is alone in its country.
+function overseasTraffic(world, a) {
+  const wide = byCode(world.airportTrafficWorld).get(a.iata), all = wide?.passengersAYear; if (wide?.internationalAYear !== undefined) return wide.internationalAYear / 1000;
+  return all === undefined || (wide.domesticAYear === undefined && wasRead(world, a)) ? 0 : (all - (wide.domesticAYear ?? 0)) / 1000;
+}
 // The guess for a pair of airports, before asking whether anyone flies it.
 function guessFor(world, a, b) {
   const rules = world.demand, km = distanceKm(a, b, world.astronomy), f = isAbroad(world, a, b) ? rules.overseas : rules, domestic = f === rules;
   const mining = [a, b].some((x) => byCode(world.airportTraffic).get(x.iata)?.mining);
   const times = domestic ? (hasRoad(rules, a, b) ? 1 / (1 + (rules.roadHalfKm / km) ** rules.roadPower) : 1) * (mining ? rules.miningTimes : 1) : [a, b].every((x) => f.asia.includes(x.country)) ? 1 : f.outsideAsiaTimes;
+  if (!domestic && [a, b].some((x) => !wasRead(world, x))) { const e = f.elsewhere; return 1000 * e.scale * (overseasTraffic(world, a) * overseasTraffic(world, b)) ** e.airportPower * km ** e.distancePower; }
   return 1000 * f.scale * (traffic(world, a, domestic) * traffic(world, b, domestic)) ** f.airportPower * km ** f.distancePower * times;
 }
 // Routes inside the country that airlines fly without published figures. What each airport's own total leaves after its published routes is shared out between them.
@@ -83,7 +91,7 @@ export function yearlyPassengers(world, a, b) {
   // Two airports for the same city.
   if (away && km < rules.abroadInside.tooCloseKm) return { people: 0, source: 'estimate', flown: false };
   // What is left inside a country is flights to its islands that have a country code of their own. They go by the formula alone.
-  const people = guessFor(world, a, b), flown = domestic ? a.country !== b.country && people > rules.assumedFlownAbove : Boolean(pairOf(world.overseasFlownToday, world.overseasFlownToday.pairs, a, b));
+  const people = guessFor(world, a, b), flown = domestic ? a.country !== b.country && people > rules.assumedFlownAbove : Boolean(pairOf(world.overseasFlownToday, world.overseasFlownToday.pairs, a, b)) || ([a, b].some((x) => !wasRead(world, x)) && people > world.overseasFlownToday.assumedAbove);
   return { people: people * (flown ? 1 : rules.notFlownTodayTimes), source: domestic ? 'estimate' : 'overseas', flown };
 }
 
