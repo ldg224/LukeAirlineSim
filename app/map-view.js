@@ -1,5 +1,6 @@
 // What every map does: moves, zooms to where you point, glides, and says what was pressed. What is drawn on top is up to the map itself (app/map.js and app/livemap.js), and what lies under it is app/map-ground.js.
 import { esc, icon } from './dom.js';
+import { roundOf } from './map-round.js';
 import { sharedGround } from './map-ground.js';
 
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n)), lessMotion = () => (calm ??= matchMedia('(prefers-reduced-motion: reduce)')).matches; let calm = null;
@@ -22,16 +23,20 @@ export function createView(host, { settings, label, small = false, whole, wholeN
   // The page's own colours and letters, read again when the look changes between light and dark.
   function look() { const css = getComputedStyle(host), said = {}, root = getComputedStyle(document.documentElement), read = (from, names) => Object.fromEntries(names.map((name) => [name, from.getPropertyValue(`--${name}`).trim()])); colours = { ...read(css, map.colours), font: css.fontFamily, value: (name) => (said[name] ??= css.getPropertyValue(`--${name}`).trim()) }; ground.colour(read(root, map.ground.colours)); unsure = true; draw(); }
 
-  const smallest = () => limits?.smallest ?? Math.max(view.width / map.widthPx, view.height / map.heightPx), round = (map.widthPx / (map.east - map.west)) * 360, zoomOf = (k) => Math.log2((k * round) / map.ground.tilePx), largest = () => (map.ground.tilePx * 2 ** map.ground.closest) / round;
+  const world = roundOf(map), smallest = () => limits?.smallest ?? Math.max(view.width / map.widthPx, view.height / map.heightPx), round = world.turn, zoomOf = (k) => Math.log2((k * round) / map.ground.tilePx), largest = () => (map.ground.tilePx * 2 ** map.ground.closest) / round;
   // Reading the page is slow, so while the map moves what lies over it is read a few times a second.
   let lies = null, readAt = 0; const covered = () => { const at = performance.now(); if (!lies || !(goal || trip || drift || dragged) || at - readAt > rules.labelMs) { lies = measure(); readAt = at; } return lies; };
   // What is covered can move past the map's edge, so the last of the map can still be seen beside it. slack is the same on the left, for when a list lies there.
   function held({ x, y, k = view.k }) {
     const halfW = view.width / k / 2, halfH = view.height / k / 2, { right, bottom } = covered(), within = (n, low, high) => (low > high ? (low + high) / 2 : clamp(n, low, high));
-    return { x: within(x, halfW - slack / k, map.widthPx - halfW + right / k), y: within(y, halfH, map.heightPx - halfH + bottom / k) };
+    return { x: world.whole ? x : within(x, halfW - slack / k, map.widthPx - halfW + right / k), y: within(y, halfH, map.heightPx - halfH + bottom / k) };
   }
-  const settle = () => { view.k = clamp(view.k, smallest(), largest()); Object.assign(view, held(view)); if (!covered().left) slack = 0; };
-  const screen = (p) => ({ x: view.width / 2 + (p.x - view.x) * view.k, y: view.height / 2 + (p.y - view.y) * view.k }), under = (px, py) => ({ x: view.x + (px - view.width / 2) / view.k, y: view.y + (py - view.height / 2) / view.k });
+  const settle = () => { view.k = clamp(view.k, smallest(), largest()); Object.assign(view, held(view)); view.x = world.within(view.x); if (!covered().left) slack = 0; };
+  // Where a point is on screen, moved round by so much. screen is for one place by itself, which shows where it is closest to the middle.
+  const lay = (p, by = 0) => ({ x: view.width / 2 + (p.x + by - view.x) * view.k, y: view.height / 2 + (p.y - view.y) * view.k }), screen = (p) => lay(p, world.near(p.x, view.x) - p.x);
+  // How far to move something between these two for each time it is in view, with so many pixels beyond the edges.
+  const copies = (low, high, beyond = 0) => { const half = (view.width / 2 + beyond) / view.k; return world.copies(low, high, view.x - half, view.x + half); };
+  const under = (px, py) => ({ x: view.x + (px - view.width / 2) / view.k, y: view.y + (py - view.height / 2) / view.k });
 
   // Nothing is asked for while the map is on the move, only once it has been still for a moment.
   const rest = () => { clearTimeout(quiet); quiet = setTimeout(() => ground.ask(), rules.askMs); };
@@ -69,7 +74,7 @@ export function createView(host, { settings, label, small = false, whole, wholeN
   }
   const closer = () => { const p = goal ? { x: goal.px, y: goal.py } : keep(); zoomBy(map.zoomStep, p?.x, p?.y); };
   function flyTo(to) {
-    goal = drift = null; const k = clamp(to.k ?? view.k, smallest(), largest()), end = { k, ...held({ x: to.x, y: to.y, k }) }, path = flight({ x: view.x, y: view.y, w: view.width / view.k }, { ...end, w: view.width / k });
+    goal = drift = null; const k = clamp(to.k ?? view.k, smallest(), largest()), end = { k, ...held({ x: world.near(to.x, view.x), y: to.y, k }) }, path = flight({ x: view.x, y: view.y, w: view.width / view.k }, { ...end, w: view.width / k });
     trip = { to: end, path, began: performance.now(), lasts: lessMotion() || to.now ? 0 : clamp(path.long * rules.glideMs, rules.glideLeastMs, rules.glideMostMs) }; draw();
   }
   // The first press, zoom or drag on a small map makes it answer to the wheel and one finger, until something else on the page is used.
@@ -124,7 +129,7 @@ export function createView(host, { settings, label, small = false, whole, wholeN
   }), looks = new MutationObserver(look); let sized = () => {};
   looks.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); document.fonts?.ready.then(() => draw()); ground.join(me);
   return {
-    view, screen, under, draw, covered, zoomBy, flyTo, stop, held, clampK: (k) => clamp(k, smallest(), largest()), smallest, buttons, pad,
+    view, screen, lay, copies, under, draw, covered, zoomBy, flyTo, stop, held, clampK: (k) => clamp(k, smallest(), largest()), smallest, buttons, pad,
     // Starts watching the size. sized(first) is told each time it changes, and moved() each time the map has.
     start(on) { sized = on.sized ?? sized; moved = on.moved ?? null; watcher.observe(host); },
     setSlack(px) { slack = px; }, setPhoto(on) { photo = on; unsure = true; draw(); }, hasPhoto: () => asPhoto, setLimits(next) { limits = next; },

@@ -32,8 +32,12 @@ export function createPainter({ style, outline, frame, newPath = () => new Path2
   // A square is { z, i, j } of the usual world map: 2 ** z squares across. px is how many dots it is drawn with, and dots how many of those make one pixel on screen.
   function ground(ctx, { z, i, j, px }, dots, colours) {
     const many = px * 2 ** z, k = frame.across * many, { fill, states, countries, wide } = style.coast; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = colours.sea; ctx.fillRect(0, 0, px, px);
-    ctx.setTransform(k, 0, 0, frame.down * many, frame.left * many - i * px, frame.top * many - j * px); ctx.fillStyle = colours[fill]; ctx.fill(coast.land); ctx.lineWidth = (wide * dots) / k;
-    for (const [name, colour] of [['states', states], ['countries', countries]]) { ctx.strokeStyle = colours[colour]; ctx.stroke(coast[name]); }
+    // The coastline goes once round the world from the map's own left edge, so a square past its end takes it from one turn before.
+    for (const turns of [0, -1]) {
+      const from = (frame.left + turns) * many - i * px; if (from > px || from + frame.wide * many < 0) continue;
+      ctx.setTransform(k, 0, 0, frame.down * many, from, frame.top * many - j * px); ctx.fillStyle = colours[fill]; ctx.fill(coast.land); ctx.lineWidth = (wide * dots) / k;
+      for (const [name, colour] of [['states', states], ['countries', countries]]) { ctx.strokeStyle = colours[colour]; ctx.stroke(coast[name]); }
+    }
   }
   function detail(ctx, { z, i, j, px }, dots, colours, piece, zoom) {
     // Closer in than the pieces go, a square is part of a piece.
