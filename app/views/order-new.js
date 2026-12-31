@@ -29,7 +29,7 @@ export function show(root, ctx, id) {
   const { world, save } = ctx, level = levelNow(world, save), canOrder = (t) => stillMade(t) && world.cabin.starts.some((s) => s.aircraft === t.id), types = typesNow(world).filter((t) => canOrder(t) || t.noLongerMade).map((t) => ({ ...t, rangeKm: typeRange(world, t), price: level === null ? marketOf(world, t.id).newPrice : newQuote(world, { type: t.id, count: 1, finance: 'buy', level }).each, canOrder: canOrder(t) }));
   const type = types.find((t) => t.canOrder && t.id === id); return type ? showType(root, ctx, type) : showList(root, ctx, types);
 }
-// "3 ready now, then 1 every 12 days"
+// "3 ready now, then 1 every 12 days". Each type has a line of its own with the maker, so a family never has one answer.
 function waitOf({ world, save, fmt, now }, type) {
   const ready = readyNow(world, save, type.id, now()), { days, gapDays } = deliveriesOf(world, save, type.id, 1, now()), every = `then 1 every ${gapDays < 1 ? fmt.count(gapDays * HOURS, 'hour', 'hours') : `${fmt.one(gapDays).replace(/\.0$/, '')} days`}`;
   return ready ? `${fmt.whole(ready)} ready now, ${every}` : `Next one ${fmt.date(days[0], ctxZone(world, save))}, ${every}`;
@@ -64,7 +64,7 @@ function showList(root, ctx, types) {
   const $ = (s) => root.querySelector(s);
   const drawMore = () => { $('#am-more').hidden = !asked.more; $('[data-more]').setAttribute('aria-expanded', asked.more); $('#am-more').innerHTML = `${Object.keys(spans).map(slide).join('')}${choose('gate', 'Must Fit a Gate', [['', 'Any Gate'], ...Object.entries(world.gates.sizes).map(([key, m]) => [key, `Size ${key}, wings up to ${fmt.m(m)}`])])}${choose('runway', 'Runway No Longer Than', [['', 'Any Runway'], ...rules.runwaysM.map((m) => [m, fmt.m(m)])])}${choose('maker', 'Maker', [['', 'Any Maker'], ...makers.map((x) => [x, x])])}${segment('Still Made', 'made', [['now', 'Made Now'], ['ended', 'No Longer Made'], ['all', 'Both']])}`; };
   const goTo = (t) => (t.canOrder ? `#order-new/${esc(t.id)}` : `#manufacturers/${esc(t.id)}`), fits = (t, r) => (t.no ? `<span class="bad">${esc(t.no)}</span>` : `<span class="good">${fmt.km(t.rangeKm - r.km)} to Spare</span>`), fuel = (t) => `${fmt.one(t.perSeat)} kg`, used = '<span class="dim">Used Only</span>';
-  const row = (t, r) => `<li class="${t.no ? 'is-out' : ''}"><a href="${goTo(t)}"><span class="am-name"><b>${esc(t.name)}</b><small>${fmt.whole(t.typicalSeats)} seats, up to ${fmt.whole(t.mostSeats)}</small>${r ? `<small>${fits(t, r)}</small>` : ''}</span>
+  const row = (t, r) => `<li class="${t.no ? 'is-out' : ''}"><a href="${goTo(t)}"><span class="am-name"><b>${esc(t.name)}</b><small>${fmt.whole(t.typicalSeats)} seats, up to ${fmt.whole(t.mostSeats)}</small>${t.canOrder ? `<small data-wait>${waitOf(ctx, t)}</small>` : ''}${r ? `<small>${fits(t, r)}</small>` : ''}</span>
       <span class="am-range"><span class="meter"><i style="--v:${t.rangeKm / farthest}"></i></span><small>${fmt.km(t.rangeKm)}</small></span><span class="am-runway"><b>${fmt.m(t.runwayM)}</b></span><span class="am-fuel"><b>${fuel(t)}</b></span>
       ${t.canOrder ? `<span class="am-money"><b>${fmt.money(t.rent)}</b><small class="am-unit">a week</small></span><span class="am-money"><b>${fmt.money(t.price)}</b></span>` : `<span class="am-money">${used}</span><span class="am-money"><small>Made until ${t.noLongerMade}</small></span>`}</a></li>`;
   // What the columns are, said once above the rows. On a phone each row says it for itself.
@@ -88,7 +88,7 @@ function showList(root, ctx, types) {
     // In family order each family is together under its picture. In any other order it is one plain list.
     const groups = asked.sort === 'family' ? [...new Set(list.map((t) => t.family))].map((f) => list.filter((t) => t.family === f)) : list.length ? [list] : [];
     $('[data-list]').innerHTML = !list.length ? '<section class="card"><p class="empty am-none"><b>No Aircraft Match</b>Take off a filter, or press Clear All.</p></section>' : look === 'table' ? table(list, r) : look === 'chart' ? chart(list, r) : groups.map((some) => { const fresh = some.find((t) => t.canOrder);
-      return `<section class="card am-family"><header class="am-heads ${asked.sort === 'family' ? 'is-family' : ''}">${asked.sort === 'family' ? `<div>${pictureOfType(world, (fresh ?? some[0]).id)}<div><h2>${esc(some[0].family)}</h2><p>${esc(some[0].maker)}</p><p>${fresh ? waitOf(ctx, fresh) : 'No longer made'}</p></div></div>` : '<span>Aircraft</span>'}${heads}</header><ul>${some.map((t) => row(t, r)).join('')}</ul></section>`; }).join('');
+      return `<section class="card am-family"><header class="am-heads ${asked.sort === 'family' ? 'is-family' : ''}">${asked.sort === 'family' ? `<div>${pictureOfType(world, (fresh ?? some[0]).id)}<div><h2>${esc(some[0].family)}</h2><p>${esc(some[0].maker)}</p>${fresh ? '' : '<p>No longer made</p>'}</div></div>` : '<span>Aircraft</span>'}${heads}</header><ul>${some.map((t) => row(t, r)).join('')}</ul></section>`; }).join('');
   }
   const setPort = (key, iata) => { asked[key] = iata; $(`#am-${key}`).value = iata ? placeName(portOf(iata)) : ''; }, onClick = (e) => {
     const b = e.target.closest('button'); if (!b) return; const { set, to } = b.dataset;
