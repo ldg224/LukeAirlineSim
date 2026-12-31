@@ -40,7 +40,7 @@ test('a player who has its name or a code keeps it: that one stays away until it
   const first = alone(2), { card } = first.cards[0], cards = [cardFrom('p1', flying('First Air', card.iata, 'FST', 'MEL', 'SYD'))], away = runComputers(base, first.state, cards, START + 8 * DAY); assert.equal(away.cards[0].card, null); assert.ok(away.cards.slice(1).every((x) => x.card));
   assert.ok(weeks(8, [], sent(away.state), START + 9 * DAY).cards[0].card);
 });
-test('one whose home moves starts again there, and stays put while its airport isn’t in the game', () => {
+test('one whose home moves starts again there, and stays put while there are no routes from it', () => {
   const [a, b] = rules.airlines, there = { ...base, computerAirlines: { ...rules, airlines: rules.airlines.map((x) => (x === a ? { ...x, home: 'PER', nations: ['AU'], bases: ['PER', 'ADL', 'XXX'], why: 'Moved.' } : x === b ? { ...x, home: 'XXX', nations: ['AU'], bases: ['XXX'], why: 'Never.' } : x)) } };
   const was = alone(2), now = runComputers(there, was.state, [], START + 8 * DAY), [moved, stays] = now.cards; assert.equal(moved.card.home, 'PER'); assert.equal(moved.card.why, 'Moved.'); assert.notEqual(moved.id, was.cards[0].id); assert.equal(stays.id, was.cards[1].id); assert.equal(stays.card.home, was.cards[1].card.home);
   const later = runComputers(there, sent(now.state), [], START + 22 * DAY).cards[0].card; assert.ok(Object.keys(later.routes).some((x) => x.includes('PER'))); assert.ok(flights(later.planes));
