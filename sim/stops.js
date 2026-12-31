@@ -1,4 +1,5 @@
 // The quickest way for an empty aircraft to reach an airport, landing for fuel where it is further than it can fly in one go.
+import { airportOf } from './demand.js';
 import { distanceKm, flightHours } from './geo.js';
 import { emptyKm } from './payload.js';
 
@@ -7,10 +8,11 @@ const known = new WeakMap(), inside = (store, key, make) => { if (!store.has(key
 export function wayThere(world, plan, from, to, fits) { return inside(inside(known, plan, () => new Map()), `${from}-${to}`, () => find(world, plan.craft, from, to, fits, plan.ground)); }
 
 function find(world, craft, from, to, fits, ground) {
-  const spots = new Map(world.airports.filter((a) => a.iata === from || fits(a, craft)).map((a) => [a.iata, a])), end = spots.get(to); if (from === to || !end) return null;
-  const km = (a, b) => distanceKm(a, b, world.astronomy), hours = (d) => flightHours(d, craft, world.flying), start = spots.get(from), onGround = ground({ from, to }, { from: to, to: from }).minutes / 60, reach = emptyKm(world, craft);
+  const start = airportOf(world, from), end = airportOf(world, to); if (from === to || !end || !fits(end, craft)) return null;
+  const km = (a, b) => distanceKm(a, b, world.astronomy), hours = (d) => flightHours(d, craft, world.flying), onGround = ground({ from, to }, { from: to, to: from }).minutes / 60, reach = emptyKm(world, craft);
   // Nothing is quicker than going there in one go.
   if (km(start, end) <= reach) return [from, to];
+  const spots = new Map(world.airports.filter((a) => a === start || fits(a, craft)).map((a) => [a.iata, a]));
   // Always goes on from the airport with the best chance of being on the quickest way: the hours so far, and the least it could still take from there.
   const still = (a) => { const left = km(a, end); return Math.max(1, Math.ceil(left / reach)) * world.flying.groundAndClimbHours + left / craft.cruiseKmh; }, open = new Map([[from, { a: start, so: 0, all: still(start), before: null }]]), done = new Map();
   while (open.size) {

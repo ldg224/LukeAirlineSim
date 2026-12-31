@@ -22,7 +22,9 @@ function lookUp(world) {
   // Domestic and overseas counts are kept apart in one file and together in the other, so the larger is the better guide.
   const people = new Map();
   for (const a of [...world.airportTraffic.airports, ...world.airportTrafficWorld.airports]) people.set(a.iata, Math.max(people.get(a.iata) ?? 0, a.passengersAYear ?? 0));
-  const found = { country, airports, open, takesOverseas: new Set(open.map((a) => a.iata)), flown, people, allowances: new Map() };
+  // The first agreement or limit found between two countries counts, so they are read from the last to the first.
+  const agreed = new Map([...world.rights.openAgreements].reverse().flatMap((g) => g.members.flatMap((x) => g.members.map((y) => [`${x}-${y}`, g])))), limited = new Map([...world.rights.limits].reverse().map((l) => [`${l.home}-${l.to}`, l]));
+  const found = { agreed, limited, country, airports, open, takesOverseas: new Set(open.map((a) => a.iata)), flown, people, allowances: new Map() };
   sorted.set(world, found);
   return found;
 }
@@ -64,7 +66,7 @@ function allowance(world, home, to) {
 
 // What the airline may fly between two airports. In a limit, from and abroad list the airports sharing it at each end; an empty list means all of them.
 export function limitFor(world, homeCountry, from, to) {
-  const { country, takesOverseas } = lookUp(world), { sameCountry, singleMarket, openAgreements, limits } = world.rights;
+  const { country, takesOverseas, agreed, limited } = lookUp(world), { sameCountry, singleMarket } = world.rights;
   const home = country(homeCountry), [a, b] = [from, to].map((x) => country(x.country));
   // Some places are one country for flying rights, though each has its own agreements with everyone else.
   const own = [home, ...sameCountry.filter((g) => g.includes(home)).flat()], isOwn = (c) => own.includes(c);
@@ -74,9 +76,9 @@ export function limitFor(world, homeCountry, from, to) {
   if (isOwn(a) && isOwn(b)) return { allowed: true, unlimited: true, why: 'same-country', id: home };
   if (market) return { allowed: true, unlimited: true, why: 'single-market', id: market.join('-') };
   const [near, far] = isOwn(a) ? [from, to] : [to, from], [h, t] = isOwn(a) ? [a, b] : [b, a];
-  const limit = limits.find((l) => l.home === h && l.to === t);
+  const limit = limited.get(`${h}-${t}`);
   if (limit) return listedLimit(world, limit, near, far);
-  const agreement = openAgreements.find((g) => both(g.members, h, t));
+  const agreement = agreed.get(`${h}-${t}`);
   return agreement ? { allowed: true, unlimited: true, why: 'open-agreement', id: agreement.id } : allowance(world, h, t);
 }
 
