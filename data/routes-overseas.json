@@ -402,6 +402,11 @@
   {"between": ["SIN", "TPE"], "passengersAYear": 1994149, "year": "2025", "source": "wiki-airport"},
   {"between": ["SYD", "TPE"], "passengersAYear": 132623, "year": "2025", "source": "bitre-2025"},
   {"between": ["SYD", "XMN"], "passengersAYear": 149999, "year": "2025", "source": "bitre-2025"},
-  {"between": ["SYD", "YVR"], "passengersAYear": 228166, "year": "2025", "source": "bitre-2025"}
+  {"between": ["SYD", "YVR"], "passengersAYear": 228166, "year": "2025", "source": "bitre-2025"},
+  {"between": ["FLL", "YYZ"], "passengersAYear": 673033, "year": "2026", "source": "wiki-airport"},
+  {"between": ["GDL", "LAX"], "passengersAYear": 1048372, "year": "2026", "source": "wiki-airport"},
+  {"between": ["JFK", "SDQ"], "passengersAYear": 910993, "year": "2026", "source": "wiki-airport"},
+  {"between": ["JFK", "STI"], "passengersAYear": 1016737, "year": "2026", "source": "wiki-airport"},
+  {"between": ["MIA", "SDQ"], "passengersAYear": 614011, "year": "2026", "source": "wiki-airport"}
 ]
 }

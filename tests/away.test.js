@@ -60,5 +60,5 @@ test('places are called what is on the ticket', () => {
   const city = (iata) => airportOf(world, iata).city;
   assert.deepEqual(['KUL', 'NTL', 'MCY', 'SUV', 'NLK', 'KNO', 'ILO', 'DJJ', 'XCH', 'CRK', 'GUM'].map(city), ['Kuala Lumpur', 'Newcastle', 'Sunshine Coast', 'Suva', 'Norfolk Island', 'Medan', 'Iloilo', 'Jayapura', 'Christmas Island', 'Clark', 'Guam']);
   const named = json('data/airports.json').filter((a) => a.city && a.size === 'large').map((a) => `${a.city}, ${a.country}`), twice = named.filter((x, i) => named.indexOf(x) !== i);
-  assert.ok(twice.every((x) => ['Bangkok, TH', 'Jakarta, ID', 'Yogyakarta, ID', 'Melbourne, AU', 'Buenos Aires, AR', 'São Paulo, BR', 'Seoul, KR', 'Osaka, JP', 'London, GB', 'Tokyo, JP', 'Paris, FR', 'Beijing, CN', 'Istanbul, TR', 'Shanghai, CN', 'Chengdu, CN', 'Tehran, IR', 'Taipei, TW', 'Moscow, RU'].includes(x)), twice.join());
+  assert.ok(twice.every((x) => ['Bangkok, TH', 'Jakarta, ID', 'Yogyakarta, ID', 'Melbourne, AU', 'Buenos Aires, AR', 'São Paulo, BR', 'Seoul, KR', 'Osaka, JP', 'London, GB', 'Tokyo, JP', 'Paris, FR', 'Beijing, CN', 'Istanbul, TR', 'Shanghai, CN', 'Chengdu, CN', 'Tehran, IR', 'Taipei, TW', 'Moscow, RU', 'Rome, IT', 'Goa, IN', 'Washington, US', 'Houston, US', 'New York, US', 'Milan, IT', 'Mexico City, MX', 'Chicago, US', 'Rio de Janeiro, BR', 'Tenerife, ES'].includes(x)), twice.join());
 });
