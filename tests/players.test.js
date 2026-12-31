@@ -132,3 +132,10 @@ test('a result that never went up counts for nobody once its round has closed, i
   const me = { id: 'a-1', sent: {} }, start = FIRST + HOUR, s = flying('One Air', 'O1', 'ONE', 'MEL', 'SYD'), w = worldFor(base, metBy(base, s, [], me)), alone = act(s, start, w, 'living', (_, copy, out) => meet(w, copy, out, [], me)).save, monday = FIRST + W * DAY + 14 * HOUR;
   assert.equal(roundsOf(base, fly(alone, monday), { number: 1 }).length, 1); assert.equal(roundsOf(base, fly(alone, monday + 4 * DAY), { number: 1 }).length, 0);
 });
+test('another player\'s flights that are too far are gone once they have stopped, even if that player never opened the game since', () => {
+  const a = begin('First Air', 'F1', 'FST', 'MEL'), b = flying('Second Air', 'S1', 'SEC', 'SYD', 'MEL', 80), raw = JSON.parse(JSON.stringify({ ...cardOf(worldFor(base, b), b, FIRST + HOUR), sent: stamps(b, FIRST + HOUR) })), type = raw.planes[0].type; assert.ok(raw.planes[0].legs.length && type.startsWith('a220'));
+  for (const p of raw.planes) for (const x of p.legs) { x.from = x.from === 'MEL' ? 'SIN' : x.from; x.to = x.to === 'MEL' ? 'SIN' : x.to; } delete raw.turns; raw.routes = Object.fromEntries(Object.entries(raw.routes).map(([, r]) => ['SIN-SYD', r]));
+  const on = (day) => { const world = { ...base, rangeRules: { ...base.rangeRules, stops: { ...base.rangeRules.stops, stopsFrom: day } } }, card = readCard(world, idFor('p1', b), JSON.parse(JSON.stringify(raw))), me = { id: idFor('p0', a), stamp: 'x' }, there = worldFor(world, metBy(world, a, [card], me)); const done = act(a, a.advancedTo, there, 'living', (_, copy, out) => meet(there, copy, out, [card], me)); assert.equal(done.problem, undefined); return done.save.living.airlines[card.id]; };
+  const day = (n) => new Date((a.living.day + n) * DAY).toISOString().slice(0, 10), before = on(day(1)), after = on(day(0)), never = on('');
+  for (const x of [before, never]) { assert.ok(x.planes[0].legs.length); assert.ok(x.routes['SIN-SYD'].flights > 0); } assert.equal(after.planes.length, before.planes.length); assert.equal(after.planes[0].legs.length, 0); assert.equal(after.routes['SIN-SYD'], undefined);
+});

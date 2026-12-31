@@ -2,6 +2,7 @@
 // saves() gives every airline of the player, met(cards) is told whenever others' cards have come, lostGates which gates turned out to be somebody else's, and all are main.js's. A look or a card that fails is tried again later: the game goes on without it.
 import { cardOf, idFor, readCard } from '../../sim/players.js';
 import { worldFor } from '../../sim/faces.js';
+import { hasStopped } from '../../sim/range.js';
 import { DAY, MINUTE } from '../../sim/clock.js';
 import { makeClaims } from './claims.js';
 import { makeNames } from './names.js';
@@ -17,7 +18,7 @@ export function makePlayers({ world, cloud, now, saves, met, lostGates, cardArt 
   // What its results said when they first went up. They stay as they were then, on the card and on the player's own ladder, so that everybody's is the same.
   const toldOf = (id) => Object.fromEntries((mine().find((c) => c.id === id)?.rounds ?? []).map(({ season, round, people, values }) => [`${season}.${round}`, { people, values }]));
   // What one of the player's airlines should know: others' cards, and the player's own others.
-  function forSave(save) { const id = idFor(uid(), save), others = [...all].filter(([player]) => player !== uid()).flatMap(([, x]) => x.cards); return { others, me: { id, sent: sentOf(id), told: toldOf(id), kin: mine().filter((c) => c.id !== id), taken: claims.others(id), stamp: `${[...all].map(([player, { at }]) => `${player}${at}`).sort().join(' ')} ${Math.floor(save.advancedTo / DAY)} ${claims.stamp(id)}` } }; }
+  function forSave(save) { const id = idFor(uid(), save), others = [...all].filter(([player]) => player !== uid()).flatMap(([, x]) => x.cards); return { others, me: { id, sent: sentOf(id), told: toldOf(id), kin: mine().filter((c) => c.id !== id), taken: claims.others(id), stamp: `${[...all].map(([player, { at }]) => `${player}${at}`).sort().join(' ')} ${Math.floor(save.advancedTo / DAY)} ${claims.stamp(id)}${hasStopped(world, save.living?.day) ? ' far' : ''}` } }; }
   // One that fails doesn't stop the other.
   const lookAtClaims = async (whole) => { checked = now(); try { await claims.look(whole); } catch (error) { quiet(error); } };
   // met is told every time: a new day changes the Used Market though nobody sent anything, and it does nothing when all is as it was.

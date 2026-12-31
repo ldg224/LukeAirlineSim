@@ -4,6 +4,7 @@ import { createLiveMap } from '../livemap.js';
 import { closingCard, movesCard, tableCard } from '../race.js';
 import { waitingCard } from '../wish.js';
 import { isLiving } from '../../sim/living.js';
+import { farWarning } from '../far-flights.js';
 import { readText, writeText } from '../store.js';
 import { airportWeekly } from '../../sim/costs.js';
 import { billsDue, carries } from '../../sim/live.js';
@@ -29,7 +30,7 @@ export function show(root, ctx) {
   const flights = block('Flights', '<span class="booked" data-booked></span>', '<div class="board"></div><dl class="day-facts" data-day></dl>'), live = block('<a class="to-map" href="#flight-map" aria-label="Live Map, Opens the Flight Map">Live Map</a>', `<span class="map-go" aria-hidden="true">Open${icon('chevron-right')}</span>`, '<div class="live-map"></div>'), bills = block(`Bills, Next ${fmt.whole(ui.lookAheadDays)} Days`, '<span data-owed></span>', '<div data-bills></div>');
   // Bands swept back like a tail fin, one behind another.
   const bands = `<svg class="bands" viewBox="0 0 900 240" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path class="is-1" d="M250 240 338 150Q352 135 373 135H508Q529 135 542 119L640 0H900V240Z"/><path class="is-2" d="M420 240 620 0H900V240Z"/><path class="is-3" d="M590 240 790 0H900V240Z"/><path class="is-4" d="M735 240 900 42V240Z"/></svg>`;
-  root.innerHTML = `<div class="page home"><h1 class="only-read">Dashboard</h1><section class="hello">${bands}<p class="hello-name">${save.fleet.length ? 'Welcome Back,' : 'Welcome,'}<b>${esc(save.airline.name)}.</b></p><p data-now></p></section>${checklist}<dl class="figures"></dl>${problems}${isLiving(save) ? '<div class="soon" data-soon hidden><section class="card" data-waiting hidden></section><section class="card" data-closing hidden></section></div><div class="split race" data-race><section class="card"></section><section class="card"></section></div>' : ''}
+  root.innerHTML = `<div class="page home"><h1 class="only-read">Dashboard</h1><section class="hello">${bands}<p class="hello-name">${save.fleet.length ? 'Welcome Back,' : 'Welcome,'}<b>${esc(save.airline.name)}.</b></p><p data-now></p></section>${farWarning(ctx)}${checklist}<dl class="figures"></dl>${problems}${isLiving(save) ? '<div class="soon" data-soon hidden><section class="card" data-waiting hidden></section><section class="card" data-closing hidden></section></div><div class="split race" data-race><section class="card"></section><section class="card"></section></div>' : ''}
     <div class="split live">${live}${flights}</div>${save.flights.length ? `<div class="split">${profit}${bills}</div>` : ''}</div>`;
   const $ = (s) => root.querySelector(s), empty = (title, text) => `<p class="empty"><b>${title}</b>${text}</p>`;
   const map = createLiveMap($('.live-map'), world, { open: '#flight-map' });

@@ -2,6 +2,7 @@
 // The rule is Breguet's: the distance flown goes with the logarithm of the weight at take-off over the weight without fuel. The figures are in data/range-rules.json.
 import { find } from './cabin.js';
 import { personWeight } from './weight.js';
+import { DAY } from './clock.js';
 
 const typeOf = (world, craft) => find(world.aircraftTypes.types, craft.type);
 // The distance it could also fly on the fuel it keeps back: on to another airport, then circling there.
@@ -42,4 +43,13 @@ const known = new WeakMap();
 export function typeRange(world, type, seats = type.typicalSeats) {
   if (!known.has(world)) known.set(world, new Map()); const all = known.get(world), key = `${type.id} ${seats}`;
   if (!all.has(key)) all.set(key, rangeOf(world, { type: type.id, seats, fuelKgPerKm: type.fuelKgPerKm })); return all.get(key);
+}
+
+// The day flights planned under the older, longer ranges stop (stops in data/range-rules.json), or null when they never do. Days are counted as in clock.js.
+export const stopDay = ({ rangeRules: { stops } }) => (stops.stopsFrom ? Date.parse(stops.stopsFrom) / DAY : null);
+export const hasStopped = (world, day) => stopDay(world) !== null && day >= stopDay(world);
+// The farthest an aircraft of another player could go. Its card doesn't say if it has winglets or extra tanks, so it has the best it could have.
+export function farthestOf(world, craft) {
+  const { winglets, tanks } = world.equipment, most = tanks.types[craft.type]?.most ?? 0, burn = 1 - (winglets.types[craft.type]?.saves ?? 0);
+  return Math.max(...Array.from({ length: most + 1 }, (_, n) => rangeOf(world, { ...craft, tanks: n, fuelKgPerKm: craft.fuelKgPerKm * burn * (1 + n * tanks.burns) })));
 }

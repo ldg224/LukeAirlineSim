@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { world } from './load.js';
 import { craftOf, typeFacts } from '../sim/fleet.js';
 import { emptyKm, kmWith, loadFor, peopleLoad, rangeOf, typeRange } from '../sim/range.js';
-import { advance, startWeek } from '../sim/live.js';
+import { advance, farFlights, startWeek } from '../sim/live.js';
 import { weekProblems } from '../sim/routes.js';
 import { DAY } from '../sim/clock.js';
 import { airline, week } from './made-up.js';
 import { isUsableSave } from '../sim/airline.js';
 import { distanceKm } from '../sim/geo.js';
-import { airportOf } from '../sim/demand.js';
+import { airportOf, routeId } from '../sim/demand.js';
 
 const { types } = world.aircraftTypes, one = (id, more = {}) => ({ ...typeFacts(world, id), ...more }), km = (a, b) => distanceKm(airportOf(world, a), airportOf(world, b), world.astronomy);
 test('every type weighs less than it can take off with, and really goes a bit less far than its maker says', () => {
@@ -38,12 +38,13 @@ test('ranges fit the flights airlines really make', () => {
   for (const [type, seats, far] of [['b737-800', 174, km('SYD', 'PER')], ['a320-200', 180, km('PER', 'SIN')], ['a330-200', 246, 11150], ['b787-9', 236, 14500]]) { const goes = typeRange(world, types.find((t) => t.id === type), seats); assert.ok(goes > far * 0.97, `${type} ${goes}`); }
 });
 
-// What an airline that planned its flights under the older, longer ranges meets: they carry on, stop on the Monday, and the rest of its week stays.
+// What an airline that planned its flights under the older, longer ranges meets: they carry on, stop on the day set, and the rest of its week stays.
 const older = { ...world, rangeRules: { ...world.rangeRules, headwindKmh: 0, spareShare: 0, alternateKm: { ...world.rangeRules.alternateKm, narrow: 0 }, holdHours: 0, stops: { ...world.rangeRules.stops, stopsFrom: '' } } }, stops = Date.parse(world.rangeRules.stops.stopsFrom);
-test('flights that are too far carry on until the Monday, then stop, and everyone who had booked is looked after for free', () => {
-  assert.equal(new Date(stops).getUTCDay(), 1); const now = stops - 3 * DAY, save = airline('SIN', ['a220-asp'], now), far = save.fleet[0], craft = craftOf(older, far), to = world.airports.map((a) => a.iata).filter((x) => x !== 'SIN' && airportOf(world, x).runways.some((r) => r.lengthM >= craft.runwayM)).find((x) => km('SIN', x) > craftOf(world, far).rangeKm + 50 && km('SIN', x) < craft.rangeKm && !weekProblems(older, save, week(save, 1, 'SIN', x, now), now).length); assert.ok(to);
+test('flights that are too far carry on until their day, then stop, and everyone who had booked is looked after for free', () => {
+  const now = stops - 3 * DAY, save = airline('SIN', ['a220-asp'], now), far = save.fleet[0], craft = craftOf(older, far), to = world.airports.map((a) => a.iata).filter((x) => x !== 'SIN' && airportOf(world, x).runways.some((r) => r.lengthM >= craft.runwayM)).find((x) => km('SIN', x) > craftOf(world, far).rangeKm + 50 && km('SIN', x) < craft.rangeKm && !weekProblems(older, save, week(save, 1, 'SIN', x, now), now).length); assert.ok(to);
   const begun = startWeek(save, week(save, 1, 'SIN', to, now), now, older).save; assert.equal(begun.timetables.length, 1); assert.equal(weekProblems(world, begun, week(save, 1, 'SIN', to, now), now)[0].kind, 'range');
-  const before = advance(begun, stops - DAY, world); assert.equal(before.timetables.length, 1); assert.ok(!before.notes.some((n) => n.kind === 'too-far'));
+  const [warned, ...others] = farFlights(world, begun); assert.equal(others.length, 0); assert.equal(warned.route, routeId('SIN', to)); assert.ok(warned.over > 0); assert.equal(farFlights(older, begun).length, 0);
+  const before = advance(begun, warned.at - 1, world); assert.equal(advance(begun, warned.at + 60000, world).timetables.length, 0); assert.ok(!advance(begun, warned.at + 60000, world).flights.some((f) => f.seats && !f.left)); assert.equal(before.timetables.length, 1); assert.ok(!before.notes.some((n) => n.kind === 'too-far'));
   const after = advance(begun, stops + 10 * DAY, world), [note, ...more] = after.notes.filter((n) => n.kind === 'too-far'); assert.equal(more.length, 0); assert.equal(note.aircraft, 1); assert.ok(note.over > 0);
   assert.equal(after.timetables.length, 0); assert.ok(!after.flights.some((f) => f.seats && !f.left)); assert.ok(after.cancelled.length || after.notes.some((n) => n.kind === 'cancelled') || !before.flights.some((f) => f.sold && !f.left)); assert.ok(isUsableSave(JSON.parse(JSON.stringify(after)), 1, world));
   // The same whether it was open all along or closed for the whole time.

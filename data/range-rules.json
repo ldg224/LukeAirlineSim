@@ -2,6 +2,6 @@
  "about": "How far an aircraft really goes, worked out from its weights and fuel. Its maker's range says how far each kilogram of fuel takes it: that range is flown in still air with makerPersonKg for each person with their bags. An airline has to allow for more. It keeps fuel to go on to another airport (alternateKm, by the kind of aircraft) and to circle for holdHours. It adds spareShare of the trip, and it has to get there against a wind of headwindKmh.",
  "makerPersonKg": 100, "holdHours": 0.5, "spareShare": 0.05, "headwindKmh": 50,
  "alternateKm": {"turboprop": 185, "regional": 370, "narrow": 370, "wide": 370},
- "stops": {"about": "Flights planned under the older, longer ranges carry on until this Monday, then stop. perPassenger is what looking after each person who had booked costs, in Australian dollars. Leave stopsFrom empty to let them carry on for good", "stopsFrom": "2027-01-04", "why": "Too Far for the Aircraft", "perPassenger": 0},
+ "stops": {"about": "Flights planned under the older, longer ranges carry on until midnight at home before this day, then stop (the user, 31 December 2026). perPassenger is what looking after each person who had booked costs, in Australian dollars. Leave stopsFrom empty to let them carry on for good", "stopsFrom": "2027-01-01", "why": "Too Far for the Aircraft", "perPassenger": 0},
  "estimate": ["makerPersonKg", "headwindKmh", "alternateKm"]
 }

@@ -18,7 +18,8 @@ import { isColour, isDrawing, isPainting, wearsToTell } from './systems/brand.js
 import { brandsToTell } from './regional-brands.js';
 import { loungeFacts, tiersOf } from './lounges.js';
 import { checkFounding } from './airline.js';
-import { carries, planFor } from './live.js';
+import { carries, marketOf, planFor } from './live.js';
+import { farthestOf, hasStopped } from './range.js';
 import { freighterOf } from './freighters.js';
 import { flightsOn, refMonday } from './timetable.js';
 import { resultsToSend } from './ladder.js';
@@ -233,6 +234,20 @@ function lastHolders(save, cards) {
   const last = new Map(), hold = (p) => { if (p.dealt > (last.get(p.registration) ?? 0)) last.set(p.registration, p.dealt); }; for (const p of [...save.fleet, ...cards.flatMap((c) => [...c.planes, ...c.freight])]) hold(p); if (!last.size) return cards;
   const has = (p) => (p.dealt ?? 0) >= (last.get(p.registration) ?? 0); return cards.map((c) => (c.planes.every(has) ? c : { ...c, planes: c.planes.filter(has) }));
 }
+// Leaves out the flights an aircraft can't reach, once they have stopped: the player they belong to may not have opened the game since.
+function inReach(world, cards) {
+  return cards.map((c) => {
+    const off = new Set(), less = new Map(), planes = c.planes.map((p) => {
+      if (!p.legs.length && !p.next) return p; const kind = kindOf(world, p), far = farthestOf(world, { ...kind.craft, type: p.type }), fits = (x) => marketOf(world, x.from, x.to).km <= far; if (p.legs.every(fits) && (p.next ?? []).every((x) => x.legs.every(fits))) return p;
+      for (const x of p.legs) if (!fits(x)) { off.add(x.n); const id = routeId(x.from, x.to), n = x.days.length - (x.hired?.days.length ?? 0), was = less.get(id) ?? { flights: 0, seats: 0 }; less.set(id, { flights: was.flights + n, seats: was.seats + n * (x.seats ?? kind.seats) }); }
+      return { ...p, legs: p.legs.filter(fits), ...(p.next && { next: p.next.map((x) => ({ ...x, legs: x.legs.filter(fits) })) }) };
+    });
+    if (planes.every((p, i) => p === c.planes[i])) return c;
+    const routes = Object.fromEntries(Object.entries(c.routes).flatMap(([id, r]) => { const x = less.get(id); if (!x) return [[id, r]]; const flights = r.flights - x.flights; return flights > 0 ? [[id, { ...r, flights, seats: Math.max(0, r.seats - x.seats), pull: (r.pull * flights) / r.flights }]] : []; }));
+    return { ...c, planes, routes, ...(c.turns && { turns: c.turns.filter((x) => !off.has(x.n) && !off.has(x.next)) }) };
+  });
+}
+
 // ---- Meeting them ----
 // Puts the airlines of the cards in the world, as they are now, and says what changed: the routes they opened and left, who started and who is gone. cards are what readCard gave, stamp is their version, and mine is when the player's own rounds went up.
 // me is { id, sent, kin }: what this airline is called on its own card, and the cards of the player's other airlines, which are on the ladder too. They compete by sim/systems/sisters.js, so they are kept apart. taken are the used aircraft others have.
@@ -240,7 +255,7 @@ function lastHolders(save, cards) {
 export function meet(world, save, out, raw, { id: me, sent = {}, told = {}, kin = [], taken, stamp } = {}) {
   // A new object, because what was worked out from the old one is kept by it.
   const signed = new Set((save.agreements?.list ?? []).filter((a) => a.state === 'signed').map((a) => a.ref)), hired = new Map(); for (const [key, c] of normalWeek(world, save, weeksOf(save), { from: save.living.day })) { const [id, n] = key.split(' ').map(Number), leg = save.timetables.find((t) => t.aircraft === id).legs.find((x) => x.n === n), on = hireKey(c.ref, routeId(leg.from, leg.to)), x = hired.get(on) ?? hired.set(on, { flights: 0, seats: 0 }).get(on), plane = save.fleet.find((p) => key.startsWith(`${p.id} `)); x.flights += 1; x.seats += craftOf(world, plane).seats; x.plane = lookOf(world, plane); }
-  const cards = joinHired(world, lastHolders(save, raw), me, signed, hired);
+  const cards = joinHired(world, lastHolders(save, hasStopped(world, save.living.day) ? inReach(world, raw) : raw), me, signed, hired);
   const living = save.living = structuredClone(save.living), { day } = living, here = new Map(cards.map((c) => [c.id, c])), yours = new Set(openRoutes(save).map((r) => r.id)), touched = new Set(), first = !living.met, tell = (kind, airline, more = {}) => living.moves.push({ day, airline, kind, ...more });
   const next = { ...living.airlines }, gone = { ...living.past }; living.met = true;
   const looked = hiredLook(world, save), flying = (a, id) => a?.routes[id], differs = (a, b) => ['fare', 'flights', 'seats', 'pull'].some((key) => a?.[key] !== b?.[key]);

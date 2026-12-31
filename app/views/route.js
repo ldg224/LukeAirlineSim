@@ -1,6 +1,7 @@
 // One route. Before it is opened: what there is to win and a button to open it. Once open: the demand left, every flight on it,
 // New Flight with the aircraft's week, the fares, and who else flies it.
 import { esc, icon, pill, placeName } from '../dom.js';
+import { farWarning } from '../far-flights.js';
 import { named } from '../tail.js';
 import { createLiveMap } from '../livemap.js';
 import { refused } from '../week.js';
@@ -33,7 +34,7 @@ export function showRoute(root, ctx, id) {
   const waiting = unsaved(ctx, `fares ${key}`), left = open && waiting.read('');
   let fares = left ? left.fares : routeFares(), touched = Boolean(left), picked = left ? left.picked : null, popDay = null, filled = null, panel = null, trying = null, bars = null, before = null;
 
-  root.innerHTML = `<div class="page">
+  root.innerHTML = `<div class="page">${farWarning(ctx, { route: key })}
   <section class="card route-top"><div class="route-text"><p class="crumb"><a href="#routes">${icon('arrow-left')}All Routes</a></p>
     <div class="ends"><h1><b>${esc(placeName(A))}</b><span class="only-read"> to </span><svg viewBox="0 0 160 40" aria-hidden="true"><path d="M8 32Q80 -20 152 32"/><circle cx="8" cy="32" r="6"/><circle cx="152" cy="32" r="6"/></svg><b>${esc(placeName(B))}</b></h1><small>${places(A)}</small><small>${places(B)}</small></div>
     <div><div class="route-checks"></div><p class="rights"></p></div><div class="route-act"></div></div><div class="live-map"></div></section>
