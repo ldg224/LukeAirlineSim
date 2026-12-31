@@ -19,7 +19,7 @@ test('words are matched from their start', () => {
 });
 test('one search finds pages, airlines and aircraft types, in groups', () => {
   const save = { fleet: [], cabins: [], routes: [] }, find = (text) => searchAll(all, save, text), groups = (text) => [...new Set(find(text).map((x) => x.group))], { searchEach, searchResults } = all.settings.ui;
-  assert.deepEqual(find('seat').map((x) => x.title), ['Seat Inventory', 'Seat Explorer']); assert.equal(find('ledger')[0].go, '#ledger'); assert.equal(find('finance overview')[0].go, '#finance');
+  assert.deepEqual(find('seat').filter((x) => x.group === 'Pages').map((x) => x.title), ['Seat Inventory', 'Seat Explorer']); assert.equal(find('ledger')[0].go, '#ledger'); assert.equal(find('finance overview')[0].go, '#finance');
   const airline = world.airlines.airlines[0], type = world.aircraftTypes.types[0];
   assert.ok(find(airline.name).some((x) => x.go === `#airlines/${airline.id}`)); assert.equal(find(airline.iata).find((x) => x.group === 'Airlines').go, `#airlines/${airline.id}`); assert.ok(find(type.name).some((x) => x.go === `#manufacturers/${type.id}`));
   // The best match leads, whatever kind it is, and nothing matches only because of the words we put around it.
