@@ -13,7 +13,7 @@ export const KINDS = ['sell', 'lease', 'pass'], ASKS = { buy: 'sell', rent: 'lea
 export const asOffered = (terms) => (Object.hasOwn(ASKS, terms?.deal) ? { ...terms, deal: ASKS[terms.deal] } : terms);
 // Who sent it, and who has to answer.
 export const senderOf = (d) => (d.asked ? d.to : d.from), answererOf = (d) => (d.asked ? d.from : d.to);
-const whole = Number.isInteger, real = Number.isFinite, weekMs = WEEK.length * DAY, percent = (amount, n) => Math.round((amount * n) / 100);
+const whole = Number.isInteger, real = Number.isFinite, weekMs = WEEK.length * DAY;
 
 // ---- Terms ----
 // { deal, aircraft, at } and what it costs: price to buy it, weekly and weeks to lease it, or weekly, deposit, leasedAt and lease for one whose lease is passed on. aircraft is as on a card (sim/players.js), with its winglets and tanks, and at is where it stands.
@@ -23,18 +23,18 @@ export function aircraftIn(world, raw) {
 }
 // What the game says it is worth, and its usual rent for a week: { value, weekly }.
 export const usualFor = (world, aircraft, at) => pricesOf(world, aircraft, at);
-// The least and the most that may be asked, in whole dollars.
-export function rangeFor(world, terms, at) { const { deal, aircraft } = asOffered(terms); const usual = usualFor(world, aircraft, at)[deal === 'sell' ? 'value' : 'weekly'], { least, most } = world.aircraftDeals.price; return { usual, least: percent(usual, least), most: percent(usual, most) }; }
+// What is usual, and the least and the most that may be asked, in whole dollars. Players agree on the price themselves, so it can be far from the usual one.
+export function rangeFor(world, terms, at) { const { deal, aircraft } = asOffered(terms); const usual = usualFor(world, aircraft, at)[deal === 'sell' ? 'value' : 'weekly'], { least, most } = world.aircraftDeals.price; return { usual, least, most }; }
 // Only what is known is taken over, because it comes from another player. null when any of it is wrong. now is when it was offered.
 export function readDealTerms(world, raw, now) {
   if (!KINDS.includes(raw?.deal) || typeof raw.at !== 'string' || !airportOf(world, raw.at)) return null; const { deal, at } = raw, aircraft = aircraftIn(world, raw.aircraft); if (!aircraft) return null;
-  const base = { deal, aircraft, at }, amount = deal === 'sell' ? raw.price : raw.weekly, { least, most } = rangeFor(world, base, now); if (!whole(amount) || amount < Math.max(1, least)) return null;
+  const base = { deal, aircraft, at }, amount = deal === 'sell' ? raw.price : raw.weekly, { least, most } = rangeFor(world, base, now); if (!whole(amount) || amount < least || amount > most) return null;
   // The rent of a lease that is passed on is what the leasing company asks. It never goes up, so it can be well over the usual one for an aircraft as old as this.
   if (deal === 'pass') {
     const { deposit, leasedAt, lease } = raw; if (!whole(deposit) || deposit < 0 || !real(leasedAt) || leasedAt > now || !real(lease?.until) || !(lease.years > 0)) return null;
     return { ...base, weekly: amount, deposit, leasedAt, lease: { until: lease.until, years: lease.years, yearly: true, lessor: plain(lease.lessor ?? '', world.players.card.letters) } };
   }
-  if (amount > most) return null; if (deal === 'sell') return { ...base, price: amount }; return world.aircraftDeals.weeks.includes(raw.weeks) ? { ...base, weekly: amount, weeks: raw.weeks } : null;
+  if (deal === 'sell') return { ...base, price: amount }; return world.aircraftDeals.weeks.includes(raw.weeks) ? { ...base, weekly: amount, weeks: raw.weeks } : null;
 }
 // The latest anything can still happen under it, which is what the store keeps it until.
 export const dealOver = (until, terms) => until + (terms.deal === 'lease' ? terms.weeks * weekMs : DAY);

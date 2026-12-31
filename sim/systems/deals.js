@@ -38,10 +38,10 @@ export function termsFor(world, save, plane, { deal, amount, weeks }, now) {
 // ---- Asking for somebody else's ----
 const theirs = (save, owner, registration) => save.living?.airlines[owner]?.planes.find((p) => p.registration === registration);
 const alike = (a, b) => a.type === b.type && Math.abs(a.built - b.built) <= DAY;
-// Why this airline can't ask for another player's aircraft, or null. A card from before v1.10.0 doesn't say whose it is, so then the owner finds out.
+// Why this airline can't ask for another player's aircraft, or null. A card from before v1.10.0 doesn't say whether its owner owns it, so it can't be asked for until they have opened the game.
 export function cantAsk(world, save, owner, registration, now) {
   if (!inShared(save) || !save.deals) return 'type'; if (playerOf(owner) === playerOf(save.living.me)) return 'own'; const there = save.living.airlines[owner], plane = theirs(save, owner, registration);
-  if (!plane) return there?.freight?.some((p) => p.registration === registration) ? 'type' : 'gone'; if (plane.held === 'lease') return 'leased'; if (plane.held === 'rent') return 'rented';
+  if (!plane) return there?.freight?.some((p) => p.registration === registration) ? 'type' : 'gone'; if (plane.held === 'lease') return 'leased'; if (plane.held === 'rent') return 'rented'; if (plane.held !== 'own') return 'unsure';
   return save.deals.list.some((d) => d.asked && d.to === save.living.me && d.terms.aircraft.registration === registration && isWaiting(d, now)) ? 'waiting' : null;
 }
 // The terms of asking for it. ask is { deal: 'buy' or 'rent', amount, weeks }. null when its owner doesn't have it any more.
