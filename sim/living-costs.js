@@ -14,7 +14,7 @@ import { fuelFor, groundTime } from './ground.js';
 import { hourlyUpkeep } from './maintenance.js';
 import { contractTurn, crewOn, crewWith, flyingPay, handledSeats, pilotsOn, ratingOf, tierOf } from './personnel.js';
 import { wantedShares } from './seating.js';
-import { boardingOf, cabinEffect, newProfile, routeHours, seatCare, usualTimes, workShare } from './service.js';
+import { ordinary, boardingOf, cabinEffect, newProfile, routeHours, seatCare, usualTimes, workShare } from './service.js';
 
 const add = (list, value) => list.reduce((sum, x) => sum + value(x), 0);
 // Everything kept here follows from the data files alone, so it is the same for every airline and on every day it is asked for.
@@ -81,20 +81,20 @@ const profileOf = (world, style) => keep(world, 'style', style, () => newProfile
 // The game's own answer for one class on a flight of some hours, with this share of people flying for work. It changes at whole steps of the day's service and runs straight between them, so it is worked out at both ends of a short stretch of hours and read off in between.
 // The figures come with a meal for everyone and with none, because an aircraft may not have room for them all.
 const partFor = (world, style, id, screens, wifi, hours, work) => {
-  const share = world.economy.costTimes.service, at = { hours, work, screens, wifi: wifi !== 'none' }, [all, none] = [1, 0].map((covered) => cabinEffect(world, profileOf(world, style), id, { ...at, covered })), net = (e) => e.sold + e.fees - (e.food + e.other) * share - (e.sell - 1) * world.flightCosts.sellingPerPassenger * world.economy.costTimes.selling;
-  return { net: net(all), bare: net(none), worth: all.worth, plain: none.worth, meals: all.meals };
+  const share = world.economy.costTimes.service, at = { hours, work, screens, wifi }, [all, none] = [1, 0].map((covered) => cabinEffect(world, profileOf(world, style), id, { ...at, covered })), net = (e) => e.sold + e.fees - (e.food + e.other) * share - (e.sell - 1) * world.flightCosts.sellingPerPassenger * world.economy.costTimes.selling;
+  return { net: net(all), bare: net(none), worth: all.worth, plain: none.worth, better: all.better, meals: all.meals };
 };
 // Every cabin with the same screens and wifi shares these, so each kind keeps its own way to them.
 const partsOf = (world, style, kind) => (kind.parts[style] ??= kind.classes.map((c) => keep(world, 'parts', `${style} ${c.id} ${kind.craft.screens} ${kind.craft.wifi}`, () => [])));
 function readPart(world, r, style, screens, wifi, id) {
   const { stretchHours, justUnder } = world.living.costs, { hours, work } = r, n = Math.floor(hours / stretchHours), from = n * stretchHours, to = from + stretchHours - justUnder;
   const ends = keep(world, 'class', `${n} ${style} ${id} ${screens} ${wifi}`, () => [from, to].map((h) => [0, 1].map((w) => partFor(world, style, id, screens, wifi, h, w)))), along = (hours - from) / (to - from);
-  const read = (what) => { const [a, b] = ends.map(([rest, every]) => rest[what] + (every[what] - rest[what]) * work); return a + (b - a) * along; }; return { net: read('net'), bare: read('bare'), worth: read('worth'), plain: read('plain'), meals: read('meals') };
+  const read = (what) => { const [a, b] = ends.map(([rest, every]) => rest[what] + (every[what] - rest[what]) * work); return a + (b - a) * along; }; return { net: read('net'), bare: read('bare'), worth: read('worth'), plain: read('plain'), better: read('better'), meals: read('meals') };
 }
 // What each class brings in for one passenger besides the fare, and what its service is worth to them, once the meals there is room for are shared out.
 function serviceOn(world, r, style, kind) {
   const { screens, wifi } = kind.craft, parts = partsOf(world, style, kind).map((known, i) => (known[r.n] ??= readPart(world, r, style, screens, wifi, kind.classes[i].id))); let meals = 0; for (let i = 0; i < parts.length; i++) meals += parts[i].meals * kind.classes[i].seats; const covered = meals > kind.craft.meals ? kind.craft.meals / meals : 1;
-  return parts.map(({ net, bare, worth, plain }) => ({ net: bare + (net - bare) * covered, worth: plain + (worth - plain) * covered }));
+  return parts.map(({ net, bare, worth, plain, better }) => ({ net: bare + (net - bare) * covered, worth: plain + (worth - plain) * covered, better }));
 }
 // What is the same for every cabin on a route: how many people want each class, what it costs beside the lowest one, and how much a better seat is worth there.
 const classFacts = (world, r) => (once(world, 'classFacts', () => [])[r.n] ??= { shares: new Map(wantedShares(world, ...r.ends).map((x) => [x.id, x.share])), times: new Map(world.cabin.classes.map((c) => [c.id, usualTimes(world, c.id, ...r.ends)])), seat: curve(world.cabinFares.seatWorth, r.hours) });
@@ -104,7 +104,7 @@ const classFacts = (world, r) => (once(world, 'classFacts', () => [])[r.n] ??= {
 export const classesOn = (world, kind, r, style) => ((kind.routes[style] ??= [])[r.n] ??= classesFor(world, kind, r, style));
 function classesFor(world, kind, r, style) {
   const { shares, times, seat } = classFacts(world, r), mine = serviceOn(world, r, style, kind), theirs = style === world.service.usual ? mine : serviceOn(world, r, world.service.usual, kind), { feel } = careOf(world, kind, style);
-  const list = kind.classes.map((c, i) => ({ ...c, times: times.get(c.id), net: mine[i].net, worth: mine[i].worth - theirs[i].worth + (c.comfort + feel) * seat * seatCare(world, c.id, r.work) })), here = new Map(list.map((c) => [c.id, c])), worth = add(list, (c) => c.seats * c.worth) / add(list, (c) => c.seats * c.times);
+  const list = kind.classes.map((c, i) => ({ ...c, times: times.get(c.id), net: mine[i].net, worth: mine[i].worth - ordinary(theirs[i]) + (c.comfort + feel) * seat * seatCare(world, c.id, r.work) })), here = new Map(list.map((c) => [c.id, c])), worth = add(list, (c) => c.seats * c.worth) / add(list, (c) => c.seats * c.times);
   const { classes, movesShare } = world.cabinFares, fare = usualFare(world, r, 0), feels = (price, more) => Math.max(price - more, price * world.demand.leastFeltShare), usual = feels(fare, worth); let waiting = 0;
   for (const { id } of world.cabin.classes) { const c = here.get(id), wanted = (shares.get(id) ?? 0) + waiting; if (!c) { waiting = wanted; continue; } c.share = Math.max(0, wanted * (usual / (feels(fare * c.times, c.worth) / c.times)) ** classes[id].power); waiting = (wanted - c.share) * movesShare; }
   if (list.length === 1 && list[0].id === world.cabin.classes.at(-1).id) list[0].share = 1;

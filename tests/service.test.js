@@ -37,7 +37,7 @@ test('silly choices leave less money than sensible ones', () => {
   for (const [name, p] of Object.entries(silly)) assert.ok(total(effect(p, 'MEL', 'HBA')) < usual('MEL', 'HBA') - 3, name);
 });
 test('things only count on flights long enough to be served them, and a dear price sells less', () => {
-  const at = { hours: 2, work: 0.4, screens: 'none', wifi: false }, late = changed(rules.usual, (p) => every(p, (c) => Object.assign(c.items.main, { on: true, from: 6 }))), look = (p, more) => cabinEffect(world, p, 'economy', { ...at, ...more });
+  const at = { hours: 2, work: 0.4, screens: 'none', wifi: 'none' }, late = changed(rules.usual, (p) => every(p, (c) => Object.assign(c.items.main, { on: true, from: 6 }))), look = (p, more) => cabinEffect(world, p, 'economy', { ...at, ...more });
   assert.equal(look(late).parts.main.worth, 0); assert.equal(look(late).parts.main.cost, 0); assert.ok(look(late, { hours: 7 }).parts.main.worth > 0);
   const beer = (price) => look(changed('low', (p) => every(p, (c) => Object.assign(c.items.beer, { on: true, sale: true, price })))).parts.beer; assert.ok(beer(12).sold > beer(30).sold && beer(12).worth > beer(30).worth); assert.equal(beer(99).sold, 0);
   assert.equal(look(style('best')).parts.films.worth, 0, 'no films without screens'); assert.ok(look(style('best'), { screens: 'small' }).parts.films.worth > 0); assert.ok(look(style('best')).parts.stream.worth > 0);
@@ -116,12 +116,18 @@ test('any profile but the last can be deleted, and a cabin can be left out and a
 });
 test('Wi-Fi never costs a mark, free scores best, and it matters more on longer flights', () => {
   for (const s of rules.styles) for (const { id } of world.cabin.classes) {
-    const score = (hours, wifi, fitted = true, price = rules.wifi.price) => scoreOf(rules, id, cabinEffect(world, changed(s.id, (p) => every(p, (c) => Object.assign(c, { wifi, wifiPrice: price }))), id, { hours, work: 0.4, screens: 'none', wifi: fitted })), gains = [];
-    for (const hours of [1.5, 4.5, 9]) { const none = score(hours, 'none', false), sold = score(hours, 'sale'), free = score(hours, 'free'), dear = score(hours, 'sale', true, rules.wifi.priceTo), what = `${s.id} ${id} ${hours}`; assert.equal(score(hours, 'none'), none, what); assert.ok(none <= dear && dear <= sold && sold <= free, what); if (none > 0 && free < rules.marks) { assert.ok(none < dear && dear < sold && sold < free, what); gains.push([none, free]); } }
+    const score = (hours, wifi, fitted = 'fast', price = rules.wifi.price) => scoreOf(rules, id, cabinEffect(world, changed(s.id, (p) => every(p, (c) => Object.assign(c, { wifi, wifiPrice: price }))), id, { hours, work: 0.4, screens: 'none', wifi: fitted })), gains = [];
+    for (const hours of [1.5, 4.5, 9]) { const none = score(hours, 'none', 'none'), sold = score(hours, 'sale'), free = score(hours, 'free'), dear = score(hours, 'sale', 'fast', rules.wifi.priceTo), what = `${s.id} ${id} ${hours}`; assert.equal(score(hours, 'none'), none, what); assert.ok(none <= dear && dear <= sold && sold <= free, what); if (none > 0 && free < rules.marks) { assert.ok(none < dear && dear < sold && sold < free, what); gains.push([none, free]); } }
     if (s.id === rules.usual && gains.length === 3) assert.ok(gains[2][1] - gains[2][0] > gains[1][1] - gains[1][0] && gains[1][1] - gains[1][0] > gains[0][1] - gains[0][0], id);
   }
 });
 test('Wi-Fi is still worth the same to people when they choose, and still earns the same', () => {
-  const at = { hours: 6, work: 0.4, screens: 'none', wifi: true }, look = (wifi) => cabinEffect(world, changed(rules.usual, (p) => every(p, (c) => Object.assign(c, { wifi }))), 'economy', at), none = look('none'), sold = look('sale'), free = look('free');
+  const at = { hours: 6, work: 0.4, screens: 'none', wifi: 'standard' }, look = (wifi) => cabinEffect(world, changed(rules.usual, (p) => every(p, (c) => Object.assign(c, { wifi }))), 'economy', at), none = look('none'), sold = look('sale'), free = look('free');
   assert.ok(sold.worth > none.worth && free.worth > sold.worth && sold.sold > none.sold && free.sold === none.sold); assert.ok(Math.abs((sold.worth - none.worth) / (free.worth - none.worth) - rules.sale.worthTimes) < 1e-9);
+});
+test('faster Wi-Fi is marked higher and draws a few more people than the ordinary kind, but only when it is switched on', () => {
+  const plane = craft('a321neo-sin'), on = (wifi, setting) => profileEffect(world, changed(rules.usual, (p) => every(p, (c) => Object.assign(c, { wifi: setting }))), { ...plane, wifi, fitted: `test ${wifi}` }, 'SYD', 'SIN'), usual = (wifi) => profileEffect(world, style(rules.usual), { ...plane, wifi, fitted: `test ${wifi}` }, 'SYD', 'SIN');
+  for (const setting of ['sale', 'free']) { const [none, slow, fast] = ['none', 'standard', 'fast'].map((w) => on(w, setting)); fast.cabins.forEach((c, i) => assert.ok(c.score > slow.cabins[i].score && slow.cabins[i].score > none.cabins[i].score, `${setting} ${c.id}`)); assert.ok(fast.pay > slow.pay && fast.pay - slow.pay < slow.pay - on('standard', 'none').pay, setting); assert.equal(fast.net, slow.net); }
+  assert.equal(on('fast', 'none').pay, on('standard', 'none').pay); assert.deepEqual(on('fast', 'none').cabins.map((c) => c.score), on('standard', 'none').cabins.map((c) => c.score));
+  assert.ok(Math.abs(usual('standard').pay - usual('none').pay) < 1e-9 && usual('fast').pay > usual('standard').pay);
 });

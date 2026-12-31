@@ -509,9 +509,9 @@
     {"id": "all", "name": "Wireless, USB-C and Power Point", "comfort": 0.45, "price": 130}
   ],
   "wifi": [
-    {"id": "none", "name": "No Wi-Fi", "comfort": 0, "price": 0},
-    {"id": "standard", "name": "Satellite Wi-Fi", "comfort": 0.3, "price": 17500},
-    {"id": "fast", "name": "Fast Low-Orbit Wi-Fi", "comfort": 0.5, "price": 32500}
+    {"id": "none", "name": "No Wi-Fi", "comfort": 0, "price": 0, "marksTimes": 0, "worthTimes": 0},
+    {"id": "standard", "name": "Satellite Wi-Fi", "comfort": 0.3, "price": 17500, "marksTimes": 0.6, "worthTimes": 1},
+    {"id": "fast", "name": "Fast Low-Orbit Wi-Fi", "comfort": 0.5, "price": 32500, "marksTimes": 1, "worthTimes": 1.25, "note": "Passengers like it more"}
   ],
   "between": [
     {"id": "mid-toilet", "name": "1 Toilet", "lengthM": 1.0, "toilets": 1, "meals": 0, "wardrobe": false, "price": 16500, "blocks": [{"kind": "toilet", "side": "left", "atM": 0, "lengthM": 0.95, "widthM": 0.95}], "for": ["a320neo", "a321neo", "a220-300", "b717-200", "a220-100", "a318", "a319-100", "a320-200", "a321-200", "a319neo", "a321xlr", "b737-600", "b737-700", "b737-800", "b737-900er", "b737-7", "b737-8", "b737-9", "b737-10", "c919", "b737-500", "b737-300", "b737-400", "b757-200", "b757-300", "md83", "md90", "tu204", "tu154m", "b747-400-upper"]},
