@@ -8,10 +8,10 @@
   "pilots": { "each": 2, "long": [{ "fromHours": 10.5, "each": 3 }, { "fromHours": 14, "each": 4 }] },
   "sameRating": { "A320neo": "A320", "A330neo": "A330", "737 Next Generation": "737", "737 MAX": "737", "E-Jet E2": "E-Jet", "340": "Saab 340", "1900": "Beechcraft 1900", "737 Classic": "737", "A310": "A300", "757": "767", "MD-90": "MD-80" },
   "tiers": {
-    "turboprop": { "weekly": 2500, "perHour": 60, "joining": 600, "course": 22000, "days": 6 },
-    "regional": { "weekly": 3000, "perHour": 80, "joining": 850, "course": 30000, "days": 6 },
-    "narrow": { "weekly": 4200, "perHour": 110, "joining": 1150, "course": 45000, "days": 6 },
-    "wide": { "weekly": 5200, "perHour": 150, "joining": 1480, "course": 75000, "days": 6 }
+    "turboprop": { "weekly": 2500, "perHour": 60, "joining": 600, "course": 600, "days": 6 },
+    "regional": { "weekly": 3000, "perHour": 80, "joining": 850, "course": 850, "days": 6 },
+    "narrow": { "weekly": 4200, "perHour": 110, "joining": 1150, "course": 1150, "days": 6 },
+    "wide": { "weekly": 5200, "perHour": 150, "joining": 1480, "course": 1480, "days": 6 }
   },
   "free": 40,
   "market": { "about": "Pilots looking for a job each week, for each licence. asks is their weekly pay beside the usual, fees their joining fee beside the usual (joining in tiers, kept low enough that nobody asks for more than $2,000), and outOfWork the share who have just lost a job and ask for no fee. There are always looking of them to choose from, because someone new takes the place of everyone hired", "looking": 50, "asks": [0.95, 1.15], "fees": [0.85, 1.35], "outOfWork": 0.1 },
