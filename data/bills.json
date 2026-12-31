@@ -35,6 +35,7 @@
   {"id": "contract-missed", "name": "Contract Flights Not Flown"},
   {"id": "leased-out", "name": "Aircraft Leased Out"},
   {"id": "alliance", "name": "Alliance"},
+  {"id": "support", "name": "Support Payments"},
   {"id": "loans", "name": "Loans"},
   {"id": "loan-payments", "name": "Loan Payments"},
   {"id": "interest", "name": "Interest"},

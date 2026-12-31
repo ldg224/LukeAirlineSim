@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { world } from './load.js';
 import { craftOf, typeFacts } from '../sim/fleet.js';
 import { emptyKm, kmWith, loadFor, peopleLoad, rangeOf, typeRange } from '../sim/range.js';
-import { advance, farFlights, startWeek } from '../sim/live.js';
+import { act, advance, farFlights, startWeek } from '../sim/live.js';
+import { wordsFor } from '../sim/systems.js';
 import { weekProblems } from '../sim/routes.js';
 import { DAY } from '../sim/clock.js';
 import { airline, week } from './made-up.js';
@@ -55,4 +56,9 @@ test('flights that are too far carry on until their day, then stop, and everyone
 test('an airline whose flights are all in range is the same with the date or without it', () => {
   const now = stops - 2 * DAY, save = airline('MEL', ['a220-asp', 'atr72-chc'], now), begun = startWeek(save, week(save, 1, 'MEL', 'HBA', now), now, world).save, never = { ...world, rangeRules: { ...world.rangeRules, stops: { ...world.rangeRules.stops, stopsFrom: '' } } };
   assert.deepEqual(advance(begun, stops + 9 * DAY, world), advance(begun, stops + 9 * DAY, never));
+});
+test('help with the new ranges is money and a message, and isn’t counted as profit', () => {
+  const save = airline('SIN', ['a220-asp'], stops - DAY), amount = 1000 * world.leases.depositWeeks, done = act(save, save.advancedTo, world, 'inbox', (_, copy, out) => { out.receive('support', amount); out.tell('range-help', { aircraft: 2, amount }); }); assert.equal(done.problem, undefined);
+  assert.equal(done.save.cash - save.cash, amount); assert.ok(isUsableSave(JSON.parse(JSON.stringify(done.save)), 1, world)); assert.ok(world.accounts.groups.find((x) => x.id === 'assets').other.includes('support'));
+  const words = wordsFor(world, done.save, done.save.notes.at(-1), { money: String, count: (n, x) => `${n} ${x}` }); assert.match(words.text, new RegExp(String(amount))); assert.doesNotMatch(words.text, /undefined|NaN/);
 });
