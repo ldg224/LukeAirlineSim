@@ -2,6 +2,8 @@
  "about": "Real players in one world. Every airline a player has is put on a card that other players' games read (sim/players.js), and those airlines take the place of the computer's. on decides whether an airline that starts now is in that world. Our own estimates throughout.",
  "estimate": ["everything"],
  "on": true,
+ "sinceAbout": "When every player last started again, in universal time. An airline founded before it is from before: its player is led to a new start, and nobody else sees its card. Move it only to start everyone again",
+ "since": "2026-12-31T03:30:00Z",
  "card": {
   "about": "What a card may hold, so a wrong or damaged one can't harm anyone else's game: aircraft, flights a week of one aircraft, routes, aircraft given back, gates rented, lounges its alliance may use, weeks and rounds kept, letters in any text and in a registration, the highest flight number, how deep and how long lists in a cabin may go, the most flights of one aircraft that differ from its week (differences) and the longest one in hours (hours), its stops at gates (turns), contracts with other players and the weeks of each (contracts, contractWeeks), how often what one aircraft flies under them may change by the weeks that wait for a date (changes), and how large any figure may be. pull is how strongly one flight may draw people beside a usual one, and percent the least and most a fare may be of the usual one",
   "aircraft": 400, "legs": 200, "routes": 600, "gave": 60, "gates": 200, "lounges": 60, "weeks": 8, "rounds": 8, "letters": 400, "registration": 12, "number": 9999, "deep": 6, "list": 60, "differences": 200, "turns": 20000, "contracts": 100, "contractWeeks": 60, "changes": 30, "hours": 48, "figure": 10000000000000, "pull": 8, "percent": [10, 1000]

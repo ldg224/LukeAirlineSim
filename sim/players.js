@@ -134,9 +134,12 @@ export function aircraftFrom(world, p) {
 }
 // The computer airline a card belongs to, by the account it came from, or undefined for a real player's.
 const computerFor = (world, id) => world.computerAirlines?.airlines.find((x) => x.account === id.slice(0, id.lastIndexOf('-')));
+// Whether an airline is from before every player started again (data/players.json).
+export const isBeforeStart = (world, founded) => Boolean(world.players?.since) && founded < Date.parse(world.players.since);
 // One card as this game may use it: { id, face, planes, routes, awake, weeks, rounds }, or null if it isn't an airline. What is wrong inside it is left out. Its sent says when each round first went up: "1.2" > moment.
 export function readCard(world, id, raw) {
   try {
+    if (isBeforeStart(world, raw.founded) && !computerFor(world, id)) return null;
     const sent = raw.sent && typeof raw.sent === 'object' ? raw.sent : {};
     const { card: most } = world.players, figure = (x, min = 0, max = most.figure) => real(x) && x >= min && x <= max, place = (iata) => typeof iata === 'string' && Boolean(airportOf(world, iata)), group = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.entries(x) : []), rows = (x, n) => (Array.isArray(x) ? x.slice(0, n) : []).filter((y) => y && typeof y === 'object');
     const airline = { name: plain(raw.name, world.founding.name.max), iata: raw.iata, icao: raw.icao, home: raw.home, colour: raw.colour }; if (!/^[\w-]+$/.test(id) || Object.keys(checkFounding(airline, world.founding, world.airports)).length || !figure(raw.founded, 1)) return null;

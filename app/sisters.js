@@ -7,6 +7,7 @@ import { isUsableSave, bringForward } from '../sim/airline.js';
 import { worldFor } from '../sim/faces.js';
 import { isLiving } from '../sim/living.js';
 import { inShared } from '../sim/living-skies.js';
+import { isBeforeStart } from '../sim/players.js';
 import { inTurns } from './catch-up.js';
 import { HOUR } from '../sim/clock.js';
 import { act, inSteps } from '../sim/live.js';
@@ -15,7 +16,7 @@ import { cantClose, crossOff, idOf, learn, newSister, receive, send, summaryOf }
 const OPEN = 'list', FIRST = 1;
 // An airline from before The Great Reset can't be played in the world after it. It is recognised, so the player is told why.
 // Nor can one that flew among the computer's airlines, now that the others are real players.
-export const isFromBefore = (world, save) => world.living.on && (!isLiving(save) || Boolean(world.players?.on && !inShared(save)));
+export const isFromBefore = (world, save) => world.living.on && (!isLiving(save) || Boolean(world.players?.on && (!inShared(save) || isBeforeStart(world, save.foundedAt))));
 // Every airline in a backup, the first one first. A backup of one airline is that airline by itself, and one downloaded with an account has them by the name they are saved under.
 export function openBackup(world, text) {
   const { game } = world.settings, found = unpack(text), parts = found.parts && Object.entries(found.parts).filter(([key]) => key === game.saveKey || Number(key.slice(game.sistersKey.length))).sort(([a], [b]) => (b === game.saveKey) - (a === game.saveKey) || (a < b ? -1 : 1)).map(([, value]) => unpack(value));
