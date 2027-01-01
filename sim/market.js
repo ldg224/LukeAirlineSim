@@ -105,6 +105,14 @@ export function firstWorldwide(world, save, day, count) {
     comesBack(world, save, { type, at: places[Math.floor(luck(world, save, `${name}:at`) * places.length)].iata, day, name, because: { id: 'stayed' } });
   }
 }
+// A second lot for that list, type by type: mix is how many of each. Shared out between the parts of the world in the same way, and listed over the days before, so they don't all leave at once.
+export function bringIn(world, save, day, mix, spread) {
+  const { areas } = world.founding.homes, kinds = new Map(mixOf(world).map((x) => [x.id, x.facts])); let n = 0;
+  for (const [type, count] of Object.entries(mix)) for (let i = 0; i < count; i++, n++) {
+    const name = `more:${type}:${i}`, since = day - (n % spread), there = areas.map((area) => parkingFor(world, kinds.get(type), since).filter((a) => area.countries.includes(a.country))).filter((x) => x.length), places = there[n % there.length];
+    comesBack(world, save, { type, at: places[Math.floor(luck(world, save, `${name}:at`) * places.length)].iata, day: since, name, because: { id: 'back' } });
+  }
+}
 // The types that can come back, each as likely as it is common. Only ones flying today, with a cabin to come in.
 const mixes = new WeakMap();
 function mixOf(world) {

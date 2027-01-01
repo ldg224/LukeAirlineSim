@@ -2,19 +2,32 @@
 // Which of them are taken is the one thing a game can't work out, so that is kept online (app/online/claims.js): whoever is written down first for an aircraft has it.
 // save.market has three more things here: shared, which list it is (world.market.shared.list), taken, the ids others have, and took, the ids this airline has had. The aircraft held for a new airline are its own, and nobody else sees them.
 import { DAY } from './clock.js';
-import { YOU, comeBack, firstWorldwide, pricesOf, recordOf } from './market.js';
+import { YOU, bringIn, comeBack, firstWorldwide, pricesOf, recordOf } from './market.js';
 import { chance } from './chance.js';
 
 // The list belongs to no airline, so it has a clock and luck of its own.
 const books = new WeakMap(), firstDayOf = (world) => Date.parse(world.market.shared.from) / DAY;
 const today = (now) => Math.floor(now / DAY);
-// Everything that has come up for sale until a day, in order. Kept, because working it out again always gives the same.
+const bookFor = (seed, began, next) => ({ seed, zone: 'UTC', airline: { home: null }, fleet: [], living: { began, airlines: {} }, market: { list: [], next, offers: [], results: [], short: 0 } });
+// The list as it was first made.
+function opening(world) {
+  const from = firstDayOf(world), { shared, back } = world.market, save = bookFor(shared.list, from, 1), rules = { ...world, market: { ...world.market, back: { ...back, aWeek: shared.aWeek, stopAt: Infinity } } };
+  firstWorldwide(rules, save, from, shared.first); return { rules, save, day: from };
+}
+// The second lot (world.market.shared.more), with numbers, luck and a mix of its own, so that nothing on the first changes its number. main is the first, whose registrations it keeps clear of.
+function adding(world, main) {
+  const { more } = world.market.shared, { back, firstWeek, daysForSale } = world.market, from = Date.parse(more.from) / DAY, save = bookFor(`${world.market.shared.list}:${more.name}`, from - firstWeek.days, more.idFrom);
+  const types = world.aircraftMarket.types.map((t) => ({ ...t, listings: more.mix[t.id] ?? 0 })), bodies = Object.fromEntries(Object.keys(back.bodies).map((body) => [body, 1]));
+  const rules = { ...world, aircraftMarket: { ...world.aircraftMarket, types }, market: { ...world.market, back: { ...back, years: more.years, bodies, aWeek: more.aWeek, stopAt: Infinity } } };
+  save.fleet = main.market.list; bringIn(rules, save, from, more.mix, daysForSale); return { rules, save, day: from };
+}
+// Everything that has come up for sale until a day, in order. Kept, because working it out again always gives the same. The two are worked out a day at a time, side by side, so it never matters when somebody first looked.
 function bookOn(world, day) {
-  const from = firstDayOf(world); if (!books.has(world.market)) {
-    const { shared, back } = world.market, save = { seed: shared.list, zone: 'UTC', airline: { home: null }, fleet: [], living: { began: from, airlines: {} }, market: { list: [], next: 1, offers: [], results: [], short: 0 } };
-    const rules = { ...world, market: { ...world.market, back: { ...back, aWeek: shared.aWeek, stopAt: Infinity } } }; firstWorldwide(rules, save, from, shared.first); books.set(world.market, { rules, save, day: from });
-  }
-  const book = books.get(world.market); while (book.day < day) { book.day += 1; comeBack(book.rules, book.save, book.day); } return book.save.market.list;
+  if (!books.has(world.market)) books.set(world.market, { main: opening(world), more: null });
+  const book = books.get(world.market), { main } = book, begins = Date.parse(world.market.shared.more.from) / DAY, forward = (x, to) => { while (x.day < to) { x.day += 1; comeBack(x.rules, x.save, x.day); } };
+  if (!book.more && day >= begins) { forward(main, begins); book.more = adding(world, main.save); }
+  if (book.more) while (book.more.day < day) { forward(main, book.more.day + 1); book.more.save.fleet = main.save.market.list; forward(book.more, book.more.day + 1); }
+  forward(main, day); return day >= begins ? [...main.save.market.list, ...book.more.save.market.list] : main.save.market.list;
 }
 // For sale at a moment, whoever has it: nothing from later, and nothing that has been there too long.
 export function onSale(world, now) { const day = today(now); return bookOn(world, day).filter((x) => x.day <= day && day < x.day + world.market.daysForSale); }

@@ -77,3 +77,22 @@ test('an aircraft goes as far once it is yours as the list says, and never less 
   const s = begin('A1', 'BNE'), w = worldFor(base, s), list = usedOn(w, s, T); for (const x of list) { const { now, least, mostSeats } = rangesOf(w, x); assert.ok(least > 0 && least <= now, x.id); assert.ok(mostSeats >= 1, x.id); }
   const x = list.find((y) => !y.held && y.weekly * 60 < s.cash), done = buy(s, x.id); assert.equal(done.problem, undefined); const mine = done.save.fleet.at(-1); assert.equal(craftOf(w, mine).rangeKm, rangesOf(w, x).now);
 });
+
+test('a second lot fills the list without changing the number of anything on the first', () => {
+  const { more } = shared, begins = Date.parse(more.from), at = begins + 2 * DAY;
+  const alone = onSale({ ...base, market: { ...base.market, shared: { ...shared, more: { ...more, from: '2030-01-01' } } } }, at), both = onSale({ ...base, market: { ...base.market } }, at);
+  const first = both.filter((x) => Number(x.id) < more.idFrom), extra = both.filter((x) => Number(x.id) >= more.idFrom);
+  assert.deepEqual(first, alone);
+  assert.ok(extra.length >= Object.values(more.mix).reduce((a, b) => a + b, 0)); assert.ok(extra.every((x) => Number(x.id) < shared.ownFrom && more.mix[x.type]));
+  assert.equal(new Set(both.map((x) => x.registration)).size, both.length);
+  for (const type of Object.keys(more.mix)) assert.ok(extra.some((x) => x.type === type), type);
+  // The same whether a game looked early or only later.
+  const late = { ...base, market: { ...base.market } }, early = { ...base, market: { ...base.market } }; onSale(early, begins);
+  assert.deepEqual(onSale(early, at + 40 * DAY), onSale(late, at + 40 * DAY));
+});
+
+test('an airline sees the second lot, and can take one with a claim of its own', () => {
+  const s = begin('A1', 'BNE'), mine = forAll(s).filter((x) => Number(x.id) >= shared.more.idFrom); assert.ok(forAll(s).length > 200 && mine.length > 150);
+  const x = mine.sort((a, b) => a.weekly - b.weekly)[0], name = claimName(base, x); assert.match(name, /^[a-z0-9]{1,20}-[0-9]{1,6}$/); assert.equal(claimedId(base, name), x.id);
+  const done = buy(s, x.id).save; assert.equal(done.fleet.length, 1); assert.ok(!forAll(done).some((y) => y.id === x.id)); assert.ok(!forAll(told(s, [x.id])).some((y) => y.id === x.id));
+});
