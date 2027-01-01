@@ -7,6 +7,7 @@
   "nearMissMinutes": 30,
   "discountPercent": 25,
   "changeTimes": 0.1,
+  "hold": { "about": "Seats kept from people who only want one flight, for people changing planes. A seat is kept when the trip pays more than the local fares it turns away by this share of them. usual is the choice of an airline that hasn't made one", "usual": "well", "margin": { "off": null, "well": 0.2, "any": 0 } },
   "peopleShare": 1,
   "estimate": "The times to change, the discount, changeTimes and peopleShare are estimates. Published weights for changeTimes run from about 0.03 to 0.4"
 }

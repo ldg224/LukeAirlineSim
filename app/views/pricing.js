@@ -12,6 +12,8 @@ export const needs = ['pricing'];
 export const styles = ['pricing.tokens', 'pricing'];
 
 const dayText = (day) => (Number.isFinite(day) ? new Date(day * DAY).toISOString().slice(0, 'yyyy-mm-dd'.length) : ''), dayOf = (text) => Date.parse(text) / DAY;
+// When a seat is kept for someone changing planes, by the ids in data/connections.json.
+const HOLD = [['off', 'Never'], ['well', 'When It Pays Well'], ['any', 'Whenever It Pays']];
 // What the player has changed and not saved. It lasts while the game is open, so looking at another page loses nothing.
 let kept = null;
 
@@ -30,6 +32,7 @@ export function show(root, ctx) {
   root.innerHTML = `<div class="page pricing-page">${pageHead('Pricing', 'What every seat sells for, by cabin, route and date. People who have booked keep their price.')}
     <section class="card pr-cabins"><header class="card-head"><div><h2>Cabin Fares</h2><p data-follows></p></div><div class="field is-inline pr-scope"><label for="pr-scope">Set For</label><select id="pr-scope"></select></div></header><div class="pr-steps pr-presets" role="group" aria-label="Every cabin together"><span>Every Cabin</span>${rules.presets.map((p) => `<button type="button" class="button" data-preset="${p}" aria-pressed="false">${p ? `${Math.abs(p)}% ${p > 0 ? 'More' : 'Less'}` : 'Usual Fares'}</button>`).join('')}</div><ul data-cabins></ul></section>
     <section class="card pr-routes"><header class="card-head"><div><h2>Fares by Route</h2><p>How full each cabin gets in a normal week.</p></div><div class="pr-steps" role="group" aria-label="Change the ${esc(last.name)} fare on ticked routes"><span data-ticked></span>${[...rules.steps.slice(0, rules.steps.length / 2), null, ...rules.steps.slice(rules.steps.length / 2)].map((p) => `<button type="button" class="button" data-step="${p ?? ''}">${p === null ? 'Follow the Airline' : `${Math.abs(p)}% ${p > 0 ? 'More' : 'Less'}`}</button>`).join('')}</div></header><div data-routes></div></section>
+    <section class="card pr-hold"><header class="card-head"><div><h2>Seats for Connections</h2><p>People changing planes get the empty seats. A seat can also be kept for them when their ticket pays more than the fares it turns away. Codeshare trips only get empty seats.</p></div></header><div class="pr-steps pr-presets" role="group" aria-label="Seats for Connections">${HOLD.map(([id, name]) => `<button type="button" class="button" data-hold="${id}">${name}</button>`).join('')}</div></section>
     <section class="card pr-year"><header class="card-head"><div><h2>Busy and Quiet Weeks</h2><p>People flying on your routes against an average week. Our estimate.</p></div></header><ol data-year></ol></section>
     <div class="pair"><section class="card pr-dates"><header class="card-head"><h2>Busiest Dates Ahead</h2></header><ul data-holidays></ul><div data-specials></div></section>
     <section class="card pr-new"><header class="card-head"><div><h2>Special Fare</h2><p>For flights that leave on these dates.</p></div></header><form data-form></form></section></div>
@@ -64,6 +67,8 @@ export function show(root, ctx) {
     const n = after.filter((r) => kept.ticked.has(r.id)).length; $('[data-ticked]').textContent = n ? `${fmt.count(n, 'Route', 'Routes')} Ticked` : 'Tick Routes to Change'; root.querySelectorAll('[data-step]').forEach((b) => { b.disabled = !n; });
   }
 
+  const held = () => save().pricing.hold ?? world.connections.hold.usual, drawHold = () => root.querySelectorAll('[data-hold]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.hold === held()));
+
   function drawYear() {
     const weeks = weeksAhead(world, save(), now(), isPhone() ? rules.phoneWeeks : rules.weeks), most = Math.max(...weeks.map((w) => Math.abs(w.times - 1))), month = (w) => new Date(w.monday * DAY).getUTCMonth(), high = weeks.reduce((a, b) => (b.times > a.times ? b : a)), low = weeks.reduce((a, b) => (b.times < a.times ? b : a)), date = special(), by = (w) => Math.round((w.times - 1) * 100);
     $('[data-year]').innerHTML = weeks.map((w, i) => { const text = `Week of ${fmt.day(w.monday * DAY, 'UTC')}, ${by(w) ? signs(w.times - 1) : 'about average'}`, on = date.from <= w.monday + WEEK.length - 1 && date.until >= w.monday; return `<li><button type="button" class="${by(w) < 0 ? 'is-low' : ''} ${w.special.length ? 'is-special' : ''}" data-week="${w.monday}" aria-pressed="${on}" aria-label="${text}" title="${text}" style="--v:${most ? Math.abs(w.times - 1) / most : 0}"><i></i>${w === high || w === low ? `<b>${by(w) > 0 ? '+' : ''}${by(w)}%</b>` : ''}</button><span>${!i || month(w) !== month(weeks[i - 1]) ? monthName.format(w.monday * DAY) : ''}</span></li>`; }).join('');
@@ -97,7 +102,7 @@ export function show(root, ctx) {
     bar.innerHTML = `<div class="likely"><small>${said.label}</small><div class="range ${by < 0 ? 'is-loss' : ''}">${fig(said.figure)}</div><p class="hint">${said.both}</p></div><p class="hint">Your changes are kept until you save them. Flights already on sale change too. Anyone who has booked keeps their price.</p><div class="begin"><div class="actions"><button type="button" class="button" data-undo>Undo</button><button type="button" class="button is-main" data-save><span>Save Fares</span></button></div><p class="answer"><small>${said.label}</small><b class="${by < 0 ? 'bad' : ''}">${said.figure}</b><small>${said.both}</small></p></div>`;
   }
   const count = () => { after = same() ? before : routeRows(world, withFares(save(), kept.draft, world, now()), now()); }, redraw = () => { count(); drawCabins(); drawRoutes(); drawBar(); };
-  function drawAll() { before = routeRows(world, save(), now()); redraw(); drawYear(); drawDates(); drawForm(); }
+  function drawAll() { before = routeRows(world, save(), now()); redraw(); drawHold(); drawYear(); drawDates(); drawForm(); }
   const hold = (selector, draw) => { draw(); root.querySelector(selector)?.focus({ preventScroll: true }); };
 
   function onInput(e) {
@@ -121,6 +126,7 @@ export function show(root, ctx) {
     else if (d.same) { kept.draft = setCabin(kept.draft, kept.scope, d.same, null); hold(`[data-cabin="${d.same}"]`, redraw); }
     else if (d.week) useDates(Number(d.week), Number(d.week) + WEEK.length - 1);
     else if (d.holiday) { const h = $('[data-holidays]').ahead[d.holiday]; useDates(h.from, h.until); $('#pr-percent').focus({ preventScroll: true }); }
+    else if (d.hold) { if (d.hold === held()) return; ctx.act('pricing', (mine, s, out) => { mine.hold = d.hold; out.resell(); }); hold(`[data-hold="${d.hold}"]`, drawAll); ctx.notice('Seats for connections saved.'); }
     else if (d.undo !== undefined) { kept.draft = draftOf(save()); redraw(); }
     else if (d.save !== undefined) {
       const { draft } = kept, done = ctx.act('pricing', (mine, s, out) => { const next = withFares(s, draft, world, now()); Object.assign(mine, { cabins: next.pricing.cabins, routes: next.pricing.routes }); s.routes = next.routes; s.drafts = next.drafts; out.resell(); });

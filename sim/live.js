@@ -2,7 +2,7 @@
 // everything is worked out from what is saved, luck comes from names, and what the player changes is saved at the moment it is changed.
 import { MINUTE, HOUR, DAY, WEEK, weekday, localAt, momentOf } from './clock.js';
 import { chance } from './chance.js';
-import { canChange, joinUp } from './connections.js';
+import { canChange, holdMargin, joinUp } from './connections.js';
 import { dealsFor, partnersAt, partnersOn, sharedOn } from './codeshares.js';
 import { airportOf, marketFor, routeId, shareOut } from './demand.js';
 import { flightMoney, airportWeekly, total } from './costs.js';
@@ -126,7 +126,7 @@ export function hiredOn(world, save, from, to, day, at = (minutes) => momentOf(d
 export function hiredSales(world, save, routes, day) {
   const book = dayBook(world, save), list = routes.flatMap((ends) => [ends, [...ends].reverse()]).flatMap(([from, to]) => book.on(from, to, day).mine.filter((x) => x.hired)), joins = joinsOn(world, save, list, book);
   return list.map((x) => {
-    const by = book.want(x.from, x.to, day).get(x.n)?.by ?? {}, sold = x.cabins.map((c) => Math.min(c.seats, by[c.id] ?? 0)), all = joins?.on.get(x.id), changing = x.cabins.map((c, i) => { const join = joinIn(all, c, i === x.cabins.length - 1), n = join ? Math.min(join.want, c.seats - sold[i]) : 0; return { n, sales: n ? n * join.each : 0 }; }), joined = changing.reduce((sum, c) => sum + c.n, 0);
+    const by = book.want(x.from, x.to, day).get(x.n)?.by ?? {}, all = joins?.on.get(x.id), sold = x.cabins.map((c) => Math.max(0, Math.min(c.seats, by[c.id] ?? 0) - (all?.out?.[c.id] ?? 0))), changing = x.cabins.map((c, i) => { const join = joinIn(all, c, i === x.cabins.length - 1), n = join ? Math.min(join.want, c.seats - sold[i]) : 0; return { n, sales: n ? n * join.each : 0 }; }), joined = changing.reduce((sum, c) => sum + c.n, 0);
     return { ref: x.hired, from: x.from, to: x.to, seats: x.seats, people: sold.reduce((sum, n) => sum + n, joined), joined, sales: x.cabins.reduce((sum, c, i) => sum + sold[i] * c.fare + changing[i].sales, 0) };
   });
 }
@@ -156,7 +156,7 @@ function joinsOn(world, save, flights, book) {
   const shared = []; if (save.codeshares?.list.length) for (let day = first; day <= last; day++) shared.push(...sharedOn(world, save, partnersOn(world, save, day), day));
   if (!canChange([...pairs, ...shared.map((f) => [f.from, f.to])])) return null; const all = [], near = (list) => list.filter((f) => f.leavesAt >= from && f.leavesAt <= until);
   for (let day = first; day <= last; day++) for (const [a, b] of pairs) all.push(...book.on(a, b, day).mine);
-  return joinUp(world, airportOf(world, save.airline.home).country, { flights: all, firsts: near(all), only: new Set(flights.map((f) => f.id)), partners: partnersFor(world, save, shared, near),
+  return joinUp(world, airportOf(world, save.airline.home).country, { hold: holdMargin(world, save), flights: all, firsts: near(all), only: new Set(flights.map((f) => f.id)), partners: partnersFor(world, save, shared, near),
     straight: (a, b, first) => { const { mine, market, usual } = book.on(a, b, first.day); return market ? { mine, market, usual } : { mine, ...straightOn(world, save, a, b, first.leavesAt, first.day) }; },
     room: (f) => { const want = book.want(f.from, f.to, f.day).get(f.n), luck = f.hired ? 1 : luckOf(world, save, f); return Object.fromEntries(f.cabins.map((c) => [c.id, c.seats - Math.min(c.seats, (want?.by?.[c.id] ?? 0) * luck)])); } });
 }
@@ -193,12 +193,12 @@ function sortHired(world, save, now) {
 // all is for when the airline's flights have changed: its other flights may then gain or lose people who change planes, and those go back on sale too.
 function setWants(world, save, flights, now, all = false) {
   const asked = flights.filter((f) => f.seats), known = new Set(asked), others = all ? save.flights.filter((f) => f.seats && waiting(f) && !known.has(f) && planeOf(save, f.aircraft)) : [], book = dayBook(world, save); if (!asked.length && !others.length) return;
-  const joins = joinsOn(world, save, [...asked, ...others], book), short = ({ want, each }) => ({ want: Number(want.toFixed(2)), each: Number(each.toFixed(2)) }), joinOf = (f) => { const x = joins?.on.get(f.id); return x && { ...short(x), ...(x.by && f.cabins && { by: Object.fromEntries(Object.entries(x.by).map(([kind, c]) => [kind, short(c)])) }) }; };
+  const joins = joinsOn(world, save, [...asked, ...others], book), short = ({ want, each }) => ({ want: Number(want.toFixed(2)), each: Number(each.toFixed(2)) }), joinOf = (f) => { const x = joins?.on.get(f.id); return x && { ...short(x), ...(x.by && f.cabins && { by: Object.fromEntries(Object.entries(x.by).map(([kind, c]) => [kind, short(c)])) }), ...(x.out && { out: Object.fromEntries(Object.entries(x.out).map(([kind, n]) => [kind, Number(n.toFixed(2))])) }) }; };
   for (const f of others) { const x = joinOf(f); if (JSON.stringify(x) !== JSON.stringify(f.join)) { sellAgain(world, save, f, now); asked.push(f); } }
   for (const f of asked) {
     const luck = luckOf(world, save, f), { want = 0, by = {} } = book.want(f.from, f.to, f.day).get(f.number) ?? {}, join = joinOf(f); if (join?.want) f.join = join; else delete f.join;
-    if (!f.cabins) { f.want = Math.min(f.seats, want * luck); continue; }
-    f.cabins = f.cabins.map((c) => ({ ...c, want: Math.min(c.seats, (by[c.id] ?? 0) * luck) }));
+    if (!f.cabins) { f.want = Math.max(0, Math.min(f.seats, want * luck) - Object.values(join?.out ?? {}).reduce((sum, n) => sum + n, 0)); continue; }
+    f.cabins = f.cabins.map((c) => ({ ...c, want: Math.max(0, Math.min(c.seats, (by[c.id] ?? 0) * luck) - (join?.out?.[c.id] ?? 0)) }));
     f.want = f.cabins.reduce((sum, c) => sum + c.want, 0); if (f.want) f.each = f.cabins.reduce((sum, c) => sum + c.want * c.fare, 0) / f.want;
   }
 }

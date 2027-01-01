@@ -107,7 +107,7 @@ function showNumber(root, ctx, n) {
   // Who changes to and from this flight in a normal week. Left out until the airline has another flight to change to.
   function meets(now) {
     const { before, after } = meetings(world, ctx.save, n, now), side = (label, rows, key) => `<div><h3>${label}</h3>${rows.length ? meetRows(ctx, rows, key, meetsShown) : '<p class="net-small">None of your flights fit.</p>'}</div>`; if (!before.length && !after.length) return '';
-    return `<section class="card"><header class="card-head"><div><h2>Connections</h2><p>People who change planes to or from this flight. They only take seats that would be empty.</p></div><span>People a Week, Estimate</span></header><div class="net-sides">${side('They Come From', before, 'before')}${side('They Go On To', after, 'after')}</div></section>`;
+    return `<section class="card"><header class="card-head"><div><h2>Connections</h2><p>People who change planes to or from this flight. They take empty seats, and seats kept for them on the Pricing page.</p></div><span>People a Week, Estimate</span></header><div class="net-sides">${side('They Come From', before, 'before')}${side('They Go On To', after, 'after')}</div></section>`;
   }
   // Each cabin's fare on this flight alone. Moving one shows what it would do, and nothing changes until it is saved.
   function drawFares(x, route, craft) {

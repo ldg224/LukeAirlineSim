@@ -14,12 +14,12 @@ import { usualTimes } from '../sim/service.js';
 
 const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0), start = Date.parse('2026-12-07T00:00:00Z');
 // One aircraft on each route, all from the same kind.
-function airline(routes, inWorld = world) {
+function airline(routes, inWorld = world, cheaper = 1) {
   let save = bringForward(foundAirline({ name: 'Test Air', iata: 'T7', icao: 'TST', home: 'MEL', colour: '#07402f' }, start, { economy: { ...world.economy, startingCash: 1e9 }, version: 1 }), inWorld);
   save = leaseAircraft(save, world.leases.offers.find((o) => o.id === 'a220-asp'), 'VH-TSA', start, world.leases); save.fleet = routes.map(([from], i) => ({ ...structuredClone(save.fleet[0]), id: i + 1, registration: `VH-TS${'ABCDEF'[i]}`, at: from })); save.nextAircraftId = routes.length + 1;
   routes.forEach(([from, to], i) => {
     const used = new Set(save.timetables.flatMap((t) => t.legs.map((x) => x.n))), legs = fillWeek(planFor(inWorld, save.fleet[i], save), from, to, used, start), id = routeId(from, to), market = marketOf(inWorld, from, to);
-    const next = startWeek(save, { aircraft: i + 1, legs, fares: { [id]: { ends: [from, to], fares: [from, to].map((c) => Math.round(market.fare(airportOf(inWorld, c), start))) } } }, start, inWorld); assert.equal(next.problem, undefined); save = next.save;
+    const next = startWeek(save, { aircraft: i + 1, legs, fares: { [id]: { ends: [from, to], fares: [from, to].map((c) => Math.round(market.fare(airportOf(inWorld, c), start) * cheaper)) } } }, start, inWorld); assert.equal(next.problem, undefined); save = next.save;
   });
   return save;
 }
@@ -42,8 +42,9 @@ test('of two trips that end on the same flight, people take the one that leaves 
 test('an airline with nowhere to change earns the same as before, to the dollar', () => {
   const plan = [['MEL', 'HBA']], one = advance(airline(plan), now, world), other = advance(airline(plan, without), now, without); assert.equal(one.cash, other.cash); assert.deepEqual(one.flights, other.flights);
 });
-test('people who change planes only fill seats nobody else wants, and pay less than two tickets', () => {
-  const plain = advance(airline(HUB, without), now, without), before = new Map(plain.flights.map((f) => [f.id, f])); assert.ok(add(landed(hub), (f) => f.joined ?? 0) > 0); assert.ok(add(landed(plain), (f) => f.joined ?? 0) === 0);
+const keeping = (usual) => ({ ...world, connections: { ...world.connections, hold: { ...world.connections.hold, usual } } }), none = keeping('off');
+test('with no seats held, people who change planes only fill seats nobody else wants, and pay less than two tickets', () => {
+  const hub = advance(airline(HUB, none), now, none), plain = advance(airline(HUB, without), now, without), before = new Map(plain.flights.map((f) => [f.id, f])); assert.ok(add(landed(hub), (f) => f.joined ?? 0) > 0); assert.ok(add(landed(plain), (f) => f.joined ?? 0) === 0);
   for (const f of landed(hub)) { const was = before.get(f.id); assert.ok(f.sold <= f.seats); assert.ok(Math.abs(f.sold - (f.joined ?? 0) - was.sold) <= 1, f.id); assert.ok(f.sales >= was.sales - f.fare); if (f.joined > 2) assert.ok((f.sales - was.sales) / f.joined < f.fare); }
   const gain = hub.cash / plain.cash; assert.ok(gain > 1 && gain < 1.1);
 });
@@ -92,4 +93,26 @@ test('they sit in Economy on the flight that has no Business, and a sold out Bus
 });
 test('a dearer Business loses some of them', () => {
   const usual = cabinTrip(roomy).on.get('a').by.business.want, dear = cabinTrip(roomy, roomy, { business: 900 }).on.get('a').by.business.want; assert.ok(dear < usual / 2);
+});
+// Two full flights, or one, with people who only want each: locals is how many of the 100 seats they fill on each.
+function fullTrip(locals, hold, fares = [200, 200]) {
+  const leg = (id, from, to, leaves, fare) => ({ n: id, id, from, to, day: Math.floor(start / DAY), leavesAt: start + leaves * HOUR, landsAt: start + (leaves + 1) * HOUR, leaves: 540, lands: 600, km: 1, abroad: false, pay: 0, times: 1, fare, cabins: [{ id: 'economy', seats: 100, fare }] });
+  const flights = [leg('a', 'HBA', 'MEL', 0, fares[0]), leg('b', 'MEL', 'SYD', 3, fares[1])], market = { ...marketFor(world, airportOf(world, 'HBA'), airportOf(world, 'SYD')), rivalFlightsAWeek: 0 };
+  return joinUp(world, 'AU', { hold, flights, firsts: flights, straight: () => ({ market, usual: 300, mine: [] }), room: (f) => ({ economy: 100 - locals[flights.findIndex((x) => x.id === f.id)] }) });
+}
+test('a seat is held for a trip that pays more than the local fare it turns away', () => {
+  assert.equal(fullTrip([100, 0], null).on.size, 0); const { on, trips: [t] } = fullTrip([100, 0], 0); assert.ok(t.people > 0); assert.ok(Math.abs(on.get('a').out.economy - t.people) < 1e-9); assert.equal(on.get('b').out, undefined);
+});
+test('no seat is held when both flights are full, as two local fares pay more than one trip', () => { assert.equal(fullTrip([100, 100], 0).on.size, 0); });
+test('a trip into a much longer flight can be worth turning someone away from both', () => { assert.equal(fullTrip([100, 100], 0, [900, 900]).on.size, 0); assert.ok(fullTrip([100, 0], 0.2, [100, 900]).on.get('a').out.economy > 0); assert.equal(fullTrip([100, 0], 0.2, [900, 100]).on.size, 0); });
+test('empty seats are used before anyone is turned away, and the margin decides the close calls', () => {
+  const some = fullTrip([99.5, 0], 0), t = some.trips[0]; assert.ok(Math.abs(some.on.get('a').want - some.on.get('a').out.economy - 0.5) < 1e-9); assert.ok(t.people <= t.want + 1e-9); assert.equal(fullTrip([100, 0], 5).on.size, 0);
+});
+test('with seats held a full flight carries more connecting people, never more people than seats, and keeps those booked', () => {
+  const every = keeping('any'), cheap = (w) => advance(airline(HUB, w, 0.6), now, w), off = cheap(none), any = cheap(every);
+  assert.ok(add(landed(any), (f) => f.joined ?? 0) >= add(landed(off), (f) => f.joined ?? 0)); for (const f of landed(any)) assert.ok(f.sold <= f.seats && (f.joined ?? 0) <= f.sold, f.id); assert.ok(isUsableSave(JSON.parse(JSON.stringify(any)), 1, world)); assert.ok(isUsableSave({ ...any, pricing: { ...any.pricing, hold: 'off' } }, 1, world)); assert.ok(!isUsableSave({ ...any, pricing: { ...any.pricing, hold: 'x' } }, 1, world));
+});
+test('a Business that is better for its price draws more of the people changing', () => {
+  const at = (feels) => { const prices = { economy: 200, business: Math.round(200 * usualTimes(world, 'business', 'HBA', 'MEL')) }; const mk = (id, from, to, leaves) => ({ n: id, id, from, to, day: Math.floor(start / DAY), leavesAt: start + leaves * HOUR, landsAt: start + (leaves + 1) * HOUR, leaves: 540, lands: 600, km: 1, abroad: false, pay: 0, times: 1, fare: 200, cabins: [{ id: 'business', seats: 1000, fare: prices.business, feels }, { id: 'economy', seats: 1000, fare: 200, feels: 200 }] }); const flights = [mk('a', 'HBA', 'MEL', 0), mk('b', 'MEL', 'SYD', 3)], market = { ...marketFor(world, airportOf(world, 'HBA'), airportOf(world, 'SYD')), rivalFlightsAWeek: 0 }; return joinUp(world, 'AU', { flights, firsts: flights, straight: () => ({ market, usual: 300, mine: [] }), room: () => ({ business: 1000, economy: 1000 }) }).on.get('a').by.business.want; };
+  assert.ok(at(180) > at(200) && at(200) > at(230));
 });
