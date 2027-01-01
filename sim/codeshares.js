@@ -84,22 +84,23 @@ export function asIfShared(save, from, to, terms) {
 export const withoutShare = (save, ref) => ({ ...save, codeshares: { ...save.codeshares, list: save.codeshares.list.filter((c) => c.ref !== ref) } });
 
 // ---- The partner's flights ----
-// Everything partners sell seats on that leaves on one day, in the shape sim/connections.js wants, with shared for whose it is and room for how many seats are likely to be free. Only the last cabin is sold on joint trips.
+// Everything partners sell seats on that leaves on one day, in the shape sim/connections.js wants, with shared for whose it is and room for how many seats are likely to be free in each cabin. The cabins in front are sold only when the partner's card gives their price.
 // normal is their usual week, without what was cancelled or moved on one date.
 export function sharedOn(world, save, partners, day, normal = false) {
   if (!partners.length) return []; const ids = new Set(partners.map((p) => p.id)), economy = world.cabin.classes.at(-1).id;
   const all = normal ? Object.entries(save.living.airlines).flatMap(([id, { face, planes }]) => planes.flatMap((plane) => legsOf(world, id, face.iata, plane, day).map((x) => ({ ...x, seats: x.seats ?? kindOf(world, plane).seats })))) : reallyFlown(world, save, day, day).filter((x) => x.late !== null && !x.freight);
   return all.flatMap((f) => {
-    const id = f.for ?? f.airline; if (!f.seats || !ids.has(id)) return []; const { plane, from, to, minutes } = f, here = airportOf(world, from), leavesAt = f.leavesAt ?? momentOf(day, f.leaves, here.zone), landsAt = f.landsAt ?? leavesAt + minutes * MINUTE, last = kindOf(world, plane).classes.at(-1); if (!last) return [];
-    const { km, abroad } = marketOf(world, from, to), on = save.living.airlines[id].routes[routeId(from, to)], seats = Math.min(last.seats, f.seats), usual = marketAt(world, save, from, to, leavesAt, day, normal).fare(here, leavesAt), fare = Math.round((usual * (on?.fare ?? 100) * (last.id === economy ? 1 : usualTimes(world, last.id, from, to))) / 100);
-    return [{ n: `${f.airline} ${f.n}`, number: f.number, flown: f.n, id: `${f.airline} ${plane.registration} ${f.n} ${normal ? weekday(day) : day}`, shared: id, flier: f.airline, from, to, day, km, abroad, leavesAt, landsAt, leaves: localAt(leavesAt, here.zone).minutes, lands: localAt(landsAt, airportOf(world, to).zone).minutes, fare, pay: 0, times: 1, seats: f.seats, cabins: [{ id: last.id, seats, fare }], room: seats * (1 - (on?.filled ?? world.codeshares.usualFull) / 100) }];
+    const id = f.for ?? f.airline; if (!f.seats || !ids.has(id)) return []; const { plane, from, to, minutes } = f, here = airportOf(world, from), leavesAt = f.leavesAt ?? momentOf(day, f.leaves, here.zone), landsAt = f.landsAt ?? leavesAt + minutes * MINUTE, { classes } = kindOf(world, plane), last = classes.at(-1); if (!last) return [];
+    const { km, abroad } = marketOf(world, from, to), on = save.living.airlines[id].routes[routeId(from, to)], usual = marketAt(world, save, from, to, leavesAt, day, normal).fare(here, leavesAt), fare = Math.round((usual * (on?.fare ?? 100) * (last.id === economy ? 1 : usualTimes(world, last.id, from, to))) / 100), free = (seats, filled) => seats * (1 - (filled ?? on?.filled ?? world.codeshares.usualFull) / 100);
+    const cabins = classes.flatMap((c) => { const told = on?.cabins?.[c.id], mine = c === last; if (!mine && !told) return []; return [{ id: c.id, seats: Math.min(c.seats, f.seats), fare: mine ? fare : Math.round((usual * told.fare * usualTimes(world, c.id, from, to)) / 100), filled: told?.filled }]; });
+    return [{ n: `${f.airline} ${f.n}`, number: f.number, flown: f.n, id: `${f.airline} ${plane.registration} ${f.n} ${normal ? weekday(day) : day}`, shared: id, flier: f.airline, from, to, day, km, abroad, leavesAt, landsAt, leaves: localAt(leavesAt, here.zone).minutes, lands: localAt(landsAt, airportOf(world, to).zone).minutes, fare, pay: 0, times: 1, seats: f.seats, cabins: cabins.map(({ filled, ...c }) => c), room: Object.fromEntries(cabins.map((c) => [c.id, free(c.seats, c.filled)])) }];
   });
 }
 // What partners' weeks look like now, by airport, so that a change on a card can be seen: airports > text.
 export function sharedLook(world, save) {
   const out = new Map(), me = save.living?.me; for (const id of new Set((save.codeshares?.list ?? []).filter((c) => c.state === 'signed').map((c) => partnerIn(c, me)))) {
     const x = save.living.airlines[id]; if (!x) continue;
-    for (const p of x.planes) for (const leg of p.legs ?? []) for (const iata of [leg.from, leg.to]) out.set(iata, [...(out.get(iata) ?? []), [p.type, leg, p.off?.filter((y) => y.n === leg.n) ?? [], x.routes[routeId(leg.from, leg.to)]?.fare]]);
+    for (const p of x.planes) for (const leg of p.legs ?? []) for (const iata of [leg.from, leg.to]) out.set(iata, [...(out.get(iata) ?? []), [p.type, leg, p.off?.filter((y) => y.n === leg.n) ?? [], x.routes[routeId(leg.from, leg.to)]?.fare, Object.entries(x.routes[routeId(leg.from, leg.to)]?.cabins ?? {}).map(([kind, c]) => [kind, c.fare])]]);
   }
   return new Map([...out].map(([iata, all]) => [iata, JSON.stringify(all)]));
 }

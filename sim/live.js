@@ -82,12 +82,15 @@ export function hoursLeftAt({ bookings: { curve } }, share) {
 // Passengers and ticket money so far. held is what was already booked when something last changed.
 export function bookedBy(world, f, ms) {
   if (!f.seats || f.left) return { sold: f.sold, sales: f.sales ?? 0, by: f.by, joined: f.joined ?? 0 };
-  const more = Math.max(0, turnedUp(world, f, ms) - turnedUp(world, f, f.since)), changing = (room) => (f.join ? Math.round(Math.max(0, Math.min(room, f.join.want * more))) : 0), all = (some) => ({ joined: (f.had ?? 0) + some }), paid = (some) => (some ? some * f.join.each : 0);
+  const more = Math.max(0, turnedUp(world, f, ms) - turnedUp(world, f, f.since)), changing = (room, join = f.join) => (join ? Math.round(Math.max(0, Math.min(room, join.want * more))) : 0), all = (some) => ({ joined: (f.had ?? 0) + some }), paid = (some, join = f.join) => (some ? some * join.each : 0);
   // An aircraft with more than one cabin sells each of them on its own.
-  if (f.cabins) { const n = f.cabins.map((c) => Math.round(Math.min(c.seats, c.held + c.want * more))), sum = (value) => f.cabins.reduce((all, c, i) => all + value(c, n[i]), 0), tickets = sum((c, x) => (x - c.held) * c.fare), some = changing((f.cabins.at(-1)?.seats ?? 0) - (n.at(-1) ?? 0)); if (some) n[n.length - 1] += some; return { sold: sum((c, x) => x), sales: Math.round(f.heldSales + tickets + paid(some)), by: Object.fromEntries(f.cabins.map((c, i) => [c.id, n[i]])), ...all(some) }; }
+  if (f.cabins) { const n = f.cabins.map((c) => Math.round(Math.min(c.seats, c.held + c.want * more))), sum = (value) => f.cabins.reduce((all, c, i) => all + value(c, n[i]), 0), tickets = sum((c, x) => (x - c.held) * c.fare); let some = 0, theirs = 0; f.cabins.forEach((c, i) => { const join = joinIn(f.join, c, i === f.cabins.length - 1), x = changing(c.seats - n[i], join); n[i] += x; some += x; theirs += paid(x, join); }); return { sold: sum((c, x) => x), sales: Math.round(f.heldSales + tickets + theirs), by: Object.fromEntries(f.cabins.map((c, i) => [c.id, n[i]])), ...all(some) }; }
   const sold = Math.round(Math.min(f.seats, f.held + f.want * more));
   const some = changing(f.seats - sold); return { sold: sold + some, sales: Math.round(f.heldSales + (sold - f.held) * f.each + paid(some)), ...all(some) };
 }
+
+// Those changing planes in one cabin. Where join doesn't say which cabins, they are all in the last one.
+const joinIn = (join, cabin, last) => (join?.by ? join.by[cabin.id] : last ? join : undefined);
 
 // The fares on a flight: one, or one for each cabin with whoever has already booked it. Who else wants it is worked out by setWants.
 function pricesOn(world, save, craft, route, fare, sold, by, n) {
@@ -123,8 +126,8 @@ export function hiredOn(world, save, from, to, day, at = (minutes) => momentOf(d
 export function hiredSales(world, save, routes, day) {
   const book = dayBook(world, save), list = routes.flatMap((ends) => [ends, [...ends].reverse()]).flatMap(([from, to]) => book.on(from, to, day).mine.filter((x) => x.hired)), joins = joinsOn(world, save, list, book);
   return list.map((x) => {
-    const by = book.want(x.from, x.to, day).get(x.n)?.by ?? {}, sold = x.cabins.map((c) => Math.min(c.seats, by[c.id] ?? 0)), join = joins?.on.get(x.id), joined = join && x.cabins.length ? Math.min(join.want, x.cabins.at(-1).seats - sold.at(-1)) : 0;
-    return { ref: x.hired, from: x.from, to: x.to, seats: x.seats, people: sold.reduce((sum, n) => sum + n, joined), joined, sales: x.cabins.reduce((sum, c, i) => sum + sold[i] * c.fare, joined ? joined * join.each : 0) };
+    const by = book.want(x.from, x.to, day).get(x.n)?.by ?? {}, sold = x.cabins.map((c) => Math.min(c.seats, by[c.id] ?? 0)), all = joins?.on.get(x.id), changing = x.cabins.map((c, i) => { const join = joinIn(all, c, i === x.cabins.length - 1), n = join ? Math.min(join.want, c.seats - sold[i]) : 0; return { n, sales: n ? n * join.each : 0 }; }), joined = changing.reduce((sum, c) => sum + c.n, 0);
+    return { ref: x.hired, from: x.from, to: x.to, seats: x.seats, people: sold.reduce((sum, n) => sum + n, joined), joined, sales: x.cabins.reduce((sum, c, i) => sum + sold[i] * c.fare + changing[i].sales, 0) };
   });
 }
 const straightOn = (world, save, from, to, at, day) => { const market = marketAt(world, save, from, to, at, day); return { market, usual: market.fare(airportOf(world, from), at) }; };
@@ -155,7 +158,7 @@ function joinsOn(world, save, flights, book) {
   for (let day = first; day <= last; day++) for (const [a, b] of pairs) all.push(...book.on(a, b, day).mine);
   return joinUp(world, airportOf(world, save.airline.home).country, { flights: all, firsts: near(all), only: new Set(flights.map((f) => f.id)), partners: partnersFor(world, save, shared, near),
     straight: (a, b, first) => { const { mine, market, usual } = book.on(a, b, first.day); return market ? { mine, market, usual } : { mine, ...straightOn(world, save, a, b, first.leavesAt, first.day) }; },
-    room: (f) => { const last = f.cabins.at(-1), want = book.want(f.from, f.to, f.day).get(f.n); return last ? last.seats - Math.min(last.seats, (want?.by?.[last.id] ?? 0) * (f.hired ? 1 : luckOf(world, save, f))) : 0; } });
+    room: (f) => { const want = book.want(f.from, f.to, f.day).get(f.n), luck = f.hired ? 1 : luckOf(world, save, f); return Object.fromEntries(f.cabins.map((c) => [c.id, c.seats - Math.min(c.seats, (want?.by?.[c.id] ?? 0) * luck)])); } });
 }
 // The trips people make with one flight on the way, busiest first: [{ way, people }].
 export const tripsWith = (world, save, f) => { const joins = joinsOn(world, save, [f], dayBook(world, save)); return (joins?.trips ?? []).filter((t) => t.way.some((x) => x.id === f.id) && t.people > 0).map(({ way, people, partner }) => ({ way, people, ...(partner && { partner }) })).sort((a, b) => b.people - a.people); };
@@ -190,8 +193,8 @@ function sortHired(world, save, now) {
 // all is for when the airline's flights have changed: its other flights may then gain or lose people who change planes, and those go back on sale too.
 function setWants(world, save, flights, now, all = false) {
   const asked = flights.filter((f) => f.seats), known = new Set(asked), others = all ? save.flights.filter((f) => f.seats && waiting(f) && !known.has(f) && planeOf(save, f.aircraft)) : [], book = dayBook(world, save); if (!asked.length && !others.length) return;
-  const joins = joinsOn(world, save, [...asked, ...others], book), joinOf = (f) => { const x = joins?.on.get(f.id); return x && { want: Number(x.want.toFixed(2)), each: Number(x.each.toFixed(2)) }; };
-  for (const f of others) { const x = joinOf(f); if (x?.want !== f.join?.want || x?.each !== f.join?.each) { sellAgain(world, save, f, now); asked.push(f); } }
+  const joins = joinsOn(world, save, [...asked, ...others], book), short = ({ want, each }) => ({ want: Number(want.toFixed(2)), each: Number(each.toFixed(2)) }), joinOf = (f) => { const x = joins?.on.get(f.id); return x && { ...short(x), ...(x.by && f.cabins && { by: Object.fromEntries(Object.entries(x.by).map(([kind, c]) => [kind, short(c)])) }) }; };
+  for (const f of others) { const x = joinOf(f); if (JSON.stringify(x) !== JSON.stringify(f.join)) { sellAgain(world, save, f, now); asked.push(f); } }
   for (const f of asked) {
     const luck = luckOf(world, save, f), { want = 0, by = {} } = book.want(f.from, f.to, f.day).get(f.number) ?? {}, join = joinOf(f); if (join?.want) f.join = join; else delete f.join;
     if (!f.cabins) { f.want = Math.min(f.seats, want * luck); continue; }

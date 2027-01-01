@@ -10,6 +10,7 @@ import { airportOf, headCharges, marketFor, routeId } from '../sim/demand.js';
 import { DAY, HOUR, MINUTE } from '../sim/clock.js';
 import { changeMs, fareInTrip, joinUp, longestKm, tripsFrom } from '../sim/connections.js';
 import { meetings, weekByRoute } from '../sim/routes.js';
+import { usualTimes } from '../sim/service.js';
 
 const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0), start = Date.parse('2026-12-07T00:00:00Z');
 // One aircraft on each route, all from the same kind.
@@ -68,6 +69,27 @@ test('the discount on a trip comes off the fare, never off what airports and gov
 });
 test('people would rather fly direct than change planes, wherever somebody flies direct', () => {
   const at = (h) => start + h * HOUR, leg = (n, from, to, leaves, lands) => ({ n, id: `${n}`, from, to, day: Math.floor(start / DAY), leavesAt: at(leaves), landsAt: at(lands), leaves: 60 * 9, lands: 60 * 12, km: 1, abroad: false, pay: 0, times: 1, fare: 200, cabins: [{ id: 'economy', seats: 100, share: 1, fare: 200 }] }), flights = [leg(1, 'HBA', 'MEL', 0, 1), leg(2, 'MEL', 'SYD', 3, 4)];
-  const people = (rivalFlightsAWeek, changeTimes) => { const w = { ...world, connections: { ...world.connections, changeTimes } }, market = { ...marketFor(world, airportOf(world, 'HBA'), airportOf(world, 'SYD')), rivalFlightsAWeek, rivalHours: 2 }; return add(joinUp(w, 'AU', { flights, firsts: flights, straight: () => ({ market, usual: 300, mine: [] }), room: () => 1e6 }).trips, (t) => t.want); };
+  const people = (rivalFlightsAWeek, changeTimes) => { const w = { ...world, connections: { ...world.connections, changeTimes } }, market = { ...marketFor(world, airportOf(world, 'HBA'), airportOf(world, 'SYD')), rivalFlightsAWeek, rivalHours: 2 }; return add(joinUp(w, 'AU', { flights, firsts: flights, straight: () => ({ market, usual: 300, mine: [] }), room: () => ({ economy: 1e6 }) }).trips, (t) => t.want); };
   assert.ok(people(20, 0.1) < people(20, 1) / 5); assert.ok(people(20, 0.1) > 0); assert.ok(Math.abs(people(0, 0.1) - people(0, 1)) < 1e-6);
+});
+// Two flights that meet, with the cabins and seats asked for, on a trip nobody flies direct.
+function cabinTrip(first, second = first, fares = {}) {
+  const prices = { economy: 200, business: Math.round(200 * usualTimes(world, 'business', 'HBA', 'MEL')), ...fares }, leg = (id, from, to, leaves, seats) => ({ n: id, id, from, to, day: Math.floor(start / DAY), leavesAt: start + leaves * HOUR, landsAt: start + (leaves + 1) * HOUR, leaves: 540, lands: 600, km: 1, abroad: false, pay: 0, times: 1, fare: 200, cabins: Object.keys(seats).map((k) => ({ id: k, seats: seats[k], fare: prices[k] })) });
+  const flights = [leg('a', 'HBA', 'MEL', 0, first), leg('b', 'MEL', 'SYD', 3, second)], market = { ...marketFor(world, airportOf(world, 'HBA'), airportOf(world, 'SYD')), rivalFlightsAWeek: 0 };
+  return joinUp(world, 'AU', { flights, firsts: flights, straight: () => ({ market, usual: 300, mine: [] }), room: (f) => Object.fromEntries(f.cabins.map((c) => [c.id, c.seats])) });
+}
+const part = (fare) => fare * (1 - world.connections.discountPercent / 100), roomy = { business: 1000, economy: 1000 };
+test('people who change planes take premium cabins too, and pay that cabin’s fare', () => {
+  const { trips: [t], on } = cabinTrip(roomy), x = on.get('a'), business = Math.round(200 * usualTimes(world, 'business', 'HBA', 'MEL'));
+  assert.ok(x.by.business.want > 0 && x.by.economy.want > x.by.business.want); assert.ok(Math.abs(x.by.business.want + x.by.economy.want - x.want) < 1e-9); assert.ok(Math.abs(x.by.business.each - part(business)) < 1e-9); assert.ok(Math.abs(x.by.economy.each - part(200)) < 1e-9); assert.ok(x.each > part(200)); assert.ok(Math.abs(t.people - t.want) < 1e-9);
+});
+test('a full Economy no longer keeps them out of empty Business seats', () => {
+  const { on } = cabinTrip({ business: 1000, economy: 0 }); assert.ok(on.get('a').want > 0); assert.deepEqual(Object.keys(on.get('a').by), ['business']);
+});
+test('they sit in Economy on the flight that has no Business, and a sold out Business steps some of them back', () => {
+  const mixed = cabinTrip(roomy, { economy: 1000 }).on; assert.ok(mixed.get('a').by.business.want > 0); assert.equal(mixed.get('b').by, undefined); assert.ok(Math.abs(mixed.get('a').want - mixed.get('b').want) < 1e-9);
+  const open = cabinTrip(roomy).trips[0], shut = cabinTrip({ business: 0, economy: 1000 }).trips[0]; assert.ok(shut.people < open.people && shut.people > open.want * 0.8); assert.ok(!shut.seated[0].get('business'));
+});
+test('a dearer Business loses some of them', () => {
+  const usual = cabinTrip(roomy).on.get('a').by.business.want, dear = cabinTrip(roomy, roomy, { business: 900 }).on.get('a').by.business.want; assert.ok(dear < usual / 2);
 });
