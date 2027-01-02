@@ -8,7 +8,12 @@ export const cabinPercent = (save, id, kind, n) => save.pricing?.flights?.[n]?.[
 export const cabinFare = (world, save, id, kind, fare, n) => Math.round((fare * usualTimes(world, kind, ...id.split('-')) * (kind === world.cabin.classes.at(-1).id ? 100 : cabinPercent(save, id, kind, n))) / 100);
 
 // Of everyone who wants to fly between two airports, the share who would like each cabin at its usual fare, from the front of the aircraft.
+// Kept, because the people who change planes ask for the same two airports thousands of times over. It goes by the data alone.
+const shares = new WeakMap();
 export function wantedShares(world, a, b) {
+  if (!shares.has(world)) shares.set(world, new Map()); const known = shares.get(world), key = `${a} ${b}`; if (!known.has(key)) known.set(key, sharesFor(world, a, b)); return known.get(key);
+}
+function sharesFor(world, a, b) {
   const hours = routeHours(world, a, b), work = workShare(world, a, b); let left = 1;
   const { classes } = world.cabinFares, listed = world.cabin.classes, sized = ({ share, byHours }) => (share.work * work + share.rest * (1 - work)) * curve(byHours, hours);
   return listed.map(({ id }, i) => {

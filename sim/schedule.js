@@ -3,7 +3,7 @@
 import { DAY, MINUTE, WEEK, localAt, minutesOf, weekday } from './clock.js';
 import { airportOf, routeId } from './demand.js';
 import { airlineFares, layWeeks, nextMidnight, planFor, startOf } from './live.js';
-import { forecast, weekProblems } from './routes.js';
+import { forecasts, weekProblems } from './routes.js';
 import { canFollow, flightsOn, moveDays, newLeg, nextNumber, numbered, numbersTaken, partnerOf, refMonday, settle, tidyTimes, timeOn, tooFull } from './timetable.js';
 
 const add = (list, of) => list.reduce((sum, x) => sum + of(x), 0), allDay = 24 * 60;
@@ -62,7 +62,7 @@ export function copyDay(legs, from, to) {
 // The profit of a normal week with this plan, and with the week the aircraft flies now, on every route either of them touches.
 export function weekResult(world, save, draft, now) {
   const legs = save.timetables.find((t) => t.aircraft === draft.aircraft)?.legs ?? [], ids = (list) => list.filter((x) => x.days.length).map((x) => routeId(x.from, x.to)), all = [...new Set([...ids(legs), ...ids(draft.legs)])], fares = faresFor(world, save, { legs: [...legs, ...draft.legs], fares: draft.fares }, now), old = faresFor(world, save, { legs: [...legs, ...draft.legs], fares: {} }, now);
-  const sum = (week, prices) => add(all, (id) => forecast(world, save, { aircraft: draft.aircraft, legs: week, fares: prices }, id, now).profit); return { is: sum(draft.legs, fares), was: sum(legs, old) };
+  const sum = (week, prices) => add(forecasts(world, save, { aircraft: draft.aircraft, legs: week, fares: prices }, all, now), (f) => f.profit); return { is: sum(draft.legs, fares), was: sum(legs, old) };
 }
 
 // The trips of a week: flights in turn from where the aircraft rests until it is back there. Each is { numbers, stops }, and one flown on several days is listed once.

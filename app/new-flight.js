@@ -107,7 +107,7 @@ export function newFlight(root, box, ctx, { ends, usual, editing = null, changed
   }
 
   // A flight there and back, shown in outline before it is added. With the pointer on the week it follows the pointer; otherwise it waits in the next gap.
-  let spot = null, ghost = null, landing = new Set(), drag = null; const tried = new Map();
+  let spot = null, ghost = null, landing = new Set(), drag = null, resting = null; const tried = new Map(), were = new Map();
   const within = (m) => Math.max(0, Math.min(rules.mostExtraMinutes, m));
   function drawNumbers() {
     if (editing) return; const bad = wrongNumber(), now = numbersNow(), list = numbers(), says = $('#number-says');
@@ -119,7 +119,7 @@ export function newFlight(root, box, ctx, { ends, usual, editing = null, changed
   }
   // What the numbers change: the outline of the next flight, and what waits under a phone's day. The other number stays as it is.
   function choose(way, n) { asked = numbersNow(); asked[way] = n; tried.clear(); drawNumbers(); if (confirmed) { drawGhost(); drawNext(); } }
-  function tryAt(at) { if (wrongNumber()) return { why: 'number' }; const k = `${at.row}:${at.minutes}:${at.lead}`; if (!tried.has(k)) tried.set(k, tripAt(world, save, draft, ends, key, usedNumbers(), at, ctx.now(), numbersNow(), rest)); return tried.get(k); }
+  function tryAt(at) { if (wrongNumber()) return { why: 'number' }; const k = `${at.row}:${at.minutes}:${at.lead}`; if (!tried.has(k)) tried.set(k, tripAt(world, save, draft, ends, key, usedNumbers(), at, ctx.now(), numbersNow(), rest, were)); return tried.get(k); }
   // The first gap of a day, straight after its last flight, if both ways still fit before the night.
   function waiting(row) {
     const last = week.filter((f) => f.row === row).at(-1), minutes = last ? last.start + (last.landsAt - last.leavesAt) / MINUTE + last.long : minutesOf(rules.fill.from); if (minutes >= allDay) return null;
@@ -200,10 +200,10 @@ export function newFlight(root, box, ctx, { ends, usual, editing = null, changed
 
   function draw() {
     // The game replaces these as time passes, so look the aircraft up again.
-    plane = save.fleet.find((a) => a.id === plane.id) ?? plane; $('[data-plan]').hidden = $('.forecast').hidden = !confirmed; tried.clear();
+    plane = save.fleet.find((a) => a.id === plane.id) ?? plane; $('[data-plan]').hidden = $('.forecast').hidden = !confirmed; tried.clear(); were.clear();
     if (!confirmed) { drawNumbers(); tell(null); return; }
     const active = document.activeElement, inPop = Boolean(active?.closest?.('.pop')), keepFocus = active && box.contains(active) ? [...active.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `[${a.name}="${a.value}"]`).join('') : '';
-    lay(); drawCrafts(); problems = draft.legs.length ? weekProblems(world, save, draft, ctx.now()) : [];
+    lay(); drawCrafts(); problems = draft.legs.length ? weekProblems(world, save, draft, ctx.now()) : []; clearTimeout(resting); resting = null;
     drawWeek(); $('[data-clash]').innerHTML = problems.length ? `<p class="problem-box clash">${icon('circle-alert')}<span>${problemText(ctx, plane, problems, elsewhere)}</span></p>${fixes.html(problems)}` : `${tightNote(ctx, plane, draft.legs)}${draft.legs.some((x) => x.days.length) || runs(plane) ? (changed() ? starts.html() : waits.html()) : ''}`;
     drawBar(); drawPop(); drawNumbers(); drawGhost(); drawNext(); tell(changed() ? { aircraft: plane.id, legs: draft.legs } : null);
     if (keepFocus) { const again = (inPop ? $('.pop') : box).querySelector(keepFocus); if (again && again !== document.activeElement) again.focus({ preventScroll: true }); }
@@ -225,7 +225,7 @@ export function newFlight(root, box, ctx, { ends, usual, editing = null, changed
     if (dropped) { dropped = false; return; }
     const b = e.target.closest('button'), d = b?.dataset ?? {}, at = b || open || ctx.isPhone() ? null : spotOf(e);
     // A click adds what is shown there. A finger can't point first, so a tap elsewhere moves the outline and a tap on it adds it.
-    if (at) { if (finger ? ghost?.row === at.row && at.minutes >= ghost.from && at.minutes < ghost.until : spot) addGhost(); else { spot = at; drawGhost(); } }
+    if (at) { if (!finger && resting) settleGhost(); if (finger ? ghost?.row === at.row && at.minutes >= ghost.from && at.minutes < ghost.until : spot) addGhost(); else { spot = at; drawGhost(); } }
     else if (d.nfClose !== undefined) { if (changed()) ctx.notice(`Your plan for ${plane.registration} is kept. Nothing changes until you start it.`); closed(); }
     else if (d.confirm !== undefined) { asked = numbersNow(); confirmed = true; draw(); $('[data-craft][aria-pressed="true"]')?.focus({ preventScroll: true }); }
     else if (d.rest) { rest = within(rest + Number(d.rest)); tried.clear(); drawNumbers(); if (confirmed) { drawCrafts(); drawGhost(); drawNext(); } }
@@ -252,11 +252,14 @@ export function newFlight(root, box, ctx, { ends, usual, editing = null, changed
       if (good === drag.good) return; drag.good = good; draft.legs = moved(good); lay(); drawWeek(); return;
     }
     if (e.pointerType === 'touch' || ctx.isPhone()) return;
-    const at = spotOf(e); if (at?.row === spot?.row && at?.minutes === spot?.minutes) return; spot = at; if (!open) drawGhost();
+    const at = spotOf(e); if (at?.row === spot?.row && at?.minutes === spot?.minutes) return; spot = at;
+    // Working a trip out takes a moment for a big airline, so it waits until the pointer pauses.
+    clearTimeout(resting); resting = open ? null : setTimeout(settleGhost, ui.ghostRestMs);
   }
+  function settleGhost() { clearTimeout(resting); resting = null; drawGhost(); }
   function onDown(e) { dropped = false; finger = e.pointerType === 'touch'; const b = e.target.closest('.week [data-hop]'); if (!b || e.button || finger) return; const leg = legOf(Number(b.dataset.hop)); drag = { n: leg.n, x: e.clientX, at: leg.at, by: 0, good: 0, legs: draft.legs, bad: problems.length > 0, wide: $('.lane').clientWidth, moved: false }; }
   function onUp() { if (!drag) return; const { moved } = drag; drag = null; if (!moved) return; dropped = true; setTimeout(() => { dropped = false; }); $('.week').classList.remove('is-dragging'); keepDraft(); draw(); }
-  const onOut = () => { if (spot && !drag) { spot = null; drawGhost(); } }, grid = $('.week');
+  const onOut = () => { if (spot && !drag) { spot = null; settleGhost(); } }, grid = $('.week');
   const mine = [['click', onClick], ['change', onChange], ['input', onInput]]; for (const [on, go] of mine) box.addEventListener(on, go);
   grid.addEventListener('pointerdown', onDown); grid.addEventListener('pointerleave', onOut); addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); document.addEventListener('keydown', onKey);
   draw();
@@ -265,6 +268,6 @@ export function newFlight(root, box, ctx, { ends, usual, editing = null, changed
     // The box of the flight being changed, once the page has scrolled to its week.
     showFlight() { if (editing) { open = { kind: 'flight', n: editing.out.n, day: editing.out.days[0] }; draw(); } },
     tick() { if (confirmed && !open && !drag && !spot && !box.contains(document.activeElement)) draw(); },
-    stop() { cancelAnimationFrame(rolling); for (const [on, go] of mine) box.removeEventListener(on, go); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); document.removeEventListener('keydown', onKey); box.innerHTML = ''; },
+    stop() { clearTimeout(resting); cancelAnimationFrame(rolling); for (const [on, go] of mine) box.removeEventListener(on, go); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); document.removeEventListener('keydown', onKey); box.innerHTML = ''; },
   };
 }
