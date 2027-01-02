@@ -6,7 +6,7 @@ import { craftOf, typeOf } from '../../sim/fleet.js';
 import { act } from '../../sim/live.js';
 import { droppedLine } from '../week.js';
 import { DAY } from '../../sim/clock.js';
-import { healthOf } from '../../sim/maintenance.js';
+import { bodyOf, healthOf } from '../../sim/maintenance.js';
 import { availabilityOf, isFerrying, numbersFor, setNumbers } from '../../sim/fleet-work.js';
 import { savedWeek } from '../../sim/new-flight.js';
 import { weekOf } from '../../sim/systems/maintenance.js';
@@ -19,7 +19,7 @@ import { yourNote, yourZone } from '../your-time.js';
 
 export const styles = ['network.tokens', 'network', 'maintenance.tokens', 'maintenance', 'cabins', 'aircraft-cabin.tokens', 'aircraft-cabin', 'aircraft-market.tokens', 'aircraft-market', 'plane.tokens', 'plane', 'aircraft-picture.tokens', 'aircraft-picture', 'aircraft.tokens', 'aircraft', 'tour.tokens', 'tour'];
 export const needs = ['planes', 'tours'];
-const GROUPS = { none: 'No Groups', type: 'By Type', place: 'By Airport', group: 'By Sub-Fleet' }, SORTS = { name: 'By Registration', free: 'Free First', most: 'Most Hours', least: 'Fewest Hours', worst: 'Worst Condition', rent: 'Highest Rent' }, HELD = { lease: 'Leased', own: 'Owned' };
+const GROUPS = { none: 'No Groups', type: 'By Type', place: 'By Airport', group: 'By Sub-Fleet' }, SORTS = { name: 'By Registration', free: 'Free First', most: 'Most Hours', least: 'Fewest Hours', worst: 'Worst Condition', rent: 'Highest Rent', size: 'By Size' }, HELD = { lease: 'Leased', own: 'Owned' };
 // Kept while the player looks at one aircraft and comes back.
 const start = () => ({ show: 'all', type: '', cabin: '', group: '', place: '', held: '', text: '' }), view = { ...start(), by: 'none', sort: 'name', panel: false }, ticked = new Set();
 
@@ -59,7 +59,7 @@ function showList(root, ctx) {
     $('.fo-panel').hidden = !open; $('.fo-panel').innerHTML = open ? `${filters}${choose('by', 'Groups', Object.entries(GROUPS), view.by)}` : '';
   }
   const shown = () => {
-    const typed = view.text.trim().toLowerCase(), order = ['now', 'soon', 'later', 'saved', 'ferry', 'working', 'bare', 'coming'], by = { name: () => 0, free: (a, b) => order.indexOf(a.state) - order.indexOf(b.state) || (a.freeAt ?? 0) - (b.freeAt ?? 0), most: (a, b) => b.hours - a.hours, least: (a, b) => a.hours - b.hours, worst: (a, b) => a.health - b.health, rent: (a, b) => b.plane.weekly - a.plane.weekly }[view.sort];
+    const typed = view.text.trim().toLowerCase(), order = ['now', 'soon', 'later', 'saved', 'ferry', 'working', 'bare', 'coming'], sizes = Object.keys(world.orders.bodies), by = { name: () => 0, free: (a, b) => order.indexOf(a.state) - order.indexOf(b.state) || (a.freeAt ?? 0) - (b.freeAt ?? 0), most: (a, b) => b.hours - a.hours, least: (a, b) => a.hours - b.hours, worst: (a, b) => a.health - b.health, rent: (a, b) => b.plane.weekly - a.plane.weekly, size: (a, b) => sizes.indexOf(bodyOf(world, a.plane)) - sizes.indexOf(bodyOf(world, b.plane)) }[view.sort];
     return rows.filter((x) => (view.show === 'all' || x.state === view.show) && Object.entries(picks).every(([key, [, of]]) => !view[key] || of(x) === view[key]) && (!typed || [x.plane.registration, x.plane.number, x.craft.name, x.at, city(x.at), x.cabin, x.group].join('|').toLowerCase().includes(typed))).sort((a, b) => by(a, b) || a.plane.registration.localeCompare(b.plane.registration));
   };
   const tick = (x) => (x.id === null ? '' : `<label class="fo-tick"><input type="checkbox" data-tick="${x.id}" ${ticked.has(x.id) ? 'checked' : ''} aria-label="Choose ${esc(x.plane.registration)}"></label>`), hours = (x) => (x.hours ? `${fmt.one(x.hours)} h` : '-'), rent = (x) => (x.held === 'own' ? 'Owned' : fmt.money(x.plane.weekly));
